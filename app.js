@@ -51,6 +51,20 @@ let suppressClickUntil = 0
 let swReg = null
 let lastNotifSlot = ''
 
+// On-Device Neural TTS (Kokoro-82M via kokoro-js WASM)
+const KOKORO_VOICES = [
+  { id: 'af_heart', label: 'Heart (US)' },
+  { id: 'af_bella', label: 'Bella (US)' },
+  { id: 'am_michael', label: 'Michael (US)' },
+  { id: 'am_fenrir', label: 'Fenrir (US)' },
+  { id: 'bf_emma', label: 'Emma (UK)' }
+]
+let kokoroTts = null
+let kokoroStatus = 'idle' // 'idle' | 'loading' | 'ready' | 'error'
+let kokoroPct = 0
+let kokoroAudioCache = new Map()
+let currentAudioEl = null
+
 // Overlay state: null | { type: 'detail', wordId } | { type: 'teacher' } | { type: 'school' }
 let activeOverlay = null
 
@@ -630,7 +644,49 @@ function pickBestVoice() {
   return en.find(v => /^en[-_]US/i.test(v.lang)) || en[0]
 }
 
-function speakWord(word, btn) {
+async function loadKokoroModel() {
+  if (kokoroTts) { kokoroStatus = 'ready'; return kokoroTts }
+  if (kokoroStatus === 'loading') return null
+  kokoroStatus = 'loading'
+  kokoroPct = 2
+  const refreshIfSettings = () => {
+    const prog = document.getElementById('kokoroProgText')
+    const bar = document.getElementById('kokoroProgBar')
+    if (prog) prog.textContent = kokoroStatus === 'ready' ? 'Neural voice ready (on-device)' : kokoroStatus === 'error' ? 'Unavailable on this browser — using system voice' : `Loading model… ${kokoroPct}%`
+    if (bar) bar.style.width = `${kokoroPct}%`
+  }
+  refreshIfSettings()
+
+  try {
+    const mod = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.min.js')
+    const { KokoroTTS } = mod
+    kokoroTts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
+      dtype: 'q8',
+      device: 'wasm',
+      progress_callback: info => {
+        if (info && typeof info.progress === 'number') {
+          kokoroPct = Math.max(kokoroPct, Math.min(99, Math.round(info.progress)))
+          refreshIfSettings()
+        }
+      }
+    })
+    kokoroStatus = 'ready'
+    kokoroPct = 100
+    refreshIfSettings()
+    if (document.getElementById('sheetBackdrop')?.classList.contains('open') && document.getElementById('kokoroToggle')) {
+      openSettingsSheet()
+    }
+    showToast('Neural voice ready')
+    return kokoroTts
+  } catch {
+    kokoroStatus = 'error'
+    refreshIfSettings()
+    showToast('Neural voice unavailable — using system voice')
+    return null
+  }
+}
+
+function speakSystem(word, btn) {
   if (!('speechSynthesis' in window)) return
   try {
     window.speechSynthesis.cancel()
@@ -645,6 +701,40 @@ function speakWord(word, btn) {
     }
     window.speechSynthesis.speak(u)
   } catch {}
+}
+
+async function speakWord(word, btn) {
+  if (currentAudioEl) {
+    try { currentAudioEl.pause() } catch {}
+    currentAudioEl = null
+  }
+
+  if (state.neuralTts && kokoroTts) {
+    const voice = state.neuralVoice || 'af_heart'
+    const cacheKey = `${voice}:${word.toLowerCase()}`
+    if (btn) btn.classList.add('speaking')
+    try {
+      let url = kokoroAudioCache.get(cacheKey)
+      if (!url) {
+        const audio = await kokoroTts.generate(word, { voice })
+        const blob = audio.toBlob()
+        url = URL.createObjectURL(blob)
+        kokoroAudioCache.set(cacheKey, url)
+      }
+      const el = new Audio(url)
+      currentAudioEl = el
+      el.onended = el.onerror = () => {
+        if (btn) btn.classList.remove('speaking')
+        if (currentAudioEl === el) currentAudioEl = null
+      }
+      await el.play()
+      return
+    } catch {
+      if (btn) btn.classList.remove('speaking')
+    }
+  }
+
+  speakSystem(word, btn)
 }
 
 function extractWordsFromPassage(text) {
@@ -1459,6 +1549,26 @@ function openSettingsSheet() {
     ${state.profile.avatar ? `<button class="app-btn" id="rmPhotoBtn" style="width:100%">Remove Photo</button>` : ''}
 
     <div class="dev-section">
+      <div class="app-eyebrow">Voice (Kokoro-82M Neural)</div>
+      <div class="rem-row">
+        <div>
+          <div style="font-weight:600;font-size:14.5px">Neural Voice</div>
+          <div class="rmeta" id="kokoroProgText">${kokoroStatus === 'ready' ? 'Ready (on-device)' : kokoroStatus === 'loading' ? `Loading model… ${kokoroPct}%` : kokoroStatus === 'error' ? 'Using system voice' : 'On-device AI voice (~90MB once)'}</div>
+        </div>
+        <button class="sq-toggle ${state.neuralTts ? 'on' : ''}" id="kokoroToggle" aria-label="Toggle Neural Voice"></button>
+      </div>
+      ${kokoroStatus === 'loading' ? `<div class="prac-bar"><i id="kokoroProgBar" style="width:${kokoroPct}%"></i></div>` : ''}
+      ${state.neuralTts ? `
+        <div style="display:flex;gap:8px;align-items:center">
+          <select class="app-select" id="kokoroVoiceSel" style="flex:1">
+            ${KOKORO_VOICES.map(v => `<option value="${v.id}" ${(state.neuralVoice || 'af_heart') === v.id ? 'selected' : ''}>${v.label}</option>`).join('')}
+          </select>
+          <button class="app-btn" id="kokoroTestBtn" style="flex:none;padding:10px 14px">Test</button>
+        </div>
+      ` : ''}
+    </div>
+
+    <div class="dev-section">
       <div class="app-eyebrow">Dev</div>
       <button class="app-btn" id="devIntroBtn" style="width:100%">Redo Intro</button>
       ${perm === 'granted' ? `
@@ -1507,6 +1617,21 @@ function openSettingsSheet() {
     renderProfilePane()
     openSettingsSheet()
   }
+
+  const kTog = content.querySelector('#kokoroToggle')
+  if (kTog) kTog.onclick = () => {
+    state.neuralTts = !state.neuralTts
+    saveState()
+    openSettingsSheet()
+    if (state.neuralTts && !kokoroTts) loadKokoroModel()
+  }
+  const kSel = content.querySelector('#kokoroVoiceSel')
+  if (kSel) kSel.onchange = e => {
+    state.neuralVoice = e.target.value
+    saveState()
+  }
+  const kTest = content.querySelector('#kokoroTestBtn')
+  if (kTest) kTest.onclick = () => speakWord('Eloquent', kTest)
 
   content.querySelector('#devIntroBtn').onclick = () => {
     closeSheet()
@@ -3047,6 +3172,7 @@ async function init() {
 
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
+  if (state.neuralTts) loadKokoroModel()
 }
 
 init()
