@@ -647,20 +647,38 @@ function extractWordsFromPassage(text) {
   return picked
 }
 
-function getScheduledSlotLabel(slotIndex) {
-  const times = state.reminders.filter(r => r.enabled).map(r => r.time)
-  const slots = times.length ? times : ['8:00 AM', '4:00 PM', '7:30 PM']
-  const now = new Date()
-  const perDay = slots.length
-  const dayOffset = Math.floor(slotIndex / perDay)
-  const timeStr = slots[slotIndex % perDay]
+function parseReminderMinutes(timeStr) {
+  const m = String(timeStr || '').match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
+  if (!m) return 8 * 60
+  let h = parseInt(m[1], 10) % 12
+  if (m[3].toUpperCase() === 'PM') h += 12
+  return h * 60 + parseInt(m[2], 10)
+}
 
-  if (dayOffset === 0) return `Today · ${timeStr}`
-  if (dayOffset === 1) return `Tomorrow · ${timeStr}`
+function getScheduledSlotLabel(slotIndex) {
+  const rawTimes = state.reminders.filter(r => r.enabled).map(r => r.time)
+  const slots = (rawTimes.length ? rawTimes : ['8:00 AM', '4:00 PM', '7:30 PM'])
+    .map(t => ({ t, mins: parseReminderMinutes(t) }))
+    .sort((a, b) => a.mins - b.mins)
+
+  const now = new Date()
+  const nowMins = now.getHours() * 60 + now.getMinutes()
+  // Build chronological upcoming schedule starting from the next upcoming slot today
+  const upcoming = []
+  for (let day = 0; upcoming.length <= Math.min(slotIndex, 20); day++) {
+    for (const s of slots) {
+      if (day === 0 && s.mins <= nowMins) continue
+      upcoming.push({ day, timeStr: s.t })
+    }
+  }
+  const pick = upcoming[Math.min(Math.max(0, slotIndex), upcoming.length - 1)]
+  if (!pick) return 'Today'
+  if (pick.day === 0) return `Today · ${pick.timeStr}`
+  if (pick.day === 1) return `Tomorrow · ${pick.timeStr}`
   const d = new Date(now)
-  d.setDate(now.getDate() + dayOffset)
+  d.setDate(now.getDate() + pick.day)
   const dayLabel = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
-  return `${dayLabel} · ${timeStr}`
+  return `${dayLabel} · ${pick.timeStr}`
 }
 
 function getCurriculumClasses() {
@@ -1082,7 +1100,12 @@ function openNotificationWordSheet(wordId) {
   }
   content.querySelector('#notifGoBtn').onclick = () => {
     closeSheet()
-    openOverlay({ type: 'detail', wordId: w.id, listIds: getFeedWords().map(x => x.id) })
+    const now = new Date()
+    let h = now.getHours()
+    const ap = h >= 12 ? 'PM' : 'AM'
+    h = h % 12 || 12
+    const nowStr = `Today · ${h}:${String(now.getMinutes()).padStart(2, '0')} ${ap}`
+    openOverlay({ type: 'detail', wordId: w.id, listIds: getFeedWords().map(x => x.id), schedLabel: nowStr })
   }
 }
 
@@ -2926,7 +2949,8 @@ async function init() {
     }
   })
 
-  setInterval(checkScheduledReminders, 30000)
+  checkScheduledReminders()
+  setInterval(checkScheduledReminders, 1000)
 }
 
 init()
