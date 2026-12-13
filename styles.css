@@ -314,6 +314,14 @@ button, input, select, textarea { font-family: inherit; }
 .app-btn .ic { height: 14px; }
 
 .app-list { display: flex; flex-direction: column; gap: 9px; }
+.up-next-scroll {
+  max-height: 248px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+.up-next-scroll::-webkit-scrollbar { display: none; }
 .app-item {
   background: var(--card);
   border: 1px solid var(--line);

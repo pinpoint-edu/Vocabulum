@@ -273,6 +273,7 @@ function isStandalone() {
 
 function getNotifState() {
   if (!('Notification' in window)) return isStandalone() ? 'unsupported' : 'needs-install'
+  if (Notification.permission === 'granted' || state.notifsEnabled) return 'granted'
   return Notification.permission
 }
 
@@ -296,6 +297,8 @@ async function requestNotifPermission() {
   try {
     const res = await Notification.requestPermission()
     if (res === 'granted') {
+      state.notifsEnabled = true
+      saveState()
       showToast('Notifications enabled')
       renderAll()
       return true
@@ -405,6 +408,7 @@ async function sendRealNotification(wordObj, delayMs = 0) {
       return
     }
     await fireNow(reg)
+    if (!state.notifsEnabled) { state.notifsEnabled = true; saveState() }
     showToast(`Sent: ${w.word}`)
   } catch {
     showToast('Open from Home Screen to send iOS alerts')
@@ -505,8 +509,12 @@ function getFeedWords() {
   if (cls === 'all') {
     const buckets = [getIndependentWords()]
     if (state.schoolConnected) {
-      buckets.unshift(getActiveBook().words.slice(0, 4))
-      buckets.push(BOOK_LIBRARY.apbio.words.slice(0, 4))
+      buckets.unshift(getActiveBook().words)
+      buckets.push(BOOK_LIBRARY.apbio.words)
+      // Include words from other ELA books too so All genuinely spans all classes
+      for (const b of Object.values(BOOK_LIBRARY)) {
+        if (b.id !== state.activeBookId && b.id !== 'apbio') buckets.push(b.words)
+      }
     }
     const out = []
     const seen = new Set()
@@ -2009,7 +2017,8 @@ function renderHomePane() {
   const main = feed[homeIndex]
   const prevW = feed[(homeIndex - 1 + feed.length) % feed.length]
   const nextW = feed[(homeIndex + 1) % feed.length]
-  const upNext = feed.filter((_, i) => i !== homeIndex).slice(0, 4)
+  const upNextLimit = cls === 'all' ? 16 : 4
+  const upNext = feed.filter((_, i) => i !== homeIndex).slice(0, upNextLimit)
   const saved = isSaved(main.id)
   const activeRems = state.reminders.filter(r => r.enabled).length
 
@@ -2059,7 +2068,7 @@ function renderHomePane() {
     </div>
 
     <div class="app-eyebrow" style="color:var(--mute)">${cls === 'ela' || cls === 'bio' ? 'Next 48 Hours' : 'Up Next'}</div>
-    <div class="app-list">
+    <div class="app-list ${cls === 'all' ? 'up-next-scroll' : ''}" id="upNextList">
       ${upNext.map((w, i) => {
         const slot = getScheduledSlotLabel(i + 1)
         return cls === 'all' ? `
@@ -2805,6 +2814,8 @@ function initGestures() {
   const startPtr = (x, y, target) => {
     if (ptrRefreshing || paneHome.scrollTop > 2) return
     if (target?.closest('select, input')) return
+    const upEl = target?.closest('#upNextList')
+    if (upEl && upEl.scrollTop > 0) return
     rStartY = y
     rStartX = x
     rPull = 0
