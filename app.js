@@ -1884,13 +1884,32 @@ function openSettingsSheet() {
   }
 }
 
-/* ---------- Recall Quiz & Review Deck Bottom Sheet ---------- */
+/* ---------- Recall Quiz & Review Deck (Full-Screen Practice) ---------- */
 function closeSheet() {
-  document.getElementById('sheetBackdrop').classList.remove('open')
+  const bd = document.getElementById('sheetBackdrop')
+  bd.classList.remove('open', 'fullscreen-mode')
   const sheet = document.getElementById('sheet')
-  sheet.classList.remove('dragging', 'tall', 'lock-scroll', 'fixed-scroll')
+  sheet.classList.remove('dragging', 'tall', 'lock-scroll', 'fixed-scroll', 'fullscreen')
   sheet.style.transform = ''
   remWheelOpen = false
+}
+
+function getExampleSentence(w, maskWord = false) {
+  let text = (w.quote || '').trim()
+  if (!text) {
+    const word = String(w.word || '').trim()
+    const lower = word.toLowerCase()
+    const pos = String(w.pos || '').toLowerCase()
+    if (pos.startsWith('adj')) text = `Their ${lower} approach stood out right away.`
+    else if (pos.startsWith('v')) text = `We decided to ${lower} before making the final call.`
+    else if (pos.startsWith('adv')) text = `She handled the situation ${lower}.`
+    else text = `The ${lower} became the main focus of the discussion.`
+  }
+  if (maskWord && w.word) {
+    const esc = String(w.word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    text = text.replace(new RegExp(`\\b${esc}\\w*\\b`, 'gi'), '______')
+  }
+  return text
 }
 
 function openRecallQuiz(wordId) {
@@ -1898,35 +1917,56 @@ function openRecallQuiz(wordId) {
   const pool = getAllWords().filter(x => x.id !== w.id)
   const distractors = pool.sort(() => Math.random() - 0.5).slice(0, 3)
   const options = [w, ...distractors].sort(() => Math.random() - 0.5)
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
+
+  sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
+  sheet.classList.add('fullscreen')
+  bd.classList.add('fullscreen-mode')
 
   const letters = ['A', 'B', 'C', 'D']
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="app-eyebrow">Recall</div>
+      <div class="app-eyebrow">Test Recall</div>
       <div style="display:flex;gap:8px;align-items:center">
         <button class="speak-btn" id="quizSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
         <button class="sheet-icon-btn" id="rqCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
       </div>
     </div>
-    <div class="sheet-title" style="font-size:30px;margin:2px 0 2px">${escapeHtml(w.word)}</div>
-    <div class="app-pos" style="margin-bottom:6px">${escapeHtml(w.pos)}</div>
-    <div class="quiz-grid">
-      ${options.map((opt, i) => `
-        <button class="quiz-tile" data-oid="${opt.id}">
-          <span class="qt-letter">${letters[i]}</span>
-          <span>${escapeHtml(opt.synonyms.slice(0, 3).join(', '))}</span>
-        </button>
-      `).join('')}
+    <div class="prac-stage" style="gap:12px">
+      <div class="app-pos">PICK SIMPLER SYNONYMS</div>
+      <div class="sheet-title" style="font-size:34px;margin:0">${escapeHtml(w.word)}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div class="app-pos">${escapeHtml(w.pos)}</div>
+        <button class="example-btn" id="rqExampleBtn">Example</button>
+      </div>
+      <div id="rqExampleWrap"></div>
+      <div class="quiz-grid" style="margin-top:4px">
+        ${options.map((opt, i) => `
+          <button class="quiz-tile" data-oid="${opt.id}">
+            <span class="qt-letter">${letters[i]}</span>
+            <span>${escapeHtml(opt.synonyms.slice(0, 3).join(', '))}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div id="quizFeedback" style="margin-top:6px;font-size:14px;min-height:22px;color:var(--mute);line-height:1.45"></div>
     </div>
-    <div id="quizFeedback" style="margin-top:6px;font-size:13.5px;min-height:20px;color:var(--mute);line-height:1.4"></div>
   `
-  document.getElementById('sheet').style.transform = ''
-  document.getElementById('sheetBackdrop').classList.add('open')
+  sheet.style.transform = ''
+  bd.classList.add('open')
 
   content.querySelector('#rqCloseBtn').onclick = closeSheet
   const sp = content.querySelector('#quizSpeakBtn')
   sp.onclick = () => speakWord(w.word, sp)
+
+  const exBtn = content.querySelector('#rqExampleBtn')
+  const exWrap = content.querySelector('#rqExampleWrap')
+  exBtn.onclick = () => {
+    const showing = exBtn.classList.toggle('on')
+    exBtn.textContent = showing ? 'Hide Example' : 'Example'
+    exWrap.innerHTML = showing ? `<div class="example-box">"${escapeHtml(getExampleSentence(w, false))}"</div>` : ''
+  }
 
   content.querySelectorAll('.quiz-tile').forEach(btn => {
     btn.onclick = () => {
@@ -1987,8 +2027,12 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
   const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
   if (!words.length) return
   const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
-  sheet.classList.add('tall')
+  sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
+  sheet.classList.add('fullscreen')
+  bd.classList.add('fullscreen-mode', 'open')
+  sheet.style.transform = ''
 
   if (idx >= words.length) {
     content.innerHTML = `
@@ -2075,8 +2119,8 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
     setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0)), 210)
   }
 
-  // Interactive tap-to-flip + 1:1 swipe left/right to rate
-  let sx = 0, sy = 0, dx = 0, active = false, moved = false
+  // Interactive tap-to-flip + 1:1 swipe left/right to rate (with touch/mouse dedupe so iOS Safari never double-flips!)
+  let sx = 0, sy = 0, dx = 0, active = false, moved = false, lastTouchTs = 0
   const onStart = (x, y, target) => {
     if (target?.closest('button')) return
     sx = x; sy = y; dx = 0; active = true; moved = false
@@ -2086,8 +2130,8 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
     if (!active) return
     const curDx = x - sx
     const curDy = y - sy
-    if (Math.abs(curDx) > 8 || Math.abs(curDy) > 8) moved = true
-    if (Math.abs(curDx) >= Math.abs(curDy) * 0.6) {
+    if (Math.abs(curDx) > 10 || Math.abs(curDy) > 10) moved = true
+    if (moved && Math.abs(curDx) >= Math.abs(curDy) * 0.6) {
       if (e && e.cancelable) e.preventDefault()
       dx = curDx
       const p = Math.min(1, Math.abs(dx) / 110)
@@ -2114,13 +2158,29 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
     }
   }
 
-  wrap.addEventListener('touchstart', e => { if (e.touches.length === 1) { e.stopPropagation(); onStart(e.touches[0].clientX, e.touches[0].clientY, e.target) } }, { passive: true })
-  wrap.addEventListener('touchmove', e => { if (e.touches.length === 1) { e.stopPropagation(); onMove(e.touches[0].clientX, e.touches[0].clientY, e) } }, { passive: false })
-  wrap.addEventListener('touchend', e => { e.stopPropagation(); onEnd() })
+  wrap.addEventListener('touchstart', e => {
+    lastTouchTs = Date.now()
+    if (e.touches.length === 1) { e.stopPropagation(); onStart(e.touches[0].clientX, e.touches[0].clientY, e.target) }
+  }, { passive: true })
+  wrap.addEventListener('touchmove', e => {
+    lastTouchTs = Date.now()
+    if (e.touches.length === 1) { e.stopPropagation(); onMove(e.touches[0].clientX, e.touches[0].clientY, e) }
+  }, { passive: false })
+  wrap.addEventListener('touchend', e => {
+    lastTouchTs = Date.now()
+    e.stopPropagation()
+    onEnd()
+  })
   wrap.addEventListener('touchcancel', onEnd)
-  wrap.addEventListener('mousedown', e => { e.stopPropagation(); onStart(e.clientX, e.clientY, e.target) })
-  window.addEventListener('mousemove', e => { if (active && e.buttons === 1) onMove(e.clientX, e.clientY, null) })
-  window.addEventListener('mouseup', onEnd)
+  wrap.addEventListener('mousedown', e => {
+    if (Date.now() - lastTouchTs < 600) return
+    e.stopPropagation()
+    onStart(e.clientX, e.clientY, e.target)
+  })
+  const onWinMove = e => { if (active && e.buttons === 1) onMove(e.clientX, e.clientY, null) }
+  const onWinUp = () => { if (active) onEnd() }
+  window.addEventListener('mousemove', onWinMove)
+  window.addEventListener('mouseup', onWinUp)
 
   content.querySelector('#fcStillBtn').onclick = () => advance(false)
   content.querySelector('#fcGotBtn').onclick = () => advance(true)
@@ -2130,8 +2190,12 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
   const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
   if (!words.length) return
   const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
-  sheet.classList.add('tall')
+  sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
+  sheet.classList.add('fullscreen')
+  bd.classList.add('fullscreen-mode', 'open')
+  sheet.style.transform = ''
 
   if (idx >= words.length) {
     content.innerHTML = `
@@ -2186,9 +2250,13 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
     </div>
     <div class="prac-stage" style="display:flex;flex-direction:column;gap:10px">
       <div class="app-pos">${promptLabel}</div>
-      <div class="sheet-title" style="font-size:${qType === 'rev' ? '22px' : '30px'};margin:0">${headline}</div>
-      <div class="app-pos" style="margin-bottom:4px;line-height:1.4">${sub}</div>
-      <div class="quiz-grid">
+      <div class="sheet-title" style="font-size:${qType === 'rev' ? '22px' : '34px'};margin:0">${headline}</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div class="app-pos" style="line-height:1.4">${sub}</div>
+        <button class="example-btn" id="qzExampleBtn" style="flex:none">Example</button>
+      </div>
+      <div id="qzExampleWrap"></div>
+      <div class="quiz-grid" style="margin-top:4px">
         ${options.map((opt, i) => `
           <button class="quiz-tile" data-oid="${opt.id}">
             <span class="qt-letter">${letters[i]}</span>
@@ -2199,11 +2267,19 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
     </div>
   `
   sheet.style.transform = ''
-  document.getElementById('sheetBackdrop').classList.add('open')
+  bd.classList.add('open')
 
   content.querySelector('#qzExitBtn').onclick = closeSheet
   const sp = content.querySelector('#deckSpeakBtn')
   if (sp) sp.onclick = () => speakWord(w.word, sp)
+
+  const qzExBtn = content.querySelector('#qzExampleBtn')
+  const qzExWrap = content.querySelector('#qzExampleWrap')
+  qzExBtn.onclick = () => {
+    const showing = qzExBtn.classList.toggle('on')
+    qzExBtn.textContent = showing ? 'Hide Example' : 'Example'
+    qzExWrap.innerHTML = showing ? `<div class="example-box">"${escapeHtml(getExampleSentence(w, qType === 'rev'))}"</div>` : ''
+  }
 
   let answered = false
   content.querySelectorAll('[data-oid]').forEach(btn => {
@@ -3430,7 +3506,7 @@ function initGestures() {
   const grabber = document.getElementById('sheetGrabber')
   let sStartY = 0, sDy = 0, sActive = false
   sheet.addEventListener('pointerdown', e => {
-    if (remWheelOpen) return
+    if (remWheelOpen || sheet.classList.contains('fullscreen')) return
     if (e.target.closest('#remListScroll') && (document.getElementById('remListScroll')?.scrollTop || 0) > 0) return
     if (e.target !== grabber && !grabber.contains(e.target) && sheet.scrollTop > 0) return
     if (e.target.closest('button, input, label, .rem-swipe-wrap')) return
