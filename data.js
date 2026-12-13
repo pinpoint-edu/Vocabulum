@@ -475,6 +475,7 @@ const DEFAULT_STATE = {
   onboarded: false,
   role: 'student',
   tab: 'home',
+  theme: 'system',
   detailWordId: null,
   activeClass: 'all',
   schoolConnected: false,

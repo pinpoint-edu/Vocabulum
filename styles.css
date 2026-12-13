@@ -1969,6 +1969,60 @@ button, input, select, textarea { font-family: inherit; }
 .about-row span:first-child { color: var(--mute); }
 .about-row span:last-child { font-weight: 600; }
 
+/* ---------- Warm Dark Mode (System Default / Manual Override) ---------- */
+:root[data-theme="dark"] {
+  --paper: #161310;
+  --card: #211c17;
+  --inset: #2a241e;
+  --ink: #f2ead9;
+  --mute: #a89c87;
+  --line: #3c3329;
+  --red: #d96b57;
+  --blue: #6e9bc2;
+  --green: #69a979;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #161310;
+    --card: #211c17;
+    --inset: #2a241e;
+    --ink: #f2ead9;
+    --mute: #a89c87;
+    --line: #3c3329;
+    --red: #d96b57;
+    --blue: #6e9bc2;
+    --green: #69a979;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] body { background: #100e0b; }
+:root[data-theme="dark"] .app-pill { background: #2f2820; }
+:root[data-theme="dark"] .app-item:active,
+:root[data-theme="dark"] .coll-body .saved-row:active,
+:root[data-theme="dark"] .mode-card:active { background: #332b22; }
+:root[data-theme="dark"] .dock {
+  background: rgba(33, 28, 23, .82);
+  border-color: rgba(242, 234, 217, .12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45), 0 -1px 0 inset rgba(242, 234, 217, .08);
+}
+:root[data-theme="dark"] .dock-pill {
+  background: rgba(242, 234, 217, .16);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .24);
+}
+:root[data-theme="dark"] .dock-pill.dragging {
+  background: rgba(242, 234, 217, .24);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35), inset 0 1px 2px rgba(242, 234, 217, .2);
+}
+:root[data-theme="dark"] .sq-toggle { background: #383026; }
+:root[data-theme="dark"] .sheet-backdrop { background: rgba(0, 0, 0, .58); }
+:root[data-theme="dark"] .sheet-backdrop.fullscreen-mode { background: var(--paper); }
+:root[data-theme="dark"] .toast { background: #f2ead9; color: #161310; }
+:root[data-theme="dark"] .app-btn.p { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+:root[data-theme="dark"] .app-btn.saved { background: rgba(105, 169, 121, .18); border-color: rgba(105, 169, 121, .45); color: var(--green); }
+:root[data-theme="dark"] .rem-wheel-wrap::before,
+:root[data-theme="dark"] .rem-wheel-wrap::after { background: none; }
+
 .example-btn {
   align-self: flex-start;
   display: inline-flex;

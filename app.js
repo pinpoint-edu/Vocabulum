@@ -2,8 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.32'
-const APP_BUILD = 'vocabulum-pwa-v32'
+const APP_VERSION = '1.0.33'
+const APP_BUILD = 'vocabulum-pwa-v33'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -88,6 +88,20 @@ let remTopics = ['all'] // ['all'] or array of interest IDs / 'school'
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
 }
+
+/* ---------- Theme (System Default / Light / Dark) ---------- */
+const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+function applyTheme() {
+  const pref = state.theme || 'system'
+  const resolved = pref === 'system' ? (darkMediaQuery.matches ? 'dark' : 'light') : pref
+  document.documentElement.dataset.theme = resolved
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#161310' : '#efe5cf')
+}
+darkMediaQuery.addEventListener?.('change', () => {
+  if ((state.theme || 'system') === 'system') applyTheme()
+})
+applyTheme()
 
 /* ---------- Icons ---------- */
 const ICONS = {
@@ -1761,6 +1775,15 @@ function openSettingsSheet() {
     </div>
 
     <div>
+      <div class="app-pos" style="margin-bottom:6px">APPEARANCE</div>
+      <div class="app-seg">
+        <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-theme-opt="system">System</button>
+        <button class="${state.theme === 'light' ? 'on' : ''}" data-theme-opt="light">Light</button>
+        <button class="${state.theme === 'dark' ? 'on' : ''}" data-theme-opt="dark">Dark</button>
+      </div>
+    </div>
+
+    <div>
       <div class="app-pos" style="margin-bottom:5px">USERNAME</div>
       <div class="at-input-wrap">
         <span>@</span>
@@ -1830,6 +1853,14 @@ function openSettingsSheet() {
   bd.classList.add('open')
 
   content.querySelector('#closeSetBtn').onclick = closeSheet
+  content.querySelectorAll('[data-theme-opt]').forEach(btn => {
+    btn.onclick = () => {
+      state.theme = btn.dataset.themeOpt
+      saveState()
+      applyTheme()
+      openSettingsSheet()
+    }
+  })
   content.querySelector('#checkUpdateBtn').onclick = checkForAppUpdate
   const appUpd = content.querySelector('#applyUpdateBtn')
   if (appUpd) appUpd.onclick = applyAppUpdate
