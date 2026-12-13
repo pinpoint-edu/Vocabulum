@@ -379,16 +379,25 @@ function getIndependentWords() {
   const chosen = Array.isArray(state.profile.interests) && state.profile.interests.length
     ? state.profile.interests
     : ['everyday']
-  const trackIds = [...new Set(chosen.map(id => (INTEREST_OPTIONS.find(o => o.id === id) || {}).track || 'general'))]
+  const buckets = chosen
+    .map(id => (INDEPENDENT_TRACKS[id] || INDEPENDENT_TRACKS.everyday).words)
+    .filter(b => b && b.length)
+  if (!buckets.length) return INDEPENDENT_TRACKS.everyday.words
+
+  // Interleave words round-robin across selected interests so every refresh feels varied
   const out = []
   const seen = new Set()
-  for (const tid of trackIds) {
-    const tr = INDEPENDENT_TRACKS[tid] || INDEPENDENT_TRACKS.general
-    for (const w of tr.words) {
-      if (!seen.has(w.id)) { seen.add(w.id); out.push(w) }
+  const maxLen = Math.max(...buckets.map(b => b.length))
+  for (let i = 0; i < maxLen; i++) {
+    for (const b of buckets) {
+      const w = b[i]
+      if (w && !seen.has(w.id)) {
+        seen.add(w.id)
+        out.push(w)
+      }
     }
   }
-  return out.length ? out : INDEPENDENT_TRACKS.general.words
+  return out
 }
 
 function getIndependentLabel() {
@@ -401,13 +410,9 @@ function getIndependentLabel() {
 }
 
 function getAllWords() {
-  const all = [
-    ...state.customWords,
-    ...getActiveBook().words,
-    ...BOOK_LIBRARY.apbio.words,
-    ...getIndependentWords(),
-    ...INDEPENDENT_TRACKS.general.words
-  ]
+  const all = [...state.customWords]
+  for (const b of Object.values(BOOK_LIBRARY)) all.push(...b.words)
+  for (const tr of Object.values(INDEPENDENT_TRACKS)) all.push(...tr.words)
   const seen = new Set()
   return all.filter(w => {
     if (seen.has(w.id)) return false
