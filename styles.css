@@ -1295,14 +1295,15 @@ button, input, select, textarea { font-family: inherit; }
 .coll-card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 16px;
   overflow: hidden;
+  flex-shrink: 0;
 }
 .coll-trigger {
   width: 100%;
   border: 0;
   background: transparent;
-  padding: 13px 14px;
+  padding: 11px 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1314,21 +1315,93 @@ button, input, select, textarea { font-family: inherit; }
 .coll-chev {
   height: 11px;
   color: var(--mute);
-  transition: transform .22s ease;
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1);
   flex: none;
 }
 .coll-card.open .coll-chev { transform: rotate(180deg); }
 .coll-body {
   display: none;
-  padding: 0 12px 12px;
+  padding: 8px 10px 10px;
   flex-direction: column;
-  gap: 8px;
-  border-top: 1px solid rgba(200, 184, 150, .5);
-  padding-top: 10px;
+  gap: 5px;
+  border-top: 1px solid rgba(200, 184, 150, .45);
 }
-.coll-card.open .coll-body { display: flex; }
-.coll-body .app-item {
+.coll-card.open .coll-body {
+  display: flex;
+  animation: collOpen .22s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes collOpen {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.coll-body .saved-row {
   background: var(--inset);
-  border-color: rgba(200, 184, 150, .7);
-  padding: 11px 13px;
+  border: 1px solid rgba(200, 184, 150, .65);
+  border-radius: 11px;
+  padding: 7px 11px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform .12s ease, background .15s ease;
+}
+.coll-body .saved-row:active { transform: scale(.985); background: #e5d8b8; }
+.saved-row-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+}
+.saved-row .w {
+  font: 500 15.5px 'Libre Baskerville', serif;
+  white-space: nowrap;
+}
+.saved-row .s {
+  font-size: 12px;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.saved-status-ic {
+  height: 17px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--mute);
+  opacity: .55;
+}
+.saved-status-ic.done {
+  color: var(--green);
+  opacity: 1;
+}
+
+/* ---------- App-Wide Micro-Animations & Non-Squishing Panes ---------- */
+.pager-pane > * { flex-shrink: 0; }
+
+.anim-in {
+  animation: fadeSlideUp .26s cubic-bezier(.22, 1, .36, 1) both;
+}
+.detail-anim {
+  animation: detailSwap .26s cubic-bezier(.22, 1, .36, 1) both;
+}
+.onboard-body {
+  animation: fadeSlideUp .28s cubic-bezier(.22, 1, .36, 1);
+}
+.app-item {
+  transition: transform .12s ease, background .15s ease;
+}
+.app-item:active {
+  transform: scale(.985);
+}
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes detailSwap {
+  from { opacity: 0; transform: translateX(22px) scale(.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
 }

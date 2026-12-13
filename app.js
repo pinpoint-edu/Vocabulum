@@ -3,7 +3,7 @@ const { BOOK_LIBRARY, INDEPENDENT_TRACKS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_M
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
-const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Working Adult']
+const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
 function loadState() {
   try {
@@ -16,6 +16,7 @@ function loadState() {
       profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) }
     }
     if (!Array.isArray(merged.reminders)) merged.reminders = structuredClone(DEFAULT_STATE.reminders)
+    if (merged.profile.ageGroup === 'Working Adult') merged.profile.ageGroup = 'Adult'
     return merged
   } catch {
     return structuredClone(DEFAULT_STATE)
@@ -68,7 +69,8 @@ const ICONS = {
   chevDown: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3.2 5.5 8 10.3l4.8-4.8 1.2 1.2L8 12.7 2 6.7l1.2-1.2Z"/></svg>',
   chevLeft: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 3.2 5.7 8l4.8 4.8-1.2 1.2L3.3 8l6-6 1.2 1.2Z"/></svg>',
   speaker: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1a7 7 0 0 1 0 12.8v2.1a9 9 0 0 0 0-17Z"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.2h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>'
+  gear: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.2h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.3-4-4 1.4-1.4 2.6 2.6 5.4-5.4 1.4 1.4-6.8 6.8Z"/></svg>'
 }
 
 async function loadSFSymbols() {
@@ -82,7 +84,8 @@ async function loadSFSymbols() {
     chevDown: ['sfChevronDown.js', 'sfChevronDown'],
     chevLeft: ['sfChevronLeft.js', 'sfChevronLeft'],
     speaker: ['sfSpeakerWave2Fill.js', 'sfSpeakerWave2Fill'],
-    gear: ['sfGearshapeFill.js', 'sfGearshapeFill']
+    gear: ['sfGearshapeFill.js', 'sfGearshapeFill'],
+    check: ['sfCheckmarkCircleFill.js', 'sfCheckmarkCircleFill']
   }
   await Promise.all(Object.entries(map).map(async ([k, [file, exp]]) => {
     try {
@@ -604,9 +607,12 @@ function renderOverlay() {
 
   if (activeOverlay.type === 'detail') {
     const w = getWordById(activeOverlay.wordId)
-    const feed = getFeedWords()
-    const idx = feed.findIndex(x => x.id === w.id)
-    const nextW = feed[(idx + 1) % feed.length] || feed[0]
+    const listIds = Array.isArray(activeOverlay.listIds) && activeOverlay.listIds.length
+      ? activeOverlay.listIds
+      : getFeedWords().map(x => x.id)
+    const idx = listIds.indexOf(w.id)
+    const nextId = listIds[(idx + 1 + listIds.length) % listIds.length] || w.id
+    const nextW = getWordById(nextId)
     const saved = isSaved(w.id)
     const cover = getCoverForWord(w)
     const wm = getWordMeta(w.id)
@@ -614,7 +620,7 @@ function renderOverlay() {
 
     el.innerHTML = `
       <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
-      <div class="app-card">
+      <div class="app-card detail-anim">
         <div class="src-row">
           ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
           <div>
@@ -645,15 +651,19 @@ function renderOverlay() {
       <div class="app-item" data-action="toggle-save" data-id="${w.id}">
         <div>
           <div class="w" style="font-size:16px">${saved ? 'Saved' : 'Save Word'}</div>
-          <div class="s">${state.recalledIds.includes(w.id) ? 'Recalled ✓' : escapeHtml(w.source)}</div>
+          <div class="s">${state.recalledIds.includes(w.id) ? 'Recalled' : escapeHtml(w.source)}</div>
         </div>
-        <span class="tag">${saved ? 'SAVED' : 'SAVE'}</span>
+        <span class="saved-status-ic ${state.recalledIds.includes(w.id) ? 'done' : ''}"><span class="ic">${state.recalledIds.includes(w.id) ? ICONS.check : ICONS.saved}</span></span>
       </div>
       <div class="app-btns" style="margin-top:2px">
         <button class="app-btn p" data-action="quiz" data-id="${w.id}">Test Recall</button>
-        <button class="app-btn" data-action="open-word" data-id="${nextW.id}">Next Word</button>
+        <button class="app-btn" id="detailNextBtn">Next Word</button>
       </div>
     `
+    el.querySelector('#detailNextBtn').onclick = () => {
+      activeOverlay = { type: 'detail', wordId: nextW.id, listIds }
+      renderOverlay()
+    }
     bindCommonHandlers(el)
   } else if (activeOverlay.type === 'teacher') {
     const book = getActiveBook()
@@ -1838,15 +1848,18 @@ function renderSavedPane() {
             </div>
           </button>
           <div class="coll-body">
-            ${g.words.map(w => `
-              <div class="app-item" data-action="open-word" data-id="${w.id}">
-                <div>
-                  <div class="w">${escapeHtml(w.word)}</div>
-                  <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
+            ${g.words.map(w => {
+              const done = state.recalledIds.includes(w.id)
+              return `
+                <div class="saved-row" data-action="open-word" data-id="${w.id}" data-coll="${escapeHtml(g.name)}">
+                  <div class="saved-row-main">
+                    <span class="w">${escapeHtml(w.word)}</span>
+                    <span class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</span>
+                  </div>
+                  <span class="saved-status-ic ${done ? 'done' : ''}"><span class="ic">${done ? ICONS.check : ICONS.saved}</span></span>
                 </div>
-                <span class="tag">${state.recalledIds.includes(w.id) ? '✓' : 'SAVED'}</span>
-              </div>
-            `).join('')}
+              `
+            }).join('')}
           </div>
         </div>
       `
@@ -1878,7 +1891,15 @@ function renderSavedPane() {
       renderSavedPane()
     }
   })
-  bindCommonHandlers(pane)
+  pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
+    el.onclick = () => {
+      if (Date.now() < suppressClickUntil) return
+      const g = groups.get(el.dataset.coll)
+      const listIds = g ? g.words.map(x => x.id) : state.savedIds
+      openOverlay({ type: 'detail', wordId: el.dataset.id, listIds })
+    }
+  })
+  bindCommonHandlers(pane, true)
 }
 
 function renderCurriculumPane() {
@@ -1924,7 +1945,13 @@ function renderCurriculumPane() {
     `}
     <button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>
   `
-  bindCommonHandlers(pane)
+  pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
+    el.onclick = () => {
+      if (Date.now() < suppressClickUntil) return
+      openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: book.words.map(x => x.id) })
+    }
+  })
+  bindCommonHandlers(pane, true)
 }
 
 function renderProfilePane() {
@@ -1997,13 +2024,15 @@ function renderAll() {
 }
 
 /* ---------- Common & Teacher Handlers ---------- */
-function bindCommonHandlers(root) {
-  root.querySelectorAll('[data-action="open-word"]').forEach(el => {
-    el.onclick = () => {
-      if (Date.now() < suppressClickUntil) return
-      openOverlay({ type: 'detail', wordId: el.dataset.id })
-    }
-  })
+function bindCommonHandlers(root, skipOpenWord = false) {
+  if (!skipOpenWord) {
+    root.querySelectorAll('[data-action="open-word"]').forEach(el => {
+      el.onclick = () => {
+        if (Date.now() < suppressClickUntil) return
+        openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: getFeedWords().map(x => x.id) })
+      }
+    })
+  }
   root.querySelectorAll('[data-action="close-overlay"]').forEach(el => {
     el.onclick = () => closeOverlay()
   })
@@ -2340,40 +2369,44 @@ function initGestures() {
   sheet.addEventListener('pointerup', finishSheet)
   sheet.addEventListener('pointercancel', finishSheet)
 
-  // 5. Pull-to-Refresh on Home pane
+  // 5. Pull-to-Refresh on Home pane (native touchmove preventDefault for iOS + mouse fallback)
   const paneHome = document.getElementById('pane-home')
   let rStartY = 0, rStartX = 0, rPull = 0, rActive = false
-  paneHome.addEventListener('pointerdown', e => {
-    if (ptrRefreshing || paneHome.scrollTop > 0) return
-    if (e.target.closest('select, input, button')) return
-    rStartY = e.clientY
-    rStartX = e.clientX
+
+  const startPtr = (x, y, target) => {
+    if (ptrRefreshing || paneHome.scrollTop > 2) return
+    if (target?.closest('select, input')) return
+    rStartY = y
+    rStartX = x
     rPull = 0
     rActive = true
-  })
-  paneHome.addEventListener('pointermove', e => {
+  }
+
+  const movePtr = (x, y, e) => {
     if (!rActive || ptrRefreshing) return
-    if (paneHome.scrollTop > 0) { rActive = false; return }
-    const dy = e.clientY - rStartY
-    const dx = e.clientX - rStartX
-    if (dy <= 6 || Math.abs(dx) > dy) return
-    rPull = Math.min(78, dy * 0.52)
+    if (paneHome.scrollTop > 2) { rActive = false; return }
+    const dy = y - rStartY
+    const dx = x - rStartX
+    if (dy <= 6 || Math.abs(dx) > dy * 0.9) return
+    if (e && e.cancelable) e.preventDefault()
+    rPull = Math.min(82, dy * 0.55)
     const ind = document.getElementById('ptrIndicator')
     const sp = document.getElementById('ptrSpinner')
     if (ind) {
       ind.classList.add('dragging')
       ind.style.height = `${rPull}px`
-      ind.style.opacity = String(Math.min(1, rPull / 40))
+      ind.style.opacity = String(Math.min(1, rPull / 36))
     }
     if (sp) sp.style.transform = `rotate(${rPull * 5}deg)`
-  })
+  }
+
   const finishPtr = () => {
     if (!rActive) return
     rActive = false
     const ind = document.getElementById('ptrIndicator')
     if (!ind) return
     ind.classList.remove('dragging')
-    if (rPull >= 48) {
+    if (rPull >= 46) {
       ptrRefreshing = true
       ind.style.height = ''
       ind.style.opacity = ''
@@ -2391,8 +2424,21 @@ function initGestures() {
     }
     rPull = 0
   }
-  paneHome.addEventListener('pointerup', finishPtr)
-  paneHome.addEventListener('pointercancel', finishPtr)
+
+  // Native Touch Events (required on iPhone Safari so pull-down isn't cancelled by overscroll!)
+  paneHome.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) startPtr(e.touches[0].clientX, e.touches[0].clientY, e.target)
+  }, { passive: true })
+  paneHome.addEventListener('touchmove', e => {
+    if (e.touches.length === 1) movePtr(e.touches[0].clientX, e.touches[0].clientY, e)
+  }, { passive: false })
+  paneHome.addEventListener('touchend', finishPtr)
+  paneHome.addEventListener('touchcancel', finishPtr)
+
+  // Mouse fallback (for desktop/touchpad testing)
+  paneHome.addEventListener('mousedown', e => startPtr(e.clientX, e.clientY, e.target))
+  window.addEventListener('mousemove', e => { if (rActive && e.buttons === 1) movePtr(e.clientX, e.clientY, null) })
+  window.addEventListener('mouseup', finishPtr)
 }
 
 /* ---------- Modal Backdrops & Global Clicks ---------- */
