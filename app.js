@@ -51,19 +51,10 @@ let suppressClickUntil = 0
 let swReg = null
 let lastNotifSlot = ''
 
-// On-Device Neural TTS (Kokoro-82M via kokoro-js WASM)
-const KOKORO_VOICES = [
-  { id: 'af_heart', label: 'Heart (US)' },
-  { id: 'af_bella', label: 'Bella (US)' },
-  { id: 'am_michael', label: 'Michael (US)' },
-  { id: 'am_fenrir', label: 'Fenrir (US)' },
-  { id: 'bf_emma', label: 'Emma (UK)' }
-]
-let kokoroTts = null
-let kokoroStatus = 'idle' // 'idle' | 'loading' | 'ready' | 'error'
-let kokoroPct = 0
-let kokoroAudioCache = new Map()
+// Studio Neural MP3s (bundled in assets/audio/) + In-App Audio Generator (Cache API)
+const CUSTOM_AUDIO_CACHE = 'vocabulum-custom-audio-v1'
 let currentAudioEl = null
+let blobUrlCache = new Map()
 
 // Overlay state: null | { type: 'detail', wordId } | { type: 'teacher' } | { type: 'school' }
 let activeOverlay = null
@@ -644,46 +635,74 @@ function pickBestVoice() {
   return en.find(v => /^en[-_]US/i.test(v.lang)) || en[0]
 }
 
-async function loadKokoroModel() {
-  if (kokoroTts) { kokoroStatus = 'ready'; return kokoroTts }
-  if (kokoroStatus === 'loading') return null
-  kokoroStatus = 'loading'
-  kokoroPct = 2
-  const refreshIfSettings = () => {
-    const prog = document.getElementById('kokoroProgText')
-    const bar = document.getElementById('kokoroProgBar')
-    if (prog) prog.textContent = kokoroStatus === 'ready' ? 'Neural voice ready (on-device)' : kokoroStatus === 'error' ? 'Unavailable on this browser — using system voice' : `Loading model… ${kokoroPct}%`
-    if (bar) bar.style.width = `${kokoroPct}%`
-  }
-  refreshIfSettings()
+function wordAudioSlug(word) {
+  return String(word || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+}
 
+async function generateWordAudio(word) {
+  const slug = wordAudioSlug(word)
+  if (!slug) return null
   try {
-    const mod = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.min.js')
-    const { KokoroTTS } = mod
-    kokoroTts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
-      dtype: 'q8',
-      device: 'wasm',
-      progress_callback: info => {
-        if (info && typeof info.progress === 'number') {
-          kokoroPct = Math.max(kokoroPct, Math.min(99, Math.round(info.progress)))
-          refreshIfSettings()
+    const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.trim())}`)
+    if (!resp.ok) return null
+    const data = await resp.json()
+    let audioUrl = ''
+    for (const entry of (data || [])) {
+      for (const p of (entry.phonetics || [])) {
+        if (p.audio) {
+          audioUrl = p.audio.startsWith('//') ? 'https:' + p.audio : p.audio
+          if (/-us\.mp3/i.test(audioUrl)) break
         }
       }
-    })
-    kokoroStatus = 'ready'
-    kokoroPct = 100
-    refreshIfSettings()
-    if (document.getElementById('sheetBackdrop')?.classList.contains('open') && document.getElementById('kokoroToggle')) {
-      openSettingsSheet()
+      if (/-us\.mp3/i.test(audioUrl)) break
     }
-    showToast('Neural voice ready')
-    return kokoroTts
+    if (!audioUrl) return null
+    const mp3Resp = await fetch(audioUrl)
+    if (!mp3Resp.ok) return null
+    const blob = await mp3Resp.blob()
+    if ('caches' in window) {
+      const cache = await caches.open(CUSTOM_AUDIO_CACHE)
+      await cache.put(`./custom-audio/${slug}.mp3`, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } }))
+    }
+    const objUrl = URL.createObjectURL(blob)
+    blobUrlCache.set(slug, objUrl)
+    return objUrl
   } catch {
-    kokoroStatus = 'error'
-    refreshIfSettings()
-    showToast('Neural voice unavailable — using system voice')
     return null
   }
+}
+
+async function getCachedCustomAudio(slug) {
+  if (blobUrlCache.has(slug)) return blobUrlCache.get(slug)
+  if (!('caches' in window)) return null
+  try {
+    const cache = await caches.open(CUSTOM_AUDIO_CACHE)
+    const match = await cache.match(`./custom-audio/${slug}.mp3`)
+    if (!match) return null
+    const blob = await match.blob()
+    const objUrl = URL.createObjectURL(blob)
+    blobUrlCache.set(slug, objUrl)
+    return objUrl
+  } catch {
+    return null
+  }
+}
+
+function playAudioUrl(url, btn) {
+  return new Promise((resolve, reject) => {
+    const el = new Audio(url)
+    currentAudioEl = el
+    el.onended = () => {
+      if (btn) btn.classList.remove('speaking')
+      if (currentAudioEl === el) currentAudioEl = null
+      resolve(true)
+    }
+    el.onerror = () => {
+      if (currentAudioEl === el) currentAudioEl = null
+      reject(new Error('Audio load failed'))
+    }
+    el.play().catch(reject)
+  })
 }
 
 function speakSystem(word, btn) {
@@ -708,32 +727,35 @@ async function speakWord(word, btn) {
     try { currentAudioEl.pause() } catch {}
     currentAudioEl = null
   }
+  const slug = wordAudioSlug(word)
+  if (btn) btn.classList.add('speaking')
 
-  if (state.neuralTts && kokoroTts) {
-    const voice = state.neuralVoice || 'af_heart'
-    const cacheKey = `${voice}:${word.toLowerCase()}`
-    if (btn) btn.classList.add('speaking')
+  // 1. Try bundled neural MP3 (assets/audio/<slug>.mp3)
+  try {
+    await playAudioUrl(`./assets/audio/${slug}.mp3`, btn)
+    return
+  } catch {}
+
+  // 2. Try locally cached teacher/generated audio
+  const cached = await getCachedCustomAudio(slug)
+  if (cached) {
     try {
-      let url = kokoroAudioCache.get(cacheKey)
-      if (!url) {
-        const audio = await kokoroTts.generate(word, { voice })
-        const blob = audio.toBlob()
-        url = URL.createObjectURL(blob)
-        kokoroAudioCache.set(cacheKey, url)
-      }
-      const el = new Audio(url)
-      currentAudioEl = el
-      el.onended = el.onerror = () => {
-        if (btn) btn.classList.remove('speaking')
-        if (currentAudioEl === el) currentAudioEl = null
-      }
-      await el.play()
+      await playAudioUrl(cached, btn)
       return
-    } catch {
-      if (btn) btn.classList.remove('speaking')
-    }
+    } catch {}
   }
 
+  // 3. Auto-generate real audio on demand & cache it
+  const generated = await generateWordAudio(word)
+  if (generated) {
+    try {
+      await playAudioUrl(generated, btn)
+      return
+    } catch {}
+  }
+
+  // 4. Seamless system voice fallback
+  if (btn) btn.classList.remove('speaking')
   speakSystem(word, btn)
 }
 
@@ -961,13 +983,30 @@ function renderOverlay() {
           </div>
         </details>
       </div>
-      <div class="app-eyebrow" style="color:var(--mute)">Add Word</div>
+      <div class="app-eyebrow" style="color:var(--mute)">Add Word &amp; Generate Audio</div>
       <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
         <input class="app-input" id="tWord" placeholder="Word">
         <input class="app-input" id="tDef" placeholder="Definition">
         <input class="app-input" id="tSyn" placeholder="Simpler synonyms (comma separated)">
-        <button class="app-btn saved" data-taction="add-word" style="width:100%">Add to Class</button>
+        <div class="app-btns" style="margin-top:2px">
+          <button class="app-btn" data-taction="gen-audio">Generate Audio</button>
+          <button class="app-btn saved" data-taction="add-word">Add to Class</button>
+        </div>
       </div>
+      ${state.customWords.length ? `
+        <div class="app-eyebrow" style="color:var(--mute)">Custom Book Words (${state.customWords.length})</div>
+        <div class="app-list">
+          ${state.customWords.slice(0, 6).map(w => `
+            <div class="app-item" style="cursor:default">
+              <div>
+                <div class="w" style="font-size:16px">${escapeHtml(w.word)}</div>
+                <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
+              </div>
+              <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Play audio"><span class="ic">${ICONS.speaker}</span></button>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
     `
     bindCommonHandlers(el)
     bindTeacherHandlers(el)
@@ -1549,26 +1588,6 @@ function openSettingsSheet() {
     ${state.profile.avatar ? `<button class="app-btn" id="rmPhotoBtn" style="width:100%">Remove Photo</button>` : ''}
 
     <div class="dev-section">
-      <div class="app-eyebrow">Voice (Kokoro-82M Neural)</div>
-      <div class="rem-row">
-        <div>
-          <div style="font-weight:600;font-size:14.5px">Neural Voice</div>
-          <div class="rmeta" id="kokoroProgText">${kokoroStatus === 'ready' ? 'Ready (on-device)' : kokoroStatus === 'loading' ? `Loading model… ${kokoroPct}%` : kokoroStatus === 'error' ? 'Using system voice' : 'On-device AI voice (~90MB once)'}</div>
-        </div>
-        <button class="sq-toggle ${state.neuralTts ? 'on' : ''}" id="kokoroToggle" aria-label="Toggle Neural Voice"></button>
-      </div>
-      ${kokoroStatus === 'loading' ? `<div class="prac-bar"><i id="kokoroProgBar" style="width:${kokoroPct}%"></i></div>` : ''}
-      ${state.neuralTts ? `
-        <div style="display:flex;gap:8px;align-items:center">
-          <select class="app-select" id="kokoroVoiceSel" style="flex:1">
-            ${KOKORO_VOICES.map(v => `<option value="${v.id}" ${(state.neuralVoice || 'af_heart') === v.id ? 'selected' : ''}>${v.label}</option>`).join('')}
-          </select>
-          <button class="app-btn" id="kokoroTestBtn" style="flex:none;padding:10px 14px">Test</button>
-        </div>
-      ` : ''}
-    </div>
-
-    <div class="dev-section">
       <div class="app-eyebrow">Dev</div>
       <button class="app-btn" id="devIntroBtn" style="width:100%">Redo Intro</button>
       ${perm === 'granted' ? `
@@ -1617,21 +1636,6 @@ function openSettingsSheet() {
     renderProfilePane()
     openSettingsSheet()
   }
-
-  const kTog = content.querySelector('#kokoroToggle')
-  if (kTog) kTog.onclick = () => {
-    state.neuralTts = !state.neuralTts
-    saveState()
-    openSettingsSheet()
-    if (state.neuralTts && !kokoroTts) loadKokoroModel()
-  }
-  const kSel = content.querySelector('#kokoroVoiceSel')
-  if (kSel) kSel.onchange = e => {
-    state.neuralVoice = e.target.value
-    saveState()
-  }
-  const kTest = content.querySelector('#kokoroTestBtn')
-  if (kTest) kTest.onclick = () => speakWord('Eloquent', kTest)
 
   content.querySelector('#devIntroBtn').onclick = () => {
     closeSheet()
@@ -2772,13 +2776,31 @@ function bindTeacherHandlers(root) {
       state.schoolConnected = true
       state.activeClass = 'ela'
       saveState()
-      showToast(`Extracted ${words.length} words`)
+      showToast(`Extracted ${words.length} words + generating audio…`)
       renderAll()
+      Promise.all(words.map(w => generateWordAudio(w))).then(() => showToast(`Audio ready for ${words.length} words`))
+    }
+  }
+  const genBtn = root.querySelector('[data-taction="gen-audio"]')
+  if (genBtn) {
+    genBtn.onclick = async () => {
+      const word = (root.querySelector('#tWord')?.value || '').trim()
+      if (!word) { showToast('Enter a word first'); return }
+      genBtn.textContent = 'Generating…'
+      const url = await generateWordAudio(word)
+      genBtn.textContent = 'Generate Audio'
+      if (url) {
+        showToast(`Audio ready for "${word}"`)
+        playAudioUrl(url, null).catch(() => {})
+      } else {
+        showToast(`Using system voice for "${word}"`)
+        speakSystem(word, null)
+      }
     }
   }
   const addBtn = root.querySelector('[data-taction="add-word"]')
   if (addBtn) {
-    addBtn.onclick = () => {
+    addBtn.onclick = async () => {
       const word = (root.querySelector('#tWord')?.value || '').trim()
       const def = (root.querySelector('#tDef')?.value || '').trim()
       const synRaw = (root.querySelector('#tSyn')?.value || '').trim()
@@ -2792,8 +2814,10 @@ function bindTeacherHandlers(root) {
       state.schoolConnected = true
       state.activeClass = 'ela'
       saveState()
-      showToast(`Added ${word}`)
       renderAll()
+      generateWordAudio(word).then(u => {
+        showToast(u ? `Added ${word} + audio` : `Added ${word}`)
+      })
     }
   }
 }
@@ -3172,7 +3196,6 @@ async function init() {
 
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
-  if (state.neuralTts) loadKokoroModel()
 }
 
 init()

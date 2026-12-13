@@ -501,9 +501,7 @@ const DEFAULT_STATE = {
   recalledIds: ['supercilious', 'feigned'],
   deliveryMode: 'random',
   activeBookId: 'gatsby',
-  customWords: [],
-  neuralTts: false,
-  neuralVoice: 'af_heart'
+  customWords: []
 }
 
 const WORD_META = {
