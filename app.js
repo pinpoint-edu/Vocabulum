@@ -2,6 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
+const APP_VERSION = '1.0.32'
+const APP_BUILD = 'vocabulum-pwa-v32'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -52,6 +54,8 @@ let toastTimer = null
 let suppressClickUntil = 0
 let swReg = null
 let lastNotifSlot = ''
+let updateStatus = ''
+let updateAvailable = false
 
 // Pure Generated Neural Audio (Piper VITS WASM + Web Audio API -> zero iOS Lock Screen media player)
 const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v2'
@@ -1695,16 +1699,64 @@ function openRemindersModal() {
 }
 
 /* ---------- Settings Bottom Sheet (Account + Dev Section) ---------- */
+async function checkForAppUpdate() {
+  updateStatus = 'Checking for updates…'
+  updateAvailable = false
+  openSettingsSheet()
+  try {
+    if (swReg) await swReg.update().catch(() => {})
+    let remoteBuild = ''
+    try {
+      const resp = await fetch(`./sw.js?t=${Date.now()}`, { cache: 'no-store' })
+      if (resp.ok) {
+        const txt = await resp.text()
+        const m = txt.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/)
+        if (m) remoteBuild = m[1]
+      }
+    } catch {}
+    const hasWaiting = Boolean(swReg?.waiting || swReg?.installing)
+    const newerRemote = Boolean(remoteBuild && remoteBuild !== APP_BUILD)
+    if (hasWaiting || newerRemote) {
+      updateAvailable = true
+      const tag = remoteBuild ? remoteBuild.replace('vocabulum-pwa-', '') : 'new'
+      updateStatus = `Update ready (${tag})`
+    } else {
+      updateAvailable = false
+      updateStatus = `Up to date (v${APP_VERSION})`
+    }
+  } catch {
+    updateStatus = 'Could not check for updates (offline)'
+  }
+  openSettingsSheet()
+}
+
+async function applyAppUpdate() {
+  showToast('Updating Vocabulum…')
+  try {
+    if (swReg?.waiting) {
+      swReg.waiting.postMessage({ type: 'SKIP_WAITING' })
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys()
+      await Promise.all(keys.filter(k => k !== CUSTOM_AUDIO_CACHE).map(k => caches.delete(k)))
+    }
+    if (swReg) await swReg.update().catch(() => {})
+  } catch {}
+  setTimeout(() => location.reload(), 250)
+}
+
 function openSettingsSheet() {
   const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
   const perm = getNotifState()
 
-  sheet.classList.add('tall')
-  sheet.classList.remove('lock-scroll')
+  sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
+  sheet.classList.add('fullscreen')
+  bd.classList.add('fullscreen-mode')
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="serif" style="font-size:22px">Settings</div>
+      <div class="app-brand" style="font-size:26px">Settings</div>
       <button class="sheet-icon-btn confirm" id="closeSetBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
@@ -1734,6 +1786,28 @@ function openSettingsSheet() {
     ${state.profile.avatar ? `<button class="app-btn" id="rmPhotoBtn" style="width:100%">Remove Photo</button>` : ''}
 
     <div class="dev-section">
+      <div class="app-eyebrow">About</div>
+      <div class="about-card">
+        <div style="display:flex;align-items:center;gap:12px">
+          <img src="assets/icon-192.png" alt="Vocabulum" style="width:42px;height:42px;border-radius:11px;border:1px solid var(--line)">
+          <div>
+            <div class="serif" style="font-size:18px;line-height:1.15">Vocabulum</div>
+            <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
+          </div>
+        </div>
+        <div class="about-row"><span>Version</span><span class="mono">v${APP_VERSION}</span></div>
+        <div class="about-row"><span>Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
+        <div class="about-row"><span>Voice Engine</span><span>Piper Neural (On-Device)</span></div>
+        <div class="about-row"><span>Storage</span><span>100% Local &amp; Private</span></div>
+        ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
+        <div class="app-btns" style="margin-top:2px">
+          <button class="app-btn" id="checkUpdateBtn">Check for Updates</button>
+          ${updateAvailable ? `<button class="app-btn p" id="applyUpdateBtn">Update Now</button>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="dev-section">
       <div class="app-eyebrow">Dev</div>
       <button class="app-btn" id="devIntroBtn" style="width:100%">Redo Intro</button>
       ${perm === 'granted' ? `
@@ -1753,9 +1827,12 @@ function openSettingsSheet() {
   `
 
   sheet.style.transform = ''
-  document.getElementById('sheetBackdrop').classList.add('open')
+  bd.classList.add('open')
 
   content.querySelector('#closeSetBtn').onclick = closeSheet
+  content.querySelector('#checkUpdateBtn').onclick = checkForAppUpdate
+  const appUpd = content.querySelector('#applyUpdateBtn')
+  if (appUpd) appUpd.onclick = applyAppUpdate
   content.querySelector('#setUsername').oninput = e => {
     state.profile.username = cleanUsername(e.target.value)
     e.target.value = state.profile.username

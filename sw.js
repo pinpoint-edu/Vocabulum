@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v31'
+const CACHE_NAME = 'vocabulum-pwa-v32'
 const ASSETS = [
   './',
   './index.html',
@@ -67,7 +67,9 @@ self.addEventListener('message', event => {
   const msg = event.data
   if (!msg || !msg.type) return
 
-  if (msg.type === 'SHOW_NOTIFICATION') {
+  if (msg.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  } else if (msg.type === 'SHOW_NOTIFICATION') {
     event.waitUntil(showWordNotification(msg.payload || {}))
   } else if (msg.type === 'SCHEDULE_NOTIFICATION') {
     const delayMs = Math.max(0, Math.min(30000, Number(msg.delayMs) || 5000))
