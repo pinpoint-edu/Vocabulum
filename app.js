@@ -437,6 +437,15 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))
 }
 
+function schoolAbbrev(name) {
+  const skip = new Set(['of', 'the', 'and', 'at', 'in', 'for', 'a', 'an'])
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return 'SCHOOL'
+  if (parts.length === 1) return parts[0].slice(0, 4).toUpperCase()
+  const initials = parts.filter(w => !skip.has(w.toLowerCase())).map(w => w[0].toUpperCase()).join('')
+  return (initials || parts[0].slice(0, 3).toUpperCase()).slice(0, 6)
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast')
   el.textContent = msg
@@ -1338,6 +1347,39 @@ function renderOnboarding() {
 }
 
 /* ---------- Render All 4 Pager Panes ---------- */
+function buildWordCardHtml(w, meta, saved, activeRems) {
+  const wm = getWordMeta(w.id)
+  return `
+    <div class="src-row" data-action="open-word" data-id="${w.id}">
+      ${meta.cover ? `<img class="src-cover" src="${meta.cover}" alt="">` : ''}
+      <div>
+        <div class="app-eyebrow">${escapeHtml(w.source)}</div>
+        <div class="app-pos">${escapeHtml(w.loc)}</div>
+      </div>
+    </div>
+    <div data-action="open-word" data-id="${w.id}">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
+          <div class="app-word">${escapeHtml(w.word)}</div>
+          <div class="app-pos">${escapeHtml(w.pos)}</div>
+        </div>
+        <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+      </div>
+      ${wm.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(wm.pron)}/</div>` : ''}
+      <div class="app-def">${escapeHtml(w.def)}</div>
+      <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
+    </div>
+    <div class="app-btns">
+      <button class="app-btn ${saved ? 'saved' : 'p'}" data-action="toggle-save" data-id="${w.id}">
+        <span class="ic">${ICONS.saved}</span>${saved ? 'Saved' : 'Save'}
+      </button>
+      <button class="app-btn" data-action="open-reminders">
+        <span class="ic">${ICONS.bell}</span>${activeRems}x / day
+      </button>
+    </div>
+  `
+}
+
 function renderHomePane() {
   const pane = document.getElementById('pane-home')
   const cls = getEffectiveClass()
@@ -1345,54 +1387,32 @@ function renderHomePane() {
   const feed = getFeedWords()
   homeIndex = ((homeIndex % feed.length) + feed.length) % feed.length
   const main = feed[homeIndex]
+  const prevW = feed[(homeIndex - 1 + feed.length) % feed.length]
+  const nextW = feed[(homeIndex + 1) % feed.length]
   const upNext = feed.filter((_, i) => i !== homeIndex).slice(0, 4)
   const saved = isSaved(main.id)
-  const wm = getWordMeta(main.id)
   const activeRems = state.reminders.filter(r => r.enabled).length
 
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Vocabulum</div>
       <div class="class-wrap">
-        <select class="class-select" id="classSelect" aria-label="Select class or track">
+        <span>${escapeHtml(meta.label)}</span>
+        <span class="ic class-chev">${ICONS.chevDown}</span>
+        <select class="class-select-native" id="classSelect" aria-label="Select class or track">
           ${state.schoolConnected ? `
             <option value="ela" ${cls === 'ela' ? 'selected' : ''}>${escapeHtml(getActiveBook().subject)}</option>
             <option value="bio" ${cls === 'bio' ? 'selected' : ''}>AP Biology</option>
           ` : ''}
           <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
         </select>
-        <span class="ic class-chev">${ICONS.chevDown}</span>
       </div>
     </div>
 
-    <div class="app-card swipe-card" id="swipeCard">
-      <div class="src-row" data-action="open-word" data-id="${main.id}">
-        ${meta.cover ? `<img class="src-cover" src="${meta.cover}" alt="">` : ''}
-        <div>
-          <div class="app-eyebrow">${escapeHtml(main.source)}</div>
-          <div class="app-pos">${escapeHtml(main.loc)}</div>
-        </div>
-      </div>
-      <div data-action="open-word" data-id="${main.id}">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-          <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
-            <div class="app-word">${escapeHtml(main.word)}</div>
-            <div class="app-pos">${escapeHtml(main.pos)}</div>
-          </div>
-          <button class="speak-btn" data-action="speak" data-word="${escapeHtml(main.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-        </div>
-        ${wm.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(wm.pron)}/</div>` : ''}
-        <div class="app-def">${escapeHtml(main.def)}</div>
-        <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(main.synonyms.join(', '))}</div>
-      </div>
-      <div class="app-btns">
-        <button class="app-btn ${saved ? 'saved' : 'p'}" data-action="toggle-save" data-id="${main.id}">
-          <span class="ic">${ICONS.saved}</span>${saved ? 'Saved' : 'Save'}
-        </button>
-        <button class="app-btn" data-action="open-reminders">
-          <span class="ic">${ICONS.bell}</span>${activeRems}x / day
-        </button>
-      </div>
+    <div class="swipe-deck" id="swipeDeck">
+      <div class="app-card swipe-ghost" id="swipeGhostPrev">${buildWordCardHtml(prevW, meta, isSaved(prevW.id), activeRems)}</div>
+      <div class="app-card swipe-ghost" id="swipeGhostNext">${buildWordCardHtml(nextW, meta, isSaved(nextW.id), activeRems)}</div>
+      <div class="app-card swipe-card" id="swipeCard">${buildWordCardHtml(main, meta, saved, activeRems)}</div>
     </div>
 
     <div class="swipe-dots">
@@ -1425,7 +1445,7 @@ function renderHomePane() {
   pane.querySelectorAll('[data-dot]').forEach(dot => {
     dot.onclick = () => { homeIndex = Number(dot.dataset.dot); renderHomePane() }
   })
-  attachCardSwipe(pane.querySelector('#swipeCard'), feed.length)
+  attachCardSwipe(pane.querySelector('#swipeDeck'), feed.length)
   bindCommonHandlers(pane)
 }
 
@@ -1439,7 +1459,6 @@ function renderSavedPane() {
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Saved</div>
-      <div class="app-pill">${savedWords.length}</div>
     </div>
     <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
     ${savedWords.length ? `<button class="app-btn p" data-action="review-deck" style="width:100%">Practice (${savedWords.length})</button>` : ''}
@@ -1473,7 +1492,7 @@ function renderCurriculumPane() {
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Curriculum</div>
-      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.schoolConnected ? escapeHtml((state.profile.school || 'SCHOOL').slice(0, 14).toUpperCase()) : 'OFF'}</div>
+      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.schoolConnected ? escapeHtml(schoolAbbrev(state.profile.school)) : 'OFF'}</div>
     </div>
     ${state.schoolConnected ? `
       <div class="app-card curr-book">
@@ -1709,15 +1728,27 @@ function bindTeacherHandlers(root) {
 }
 
 /* ---------- Gestures: Word Card, Live 4-Page Pager, Draggable Dock Pill, Overlay Back ---------- */
-function attachCardSwipe(card, total) {
-  if (!card || total <= 1) return
+function attachCardSwipe(deck, total) {
+  if (!deck || total <= 1) return
+  const card = deck.querySelector('#swipeCard')
+  const ghostPrev = deck.querySelector('#swipeGhostPrev')
+  const ghostNext = deck.querySelector('#swipeGhostNext')
+  if (!card) return
+
   let startX = 0, startY = 0, dx = 0, active = false, locked = null
 
-  card.addEventListener('pointerdown', e => {
+  const resetAll = () => {
+    card.style.transform = ''
+    card.style.opacity = ''
+    if (ghostPrev) { ghostPrev.style.transform = ''; ghostPrev.style.opacity = '' }
+    if (ghostNext) { ghostNext.style.transform = ''; ghostNext.style.opacity = '' }
+  }
+
+  deck.addEventListener('pointerdown', e => {
     if (e.target.closest('button')) return
     startX = e.clientX; startY = e.clientY; dx = 0; active = true; locked = null
   })
-  card.addEventListener('pointermove', e => {
+  deck.addEventListener('pointermove', e => {
     if (!active) return
     const curDx = e.clientX - startX
     const curDy = e.clientY - startY
@@ -1725,35 +1756,63 @@ function attachCardSwipe(card, total) {
       locked = Math.abs(curDx) > Math.abs(curDy) ? 'h' : 'v'
       if (locked === 'h') {
         card.classList.add('dragging')
-        card.setPointerCapture?.(e.pointerId)
+        ghostPrev?.classList.add('dragging')
+        ghostNext?.classList.add('dragging')
+        deck.setPointerCapture?.(e.pointerId)
       }
     }
     if (locked === 'h') {
       dx = curDx
-      const rot = Math.max(-5, Math.min(5, dx * 0.03))
-      card.style.transform = `translateX(${dx}px) rotate(${rot}deg)`
+      const w = deck.offsetWidth || 350
+      const p = Math.min(1, Math.abs(dx) / (w * 0.72))
+      const curScale = 1 - p * 0.16
+      const curOpacity = 1 - p * 0.75
+      card.style.transform = `translateX(${dx * 0.78}px) scale(${curScale})`
+      card.style.opacity = String(curOpacity)
+
+      const incoming = dx < 0 ? ghostNext : ghostPrev
+      const other = dx < 0 ? ghostPrev : ghostNext
+      if (other) {
+        other.style.opacity = '0'
+        other.style.transform = 'scale(.84)'
+      }
+      if (incoming) {
+        const sign = dx < 0 ? 1 : -1
+        const inScale = 0.84 + p * 0.16
+        const inX = sign * (1 - p) * 56
+        incoming.style.transform = `translateX(${inX}px) scale(${inScale})`
+        incoming.style.opacity = String(p)
+      }
     }
   })
   const finish = () => {
     if (!active) return
     active = false
     card.classList.remove('dragging')
-    if (locked === 'h' && Math.abs(dx) > 48) {
-      suppressClickUntil = Date.now() + 260
+    ghostPrev?.classList.remove('dragging')
+    ghostNext?.classList.remove('dragging')
+
+    if (locked === 'h' && Math.abs(dx) > 52) {
+      suppressClickUntil = Date.now() + 280
       const dir = dx < 0 ? 1 : -1
-      card.style.transform = `translateX(${dir * -120}px) rotate(${dir * -4}deg)`
+      const incoming = dir === 1 ? ghostNext : ghostPrev
+      card.style.transform = `translateX(${-dir * 130}px) scale(.82)`
       card.style.opacity = '0'
+      if (incoming) {
+        incoming.style.transform = 'translateX(0px) scale(1)'
+        incoming.style.opacity = '1'
+      }
       setTimeout(() => {
         homeIndex = (homeIndex + dir + total) % total
         renderHomePane()
-      }, 150)
+      }, 220)
     } else {
-      card.style.transform = ''
+      resetAll()
     }
     locked = null
   }
-  card.addEventListener('pointerup', finish)
-  card.addEventListener('pointercancel', finish)
+  deck.addEventListener('pointerup', finish)
+  deck.addEventListener('pointercancel', finish)
 }
 
 function initGestures() {
@@ -1764,7 +1823,7 @@ function initGestures() {
   let pStartX = 0, pStartY = 0, pDx = 0, pLocked = null, pActive = false, pStartIdx = 0
 
   viewport.addEventListener('pointerdown', e => {
-    if (e.target.closest('#swipeCard, input, select, textarea, button')) return
+    if (e.target.closest('#swipeDeck, input, select, textarea, button')) return
     pStartX = e.clientX; pStartY = e.clientY; pDx = 0; pLocked = null; pActive = true
     pStartIdx = getTabIndex()
   })

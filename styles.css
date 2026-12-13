@@ -140,26 +140,33 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--red);
 }
 
-.class-wrap { position: relative; display: inline-flex; align-items: center; }
-.class-select {
-  appearance: none;
-  -webkit-appearance: none;
+.class-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 99px;
-  padding: 6px 28px 6px 12px;
+  padding: 6px 11px 6px 12px;
   font-size: 14px;
   font-weight: 600;
   color: var(--ink);
-  cursor: pointer;
-  outline: none;
 }
 .class-wrap .class-chev {
-  position: absolute;
-  right: 10px;
-  pointer-events: none;
   height: 10px;
   color: var(--mute);
+  pointer-events: none;
+}
+.class-select-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+  font-size: 16px;
 }
 
 /* ---------- Cards & Typography ---------- */
@@ -390,14 +397,30 @@ button, input, select, textarea { font-family: inherit; }
 }
 .chip-btn.on { background: var(--red); border-color: var(--red); color: #fff; }
 
-/* ---------- Swipe Card & Dots ---------- */
-.swipe-card {
+/* ---------- Wheel Swipe Card Deck & Dots ---------- */
+.swipe-deck {
   position: relative;
   touch-action: pan-y;
-  will-change: transform;
-  transition: transform .26s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+}
+.swipe-card {
+  position: relative;
+  z-index: 2;
+  touch-action: pan-y;
+  will-change: transform, opacity;
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1), opacity .28s ease;
 }
 .swipe-card.dragging { transition: none; }
+.swipe-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(.86);
+  will-change: transform, opacity;
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1), opacity .28s ease;
+}
+.swipe-ghost.dragging { transition: none; }
 .swipe-dots {
   display: flex;
   justify-content: center;
