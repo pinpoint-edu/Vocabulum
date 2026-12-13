@@ -1,5 +1,5 @@
 ;(() => {
-const { BOOK_LIBRARY, INDEPENDENT_TRACKS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META } = window.VOCABULUM_DATA
+const { BOOK_LIBRARY, INDEPENDENT_TRACKS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
@@ -369,9 +369,30 @@ function getActiveBook() {
   return BOOK_LIBRARY[state.activeBookId] || BOOK_LIBRARY.gatsby
 }
 
-function getIndependentTrack() {
-  if (state.profile.ageGroup === 'Elementary') return INDEPENDENT_TRACKS.elementary
-  return INDEPENDENT_TRACKS[state.profile.careerTrack] || INDEPENDENT_TRACKS.general
+function getIndependentWords() {
+  if (state.profile.ageGroup === 'Elementary') return INDEPENDENT_TRACKS.elementary.words
+  const chosen = Array.isArray(state.profile.interests) && state.profile.interests.length
+    ? state.profile.interests
+    : ['everyday']
+  const trackIds = [...new Set(chosen.map(id => (INTEREST_OPTIONS.find(o => o.id === id) || {}).track || 'general'))]
+  const out = []
+  const seen = new Set()
+  for (const tid of trackIds) {
+    const tr = INDEPENDENT_TRACKS[tid] || INDEPENDENT_TRACKS.general
+    for (const w of tr.words) {
+      if (!seen.has(w.id)) { seen.add(w.id); out.push(w) }
+    }
+  }
+  return out.length ? out : INDEPENDENT_TRACKS.general.words
+}
+
+function getIndependentLabel() {
+  if (state.profile.ageGroup === 'Elementary') return 'Elementary'
+  const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
+  if (!chosen.length) return 'Everyday Life'
+  const labels = chosen.map(id => (INTEREST_OPTIONS.find(o => o.id === id) || {}).label).filter(Boolean)
+  if (labels.length <= 2) return labels.join(', ')
+  return `${labels[0]}, ${labels[1]} +${labels.length - 2}`
 }
 
 function getAllWords() {
@@ -379,7 +400,8 @@ function getAllWords() {
     ...state.customWords,
     ...getActiveBook().words,
     ...BOOK_LIBRARY.apbio.words,
-    ...getIndependentTrack().words
+    ...getIndependentWords(),
+    ...INDEPENDENT_TRACKS.general.words
   ]
   const seen = new Set()
   return all.filter(w => {
@@ -401,7 +423,7 @@ function getFeedWords() {
   const cls = getEffectiveClass()
   if (cls === 'ela') return [...state.customWords.filter(w => w.track === 'ela'), ...getActiveBook().words]
   if (cls === 'bio') return [...state.customWords.filter(w => w.track === 'bio'), ...BOOK_LIBRARY.apbio.words]
-  return getIndependentTrack().words
+  return getIndependentWords()
 }
 
 function getClassMeta(cls) {
@@ -1384,6 +1406,47 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
   })
 }
 
+function toggleInterest(id) {
+  const cur = Array.isArray(state.profile.interests) ? [...state.profile.interests] : []
+  if (cur.includes(id)) {
+    if (cur.length > 1) state.profile.interests = cur.filter(x => x !== id)
+  } else {
+    state.profile.interests = [...cur, id]
+  }
+  saveState()
+}
+
+function openInterestsSheet() {
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
+  sheet.classList.add('tall')
+
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="serif" style="font-size:22px">Interests</div>
+      <button class="chip-btn" id="intDoneBtn">Done</button>
+    </div>
+    <div class="interest-grid">
+      ${INTEREST_OPTIONS.map(opt => `
+        <button class="interest-box ${chosen.includes(opt.id) ? 'on' : ''}" data-int="${opt.id}">${escapeHtml(opt.label)}</button>
+      `).join('')}
+    </div>
+  `
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
+
+  content.querySelector('#intDoneBtn').onclick = () => { closeSheet(); renderAll() }
+  content.querySelectorAll('[data-int]').forEach(btn => {
+    btn.onclick = () => {
+      toggleInterest(btn.dataset.int)
+      openInterestsSheet()
+      renderHomePane()
+      renderProfilePane()
+    }
+  })
+}
+
 /* ---------- Onboarding / Introduction Screen ---------- */
 function renderOnboarding() {
   const el = document.getElementById('onboardOverlay')
@@ -1393,7 +1456,8 @@ function renderOnboarding() {
   }
   el.classList.add('open')
 
-  const totalSteps = 4
+  const totalSteps = 5
+  const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
   let bodyHtml = ''
 
   if (onboardStep === 0) {
@@ -1420,23 +1484,25 @@ function renderOnboarding() {
   } else if (onboardStep === 1) {
     bodyHtml = `
       <div class="serif" style="font-size:28px;line-height:1.15">Where are you at?</div>
-      <p class="onboard-desc">Pick your stage and focus so your daily words match your classes, interests, or career.</p>
+      <p class="onboard-desc">Pick your stage so your words match your level.</p>
       <div class="stage-grid">
         ${STAGES.map(st => `<button class="stage-opt ${state.profile.ageGroup === st ? 'on' : ''}" data-obstage="${st}">${st}</button>`).join('')}
-      </div>
-      <div style="margin-top:4px">
-        <div class="app-pos" style="margin-bottom:6px">INDEPENDENT FOCUS</div>
-        <select class="app-select" id="obCareer">
-          ${Object.values(INDEPENDENT_TRACKS).filter(t => t.id !== 'elementary').map(t =>
-            `<option value="${t.id}" ${state.profile.careerTrack === t.id ? 'selected' : ''}>${t.label}</option>`
-          ).join('')}
-        </select>
       </div>
     `
   } else if (onboardStep === 2) {
     bodyHtml = `
+      <div class="serif" style="font-size:28px;line-height:1.15">What are you into?</div>
+      <p class="onboard-desc">Tap any interests you want your daily words tailored to.</p>
+      <div class="interest-grid">
+        ${INTEREST_OPTIONS.map(opt => `
+          <button class="interest-box ${chosen.includes(opt.id) ? 'on' : ''}" data-obint="${opt.id}">${escapeHtml(opt.label)}</button>
+        `).join('')}
+      </div>
+    `
+  } else if (onboardStep === 3) {
+    bodyHtml = `
       <div class="serif" style="font-size:28px;line-height:1.15">Find your school</div>
-      <p class="onboard-desc">Connect your school to sync vocabulary with the books you're reading in class—or skip for Independent Mode.</p>
+      <p class="onboard-desc">Connect your school to sync vocabulary with your class books—or skip to use Vocabulum on your own.</p>
       <div style="display:flex;gap:8px">
         <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools..." value="${escapeHtml(schoolQuery)}">
         <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
@@ -1485,7 +1551,7 @@ function renderOnboarding() {
     <div class="onboard-dots">
       ${Array.from({ length: totalSteps }, (_, i) => `<span class="onboard-dot ${i === onboardStep ? 'on' : ''}"></span>`).join('')}
     </div>
-    <div class="onboard-body ${onboardStep === 0 ? 'top-aligned' : ''}">${bodyHtml}</div>
+    <div class="onboard-body ${onboardStep === 0 || onboardStep === 2 ? 'top-aligned' : ''}">${bodyHtml}</div>
     <div class="onboard-nav">
       <button class="app-btn" id="obBack" style="${onboardStep === 0 ? 'visibility:hidden' : ''}">Back</button>
       <button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : 'Next'}</button>
@@ -1508,10 +1574,14 @@ function renderOnboarding() {
       renderOnboarding()
     }
   })
-  const carSel = el.querySelector('#obCareer')
-  if (carSel) carSel.onchange = e => { state.profile.careerTrack = e.target.value; saveState() }
+  el.querySelectorAll('[data-obint]').forEach(btn => {
+    btn.onclick = () => {
+      toggleInterest(btn.dataset.obint)
+      renderOnboarding()
+    }
+  })
 
-  if (onboardStep === 2) {
+  if (onboardStep === 3) {
     bindSchoolPickerHandlers(el, () => renderOnboarding())
   }
   const nBtn = el.querySelector('#obNotifBtn')
@@ -1737,7 +1807,7 @@ function renderCurriculumPane() {
     ` : `
       <div class="app-card">
         <div class="app-eyebrow">Independent</div>
-        <div class="app-word" style="font-size:24px;margin:4px 0 12px">${escapeHtml(getIndependentTrack().label)}</div>
+        <div class="app-word" style="font-size:24px;margin:4px 0 12px">${escapeHtml(getIndependentLabel())}</div>
         <button class="app-btn p" data-action="find-school" style="width:100%">Find &amp; Connect School</button>
       </div>
     `}
@@ -1765,35 +1835,23 @@ function renderProfilePane() {
       ${state.profile.username ? `<div class="app-pos">@${escapeHtml(state.profile.username)}</div>` : ''}
     </div>
 
-    <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-      <div>
-        <div class="app-pos" style="margin-bottom:5px">NAME</div>
-        <input class="app-input" id="profName" placeholder="Your name" value="${escapeHtml(state.profile.name || '')}">
-      </div>
-      <div>
-        <div class="app-pos" style="margin-bottom:5px">USERNAME</div>
-        <div class="at-input-wrap">
-          <span>@</span>
-          <input id="profUser" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+    <div class="app-list">
+      <div class="app-item" style="cursor:default">
+        <div style="flex:1">
+          <div class="w" style="font-size:16px">Level</div>
+          <div class="s">${escapeHtml(state.profile.ageGroup)}</div>
         </div>
-      </div>
-      <div>
-        <div class="app-pos" style="margin-bottom:5px">LEVEL</div>
-        <select class="app-select" id="ageSel">
+        <select class="app-select" id="ageSel" style="width:auto;padding:7px 10px;font-size:13.5px">
           ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
         </select>
       </div>
-      <div>
-        <div class="app-pos" style="margin-bottom:5px">INDEPENDENT FOCUS</div>
-        <select class="app-select" id="careerSel">
-          ${Object.values(INDEPENDENT_TRACKS).filter(t => t.id !== 'elementary').map(t =>
-            `<option value="${t.id}" ${state.profile.careerTrack === t.id ? 'selected' : ''}>${t.label}</option>`
-          ).join('')}
-        </select>
+      <div class="app-item" id="openInterestsBtn">
+        <div>
+          <div class="w" style="font-size:16px">Interests</div>
+          <div class="s">${escapeHtml(getIndependentLabel())}</div>
+        </div>
+        <span class="tag">EDIT</span>
       </div>
-    </div>
-
-    <div class="app-list">
       <div class="app-item" data-action="find-school">
         <div>
           <div class="w" style="font-size:16px">School</div>
@@ -1813,15 +1871,8 @@ function renderProfilePane() {
 
   pane.querySelector('#openSettingsBtn').onclick = openSettingsSheet
   pane.querySelector('#avatarUploadBtn').onclick = triggerAvatarUpload
-  pane.querySelector('#profName').onchange = e => { state.profile.name = e.target.value.trim(); saveState(); renderProfilePane(); showToast('Saved') }
-  pane.querySelector('#profUser').oninput = e => {
-    state.profile.username = cleanUsername(e.target.value)
-    e.target.value = state.profile.username
-    saveState()
-  }
-  pane.querySelector('#profUser').onchange = () => { renderProfilePane(); showToast('Saved') }
-  pane.querySelector('#ageSel').onchange = e => { state.profile.ageGroup = e.target.value; saveState(); renderHomePane(); showToast('Updated') }
-  pane.querySelector('#careerSel').onchange = e => { state.profile.careerTrack = e.target.value; saveState(); renderHomePane(); showToast('Updated') }
+  pane.querySelector('#openInterestsBtn').onclick = openInterestsSheet
+  pane.querySelector('#ageSel').onchange = e => { state.profile.ageGroup = e.target.value; saveState(); renderHomePane(); renderProfilePane(); showToast('Updated') }
   bindCommonHandlers(pane)
 }
 

@@ -603,6 +603,23 @@ const SAMPLE_STUDENTS = [
   { name: 'Ava T.', period: 'Period 2' }
 ]
 
+const INTEREST_OPTIONS = [
+  { id: 'everyday', label: 'Everyday Life', track: 'general' },
+  { id: 'business', label: 'Business', track: 'business' },
+  { id: 'marketing', label: 'Marketing', track: 'business' },
+  { id: 'tech', label: 'Tech & Coding', track: 'tech' },
+  { id: 'medicine', label: 'Medicine', track: 'medicine' },
+  { id: 'science', label: 'Science', track: 'medicine' },
+  { id: 'law', label: 'Law & Debate', track: 'general' },
+  { id: 'writing', label: 'Writing', track: 'general' },
+  { id: 'finance', label: 'Finance', track: 'business' },
+  { id: 'engineering', label: 'Engineering', track: 'tech' },
+  { id: 'leadership', label: 'Leadership', track: 'business' },
+  { id: 'psychology', label: 'Psychology', track: 'medicine' },
+  { id: 'design', label: 'Arts & Design', track: 'general' },
+  { id: 'history', label: 'History', track: 'general' }
+]
+
 const DEFAULT_STATE = {
   onboarded: false,
   role: 'student',
@@ -618,7 +635,8 @@ const DEFAULT_STATE = {
     school: '',
     schoolCity: '',
     ageGroup: 'High School',
-    careerTrack: 'general'
+    careerTrack: 'general',
+    interests: ['everyday', 'business']
   },
   reminders: [
     { id: 'r1', time: '8:00 AM', mode: 'saved_random', wordId: null, subsetIds: [], enabled: true },
@@ -673,5 +691,5 @@ const WORD_META = {
   clever: { pron: 'KLEV-er', root: 'Middle English cliver ("quick to grasp")' }
 }
 
-window.VOCABULUM_DATA = { BOOK_LIBRARY, INDEPENDENT_TRACKS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META }
+window.VOCABULUM_DATA = { BOOK_LIBRARY, INDEPENDENT_TRACKS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS }
 })()
