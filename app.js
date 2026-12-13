@@ -2,8 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.37'
-const APP_BUILD = 'vocabulum-pwa-v37'
+const APP_VERSION = '1.0.38'
+const APP_BUILD = 'vocabulum-pwa-v38'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -91,12 +91,20 @@ function saveState() {
 
 /* ---------- Theme (System Default / Light / Dark) ---------- */
 const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+function updateStatusBarColor(hex) {
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.remove())
+  const meta = document.createElement('meta')
+  meta.name = 'theme-color'
+  meta.content = hex
+  document.head.appendChild(meta)
+  document.documentElement.style.backgroundColor = hex
+  if (document.body) document.body.style.backgroundColor = hex
+}
 function applyTheme() {
   const pref = state.theme || 'system'
   const resolved = pref === 'system' ? (darkMediaQuery.matches ? 'dark' : 'light') : pref
   document.documentElement.dataset.theme = resolved
-  const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#161310' : '#efe5cf')
+  updateStatusBarColor(resolved === 'dark' ? '#161310' : '#efe5cf')
 }
 darkMediaQuery.addEventListener?.('change', () => {
   if ((state.theme || 'system') === 'system') applyTheme()

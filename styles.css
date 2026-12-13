@@ -17,6 +17,20 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.avatar-btn, .dock-avatar, .dock-btn {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 html, body {
   margin: 0;
   padding: 0;
