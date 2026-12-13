@@ -1679,7 +1679,18 @@ function renderHomePane() {
 
   pane.innerHTML = `
     <div class="ptr-indicator ${ptrRefreshing ? 'refreshing' : ''}" id="ptrIndicator">
-      <div class="ptr-spinner" id="ptrSpinner"></div>
+      <div class="ptr-spinner" id="ptrSpinner">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="3.5" r="2.1" opacity="1"/>
+          <circle cx="18" cy="6" r="2" opacity="0.86"/>
+          <circle cx="20.5" cy="12" r="1.9" opacity="0.72"/>
+          <circle cx="18" cy="18" r="1.8" opacity="0.58"/>
+          <circle cx="12" cy="20.5" r="1.7" opacity="0.44"/>
+          <circle cx="6" cy="18" r="1.6" opacity="0.32"/>
+          <circle cx="3.5" cy="12" r="1.5" opacity="0.22"/>
+          <circle cx="6" cy="6" r="1.4" opacity="0.14"/>
+        </svg>
+      </div>
     </div>
     <div class="app-head">
       <div class="app-brand">Vocabulum</div>
