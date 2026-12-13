@@ -613,6 +613,8 @@ const DEFAULT_STATE = {
   districtContract: true,
   profile: {
     name: '',
+    username: '',
+    avatar: '',
     school: '',
     schoolCity: '',
     ageGroup: 'High School',

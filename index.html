@@ -39,21 +39,19 @@
     <button class="dock-btn on" data-tab="home" data-idx="0" aria-label="Home"><span class="ic" id="ic-home"></span></button>
     <button class="dock-btn" data-tab="saved" data-idx="1" aria-label="Saved"><span class="ic" id="ic-saved"></span></button>
     <button class="dock-btn" data-tab="curriculum" data-idx="2" aria-label="Curriculum"><span class="ic" id="ic-curr"></span></button>
-    <button class="dock-btn" data-tab="profile" data-idx="3" aria-label="Profile"><span class="ic" id="ic-prof"></span></button>
+    <button class="dock-btn" data-tab="profile" data-idx="3" aria-label="Profile"><span class="dock-avatar" id="dockAvatar"></span></button>
   </nav>
 
-  <!-- Centered Taller Custom Reminders Modal -->
-  <div class="center-modal-backdrop" id="remModalBackdrop">
-    <div class="center-modal" id="remModal"></div>
-  </div>
-
-  <!-- Bottom Sheet (Recall Quiz / Review Deck) -->
+  <!-- Unified Native Bottom Sheet (Reminders / Settings / Recall Quiz) -->
   <div class="sheet-backdrop" id="sheetBackdrop">
     <div class="sheet" id="sheet">
       <div class="sheet-grabber" id="sheetGrabber"><span></span></div>
       <div class="sheet-content" id="sheetContent"></div>
     </div>
   </div>
+
+  <!-- Hidden Photo Picker -->
+  <input type="file" id="avatarFileInput" accept="image/*" hidden>
 
   <!-- Introduction / Onboarding Screen -->
   <div class="onboard-overlay" id="onboardOverlay"></div>

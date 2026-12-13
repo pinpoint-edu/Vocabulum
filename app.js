@@ -62,7 +62,8 @@ const ICONS = {
   bell: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.4-2H9.6A2.5 2.5 0 0 0 12 22Zm7-6v-5a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>',
   chevDown: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3.2 5.5 8 10.3l4.8-4.8 1.2 1.2L8 12.7 2 6.7l1.2-1.2Z"/></svg>',
   chevLeft: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 3.2 5.7 8l4.8 4.8-1.2 1.2L3.3 8l6-6 1.2 1.2Z"/></svg>',
-  speaker: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1a7 7 0 0 1 0 12.8v2.1a9 9 0 0 0 0-17Z"/></svg>'
+  speaker: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1a7 7 0 0 1 0 12.8v2.1a9 9 0 0 0 0-17Z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.2h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>'
 }
 
 async function loadSFSymbols() {
@@ -75,7 +76,8 @@ async function loadSFSymbols() {
     bell: ['sfBellFill.js', 'sfBellFill'],
     chevDown: ['sfChevronDown.js', 'sfChevronDown'],
     chevLeft: ['sfChevronLeft.js', 'sfChevronLeft'],
-    speaker: ['sfSpeakerWave2Fill.js', 'sfSpeakerWave2Fill']
+    speaker: ['sfSpeakerWave2Fill.js', 'sfSpeakerWave2Fill'],
+    gear: ['sfGearshapeFill.js', 'sfGearshapeFill']
   }
   await Promise.all(Object.entries(map).map(async ([k, [file, exp]]) => {
     try {
@@ -131,6 +133,16 @@ async function searchUSSchools(query) {
   }
 }
 
+async function fetchWithTimeout(url, opts = {}, ms = 7000) {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), ms)
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function findNearbyUSSchools() {
   if (!('geolocation' in navigator)) {
     schoolError = 'Location not supported on this browser.'
@@ -143,42 +155,82 @@ async function findNearbyUSSchools() {
 
   navigator.geolocation.getCurrentPosition(
     async pos => {
-      try {
-        const { latitude: lat, longitude: lon } = pos.coords
-        const query = `[out:json][timeout:15];(nwr["amenity"~"^(school|college|university)$"]["name"](around:24000,${lat},${lon}););out center 30;`
-        const resp = await fetch('https://overpass-api.de/api/interpreter', {
-          method: 'POST',
-          body: 'data=' + encodeURIComponent(query)
-        })
-        const data = await resp.json()
-        const seen = new Set()
-        const list = []
-        for (const el of (data.elements || [])) {
-          const name = el.tags?.name
-          if (!name || seen.has(name.toLowerCase())) continue
-          seen.add(name.toLowerCase())
-          const elLat = el.lat ?? el.center?.lat
-          const elLon = el.lon ?? el.center?.lon
-          const dist = (elLat != null && elLon != null) ? haversineMiles(lat, lon, elLat, elLon) : null
-          const city = [el.tags?.['addr:city'], el.tags?.['addr:state']].filter(Boolean).join(', ')
-          list.push({ name, city, dist })
-        }
-        list.sort((a, b) => (a.dist ?? 999) - (b.dist ?? 999))
-        schoolResults = list.slice(0, 15)
-        if (!schoolResults.length) schoolError = 'No schools found within 15 miles.'
-      } catch {
-        schoolError = 'Could not load nearby schools. Try searching by name.'
-      } finally {
-        schoolLoading = false
-        renderSchoolUi()
+      const { latitude: lat, longitude: lon } = pos.coords
+      const seen = new Set()
+      const list = []
+
+      const addSchool = (name, city, elLat, elLon) => {
+        if (!name) return
+        const clean = name.trim()
+        const key = clean.toLowerCase()
+        if (!clean || seen.has(key)) return
+        seen.add(key)
+        const dist = (elLat != null && elLon != null) ? haversineMiles(lat, lon, Number(elLat), Number(elLon)) : null
+        list.push({ name: clean, city: city || '', dist })
       }
-    },
-    () => {
+
+      // 1. Fast Overpass query across mirrors (16km radius)
+      const q = `[out:json][timeout:10];(nwr["amenity"~"^(school|college|university)$"]["name"](around:16000,${lat},${lon}););out center 25;`
+      const endpoints = [
+        'https://overpass.kumi.systems/api/interpreter',
+        'https://overpass-api.de/api/interpreter'
+      ]
+      for (const ep of endpoints) {
+        if (list.length >= 6) break
+        try {
+          const resp = await fetchWithTimeout(ep, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'data=' + encodeURIComponent(q)
+          }, 6500)
+          if (!resp.ok) continue
+          const data = await resp.json()
+          for (const el of (data.elements || [])) {
+            const elLat = el.lat ?? el.center?.lat
+            const elLon = el.lon ?? el.center?.lon
+            const city = [el.tags?.['addr:city'], el.tags?.['addr:state']].filter(Boolean).join(', ')
+            addSchool(el.tags?.name, city, elLat, elLon)
+          }
+        } catch {}
+      }
+
+      // 2. Reliable Nominatim bounded viewbox fallback if Overpass is busy/rate-limited
+      if (list.length < 4) {
+        try {
+          const left = (lon - 0.25).toFixed(4)
+          const right = (lon + 0.25).toFixed(4)
+          const top = (lat + 0.2).toFixed(4)
+          const bottom = (lat - 0.2).toFixed(4)
+          const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&addressdetails=1&bounded=1&viewbox=${left},${top},${right},${bottom}&limit=20&q=school`
+          const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 7000)
+          if (resp.ok) {
+            const data = await resp.json()
+            for (const item of data) {
+              const name = item.name || (item.display_name || '').split(',')[0]
+              const addr = item.address || {}
+              const city = [addr.city || addr.town || addr.village || addr.county, addr.state].filter(Boolean).join(', ')
+              addSchool(name, city, item.lat, item.lon)
+            }
+          }
+        } catch {}
+      }
+
+      list.sort((a, b) => (a.dist ?? 999) - (b.dist ?? 999))
+      schoolResults = list.slice(0, 18)
+      if (!schoolResults.length) {
+        schoolError = 'No nearby schools found. Try searching by name.'
+      }
       schoolLoading = false
-      schoolError = 'Location permission denied. Search by school name instead.'
       renderSchoolUi()
     },
-    { enableHighAccuracy: false, timeout: 10000 }
+    err => {
+      schoolLoading = false
+      schoolError = err?.code === 1
+        ? 'Location permission denied. Enable Location in Safari / iOS Settings.'
+        : 'Could not get location. Search by school name instead.'
+      renderSchoolUi()
+    },
+    { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
   )
 }
 
@@ -263,38 +315,37 @@ async function sendRealNotification(wordObj, delayMs = 0) {
     title: `${w.word} (${w.pos})`,
     body: `${w.synonyms.slice(0, 3).join(', ')} — ${w.def}`,
     wordId: w.id,
-    tag: 'vocab-' + w.id
+    tag: 'word-' + Date.now()
   }
 
-  try {
-    const reg = swReg || (await navigator.serviceWorker.ready)
-    if (delayMs > 0) {
-      showToast(`Sending in ${Math.round(delayMs / 1000)}s — lock your iPhone`)
-      if (reg.active) {
-        reg.active.postMessage({ type: 'SCHEDULE_NOTIFICATION', delayMs, payload })
-      } else {
-        setTimeout(() => reg.showNotification(payload.title, {
-          body: payload.body,
-          icon: './assets/icon-192.png',
-          badge: './assets/icon-192.png',
-          tag: payload.tag,
-          renotify: true,
-          data: { wordId: payload.wordId }
-        }), delayMs)
-      }
-      return
-    }
+  const fireNow = async reg => {
     await reg.showNotification(payload.title, {
       body: payload.body,
       icon: './assets/icon-192.png',
       badge: './assets/icon-192.png',
       tag: payload.tag,
       renotify: true,
+      silent: false,
       data: { wordId: payload.wordId }
     })
+  }
+
+  try {
+    const reg = await navigator.serviceWorker.ready
+    swReg = reg
+    if (delayMs > 0) {
+      showToast(`Sending in ${Math.round(delayMs / 1000)}s — lock your iPhone`)
+      if (reg.active) {
+        reg.active.postMessage({ type: 'SCHEDULE_NOTIFICATION', delayMs, payload })
+      } else {
+        setTimeout(() => { fireNow(reg).catch(() => {}) }, delayMs)
+      }
+      return
+    }
+    await fireNow(reg)
     showToast(`Sent: ${w.word}`)
   } catch {
-    showToast(`${w.word}: ${w.synonyms.slice(0, 3).join(', ')}`)
+    showToast('Open from Home Screen to send iOS alerts')
   }
 }
 
@@ -651,21 +702,69 @@ function bindSchoolPickerHandlers(root, onPick) {
   })
 }
 
-/* ---------- Centered Taller Custom Reminders Modal (with Apple Clock Wheel) ---------- */
-function closeRemModal() {
-  document.getElementById('remModalBackdrop').classList.remove('open')
-  remWheelOpen = false
+/* ---------- Avatar Upload & Bottom Dock Profile Circle ---------- */
+function cleanUsername(v) {
+  return String(v || '').replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 24)
 }
 
+function syncDockAvatar() {
+  const el = document.getElementById('dockAvatar')
+  if (!el) return
+  if (state.profile.avatar) {
+    el.classList.add('has-photo')
+    el.innerHTML = `<img src="${state.profile.avatar}" alt="">`
+  } else {
+    el.classList.remove('has-photo')
+    el.innerHTML = ''
+  }
+}
+
+function triggerAvatarUpload() {
+  const inp = document.getElementById('avatarFileInput')
+  if (inp) {
+    inp.value = ''
+    inp.click()
+  }
+}
+
+function handleAvatarFile(file) {
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = () => {
+    const img = new Image()
+    img.onload = () => {
+      const size = 160
+      const c = document.createElement('canvas')
+      c.width = size
+      c.height = size
+      const ctx = c.getContext('2d')
+      const min = Math.min(img.width, img.height)
+      const sx = (img.width - min) / 2
+      const sy = (img.height - min) / 2
+      ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size)
+      state.profile.avatar = c.toDataURL('image/jpeg', 0.85)
+      saveState()
+      syncDockAvatar()
+      renderProfilePane()
+      showToast('Profile photo updated')
+    }
+    img.src = reader.result
+  }
+  reader.readAsDataURL(file)
+}
+
+/* ---------- Taller Bottom Sheet: Custom Reminders (with Apple Clock Wheel) ---------- */
 function openRemindersModal() {
-  const modal = document.getElementById('remModal')
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
   const perm = getNotifState()
   const allWords = getAllWords()
   const savedWords = state.savedIds.map(id => allWords.find(w => w.id === id)).filter(Boolean)
   const hours = Array.from({ length: 12 }, (_, i) => i + 1)
   const mins = Array.from({ length: 60 }, (_, i) => i)
 
-  modal.innerHTML = `
+  sheet.classList.add('tall')
+  content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="serif" style="font-size:22px">Reminders</div>
       <button class="chip-btn" id="closeRemBtn">Done</button>
@@ -674,7 +773,6 @@ function openRemindersModal() {
     ${perm === 'needs-install' ? `<div class="notif-status"><b>iOS Alerts:</b> Share → <b>Add to Home Screen</b>, then open from your Home Screen.</div>` : ''}
     ${perm === 'default' ? `<button class="app-btn p" id="enableNotifBtn" style="width:100%">Enable iOS Notifications</button>` : ''}
 
-    <!-- Center-Top Time Trigger / Scroll Wheel -->
     ${!remWheelOpen ? `
       <button class="time-display-btn" id="openWheelBtn">
         <span class="tval">${formatTime(remHour, remMin, remAmpm)}</span>
@@ -696,7 +794,6 @@ function openRemindersModal() {
       </div>
     `}
 
-    <!-- Word Source Selector -->
     <div>
       <div class="app-pos" style="margin-bottom:6px">WORD SOURCE</div>
       <div class="app-seg">
@@ -720,7 +817,6 @@ function openRemindersModal() {
 
     <button class="app-btn p" id="addRemBtn" style="width:100%">+ Add Reminder (${formatTime(remHour, remMin, remAmpm)})</button>
 
-    <!-- Existing Reminders List -->
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px">
       <div class="app-pos">YOUR REMINDERS (${state.reminders.length})</div>
       ${state.reminders.length ? state.reminders.map(r => `
@@ -736,27 +832,21 @@ function openRemindersModal() {
         </div>
       `).join('') : `<div class="app-pos" style="text-align:center;padding:8px">No reminders yet</div>`}
     </div>
-
-    ${perm === 'granted' ? `
-      <div class="app-btns" style="margin-top:auto;padding-top:6px">
-        <button class="app-btn" id="testNowBtn">Send Now</button>
-        <button class="app-btn saved" id="test5sBtn">Send in 5s</button>
-      </div>
-    ` : ''}
   `
 
-  document.getElementById('remModalBackdrop').classList.add('open')
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
 
-  modal.querySelector('#closeRemBtn').onclick = closeRemModal
-  const enBtn = modal.querySelector('#enableNotifBtn')
+  content.querySelector('#closeRemBtn').onclick = closeSheet
+  const enBtn = content.querySelector('#enableNotifBtn')
   if (enBtn) enBtn.onclick = async () => { await requestNotifPermission(); openRemindersModal() }
 
-  const openWheelBtn = modal.querySelector('#openWheelBtn')
+  const openWheelBtn = content.querySelector('#openWheelBtn')
   if (openWheelBtn) openWheelBtn.onclick = () => { remWheelOpen = true; openRemindersModal() }
 
   if (remWheelOpen) {
     const setupWheel = (id, values, current, onChange) => {
-      const col = modal.querySelector(id)
+      const col = content.querySelector(id)
       if (!col) return
       const idx = Math.max(0, values.indexOf(current))
       col.scrollTop = idx * 40
@@ -767,14 +857,12 @@ function openRemindersModal() {
           const i = Math.max(0, Math.min(values.length - 1, Math.round(col.scrollTop / 40)))
           onChange(values[i])
           col.querySelectorAll('.wheel-opt').forEach((el, k) => el.classList.toggle('on', k === i))
-          const addBtn = modal.querySelector('#addRemBtn')
+          const addBtn = content.querySelector('#addRemBtn')
           if (addBtn) addBtn.textContent = `+ Add Reminder (${formatTime(remHour, remMin, remAmpm)})`
         }, 50)
       })
       col.querySelectorAll('.wheel-opt').forEach((el, i) => {
-        el.onclick = () => {
-          col.scrollTo({ top: i * 40, behavior: 'smooth' })
-        }
+        el.onclick = () => col.scrollTo({ top: i * 40, behavior: 'smooth' })
       })
     }
     setupWheel('#wheelH', hours, remHour, v => { remHour = v })
@@ -782,12 +870,12 @@ function openRemindersModal() {
     setupWheel('#wheelAp', ['AM', 'PM'], remAmpm, v => { remAmpm = v })
   }
 
-  modal.querySelectorAll('[data-rmode]').forEach(btn => {
+  content.querySelectorAll('[data-rmode]').forEach(btn => {
     btn.onclick = () => { remMode = btn.dataset.rmode; openRemindersModal() }
   })
-  const wordSel = modal.querySelector('#remWordSel')
+  const wordSel = content.querySelector('#remWordSel')
   if (wordSel) wordSel.onchange = e => { remSpecificId = e.target.value }
-  modal.querySelectorAll('[data-subid]').forEach(btn => {
+  content.querySelectorAll('[data-subid]').forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.subid
       if (remSubsetIds.includes(id)) remSubsetIds = remSubsetIds.filter(x => x !== id)
@@ -796,7 +884,7 @@ function openRemindersModal() {
     }
   })
 
-  modal.querySelector('#addRemBtn').onclick = () => {
+  content.querySelector('#addRemBtn').onclick = () => {
     if (remMode === 'saved_subset' && !remSubsetIds.length) {
       showToast('Select at least one saved word')
       return
@@ -818,7 +906,7 @@ function openRemindersModal() {
     openRemindersModal()
   }
 
-  modal.querySelectorAll('[data-toggle-rem]').forEach(chk => {
+  content.querySelectorAll('[data-toggle-rem]').forEach(chk => {
     chk.onchange = () => {
       const r = state.reminders.find(x => x.id === chk.dataset.toggleRem)
       if (r) r.enabled = chk.checked
@@ -826,7 +914,7 @@ function openRemindersModal() {
       renderAll()
     }
   })
-  modal.querySelectorAll('[data-del-rem]').forEach(btn => {
+  content.querySelectorAll('[data-del-rem]').forEach(btn => {
     btn.onclick = () => {
       state.reminders = state.reminders.filter(x => x.id !== btn.dataset.delRem)
       saveState()
@@ -834,19 +922,114 @@ function openRemindersModal() {
       openRemindersModal()
     }
   })
+}
 
-  const nowBtn = modal.querySelector('#testNowBtn')
-  if (nowBtn) nowBtn.onclick = () => { closeRemModal(); sendRealNotification(null, 0) }
-  const s5Btn = modal.querySelector('#test5sBtn')
-  if (s5Btn) s5Btn.onclick = () => { closeRemModal(); sendRealNotification(null, 5000) }
+/* ---------- Settings Bottom Sheet (Account + Dev Section) ---------- */
+function openSettingsSheet() {
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  const perm = getNotifState()
+
+  sheet.classList.add('tall')
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="serif" style="font-size:22px">Settings</div>
+      <button class="chip-btn" id="closeSetBtn">Done</button>
+    </div>
+
+    <div>
+      <div class="app-pos" style="margin-bottom:5px">USERNAME</div>
+      <div class="at-input-wrap">
+        <span>@</span>
+        <input id="setUsername" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+      </div>
+    </div>
+
+    <div>
+      <div class="app-pos" style="margin-bottom:5px">NAME</div>
+      <input class="app-input" id="setName" placeholder="Your name" value="${escapeHtml(state.profile.name || '')}">
+    </div>
+
+    <div class="app-btns" style="margin-top:0">
+      <button class="app-btn" id="setPhotoBtn">${state.profile.avatar ? 'Change Photo' : 'Upload Photo'}</button>
+      <button class="app-btn" id="setSchoolBtn">${state.profile.school ? 'Change School' : 'Find School'}</button>
+    </div>
+    ${state.profile.avatar ? `<button class="app-btn" id="rmPhotoBtn" style="width:100%">Remove Photo</button>` : ''}
+
+    <div class="dev-section">
+      <div class="app-eyebrow">Dev</div>
+      <button class="app-btn" id="devIntroBtn" style="width:100%">Redo Intro</button>
+      ${perm === 'granted' ? `
+        <div class="app-btns" style="margin-top:0">
+          <button class="app-btn" id="devNotifNow">Test Notif Now</button>
+          <button class="app-btn p" id="devNotif5s">Test in 5s</button>
+        </div>
+      ` : `
+        <button class="app-btn p" id="devEnableNotif" style="width:100%">Enable iOS Notifications</button>
+      `}
+      <button class="app-btn" id="devResetBtn" style="width:100%;color:var(--red)">Reset Local Data</button>
+    </div>
+  `
+
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
+
+  content.querySelector('#closeSetBtn').onclick = closeSheet
+  content.querySelector('#setUsername').oninput = e => {
+    state.profile.username = cleanUsername(e.target.value)
+    e.target.value = state.profile.username
+    saveState()
+    renderProfilePane()
+  }
+  content.querySelector('#setName').oninput = e => {
+    state.profile.name = e.target.value
+    saveState()
+    renderProfilePane()
+  }
+  content.querySelector('#setPhotoBtn').onclick = () => { closeSheet(); triggerAvatarUpload() }
+  content.querySelector('#setSchoolBtn').onclick = () => { closeSheet(); openOverlay({ type: 'school' }) }
+  const rmBtn = content.querySelector('#rmPhotoBtn')
+  if (rmBtn) rmBtn.onclick = () => {
+    state.profile.avatar = ''
+    saveState()
+    syncDockAvatar()
+    renderProfilePane()
+    openSettingsSheet()
+  }
+
+  content.querySelector('#devIntroBtn').onclick = () => {
+    closeSheet()
+    onboardStep = 0
+    state.onboarded = false
+    renderOnboarding()
+  }
+  const dnNow = content.querySelector('#devNotifNow')
+  if (dnNow) dnNow.onclick = () => { closeSheet(); sendRealNotification(null, 0) }
+  const dn5s = content.querySelector('#devNotif5s')
+  if (dn5s) dn5s.onclick = () => { closeSheet(); sendRealNotification(null, 5000) }
+  const dnEn = content.querySelector('#devEnableNotif')
+  if (dnEn) dnEn.onclick = async () => { await requestNotifPermission(); openSettingsSheet() }
+
+  content.querySelector('#devResetBtn').onclick = () => {
+    localStorage.removeItem(STORAGE_KEY)
+    state = structuredClone(DEFAULT_STATE)
+    saveState()
+    closeSheet()
+    syncDockAvatar()
+    onboardStep = 0
+    renderAll()
+    renderOnboarding()
+    showToast('Reset complete')
+  }
 }
 
 /* ---------- Recall Quiz & Review Deck Bottom Sheet ---------- */
 function closeSheet() {
   document.getElementById('sheetBackdrop').classList.remove('open')
   const sheet = document.getElementById('sheet')
-  sheet.classList.remove('dragging')
+  sheet.classList.remove('dragging', 'tall')
   sheet.style.transform = ''
+  remWheelOpen = false
 }
 
 function openRecallQuiz(wordId) {
@@ -967,9 +1150,18 @@ function renderOnboarding() {
     bodyHtml = `
       <img src="assets/icon-192.png" alt="Vocabulum" style="width:68px;height:68px;border-radius:16px;box-shadow:0 8px 20px rgba(42,32,24,.15)">
       <div class="serif" style="font-size:36px;line-height:1.1">Vocabulum</div>
-      <div style="margin-top:8px">
-        <div class="app-pos" style="margin-bottom:6px">YOUR NAME</div>
-        <input class="app-input" id="obName" placeholder="Enter your name" value="${escapeHtml(state.profile.name)}">
+      <div style="margin-top:6px;display:flex;flex-direction:column;gap:12px">
+        <div>
+          <div class="app-pos" style="margin-bottom:6px">YOUR NAME</div>
+          <input class="app-input" id="obName" placeholder="Enter your name" value="${escapeHtml(state.profile.name)}">
+        </div>
+        <div>
+          <div class="app-pos" style="margin-bottom:6px">USERNAME</div>
+          <div class="at-input-wrap">
+            <span>@</span>
+            <input id="obUsername" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+          </div>
+        </div>
       </div>
     `
   } else if (onboardStep === 1) {
@@ -1033,6 +1225,12 @@ function renderOnboarding() {
 
   const nameInp = el.querySelector('#obName')
   if (nameInp) nameInp.oninput = e => { state.profile.name = e.target.value; saveState() }
+  const userInp = el.querySelector('#obUsername')
+  if (userInp) userInp.oninput = e => {
+    state.profile.username = cleanUsername(e.target.value)
+    e.target.value = state.profile.username
+    saveState()
+  }
 
   el.querySelectorAll('[data-obstage]').forEach(btn => {
     btn.onclick = () => {
@@ -1247,20 +1445,34 @@ function renderCurriculumPane() {
 
 function renderProfilePane() {
   const pane = document.getElementById('pane-profile')
-  const perm = getNotifState()
-  const notifLabel = perm === 'granted' ? 'ON' : perm === 'denied' ? 'BLOCKED' : perm === 'needs-install' ? 'INSTALL' : 'ENABLE'
   const activeRems = state.reminders.filter(r => r.enabled).length
 
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Profile</div>
-      <button class="chip-btn" id="reopenIntroBtn">Intro</button>
+      <button class="gear-btn" id="openSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+    </div>
+
+    <div class="profile-hero">
+      <button class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" id="avatarUploadBtn" aria-label="Upload profile photo">
+        ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : ''}
+        <span class="avatar-badge">+</span>
+      </button>
+      <div class="serif" style="font-size:22px;line-height:1.15">${escapeHtml(state.profile.name || 'Your Name')}</div>
+      ${state.profile.username ? `<div class="app-pos">@${escapeHtml(state.profile.username)}</div>` : ''}
     </div>
 
     <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
       <div>
         <div class="app-pos" style="margin-bottom:5px">NAME</div>
-        <input class="app-input" id="profName" placeholder="Your name" value="${escapeHtml(state.profile.name)}">
+        <input class="app-input" id="profName" placeholder="Your name" value="${escapeHtml(state.profile.name || '')}">
+      </div>
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">USERNAME</div>
+        <div class="at-input-wrap">
+          <span>@</span>
+          <input id="profUser" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+        </div>
       </div>
       <div>
         <div class="app-pos" style="margin-bottom:5px">LEVEL</div>
@@ -1293,20 +1505,20 @@ function renderProfilePane() {
         </div>
         <span class="tag">EDIT</span>
       </div>
-      <div class="app-item" data-action="notif-action">
-        <div>
-          <div class="w" style="font-size:16px">iOS Notifications</div>
-          <div class="s">${perm === 'granted' ? 'Tap to manage or test' : perm === 'needs-install' ? 'Add to Home Screen' : 'Tap to enable'}</div>
-        </div>
-        <span class="tag">${notifLabel}</span>
-      </div>
     </div>
   `
 
-  pane.querySelector('#profName').onchange = e => { state.profile.name = e.target.value.trim(); saveState(); showToast('Saved') }
+  pane.querySelector('#openSettingsBtn').onclick = openSettingsSheet
+  pane.querySelector('#avatarUploadBtn').onclick = triggerAvatarUpload
+  pane.querySelector('#profName').onchange = e => { state.profile.name = e.target.value.trim(); saveState(); renderProfilePane(); showToast('Saved') }
+  pane.querySelector('#profUser').oninput = e => {
+    state.profile.username = cleanUsername(e.target.value)
+    e.target.value = state.profile.username
+    saveState()
+  }
+  pane.querySelector('#profUser').onchange = () => { renderProfilePane(); showToast('Saved') }
   pane.querySelector('#ageSel').onchange = e => { state.profile.ageGroup = e.target.value; saveState(); renderHomePane(); showToast('Updated') }
   pane.querySelector('#careerSel').onchange = e => { state.profile.careerTrack = e.target.value; saveState(); renderHomePane(); showToast('Updated') }
-  pane.querySelector('#reopenIntroBtn').onclick = () => { onboardStep = 0; state.onboarded = false; renderOnboarding() }
   bindCommonHandlers(pane)
 }
 
@@ -1630,11 +1842,11 @@ function initGestures() {
 }
 
 /* ---------- Modal Backdrops & Global Clicks ---------- */
-document.getElementById('remModalBackdrop').onclick = e => {
-  if (e.target.id === 'remModalBackdrop') closeRemModal()
-}
 document.getElementById('sheetBackdrop').onclick = e => {
   if (e.target.id === 'sheetBackdrop') closeSheet()
+}
+document.getElementById('avatarFileInput').onchange = e => {
+  handleAvatarFile(e.target.files?.[0])
 }
 document.addEventListener('click', () => {
   const m = document.getElementById('classMenu')
@@ -1649,7 +1861,7 @@ async function init() {
   document.getElementById('ic-home').innerHTML = ICONS.home
   document.getElementById('ic-saved').innerHTML = ICONS.saved
   document.getElementById('ic-curr').innerHTML = ICONS.curr
-  document.getElementById('ic-prof').innerHTML = ICONS.prof
+  syncDockAvatar()
 
   initGestures()
   renderAll()

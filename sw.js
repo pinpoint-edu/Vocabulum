@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v2'
+const CACHE_NAME = 'vocabulum-pwa-v3'
 const ASSETS = [
   './',
   './index.html',
@@ -51,8 +51,9 @@ function showWordNotification(payload) {
     body: payload.body || '',
     icon: './assets/icon-192.png',
     badge: './assets/icon-192.png',
-    tag: payload.tag || 'vocabulum-word',
+    tag: payload.tag || ('word-' + Date.now()),
     renotify: true,
+    silent: false,
     data: { wordId: payload.wordId || null }
   }
   return self.registration.showNotification(title, options)
@@ -65,7 +66,7 @@ self.addEventListener('message', event => {
   if (msg.type === 'SHOW_NOTIFICATION') {
     event.waitUntil(showWordNotification(msg.payload || {}))
   } else if (msg.type === 'SCHEDULE_NOTIFICATION') {
-    const delayMs = Math.max(0, Math.min(60000, Number(msg.delayMs) || 5000))
+    const delayMs = Math.max(0, Math.min(30000, Number(msg.delayMs) || 5000))
     event.waitUntil(
       new Promise(resolve => setTimeout(resolve, delayMs)).then(() => showWordNotification(msg.payload || {}))
     )
