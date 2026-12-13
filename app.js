@@ -2,8 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.34'
-const APP_BUILD = 'vocabulum-pwa-v34'
+const APP_VERSION = '1.0.35'
+const APP_BUILD = 'vocabulum-pwa-v35'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -149,48 +149,34 @@ async function loadSFSymbols() {
   }))
 }
 
-/* ---------- Online U.S. School Database (Official NCES) & Geolocation ---------- */
-const NCES_K12_URL = 'https://nces.ed.gov/opengis/rest/services/K12_School_Locations/EDGE_GEOCODE_PUBLICSCH_2223/MapServer/0/query'
-const NCES_COLLEGE_URL = 'https://nces.ed.gov/opengis/rest/services/Postsecondary_School_Locations/EDGE_GEOCODE_POSTSECONDARYSCH_1920/MapServer/0/query'
+/* ---------- U.S. School & College Directory (nicelion/schools-and-districts + dotJoel/all-colleges.txt) ---------- */
+let schoolIndex = null
+let schoolIndexLoading = null
 
-function haversineMiles(lat1, lon1, lat2, lon2) {
-  const R = 3958.8
-  const dLat = (lat2 - lat1) * Math.PI / 180
-  const dLon = (lon2 - lon1) * Math.PI / 180
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
-
-function cleanSchoolName(raw) {
-  const s = String(raw || '').trim()
-  if (!s) return ''
-  // Convert ALL CAPS NCES names to readable Title Case
-  if (s === s.toUpperCase() && /[A-Z]{3}/.test(s)) {
-    return s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase())
-      .replace(/\b(Of|And|The|At|In|For)\b/g, (m, _, off) => off === 0 ? m : m.toLowerCase())
-      .replace(/\b(Hs|Ms|Es|Jr|Sr|St)\b/g, m => m.toUpperCase())
-  }
-  return s
-}
-
-function isRealSchoolName(name) {
-  const s = String(name || '').trim()
-  if (s.length < 3) return false
-  if (/\b(bus\s*loop|bus\s*stop|parking|driveway|alley|street|road|ave|avenue|blvd|lane|court|trail|field|stadium|gymnasium|cafeteria|annex\s*lot)\b/i.test(s)) return false
-  return true
-}
-
-async function queryNcesSchools(baseUrl, params) {
-  const qs = new URLSearchParams({
-    outFields: 'NAME,CITY,STATE,LAT,LON',
-    returnGeometry: 'false',
-    f: 'json',
-    ...params
-  })
-  const resp = await fetchWithTimeout(`${baseUrl}?${qs.toString()}`, {}, 6500)
-  if (!resp.ok) return []
-  const data = await resp.json()
-  return (data.features || []).map(f => f.attributes).filter(Boolean)
+async function loadSchoolIndex() {
+  if (schoolIndex) return schoolIndex
+  if (schoolIndexLoading) return schoolIndexLoading
+  schoolIndexLoading = (async () => {
+    try {
+      const resp = await fetch('./assets/schools.txt')
+      if (!resp.ok) return []
+      const txt = await resp.text()
+      const entries = []
+      for (const raw of txt.split('\n')) {
+        if (!raw) continue
+        const [name, st = '', dist = ''] = raw.split('|')
+        if (!name) continue
+        const loc = dist && dist !== name ? [dist, st].filter(Boolean).join(', ') : (st || 'United States')
+        entries.push({ name, lower: name.toLowerCase(), city: loc, st })
+      }
+      schoolIndex = entries
+      return entries
+    } catch {
+      schoolIndexLoading = null
+      return []
+    }
+  })()
+  return schoolIndexLoading
 }
 
 async function searchUSSchools(query) {
@@ -201,156 +187,37 @@ async function searchUSSchools(query) {
   renderSchoolUi()
 
   try {
-    const safeSql = q.toUpperCase().replace(/[^A-Z0-9\s\-]/g, '').trim()
-    const seen = new Set()
-    const list = []
-    const addSchool = (rawName, city, stateCode) => {
-      const name = cleanSchoolName(rawName)
-      if (!isRealSchoolName(name)) return
-      const key = `${name.toLowerCase()}|${(stateCode || '').toLowerCase()}`
-      if (seen.has(key)) return
-      seen.add(key)
-      const loc = [cleanSchoolName(city), (stateCode || '').toUpperCase()].filter(Boolean).join(', ')
-      list.push({ name, city: loc, dist: null })
+    const idx = await loadSchoolIndex()
+    if (!idx.length) {
+      schoolError = 'Could not load U.S. school directory.'
+      schoolLoading = false
+      renderSchoolUi()
+      return
     }
-
-    // 1. Official U.S. Dept. of Education NCES K-12 & College directories (parallel)
-    if (safeSql.length >= 2) {
-      const where = `UPPER(NAME) LIKE '%${safeSql}%'`
-      const [k12, col] = await Promise.all([
-        queryNcesSchools(NCES_K12_URL, { where, resultRecordCount: '12' }).catch(() => []),
-        queryNcesSchools(NCES_COLLEGE_URL, { where, resultRecordCount: '6' }).catch(() => [])
-      ])
-      for (const r of [...k12, ...col]) addSchool(r.NAME, r.CITY, r.STATE)
-    }
-
-    // 2. Strictly filtered Nominatim fallback ONLY if NCES returned nothing
-    if (!list.length) {
-      const searchTerm = /school|high|middle|elementary|academy|college|university/i.test(q) ? q : `${q} school`
-      const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&addressdetails=1&limit=15&q=${encodeURIComponent(searchTerm)}`
-      const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 6500)
-      if (resp.ok) {
-        const data = await resp.json()
-        for (const item of data) {
-          if (item.class !== 'amenity' || !/^(school|college|university)$/i.test(item.type || '')) continue
-          const name = item.name || (item.display_name || '').split(',')[0].trim()
-          const addr = item.address || {}
-          addSchool(name, addr.city || addr.town || addr.village || addr.county || '', addr.state || '')
-        }
+    const tokens = q.toLowerCase().split(/\s+/).filter(Boolean)
+    const qLower = q.toLowerCase()
+    const matches = []
+    for (const s of idx) {
+      let ok = true
+      for (const t of tokens) {
+        if (!s.lower.includes(t) && !s.st.toLowerCase().includes(t)) { ok = false; break }
       }
+      if (!ok) continue
+      const score = (s.lower.startsWith(qLower) ? 4 : 0) +
+        (s.lower === qLower ? 6 : 0) +
+        (/high school|university|college/i.test(s.name) ? 1 : 0)
+      matches.push({ name: s.name, city: s.city, score })
+      if (matches.length >= 250) break
     }
-
-    // Prefer High / Middle / Elementary / University matches over generic
-    list.sort((a, b) => {
-      const score = n => (n.toLowerCase().startsWith(q.toLowerCase()) ? 2 : 0) + (/high|middle|elementary|university|college|academy/i.test(n) ? 1 : 0)
-      return score(b.name) - score(a.name)
-    })
-    schoolResults = list.slice(0, 5)
-    if (!schoolResults.length) schoolError = 'No U.S. schools found. Try another name.'
+    matches.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    schoolResults = matches.slice(0, 5)
+    if (!schoolResults.length) schoolError = 'No U.S. schools or colleges found. Try another name.'
   } catch {
-    schoolError = 'Could not reach U.S. school directory. Check connection.'
+    schoolError = 'Could not load U.S. school directory.'
   } finally {
     schoolLoading = false
     renderSchoolUi()
   }
-}
-
-async function fetchWithTimeout(url, opts = {}, ms = 7000) {
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), ms)
-  try {
-    return await fetch(url, { ...opts, signal: ctrl.signal })
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-async function findNearbyUSSchools() {
-  if (!('geolocation' in navigator)) {
-    schoolError = 'Location not supported on this browser.'
-    renderSchoolUi()
-    return
-  }
-  schoolLoading = true
-  schoolError = ''
-  renderSchoolUi()
-
-  navigator.geolocation.getCurrentPosition(
-    async pos => {
-      const { latitude: lat, longitude: lon } = pos.coords
-      const seen = new Set()
-      const list = []
-
-      const addSchool = (rawName, city, elLat, elLon) => {
-        const clean = cleanSchoolName(rawName)
-        if (!isRealSchoolName(clean)) return
-        const key = clean.toLowerCase()
-        if (seen.has(key)) return
-        seen.add(key)
-        const dist = (elLat != null && elLon != null) ? haversineMiles(lat, lon, Number(elLat), Number(elLon)) : null
-        list.push({ name: clean, city: city || '', dist })
-      }
-
-      // 1. Official NCES spatial bounding-box query (~15 mile radius)
-      try {
-        const env = `${(lon - 0.22).toFixed(4)},${(lat - 0.18).toFixed(4)},${(lon + 0.22).toFixed(4)},${(lat + 0.18).toFixed(4)}`
-        const geoParams = {
-          geometry: env,
-          geometryType: 'esriGeometryEnvelope',
-          inSR: '4326',
-          spatialRel: 'esriSpatialRelIntersects',
-          resultRecordCount: '25'
-        }
-        const [k12, col] = await Promise.all([
-          queryNcesSchools(NCES_K12_URL, geoParams).catch(() => []),
-          queryNcesSchools(NCES_COLLEGE_URL, { ...geoParams, resultRecordCount: '8' }).catch(() => [])
-        ])
-        for (const r of [...k12, ...col]) {
-          const loc = [cleanSchoolName(r.CITY), (r.STATE || '').toUpperCase()].filter(Boolean).join(', ')
-          addSchool(r.NAME, loc, r.LAT, r.LON)
-        }
-      } catch {}
-
-      // 2. Fallback Overpass strictly filtered to amenity=school|college|university
-      if (list.length < 3) {
-        const q = `[out:json][timeout:10];(nwr["amenity"~"^(school|college|university)$"]["name"](around:16000,${lat},${lon}););out center 20;`
-        for (const ep of ['https://overpass.kumi.systems/api/interpreter', 'https://overpass-api.de/api/interpreter']) {
-          if (list.length >= 5) break
-          try {
-            const resp = await fetchWithTimeout(ep, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-              body: 'data=' + encodeURIComponent(q)
-            }, 6000)
-            if (!resp.ok) continue
-            const data = await resp.json()
-            for (const el of (data.elements || [])) {
-              const elLat = el.lat ?? el.center?.lat
-              const elLon = el.lon ?? el.center?.lon
-              const city = [el.tags?.['addr:city'], el.tags?.['addr:state']].filter(Boolean).join(', ')
-              addSchool(el.tags?.name, city, elLat, elLon)
-            }
-          } catch {}
-        }
-      }
-
-      list.sort((a, b) => (a.dist ?? 999) - (b.dist ?? 999))
-      schoolResults = list.slice(0, 5)
-      if (!schoolResults.length) {
-        schoolError = 'No nearby schools found. Try searching by name.'
-      }
-      schoolLoading = false
-      renderSchoolUi()
-    },
-    err => {
-      schoolLoading = false
-      schoolError = err?.code === 1
-        ? 'Location permission denied. Enable Location in Safari / iOS Settings.'
-        : 'Could not get location. Search by school name instead.'
-      renderSchoolUi()
-    },
-    { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
-  )
 }
 
 function renderSchoolUi() {
@@ -1240,10 +1107,9 @@ function renderOverlay() {
       <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
       <div class="app-brand" style="font-size:26px">Find School</div>
       <div style="display:flex;gap:8px">
-        <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools..." value="${escapeHtml(schoolQuery)}">
+        <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools &amp; colleges..." value="${escapeHtml(schoolQuery)}">
         <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
       </div>
-      <button class="app-btn" id="schoolNearBtn" style="width:100%">Use My Location (Nearest Schools)</button>
       ${schoolLoading ? `<div class="app-pos" style="text-align:center;padding:14px">Searching U.S. schools...</div>` : ''}
       ${schoolError ? `<div class="app-pos" style="color:var(--red)">${escapeHtml(schoolError)}</div>` : ''}
       <div class="school-results" style="max-height:none">
@@ -1253,7 +1119,6 @@ function renderOverlay() {
               <b>${escapeHtml(s.name)}</b>
               <small>${escapeHtml(s.city || 'United States')}</small>
             </div>
-            ${s.dist != null ? `<span class="mono" style="font-size:12px;color:var(--red)">${s.dist.toFixed(1)} mi</span>` : ''}
           </button>
         `).join('')}
       </div>
@@ -1280,13 +1145,11 @@ function renderOverlay() {
 function bindSchoolPickerHandlers(root, onPick) {
   const inp = root.querySelector('#schoolSearchInput')
   const go = root.querySelector('#schoolSearchBtn')
-  const near = root.querySelector('#schoolNearBtn')
   if (inp) {
     inp.oninput = e => { schoolQuery = e.target.value }
     inp.onkeydown = e => { if (e.key === 'Enter') searchUSSchools(inp.value) }
   }
   if (go) go.onclick = () => searchUSSchools(inp?.value || schoolQuery)
-  if (near) near.onclick = () => findNearbyUSSchools()
   root.querySelectorAll('[data-sidx]').forEach(btn => {
     btn.onclick = () => {
       const s = schoolResults[Number(btn.dataset.sidx)]
@@ -2507,10 +2370,9 @@ function renderOnboarding() {
       <div class="serif" style="font-size:28px;line-height:1.15">Find your school</div>
       <p class="onboard-desc">Connect your school to sync vocabulary with your class books, or skip to use Vocabulum on your own.</p>
       <div style="display:flex;gap:8px">
-        <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools..." value="${escapeHtml(schoolQuery)}">
+        <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools &amp; colleges..." value="${escapeHtml(schoolQuery)}">
         <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
       </div>
-      <button class="app-btn" id="schoolNearBtn" style="width:100%">Use My Location (Nearest)</button>
       ${state.profile.school ? `<div class="app-pill red" style="align-self:flex-start">Selected: ${escapeHtml(state.profile.school)}</div>` : ''}
       ${schoolLoading ? `<div class="app-pos">Searching U.S. schools...</div>` : ''}
       ${schoolError ? `<div class="app-pos" style="color:var(--red)">${escapeHtml(schoolError)}</div>` : ''}
@@ -2521,7 +2383,6 @@ function renderOnboarding() {
               <b>${escapeHtml(s.name)}</b>
               <small>${escapeHtml(s.city || 'United States')}</small>
             </div>
-            ${s.dist != null ? `<span class="mono" style="font-size:12px;color:var(--red)">${s.dist.toFixed(1)} mi</span>` : ''}
           </button>
         `).join('')}
       </div>
@@ -2560,7 +2421,7 @@ function renderOnboarding() {
     <div class="onboard-body ${onboardStep === 0 || onboardStep === 2 ? 'top-aligned' : ''} ${stepChanged ? 'slide-swap' : ''}">${bodyHtml}</div>
     <div class="onboard-nav">
       <button class="app-btn" id="obBack" style="${onboardStep === 0 ? 'visibility:hidden' : ''}">Back</button>
-      <button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : 'Next'}</button>
+      <button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : (onboardStep === 3 && !state.profile.school ? 'Skip' : 'Next')}</button>
     </div>
   `
 
@@ -2933,35 +2794,34 @@ function renderCurriculumPane() {
   }
   const book = BOOK_LIBRARY[state.activeBookId] || BOOK_LIBRARY[activeCls.bookIds[0]]
   const delLabel = state.deliveryMode === 'random' ? 'Random per student' : state.deliveryMode === 'ordered' ? 'In order daily' : 'Scheduled'
-  const titleChars = 'Curriculum'.split('').map(ch => `<span class="curr-ch">${ch}</span>`).join('')
 
   pane.innerHTML = `
-    <div class="app-head curr-head">
-      <div class="app-brand curr-brand" id="currBrand">${titleChars}</div>
+    <div class="app-head">
+      <div class="app-brand">Curriculum</div>
       ${state.schoolConnected ? `
-        <div class="curr-dropdowns">
-          ${activeCls.bookIds.length > 1 ? `
-            <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
-              <span>${escapeHtml(book.title)}</span>
-              <span class="ic class-chev">${ICONS.chevDown}</span>
-              <select class="class-select-native" id="currBookSelect" aria-label="Select book">
-                ${activeCls.bookIds.map(bid => {
-                  const b = BOOK_LIBRARY[bid]
-                  return `<option value="${bid}" ${bid === book.id ? 'selected' : ''}>${escapeHtml(b.title)}</option>`
-                }).join('')}
-              </select>
-            </div>
-          ` : ''}
-          <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
-            <span>${escapeHtml(activeCls.label)}</span>
-            <span class="ic class-chev">${ICONS.chevDown}</span>
-            <select class="class-select-native" id="currClassSelect" aria-label="Select class">
-              ${Object.values(classes).map(c => `<option value="${c.id}" ${c.id === activeCls.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
-            </select>
-          </div>
+        <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
+          <span>${escapeHtml(activeCls.label)}</span>
+          <span class="ic class-chev">${ICONS.chevDown}</span>
+          <select class="class-select-native" id="currClassSelect" aria-label="Select class">
+            ${Object.values(classes).map(c => `<option value="${c.id}" ${c.id === activeCls.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+          </select>
         </div>
       ` : `<div class="app-pill red">OFF</div>`}
     </div>
+    ${state.schoolConnected && activeCls.bookIds.length > 1 ? `
+      <div class="curr-book-row">
+        <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
+          <span>${escapeHtml(book.title)}</span>
+          <span class="ic class-chev">${ICONS.chevDown}</span>
+          <select class="class-select-native" id="currBookSelect" aria-label="Select book">
+            ${activeCls.bookIds.map(bid => {
+              const b = BOOK_LIBRARY[bid]
+              return `<option value="${bid}" ${bid === book.id ? 'selected' : ''}>${escapeHtml(b.title)}</option>`
+            }).join('')}
+          </select>
+        </div>
+      </div>
+    ` : ''}
     ${state.schoolConnected ? `
       <div class="app-card curr-book">
         ${book.cover
@@ -2995,18 +2855,6 @@ function renderCurriculumPane() {
     `}
     ${state.schoolConnected && state.profile.school ? `<button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>` : ''}
   `
-  const syncCurriculumTitleFit = () => {
-    const head = pane.querySelector('.curr-head')
-    const brand = pane.querySelector('#currBrand')
-    const drops = pane.querySelector('.curr-dropdowns')
-    if (!head || !brand) return
-    const avail = drops ? Math.max(20, head.clientWidth - drops.offsetWidth - 10) : head.clientWidth
-    brand.querySelectorAll('.curr-ch').forEach((ch, idx) => {
-      const rightEdge = ch.offsetLeft + ch.offsetWidth
-      ch.classList.toggle('covered', idx > 0 && rightEdge > avail)
-    })
-  }
-  requestAnimationFrame(syncCurriculumTitleFit)
   const clsSel = pane.querySelector('#currClassSelect')
   if (clsSel) clsSel.onchange = e => {
     currClass = e.target.value
