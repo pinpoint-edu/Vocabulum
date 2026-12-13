@@ -19,6 +19,12 @@ function loadState() {
     if (!Array.isArray(merged.remHistory)) merged.remHistory = []
     if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
     if (merged.profile.ageGroup === 'Working Adult') merged.profile.ageGroup = 'Adult'
+    // Migrate legacy single `name` into `firstName` + `lastName`
+    if (!merged.profile.firstName && merged.profile.name) {
+      const parts = String(merged.profile.name).trim().split(/\s+/)
+      merged.profile.firstName = parts[0] || ''
+      merged.profile.lastName = parts.slice(1).join(' ')
+    }
     // Migrate legacy reminder format to topic-based reminders
     merged.reminders = merged.reminders.map(r => {
       if (Array.isArray(r.topics) && r.topics.length) return r
@@ -76,7 +82,9 @@ const ICONS = {
   speaker: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1a7 7 0 0 1 0 12.8v2.1a9 9 0 0 0 0-17Z"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.2h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.3-4-4 1.4-1.4 2.6 2.6 5.4-5.4 1.4 1.4-6.8 6.8Z"/></svg>',
-  pencil: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>'
+  pencil: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>',
+  checkmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>',
+  xmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
 }
 
 async function loadSFSymbols() {
@@ -92,7 +100,9 @@ async function loadSFSymbols() {
     speaker: ['sfSpeakerWave2Fill.js', 'sfSpeakerWave2Fill'],
     gear: ['sfGearshapeFill.js', 'sfGearshapeFill'],
     check: ['sfCheckmarkCircleFill.js', 'sfCheckmarkCircleFill'],
-    pencil: ['sfPencil.js', 'sfPencil']
+    pencil: ['sfPencil.js', 'sfPencil'],
+    checkmark: ['sfCheckmark.js', 'sfCheckmark'],
+    xmark: ['sfXmark.js', 'sfXmark']
   }
   await Promise.all(Object.entries(map).map(async ([k, [file, exp]]) => {
     try {
@@ -270,7 +280,7 @@ async function registerSW() {
     swReg = await navigator.serviceWorker.register('./sw.js', { scope: './' })
     navigator.serviceWorker.addEventListener('message', event => {
       if (event.data?.type === 'OPEN_WORD' && event.data.wordId) {
-        openOverlay({ type: 'detail', wordId: event.data.wordId })
+        openNotificationWordSheet(event.data.wordId)
       }
     })
   } catch {}
@@ -569,6 +579,11 @@ function toggleSave(id) {
   }
   saveState()
   renderAll()
+}
+
+function getDisplayName() {
+  const full = [state.profile.firstName, state.profile.lastName].filter(Boolean).join(' ').trim()
+  return full || 'Your Name'
 }
 
 function escapeHtml(s) {
@@ -888,7 +903,7 @@ function openCropSheet(img) {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="serif" style="font-size:21px">Crop Photo</div>
-      <button class="chip-btn" id="cropCancelBtn">Cancel</button>
+      <button class="sheet-icon-btn" id="cropCancelBtn" aria-label="Cancel"><span class="ic">${ICONS.xmark}</span></button>
     </div>
     <div class="crop-stage" id="cropStage">
       <canvas id="cropCanvas" width="220" height="220"></canvas>
@@ -979,7 +994,54 @@ function handleAvatarFile(file) {
   reader.readAsDataURL(file)
 }
 
-/* ---------- Taller Bottom Sheet: Interest-Based Reminders (with Apple Clock Wheel) ---------- */
+/* ---------- Interactive Notification Landing Sheet ---------- */
+function openNotificationWordSheet(wordId) {
+  const w = getWordById(wordId)
+  if (!w) return
+  const wm = getWordMeta(w.id)
+  const saved = isSaved(w.id)
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'lock-scroll')
+
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="app-eyebrow">${escapeHtml(w.source)}</div>
+      <button class="sheet-icon-btn" id="notifCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
+        <div class="serif" style="font-size:32px;line-height:1.1">${escapeHtml(w.word)}</div>
+        <div class="app-pos">${escapeHtml(w.pos)}</div>
+      </div>
+      <button class="speak-btn" id="notifSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+    </div>
+    ${wm.pron ? `<div class="app-pos" style="margin-top:-8px">/${escapeHtml(wm.pron)}/</div>` : ''}
+    <div class="app-def" style="margin:2px 0">${escapeHtml(w.def)}</div>
+    <div class="app-syn" style="padding-top:10px"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
+    <div class="app-btns" style="margin-top:4px">
+      <button class="app-btn ${saved ? 'saved' : ''}" id="notifSaveBtn"><span class="ic">${ICONS.saved}</span>${saved ? 'Saved' : 'Save'}</button>
+      <button class="app-btn p" id="notifGoBtn">Open Word →</button>
+    </div>
+  `
+
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
+
+  content.querySelector('#notifCloseBtn').onclick = closeSheet
+  const sp = content.querySelector('#notifSpeakBtn')
+  sp.onclick = () => speakWord(w.word, sp)
+  content.querySelector('#notifSaveBtn').onclick = () => {
+    toggleSave(w.id)
+    openNotificationWordSheet(w.id)
+  }
+  content.querySelector('#notifGoBtn').onclick = () => {
+    closeSheet()
+    openOverlay({ type: 'detail', wordId: w.id, listIds: getFeedWords().map(x => x.id) })
+  }
+}
+
+/* ---------- Compact Redesigned Reminders Sheet ---------- */
 function openRemindersModal() {
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
@@ -988,58 +1050,63 @@ function openRemindersModal() {
   const mins = Array.from({ length: 60 }, (_, i) => i)
 
   const topicChoices = [
-    { id: 'all', label: 'All My Topics' },
+    { id: 'all', label: 'All Topics' },
     ...(state.schoolConnected ? [{ id: 'school', label: getActiveBook().title }] : []),
     ...INTEREST_OPTIONS
   ]
 
   sheet.classList.add('tall')
+  sheet.classList.toggle('lock-scroll', remWheelOpen)
+
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="serif" style="font-size:22px">Reminders</div>
-      <button class="chip-btn" id="closeRemBtn">Done</button>
+      <button class="sheet-icon-btn confirm" id="closeRemBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
     ${perm === 'needs-install' ? `<div class="notif-status"><b>iOS Alerts:</b> Share → <b>Add to Home Screen</b>, then open from your Home Screen.</div>` : ''}
     ${perm === 'default' ? `<button class="app-btn p" id="enableNotifBtn" style="width:100%">Enable iOS Notifications</button>` : ''}
 
-    ${!remWheelOpen ? `
-      <button class="time-display-btn" id="openWheelBtn">
-        <span class="tval">${formatTime(remHour, remMin, remAmpm)}</span>
-        <small>Tap to set time</small>
-      </button>
-    ` : `
-      <div class="time-inline-box" id="wheelPicker">
-        <div class="time-inline-wheels">
-          <div class="wheel-highlight"></div>
-          <div class="wheel-col" id="wheelH">
-            ${hours.map(h => `<div class="wheel-opt ${h === remHour ? 'on' : ''}" data-h="${h}">${h}</div>`).join('')}
-          </div>
-          <div class="wheel-colon">:</div>
-          <div class="wheel-col" id="wheelM">
-            ${mins.map(m => `<div class="wheel-opt ${m === remMin ? 'on' : ''}" data-m="${m}">${String(m).padStart(2, '0')}</div>`).join('')}
-          </div>
-          <div class="wheel-col" id="wheelAp">
-            ${['AM', 'PM'].map(ap => `<div class="wheel-opt ap-opt ${ap === remAmpm ? 'on' : ''}" data-ap="${ap}">${ap}</div>`).join('')}
-          </div>
+    <div class="rem-composer">
+      ${!remWheelOpen ? `
+        <div class="rem-composer-top">
+          <button class="rem-time-pill" id="openWheelBtn">
+            <b>${formatTime(remHour, remMin, remAmpm)}</b>
+            <small>Edit</small>
+          </button>
+          <button class="app-btn p" id="addRemBtn" style="padding:10px 18px;border-radius:14px">+ Add</button>
         </div>
-        <button class="chip-btn on" id="saveWheelTimeBtn">Set Time</button>
-      </div>
-    `}
+      ` : `
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px" id="wheelBox">
+          <div class="time-inline-wheels" id="wheelPicker">
+            <div class="wheel-highlight"></div>
+            <div class="wheel-col" id="wheelH">
+              ${hours.map(h => `<div class="wheel-opt ${h === remHour ? 'on' : ''}" data-h="${h}">${h}</div>`).join('')}
+            </div>
+            <div class="wheel-colon">:</div>
+            <div class="wheel-col" id="wheelM">
+              ${mins.map(m => `<div class="wheel-opt ${m === remMin ? 'on' : ''}" data-m="${m}">${String(m).padStart(2, '0')}</div>`).join('')}
+            </div>
+            <div class="wheel-col" id="wheelAp">
+              ${['AM', 'PM'].map(ap => `<div class="wheel-opt ap-opt ${ap === remAmpm ? 'on' : ''}" data-ap="${ap}">${ap}</div>`).join('')}
+            </div>
+          </div>
+          <button class="sheet-icon-btn confirm" id="saveWheelTimeBtn" aria-label="Set Time"><span class="ic">${ICONS.checkmark}</span></button>
+        </div>
+      `}
 
-    <div class="rem-from-block">
-      <div class="app-pos" style="margin-bottom:8px">REMIND FROM</div>
-      <div class="subset-chips" style="max-height:118px">
-        ${topicChoices.map(t => `
-          <button class="subset-chip ${remTopics.includes(t.id) ? 'on' : ''}" data-rtopic="${t.id}">${escapeHtml(t.label)}</button>
-        `).join('')}
+      <div>
+        <div class="app-pos" style="margin-bottom:6px;text-align:center">TOPICS</div>
+        <div class="topic-strip">
+          ${topicChoices.map(t => `
+            <button class="subset-chip ${remTopics.includes(t.id) ? 'on' : ''}" data-rtopic="${t.id}">${escapeHtml(t.label)}</button>
+          `).join('')}
+        </div>
       </div>
     </div>
 
-    <button class="app-btn p" id="addRemBtn" style="width:100%">+ Add Reminder (${formatTime(remHour, remMin, remAmpm)})</button>
-
-    <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px">
-      <div class="app-pos">YOUR REMINDERS (${state.reminders.length})</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="app-pos">ACTIVE (${state.reminders.length})</div>
       ${state.reminders.length ? state.reminders.map(r => `
         <div class="rem-row">
           <div>
@@ -1066,6 +1133,12 @@ function openRemindersModal() {
   if (openWheelBtn) openWheelBtn.onclick = () => { remWheelOpen = true; openRemindersModal() }
 
   if (remWheelOpen) {
+    const wp = content.querySelector('#wheelPicker')
+    if (wp) {
+      wp.addEventListener('pointerdown', e => e.stopPropagation())
+      wp.addEventListener('touchstart', e => e.stopPropagation(), { passive: true })
+      wp.addEventListener('touchmove', e => e.stopPropagation(), { passive: true })
+    }
     const setupWheel = (id, values, current, onChange) => {
       const col = content.querySelector(id)
       if (!col) return
@@ -1078,9 +1151,7 @@ function openRemindersModal() {
           const i = Math.max(0, Math.min(values.length - 1, Math.round(col.scrollTop / 36)))
           onChange(values[i])
           col.querySelectorAll('.wheel-opt').forEach((el, k) => el.classList.toggle('on', k === i))
-          const addBtn = content.querySelector('#addRemBtn')
-          if (addBtn) addBtn.textContent = `+ Add Reminder (${formatTime(remHour, remMin, remAmpm)})`
-        }, 50)
+        }, 45)
       })
       col.querySelectorAll('.wheel-opt').forEach((el, i) => {
         el.onclick = () => col.scrollTo({ top: i * 36, behavior: 'smooth' })
@@ -1111,20 +1182,23 @@ function openRemindersModal() {
     }
   })
 
-  content.querySelector('#addRemBtn').onclick = () => {
-    state.reminders = [
-      ...state.reminders,
-      {
-        id: 'r-' + Date.now(),
-        time: formatTime(remHour, remMin, remAmpm),
-        topics: [...remTopics],
-        enabled: true
-      }
-    ]
-    remWheelOpen = false
-    saveState()
-    renderAll()
-    openRemindersModal()
+  const addBtn = content.querySelector('#addRemBtn')
+  if (addBtn) {
+    addBtn.onclick = () => {
+      state.reminders = [
+        ...state.reminders,
+        {
+          id: 'r-' + Date.now(),
+          time: formatTime(remHour, remMin, remAmpm),
+          topics: [...remTopics],
+          enabled: true
+        }
+      ]
+      remWheelOpen = false
+      saveState()
+      renderAll()
+      openRemindersModal()
+    }
   }
 
   content.querySelectorAll('[data-toggle-rem]').forEach(chk => {
@@ -1152,10 +1226,11 @@ function openSettingsSheet() {
   const perm = getNotifState()
 
   sheet.classList.add('tall')
+  sheet.classList.remove('lock-scroll')
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="serif" style="font-size:22px">Settings</div>
-      <button class="chip-btn" id="closeSetBtn">Done</button>
+      <button class="sheet-icon-btn confirm" id="closeSetBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
     <div>
@@ -1166,9 +1241,15 @@ function openSettingsSheet() {
       </div>
     </div>
 
-    <div>
-      <div class="app-pos" style="margin-bottom:5px">NAME</div>
-      <input class="app-input" id="setName" placeholder="Your name" value="${escapeHtml(state.profile.name || '')}">
+    <div class="name-row">
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">FIRST NAME</div>
+        <input class="app-input" id="setFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
+      </div>
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">LAST NAME</div>
+        <input class="app-input" id="setLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
+      </div>
     </div>
 
     <div class="app-btns" style="margin-top:0">
@@ -1188,6 +1269,10 @@ function openSettingsSheet() {
       ` : `
         <button class="app-btn p" id="devEnableNotif" style="width:100%">Enable iOS Notifications</button>
       `}
+      <div class="app-btns" style="margin-top:0">
+        <button class="app-btn" id="devNotifSheet">Preview Alert UI</button>
+        <button class="app-btn" id="devWelcomeBtn">Test Welcome</button>
+      </div>
       <button class="app-btn" id="devResetBtn" style="width:100%;color:var(--red)">Reset Local Data</button>
     </div>
   `
@@ -1202,8 +1287,13 @@ function openSettingsSheet() {
     saveState()
     renderProfilePane()
   }
-  content.querySelector('#setName').oninput = e => {
-    state.profile.name = e.target.value
+  content.querySelector('#setFirst').oninput = e => {
+    state.profile.firstName = e.target.value
+    saveState()
+    renderProfilePane()
+  }
+  content.querySelector('#setLast').oninput = e => {
+    state.profile.lastName = e.target.value
     saveState()
     renderProfilePane()
   }
@@ -1230,6 +1320,14 @@ function openSettingsSheet() {
   if (dn5s) dn5s.onclick = () => { closeSheet(); sendRealNotification(null, 5000) }
   const dnEn = content.querySelector('#devEnableNotif')
   if (dnEn) dnEn.onclick = async () => { await requestNotifPermission(); openSettingsSheet() }
+  content.querySelector('#devNotifSheet').onclick = () => {
+    const w = pickWordForReminder(state.reminders[0]) || getFeedWords()[0]
+    if (w) openNotificationWordSheet(w.id)
+  }
+  content.querySelector('#devWelcomeBtn').onclick = () => {
+    closeSheet()
+    showToast(`Welcome back${state.profile.firstName ? ', ' + state.profile.firstName : ''}`)
+  }
 
   content.querySelector('#devResetBtn').onclick = () => {
     localStorage.removeItem(STORAGE_KEY)
@@ -1248,7 +1346,7 @@ function openSettingsSheet() {
 function closeSheet() {
   document.getElementById('sheetBackdrop').classList.remove('open')
   const sheet = document.getElementById('sheet')
-  sheet.classList.remove('dragging', 'tall')
+  sheet.classList.remove('dragging', 'tall', 'lock-scroll')
   sheet.style.transform = ''
   remWheelOpen = false
 }
@@ -1310,7 +1408,7 @@ function openPracticeMenu(wordIds, title = 'Saved Words') {
         <div class="app-eyebrow">${escapeHtml(title)} · ${words.length}</div>
         <div class="sheet-title" style="margin:2px 0 0">Practice</div>
       </div>
-      <button class="chip-btn" id="pracCloseBtn">Close</button>
+      <button class="sheet-icon-btn" id="pracCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
     </div>
     <div class="mode-grid">
       <button class="mode-card" id="pickFlashcards">
@@ -1365,7 +1463,7 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
     <div class="prac-bar"><i style="width:${pct}%"></i></div>
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="app-eyebrow">${escapeHtml(title)} · ${idx + 1} / ${words.length}</div>
-      <button class="chip-btn" id="fcExitBtn">Close</button>
+      <button class="sheet-icon-btn" id="fcExitBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
     </div>
     <div class="prac-stage">
       <div class="fc-scene" id="fcScene">
@@ -1465,7 +1563,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
       <div class="app-eyebrow">${escapeHtml(title)} · ${idx + 1} / ${words.length}</div>
       <div style="display:flex;gap:8px;align-items:center">
         ${qType !== 'rev' ? `<button class="speak-btn" id="deckSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>` : ''}
-        <button class="chip-btn" id="qzExitBtn">Close</button>
+        <button class="sheet-icon-btn" id="qzExitBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
       </div>
     </div>
     <div class="prac-stage" style="display:flex;flex-direction:column;gap:10px">
@@ -1523,7 +1621,7 @@ function openInterestsSheet() {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="serif" style="font-size:22px">Interests</div>
-      <button class="chip-btn" id="intDoneBtn">Done</button>
+      <button class="sheet-icon-btn confirm" id="intDoneBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
     <div class="interest-grid">
       ${INTEREST_OPTIONS.map(opt => `
@@ -1566,9 +1664,15 @@ function renderOnboarding() {
         <p class="onboard-desc">Daily advanced English and class vocabulary—defined clearly with simpler synonyms you already know.</p>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px">
-        <div>
-          <div class="app-pos" style="margin-bottom:6px">YOUR NAME</div>
-          <input class="app-input" id="obName" placeholder="Enter your name" value="${escapeHtml(state.profile.name)}">
+        <div class="name-row">
+          <div>
+            <div class="app-pos" style="margin-bottom:6px">FIRST NAME</div>
+            <input class="app-input" id="obFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:6px">LAST NAME</div>
+            <input class="app-input" id="obLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
+          </div>
         </div>
         <div>
           <div class="app-pos" style="margin-bottom:6px">USERNAME</div>
@@ -1656,8 +1760,10 @@ function renderOnboarding() {
     </div>
   `
 
-  const nameInp = el.querySelector('#obName')
-  if (nameInp) nameInp.oninput = e => { state.profile.name = e.target.value; saveState() }
+  const firstInp = el.querySelector('#obFirst')
+  if (firstInp) firstInp.oninput = e => { state.profile.firstName = e.target.value; saveState() }
+  const lastInp = el.querySelector('#obLast')
+  if (lastInp) lastInp.oninput = e => { state.profile.lastName = e.target.value; saveState() }
   const userInp = el.querySelector('#obUsername')
   if (userInp) userInp.oninput = e => {
     state.profile.username = cleanUsername(e.target.value)
@@ -1837,7 +1943,7 @@ function openManageCollectionsSheet(allCollNames) {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="serif" style="font-size:22px">Manage Saved</div>
-      <button class="chip-btn" id="mngDoneBtn">Done</button>
+      <button class="sheet-icon-btn confirm" id="mngDoneBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
     <div>
@@ -2058,12 +2164,14 @@ function renderProfilePane() {
     </div>
 
     <div class="profile-hero">
+      <div class="profile-hero-info">
+        <div class="serif" style="font-size:24px;line-height:1.15">${escapeHtml(getDisplayName())}</div>
+        ${state.profile.username ? `<div class="app-pos">@${escapeHtml(state.profile.username)}</div>` : ''}
+      </div>
       <button class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" id="avatarUploadBtn" aria-label="Upload profile photo">
-        ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : `<span class="ic" style="height:34px;opacity:.55">${ICONS.prof}</span>`}
+        ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : `<span class="ic" style="height:30px;opacity:.55">${ICONS.prof}</span>`}
         <span class="avatar-badge">${state.profile.avatar ? `<span class="ic" style="height:12px">${ICONS.pencil}</span>` : '+'}</span>
       </button>
-      <div class="serif" style="font-size:22px;line-height:1.15">${escapeHtml(state.profile.name || 'Your Name')}</div>
-      ${state.profile.username ? `<div class="app-pos">@${escapeHtml(state.profile.username)}</div>` : ''}
     </div>
 
     <div class="app-list">
@@ -2458,8 +2566,9 @@ function initGestures() {
   const grabber = document.getElementById('sheetGrabber')
   let sStartY = 0, sDy = 0, sActive = false
   sheet.addEventListener('pointerdown', e => {
+    if (remWheelOpen) return
     if (e.target !== grabber && !grabber.contains(e.target) && sheet.scrollTop > 0) return
-    if (e.target.closest('button, input, label')) return
+    if (e.target.closest('button, input, label, #wheelPicker')) return
     sStartY = e.clientY; sDy = 0; sActive = true
     sheet.classList.add('dragging')
   })
@@ -2581,8 +2690,19 @@ async function init() {
   if (wParam) {
     state.onboarded = true
     renderOnboarding()
-    openOverlay({ type: 'detail', wordId: wParam })
+    openNotificationWordSheet(wParam)
+  } else if (state.onboarded && state.profile.firstName && state.lastActiveAt && (Date.now() - state.lastActiveAt) > 12 * 60 * 60 * 1000) {
+    setTimeout(() => showToast(`Welcome back, ${state.profile.firstName}`), 450)
   }
+
+  state.lastActiveAt = Date.now()
+  saveState()
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      state.lastActiveAt = Date.now()
+      saveState()
+    }
+  })
 
   setInterval(checkScheduledReminders, 30000)
 }

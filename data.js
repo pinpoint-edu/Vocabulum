@@ -480,7 +480,8 @@ const DEFAULT_STATE = {
   schoolConnected: false,
   districtContract: true,
   profile: {
-    name: '',
+    firstName: '',
+    lastName: '',
     username: '',
     avatar: '',
     school: '',
@@ -489,6 +490,7 @@ const DEFAULT_STATE = {
     careerTrack: 'everyday',
     interests: ['everyday', 'business']
   },
+  lastActiveAt: 0,
   reminders: [
     { id: 'r1', time: '8:00 AM', topics: ['everyday', 'business'], enabled: true },
     { id: 'r2', time: '4:00 PM', topics: ['all'], enabled: true }
