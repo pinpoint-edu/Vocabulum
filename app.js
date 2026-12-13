@@ -1230,9 +1230,12 @@ function renderOnboarding() {
 
   if (onboardStep === 0) {
     bodyHtml = `
-      <img src="assets/icon-192.png" alt="Vocabulum" style="width:68px;height:68px;border-radius:16px;box-shadow:0 8px 20px rgba(42,32,24,.15)">
-      <div class="serif" style="font-size:36px;line-height:1.1">Vocabulum</div>
-      <div style="margin-top:6px;display:flex;flex-direction:column;gap:12px">
+      <div class="onboard-hero">
+        <img src="assets/icon-192.png" alt="Vocabulum">
+        <div class="serif" style="font-size:34px;line-height:1.1">Vocabulum</div>
+        <p class="onboard-desc">Daily advanced English and class vocabulary—defined clearly with simpler synonyms you already know.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px">
         <div>
           <div class="app-pos" style="margin-bottom:6px">YOUR NAME</div>
           <input class="app-input" id="obName" placeholder="Enter your name" value="${escapeHtml(state.profile.name)}">
@@ -1249,10 +1252,11 @@ function renderOnboarding() {
   } else if (onboardStep === 1) {
     bodyHtml = `
       <div class="serif" style="font-size:28px;line-height:1.15">Where are you at?</div>
+      <p class="onboard-desc">Pick your stage and focus so your daily words match your classes, interests, or career.</p>
       <div class="stage-grid">
         ${STAGES.map(st => `<button class="stage-opt ${state.profile.ageGroup === st ? 'on' : ''}" data-obstage="${st}">${st}</button>`).join('')}
       </div>
-      <div style="margin-top:6px">
+      <div style="margin-top:4px">
         <div class="app-pos" style="margin-bottom:6px">INDEPENDENT FOCUS</div>
         <select class="app-select" id="obCareer">
           ${Object.values(INDEPENDENT_TRACKS).filter(t => t.id !== 'elementary').map(t =>
@@ -1264,6 +1268,7 @@ function renderOnboarding() {
   } else if (onboardStep === 2) {
     bodyHtml = `
       <div class="serif" style="font-size:28px;line-height:1.15">Find your school</div>
+      <p class="onboard-desc">Connect your school to sync vocabulary with the books you're reading in class—or skip for Independent Mode.</p>
       <div style="display:flex;gap:8px">
         <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools..." value="${escapeHtml(schoolQuery)}">
         <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
@@ -1287,10 +1292,24 @@ function renderOnboarding() {
   } else {
     const perm = getNotifState()
     bodyHtml = `
-      <div class="serif" style="font-size:28px;line-height:1.15">Notifications</div>
+      <div class="serif" style="font-size:28px;line-height:1.15">Daily reminders</div>
+      <p class="onboard-desc">Get your words and simpler synonyms right on your iPhone lock screen throughout the day.</p>
+      <div class="notif-anim" aria-label="How to enable iOS notifications">
+        <div class="na-step na-s1">
+          <div class="na-ic">↑<span class="na-ring"></span></div>
+          <div class="na-txt"><b>1. Tap Share in Safari</b><small>Bottom bar on your iPhone</small></div>
+        </div>
+        <div class="na-step na-s2">
+          <div class="na-ic">+<span class="na-ring"></span></div>
+          <div class="na-txt"><b>2. Add to Home Screen</b><small>Installs Vocabulum as an app</small></div>
+        </div>
+        <div class="na-step na-s3">
+          <div class="na-ic"><span class="ic" style="height:15px">${ICONS.bell}</span><span class="na-ring"></span></div>
+          <div class="na-txt"><b>3. Open &amp; Tap Allow</b><small>Enables daily lock-screen alerts</small></div>
+        </div>
+      </div>
       ${perm === 'granted' ? `<div class="notif-status"><b>Enabled.</b> You're all set for daily word reminders.</div>` :
-        perm === 'needs-install' ? `<div class="notif-status"><b>Add to Home Screen</b> in Safari (Share → Add to Home Screen) to enable iOS alerts.</div>` :
-        `<button class="app-btn p" id="obNotifBtn" style="width:100%">Enable iOS Notifications</button>`}
+        perm === 'default' ? `<button class="app-btn p" id="obNotifBtn" style="width:100%">Enable iOS Notifications</button>` : ''}
     `
   }
 
@@ -1298,7 +1317,7 @@ function renderOnboarding() {
     <div class="onboard-dots">
       ${Array.from({ length: totalSteps }, (_, i) => `<span class="onboard-dot ${i === onboardStep ? 'on' : ''}"></span>`).join('')}
     </div>
-    <div class="onboard-body">${bodyHtml}</div>
+    <div class="onboard-body ${onboardStep === 0 ? 'top-aligned' : ''}">${bodyHtml}</div>
     <div class="onboard-nav">
       <button class="app-btn" id="obBack" style="${onboardStep === 0 ? 'visibility:hidden' : ''}">Back</button>
       <button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : 'Next'}</button>
