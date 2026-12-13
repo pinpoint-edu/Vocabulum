@@ -1104,3 +1104,136 @@ button, input, select, textarea { font-family: inherit; }
   26% { opacity: 0; transform: scale(1.38); }
   100% { opacity: 0; transform: scale(1.38); }
 }
+
+/* ---------- Saved Book Collections ---------- */
+.coll-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.coll-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 2px 2px;
+}
+.coll-head-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.coll-cover {
+  width: 24px;
+  height: 35px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 6px rgba(42, 32, 24, .18);
+  flex: none;
+}
+.coll-title {
+  font: 600 13.5px 'Geist', sans-serif;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coll-count {
+  font: 500 11px 'Geist Mono', monospace;
+  color: var(--mute);
+}
+
+/* ---------- Practice Mode Chooser, 3D Flashcards & Animated Quiz ---------- */
+.prac-bar {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--inset);
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+.prac-bar i {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  border-radius: inherit;
+  transition: width .35s cubic-bezier(.22, 1, .36, 1);
+}
+
+.mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.mode-card {
+  background: var(--inset);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 14px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  transition: transform .14s ease, border-color .15s ease, background .15s ease;
+}
+.mode-card:active { transform: scale(.96); border-color: var(--red); background: #f2e5ca; }
+.mode-card .mc-title { font: 500 20px 'Libre Baskerville', serif; }
+.mode-card .mc-sub { font-size: 12.5px; color: var(--mute); line-height: 1.35; }
+
+.prac-stage {
+  animation: pracIn .28s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes pracIn {
+  from { opacity: 0; transform: translateX(26px) scale(.94); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.fc-scene {
+  perspective: 1100px;
+  width: 100%;
+  min-height: 250px;
+  cursor: pointer;
+}
+.fc-card {
+  position: relative;
+  width: 100%;
+  min-height: 250px;
+  transform-style: preserve-3d;
+  transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .25s ease;
+}
+.fc-card.flipped { transform: rotateY(180deg); }
+.fc-card.exit-left { transform: translateX(-110px) scale(.86); opacity: 0; }
+.fc-card.exit-right { transform: translateX(110px) scale(.86); opacity: 0; }
+
+.fc-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: var(--inset);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.fc-front {
+  align-items: center;
+  text-align: center;
+}
+.fc-back {
+  transform: rotateY(180deg);
+  justify-content: space-between;
+}
+.fc-hint {
+  font: 500 11px 'Geist Mono', monospace;
+  color: var(--mute);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin-top: 8px;
+}

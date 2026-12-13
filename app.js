@@ -409,8 +409,27 @@ function getClassMeta(cls) {
     const b = getActiveBook()
     return { label: b.subject || 'ELA', cover: b.cover }
   }
-  if (cls === 'bio') return { label: 'AP Biology', cover: null }
+  if (cls === 'bio') return { label: 'AP Biology', cover: BOOK_LIBRARY.apbio.cover }
   return { label: 'Independent', cover: null }
+}
+
+function getCoverForWord(w) {
+  if (!w) return null
+  for (const b of Object.values(BOOK_LIBRARY)) {
+    if (b.words.some(x => x.id === w.id) || (w.source && w.source.toLowerCase().includes(b.title.toLowerCase().split('·')[0].trim()))) {
+      return b.cover
+    }
+  }
+  return null
+}
+
+function getCollectionName(w) {
+  if (!w) return 'Saved'
+  for (const b of Object.values(BOOK_LIBRARY)) {
+    if (b.words.some(x => x.id === w.id)) return b.title
+  }
+  if (w.source && w.source.startsWith('Independent')) return 'Independent'
+  return w.source || 'Saved'
 }
 
 function getWordMeta(id) {
@@ -550,7 +569,7 @@ function renderOverlay() {
     const idx = feed.findIndex(x => x.id === w.id)
     const nextW = feed[(idx + 1) % feed.length] || feed[0]
     const saved = isSaved(w.id)
-    const cover = w.track === 'ela' ? getActiveBook().cover : null
+    const cover = getCoverForWord(w)
     const wm = getWordMeta(w.id)
     const enabledCount = state.reminders.filter(r => r.enabled).length
 
@@ -1158,20 +1177,142 @@ function openRecallQuiz(wordId) {
   })
 }
 
-function openReviewDeck(wordIds, idx = 0, score = 0) {
+function openPracticeMenu(wordIds, title = 'Saved Words') {
   const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
   if (!words.length) return
+  const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall')
+
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div class="app-eyebrow">${escapeHtml(title)} · ${words.length}</div>
+        <div class="sheet-title" style="margin:2px 0 0">Practice</div>
+      </div>
+      <button class="chip-btn" id="pracCloseBtn">Close</button>
+    </div>
+    <div class="mode-grid">
+      <button class="mode-card" id="pickFlashcards">
+        <div class="app-eyebrow">FLIP CARDS</div>
+        <div class="mc-title">Flashcards</div>
+        <div class="mc-sub">Tap to flip for definition, synonyms &amp; quote</div>
+      </button>
+      <button class="mode-card" id="pickQuiz">
+        <div class="app-eyebrow">MULTIPLE CHOICE</div>
+        <div class="mc-title">Quiz</div>
+        <div class="mc-sub">Mix of meanings, synonyms &amp; reverse match</div>
+      </button>
+    </div>
+  `
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
+
+  content.querySelector('#pracCloseBtn').onclick = closeSheet
+  content.querySelector('#pickFlashcards').onclick = () => openFlashcards(words.map(w => w.id), title, 0, 0)
+  content.querySelector('#pickQuiz').onclick = () => openMixedQuiz(words.map(w => w.id), title, 0, 0)
+}
+
+function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
+  const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
+  if (!words.length) return
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.add('tall')
 
   if (idx >= words.length) {
     content.innerHTML = `
-      <div class="app-eyebrow">Done</div>
-      <div class="sheet-title" style="font-size:32px;margin:6px 0 18px">${score} / ${words.length}</div>
-      <button class="app-btn p" id="deckDoneBtn" style="width:100%">Close</button>
+      <div class="prac-stage" style="display:flex;flex-direction:column;gap:12px">
+        <div class="prac-bar"><i style="width:100%"></i></div>
+        <div class="app-eyebrow">${escapeHtml(title)} · Flashcards Done</div>
+        <div class="sheet-title" style="font-size:32px;margin:2px 0">${known} / ${words.length} mastered</div>
+        <div class="app-btns" style="margin-top:4px">
+          <button class="app-btn" id="fcAgainBtn">Again</button>
+          <button class="app-btn p" id="fcDoneBtn">Done</button>
+        </div>
+      </div>
     `
-    document.getElementById('sheet').style.transform = ''
-    document.getElementById('sheetBackdrop').classList.add('open')
-    content.querySelector('#deckDoneBtn').onclick = closeSheet
+    content.querySelector('#fcAgainBtn').onclick = () => openFlashcards(wordIds, title, 0, 0)
+    content.querySelector('#fcDoneBtn').onclick = closeSheet
+    return
+  }
+
+  const w = words[idx]
+  const wm = getWordMeta(w.id)
+  const pct = Math.round((idx / words.length) * 100)
+
+  content.innerHTML = `
+    <div class="prac-bar"><i style="width:${pct}%"></i></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="app-eyebrow">${escapeHtml(title)} · ${idx + 1} / ${words.length}</div>
+      <button class="chip-btn" id="fcExitBtn">Close</button>
+    </div>
+    <div class="prac-stage">
+      <div class="fc-scene" id="fcScene">
+        <div class="fc-card" id="fcCard">
+          <div class="fc-face fc-front">
+            <button class="speak-btn" id="fcSpeakBtn" aria-label="Listen" style="margin-bottom:4px"><span class="ic">${ICONS.speaker}</span></button>
+            <div class="serif" style="font-size:32px;line-height:1.1">${escapeHtml(w.word)}</div>
+            <div class="app-pos">${escapeHtml(w.pos)}${wm.pron ? ' · /' + escapeHtml(wm.pron) + '/' : ''}</div>
+            <div class="fc-hint">Tap card to flip</div>
+          </div>
+          <div class="fc-face fc-back">
+            <div>
+              <div class="app-eyebrow">${escapeHtml(w.word)} · ${escapeHtml(w.pos)}</div>
+              <div class="app-def" style="margin:6px 0 8px;font-size:15px">${escapeHtml(w.def)}</div>
+              ${w.quote ? `<div class="quote-box" style="margin:6px 0;font-size:13px"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
+            </div>
+            <div class="app-syn" style="padding-top:8px"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="app-btns" style="margin-top:4px">
+      <button class="app-btn" id="fcStillBtn">Still Learning</button>
+      <button class="app-btn p" id="fcGotBtn">Got It ✓</button>
+    </div>
+  `
+
+  const card = content.querySelector('#fcCard')
+  content.querySelector('#fcExitBtn').onclick = closeSheet
+  const sp = content.querySelector('#fcSpeakBtn')
+  sp.onclick = e => { e.stopPropagation(); speakWord(w.word, sp) }
+  content.querySelector('#fcScene').onclick = () => card.classList.toggle('flipped')
+
+  const advance = (gotIt) => {
+    if (gotIt && !state.recalledIds.includes(w.id)) {
+      state.recalledIds.push(w.id)
+      saveState()
+      renderSavedPane()
+    }
+    card.classList.add(gotIt ? 'exit-right' : 'exit-left')
+    setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0)), 220)
+  }
+  content.querySelector('#fcStillBtn').onclick = () => advance(false)
+  content.querySelector('#fcGotBtn').onclick = () => advance(true)
+}
+
+function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
+  const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
+  if (!words.length) return
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.add('tall')
+
+  if (idx >= words.length) {
+    content.innerHTML = `
+      <div class="prac-stage" style="display:flex;flex-direction:column;gap:12px">
+        <div class="prac-bar"><i style="width:100%"></i></div>
+        <div class="app-eyebrow">${escapeHtml(title)} · Quiz Complete</div>
+        <div class="sheet-title" style="font-size:34px;margin:2px 0">${score} / ${words.length}</div>
+        <div class="app-btns" style="margin-top:4px">
+          <button class="app-btn" id="qzAgainBtn">Try Again</button>
+          <button class="app-btn p" id="qzDoneBtn">Done</button>
+        </div>
+      </div>
+    `
+    content.querySelector('#qzAgainBtn').onclick = () => openMixedQuiz(wordIds, title, 0, 0)
+    content.querySelector('#qzDoneBtn').onclick = closeSheet
     return
   }
 
@@ -1179,23 +1320,49 @@ function openReviewDeck(wordIds, idx = 0, score = 0) {
   const pool = getAllWords().filter(x => x.id !== w.id)
   const distractors = pool.sort(() => Math.random() - 0.5).slice(0, 3)
   const options = [w, ...distractors].sort(() => Math.random() - 0.5)
+  const qTypes = ['syn', 'def', 'rev']
+  const qType = qTypes[idx % qTypes.length]
+  const pct = Math.round((idx / words.length) * 100)
+
+  let promptLabel = 'PICK SIMPLER SYNONYMS'
+  let headline = escapeHtml(w.word)
+  let sub = escapeHtml(w.pos)
+  let optLabel = opt => escapeHtml(opt.synonyms.slice(0, 3).join(', '))
+
+  if (qType === 'def') {
+    promptLabel = 'WHAT DOES IT MEAN?'
+    optLabel = opt => escapeHtml(opt.def)
+  } else if (qType === 'rev') {
+    promptLabel = 'WHICH WORD MATCHES?'
+    headline = escapeHtml(w.synonyms.slice(0, 3).join(', '))
+    sub = escapeHtml(w.def)
+    optLabel = opt => `<b>${escapeHtml(opt.word)}</b> <span class="mono" style="font-size:12px;color:var(--mute)">${escapeHtml(opt.pos)}</span>`
+  }
 
   content.innerHTML = `
+    <div class="prac-bar"><i style="width:${pct}%"></i></div>
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="app-eyebrow">${idx + 1} / ${words.length}</div>
-      <button class="speak-btn" id="deckSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+      <div class="app-eyebrow">${escapeHtml(title)} · ${idx + 1} / ${words.length}</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        ${qType !== 'rev' ? `<button class="speak-btn" id="deckSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>` : ''}
+        <button class="chip-btn" id="qzExitBtn">Close</button>
+      </div>
     </div>
-    <div class="sheet-title" style="font-size:30px;margin-bottom:4px">${escapeHtml(w.word)}</div>
-    <div class="app-pos" style="margin-bottom:14px">${escapeHtml(w.pos)}</div>
-    <div style="display:flex;flex-direction:column;gap:9px">
-      ${options.map(opt => `<button class="quiz-opt" data-oid="${opt.id}">${escapeHtml(opt.synonyms.slice(0, 3).join(', '))}</button>`).join('')}
+    <div class="prac-stage" style="display:flex;flex-direction:column;gap:10px">
+      <div class="app-pos">${promptLabel}</div>
+      <div class="sheet-title" style="font-size:${qType === 'rev' ? '22px' : '30px'};margin:0">${headline}</div>
+      <div class="app-pos" style="margin-bottom:4px;line-height:1.4">${sub}</div>
+      <div style="display:flex;flex-direction:column;gap:9px">
+        ${options.map(opt => `<button class="quiz-opt" data-oid="${opt.id}">${optLabel(opt)}</button>`).join('')}
+      </div>
     </div>
   `
-  document.getElementById('sheet').style.transform = ''
+  sheet.style.transform = ''
   document.getElementById('sheetBackdrop').classList.add('open')
 
+  content.querySelector('#qzExitBtn').onclick = closeSheet
   const sp = content.querySelector('#deckSpeakBtn')
-  sp.onclick = () => speakWord(w.word, sp)
+  if (sp) sp.onclick = () => speakWord(w.word, sp)
 
   let answered = false
   content.querySelectorAll('[data-oid]').forEach(btn => {
@@ -1210,8 +1377,9 @@ function openReviewDeck(wordIds, idx = 0, score = 0) {
       } else if (!state.recalledIds.includes(w.id)) {
         state.recalledIds.push(w.id)
         saveState()
+        renderSavedPane()
       }
-      setTimeout(() => openReviewDeck(wordIds, idx + 1, score + (ok ? 1 : 0)), 650)
+      setTimeout(() => openMixedQuiz(wordIds, title, idx + 1, score + (ok ? 1 : 0)), 620)
     }
   })
 }
@@ -1475,24 +1643,45 @@ function renderSavedPane() {
     ? savedWords.filter(w => w.word.toLowerCase().includes(savedSearch.toLowerCase()) || w.synonyms.join(' ').toLowerCase().includes(savedSearch.toLowerCase()))
     : savedWords
 
+  // Group saved words into collections by book / source
+  const groups = new Map()
+  for (const w of filtered) {
+    const key = getCollectionName(w)
+    if (!groups.has(key)) groups.set(key, { name: key, cover: getCoverForWord(w), words: [] })
+    groups.get(key).words.push(w)
+  }
+
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Saved</div>
     </div>
     <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
-    ${savedWords.length ? `<button class="app-btn p" data-action="review-deck" style="width:100%">Practice (${savedWords.length})</button>` : ''}
-    <div class="app-list">
-      ${filtered.length ? filtered.map(w => `
-        <div class="app-item" data-action="open-word" data-id="${w.id}">
-          <div>
-            <div class="w">${escapeHtml(w.word)}</div>
-            <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))} · ${escapeHtml(w.source)}</div>
+    ${savedWords.length ? `<button class="app-btn p" data-action="practice-all" style="width:100%">Practice All (${savedWords.length})</button>` : ''}
+    ${groups.size ? [...groups.values()].map(g => `
+      <div class="coll-group">
+        <div class="coll-head">
+          <div class="coll-head-left">
+            ${g.cover ? `<img class="coll-cover" src="${g.cover}" alt="">` : ''}
+            <span class="coll-title">${escapeHtml(g.name)}</span>
+            <span class="coll-count">${g.words.length}</span>
           </div>
-          <span class="tag">${state.recalledIds.includes(w.id) ? '✓' : 'SAVED'}</span>
+          <button class="chip-btn" data-practice-coll="${escapeHtml(g.name)}">Practice</button>
         </div>
-      `).join('') : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
-    </div>
+        <div class="app-list">
+          ${g.words.map(w => `
+            <div class="app-item" data-action="open-word" data-id="${w.id}">
+              <div>
+                <div class="w">${escapeHtml(w.word)}</div>
+                <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
+              </div>
+              <span class="tag">${state.recalledIds.includes(w.id) ? '✓' : 'SAVED'}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `).join('') : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
   `
+
   const inp = pane.querySelector('#savedSearchInput')
   inp.oninput = e => {
     savedSearch = e.target.value
@@ -1500,6 +1689,14 @@ function renderSavedPane() {
     const n = document.getElementById('savedSearchInput')
     if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
   }
+  const pracAll = pane.querySelector('[data-action="practice-all"]')
+  if (pracAll) pracAll.onclick = () => openPracticeMenu([...state.savedIds], 'All Saved')
+  pane.querySelectorAll('[data-practice-coll]').forEach(btn => {
+    btn.onclick = () => {
+      const g = groups.get(btn.dataset.practiceColl)
+      if (g) openPracticeMenu(g.words.map(w => w.id), g.name)
+    }
+  })
   bindCommonHandlers(pane)
 }
 
@@ -1661,7 +1858,7 @@ function bindCommonHandlers(root) {
     el.onclick = e => { e.stopPropagation(); speakWord(el.dataset.word, el) }
   })
   root.querySelectorAll('[data-action="review-deck"]').forEach(el => {
-    el.onclick = e => { e.stopPropagation(); openReviewDeck([...state.savedIds]) }
+    el.onclick = e => { e.stopPropagation(); openPracticeMenu([...state.savedIds], 'All Saved') }
   })
   root.querySelectorAll('[data-action="open-teacher"]').forEach(el => {
     el.onclick = () => openOverlay({ type: 'teacher' })

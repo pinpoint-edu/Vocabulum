@@ -96,7 +96,7 @@ const BOOK_LIBRARY = {
     grade: 'Grades 9–10',
     subject: 'ELA 9',
     chapters: 'Ch. 1 to 3',
-    cover: null,
+    cover: 'assets/mice.jpg',
     words: [
       {
         id: 'gaunt',
@@ -159,7 +159,7 @@ const BOOK_LIBRARY = {
     grade: 'Grades 8–10',
     subject: 'ELA 9',
     chapters: 'Ch. 1 to 4',
-    cover: null,
+    cover: 'assets/mockingbird.jpg',
     words: [
       {
         id: 'assuage',
@@ -222,7 +222,7 @@ const BOOK_LIBRARY = {
     grade: 'Grades 10–12',
     subject: 'AP Biology',
     chapters: 'Unit 2 · Ch. 7–8',
-    cover: null,
+    cover: 'assets/apbio.jpg',
     words: [
       {
         id: 'homeostasis',
@@ -285,7 +285,7 @@ const BOOK_LIBRARY = {
     grade: 'Grades 11–12 / College',
     subject: 'ELA 11',
     chapters: 'Part 1 · Ch. 1–4',
-    cover: null,
+    cover: 'assets/1984.jpg',
     words: [
       {
         id: 'ubiquitous',

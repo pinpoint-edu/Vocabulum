@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v6'
+const CACHE_NAME = 'vocabulum-pwa-v7'
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,10 @@ const ASSETS = [
   './app.js',
   './manifest.webmanifest',
   './assets/gatsby.jpg',
+  './assets/mice.jpg',
+  './assets/mockingbird.jpg',
+  './assets/1984.jpg',
+  './assets/apbio.jpg',
   './assets/icon-180.png',
   './assets/icon-192.png',
   './assets/icon-512.png'
