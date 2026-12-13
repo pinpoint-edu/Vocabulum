@@ -58,7 +58,6 @@ const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v2'
 const PIPER_VOICE_ID = 'en_US-lessac-medium'
 let audioCtx = null
 let activeSourceNode = null
-let fallbackAudioEl = null
 let activeSpeakBtn = null
 let audioBufferCache = new Map()
 let cachedPiperSlugs = new Set()
@@ -649,6 +648,11 @@ function wordAudioSlug(word) {
 }
 
 function getAudioCtx() {
+  try {
+    if ('audioSession' in navigator) {
+      navigator.audioSession.type = 'transient'
+    }
+  } catch {}
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (Ctx) audioCtx = new Ctx()
@@ -673,18 +677,12 @@ function stopAllAudio() {
     try { activeSourceNode.onended = null; activeSourceNode.stop(); activeSourceNode.disconnect() } catch {}
     activeSourceNode = null
   }
-  if (fallbackAudioEl) {
-    try {
-      fallbackAudioEl.onended = fallbackAudioEl.onerror = fallbackAudioEl.onplaying = null
-      fallbackAudioEl.pause()
-      fallbackAudioEl.removeAttribute('src')
-      fallbackAudioEl.load()
-    } catch {}
-    fallbackAudioEl = null
-  }
   if (activeSpeakBtn) {
     activeSpeakBtn.classList.remove('speaking')
     activeSpeakBtn = null
+  }
+  if (audioCtx && audioCtx.state === 'running') {
+    audioCtx.suspend().catch(() => {})
   }
   clearMediaSession()
 }
@@ -713,6 +711,9 @@ async function playAudioBuffer(buffer, btn) {
       if (activeSourceNode === src) activeSourceNode = null
       if (btn) btn.classList.remove('speaking')
       if (activeSpeakBtn === btn) activeSpeakBtn = null
+      if (audioCtx && audioCtx.state === 'running') {
+        audioCtx.suspend().catch(() => {})
+      }
       resolve(true)
     }
     try {
@@ -805,59 +806,6 @@ async function savePiperAudio(slug, wavBlob) {
   return buf
 }
 
-function getCandidateAudioUrls(word) {
-  const clean = String(word || '').trim()
-  if (!clean) return []
-  const enc = encodeURIComponent(clean)
-  // Google Translate TTS first (consistent natural neural voice for technical words like "deterministic")
-  return [
-    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-US&q=${enc}`,
-    `https://dict.youdao.com/dictvoice?audio=${enc}&type=2`
-  ]
-}
-
-function playFallbackAudioUrl(url, btn, timeoutMs = 4500) {
-  return new Promise((resolve, reject) => {
-    stopAllAudio()
-    const el = new Audio()
-    el.preload = 'auto'
-    el.playsInline = true
-    fallbackAudioEl = el
-    activeSpeakBtn = btn || null
-    if (btn) btn.classList.add('speaking')
-    let settled = false
-
-    const release = () => {
-      clearTimeout(timer)
-      el.onended = el.onerror = el.onplaying = null
-      try { el.pause(); el.removeAttribute('src'); el.load() } catch {}
-      if (fallbackAudioEl === el) fallbackAudioEl = null
-      clearMediaSession()
-    }
-    const fail = err => {
-      if (settled) return
-      settled = true
-      release()
-      if (btn) btn.classList.remove('speaking')
-      reject(err || new Error('Audio failed'))
-    }
-
-    const timer = setTimeout(() => fail(new Error('Audio timeout')), timeoutMs)
-    el.onplaying = () => clearTimeout(timer)
-    el.onended = () => {
-      if (settled) return
-      settled = true
-      release()
-      if (btn) btn.classList.remove('speaking')
-      resolve(true)
-    }
-    el.onerror = () => fail(new Error('Audio load failed'))
-    el.src = url
-    const p = el.play()
-    if (p && typeof p.catch === 'function') p.catch(fail)
-  })
-}
-
 async function generateWordAudio(word, { playNow = false, btn = null, showProgress = false } = {}) {
   const clean = String(word || '').trim()
   const slug = wordAudioSlug(clean)
@@ -884,15 +832,6 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
     } catch {}
   }
 
-  // 3. Fallback online pronunciation if Piper unavailable
-  if (playNow) {
-    for (const url of getCandidateAudioUrls(clean)) {
-      try {
-        await playFallbackAudioUrl(url, btn, 4500)
-        return url
-      } catch {}
-    }
-  }
   return null
 }
 
@@ -925,7 +864,7 @@ async function speakWord(word, btn) {
     return
   }
 
-  // 2. Cache API Piper WAV (only await if known to be cached so iOS gesture isn't lost!)
+  // 2. Cache API Piper WAV -> ~2ms, Web Audio API (NO lock screen player!)
   if (cachedPiperSlugs.has(slug)) {
     const cached = await getCachedPiperBuffer(slug)
     if (cached) {
@@ -939,19 +878,13 @@ async function speakWord(word, btn) {
     const generated = await generateWordAudio(word, { playNow: true, btn })
     if (generated) return
   } else {
-    // Warm up Piper in background & cache this word, while playing synchronously on tap (never loses iOS gesture!)
+    // Warm up Piper in background & cache this word for next time
     getPiperSession(false).then(s => {
       if (s) s.predict(String(word || '').trim()).then(b => savePiperAudio(slug, b)).catch(() => {})
     })
-    for (const url of getCandidateAudioUrls(word)) {
-      try {
-        await playFallbackAudioUrl(url, btn, 4000)
-        return
-      } catch {}
-    }
   }
 
-  // 4. Offline system voice fallback
+  // 4. Instant system voice fallback (never triggers iOS Lock Screen media player)
   if (btn) btn.classList.remove('speaking')
   speakSystem(word, btn)
 }
