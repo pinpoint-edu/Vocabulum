@@ -645,6 +645,28 @@ function wordAudioSlug(word) {
   return String(word || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
+// Exact set of the 250 bundled topic words (independent tracks + level words)
+const BUNDLED_TOPIC_SLUGS = (() => {
+  const s = new Set()
+  for (const t of Object.values(INDEPENDENT_TRACKS)) {
+    for (const w of (t.words || [])) s.add(wordAudioSlug(w.word))
+  }
+  for (const arr of Object.values(LEVEL_WORDS)) {
+    for (const w of (arr || [])) s.add(wordAudioSlug(w.word))
+  }
+  return s
+})()
+
+const preloadedAudioUrls = new Set()
+function preloadWordAudio(word) {
+  const slug = wordAudioSlug(word)
+  if (!slug || !BUNDLED_TOPIC_SLUGS.has(slug)) return
+  const url = `./assets/audio/${slug}.mp3`
+  if (preloadedAudioUrls.has(url)) return
+  preloadedAudioUrls.add(url)
+  fetch(url).catch(() => {})
+}
+
 function getSharedAudio() {
   if (!sharedAudioEl) {
     sharedAudioEl = new Audio()
@@ -775,7 +797,13 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
   const clean = String(word || '').trim()
   const slug = wordAudioSlug(clean)
   if (!slug) return null
-  if (playNow) unlockSharedAudio()
+
+  // 0. Topic words already have full-quality bundled AvaNeural MP3s — never regenerate
+  if (BUNDLED_TOPIC_SLUGS.has(slug)) {
+    const bundled = `./assets/audio/${slug}.mp3`
+    if (playNow) await playAudioUrl(bundled, btn, 4000).catch(() => {})
+    return bundled
+  }
 
   // 1. Already cached Piper audio?
   const cached = await getCachedPiperAudio(slug)
@@ -784,7 +812,10 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
     return cached
   }
 
-  // 2. Generate with Piper Neural TTS (fast, natural, free, runs locally in WASM)
+  // 2. Unlock audio before async Piper synthesis so iOS Safari allows playback when ready
+  if (playNow) unlockSharedAudio()
+
+  // 3. Generate with Piper Neural TTS (fast, natural, free, runs locally in WASM)
   const session = await getPiperSession(showProgress)
   if (session) {
     try {
@@ -797,7 +828,7 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
     } catch {}
   }
 
-  // 3. Network fallback (Youdao US -> Google TTS) if Piper WASM unavailable
+  // 4. Network fallback (Youdao US -> Google TTS) if Piper WASM unavailable
   for (const url of getCandidateAudioUrls(clean)) {
     if (playNow) {
       try {
@@ -827,20 +858,31 @@ function speakSystem(word, btn) {
 }
 
 async function speakWord(word, btn) {
-  unlockSharedAudio()
-  if (sharedAudioEl) {
-    try { sharedAudioEl.pause() } catch {}
-  }
   const slug = wordAudioSlug(word)
+  if (!slug) return
   if (btn) btn.classList.add('speaking')
 
-  // 1. Bundled AvaNeural MP3 (all 250 topic words — instant, full quality)
-  try {
-    await playAudioUrl(`./assets/audio/${slug}.mp3`, btn, 2500)
-    return
-  } catch {}
+  // 1. Topic words (250 bundled AvaNeural MP3s) — play synchronously with ZERO delay!
+  if (BUNDLED_TOPIC_SLUGS.has(slug)) {
+    try {
+      await playAudioUrl(`./assets/audio/${slug}.mp3`, btn, 4000)
+      return
+    } catch {
+      if (btn) btn.classList.remove('speaking')
+      speakSystem(word, btn)
+      return
+    }
+  }
 
-  // 2. Cached Piper neural audio (book words & custom teacher words — instant, offline)
+  // 2. Book words & custom words — play in-memory cached Piper audio synchronously if ready
+  if (blobUrlCache.has(slug)) {
+    try {
+      await playAudioUrl(blobUrlCache.get(slug), btn, 5000)
+      return
+    } catch {}
+  }
+
+  // 3. Check Cache API for previously generated Piper audio
   const cached = await getCachedPiperAudio(slug)
   if (cached) {
     try {
@@ -849,13 +891,13 @@ async function speakWord(word, btn) {
     } catch {}
   }
 
-  // 3. If Piper is already loaded, synthesize in ~200ms & cache
+  // 4. If Piper is already loaded, synthesize in ~150-250ms & cache
   if (piperSession) {
+    unlockSharedAudio()
     const generated = await generateWordAudio(word, { playNow: true, btn })
     if (generated) return
   } else {
-    // Warm up Piper in the background so next tap is instant neural WASM,
-    // while playing natural online audio immediately on this tap
+    // Warm up Piper in the background while playing natural online audio immediately
     getPiperSession(false).then(s => {
       if (s) s.predict(String(word || '').trim()).then(b => savePiperAudio(slug, b)).catch(() => {})
     })
@@ -867,7 +909,7 @@ async function speakWord(word, btn) {
     }
   }
 
-  // 4. Offline system voice fallback
+  // 5. Offline system voice fallback
   if (btn) btn.classList.remove('speaking')
   speakSystem(word, btn)
 }
@@ -2376,8 +2418,10 @@ function renderHomePane() {
   const feed = getFeedWords()
   homeIndex = ((homeIndex % feed.length) + feed.length) % feed.length
   const main = feed[homeIndex]
+  preloadWordAudio(main.word)
   const prevW = feed[(homeIndex - 1 + feed.length) % feed.length]
   const nextW = feed[(homeIndex + 1) % feed.length]
+  preloadWordAudio(nextW.word)
   const upNextLimit = cls === 'all' ? 16 : 4
   const upNext = feed.filter((_, i) => i !== homeIndex).slice(0, upNextLimit)
   const saved = isSaved(main.id)
