@@ -52,13 +52,14 @@ let suppressClickUntil = 0
 let swReg = null
 let lastNotifSlot = ''
 
-// Topic Neural MP3s (bundled in assets/audio/) + Piper Neural TTS (for book & custom words)
+// Pure Generated Neural Audio (Piper VITS WASM + Web Audio API -> zero iOS Lock Screen media player)
 const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v1'
 const PIPER_VOICE_ID = 'en_US-amy-low'
-let sharedAudioEl = null
-let audioUnlocked = false
+let audioCtx = null
+let activeSourceNode = null
+let fallbackAudioEl = null
 let activeSpeakBtn = null
-let blobUrlCache = new Map()
+let audioBufferCache = new Map()
 let piperSession = null
 let piperLoading = null
 
@@ -645,47 +646,91 @@ function wordAudioSlug(word) {
   return String(word || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
-// Exact set of the 250 bundled topic words (independent tracks + level words)
-const BUNDLED_TOPIC_SLUGS = (() => {
-  const s = new Set()
-  for (const t of Object.values(INDEPENDENT_TRACKS)) {
-    for (const w of (t.words || [])) s.add(wordAudioSlug(w.word))
+function getAudioCtx() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    if (Ctx) audioCtx = new Ctx()
   }
-  for (const arr of Object.values(LEVEL_WORDS)) {
-    for (const w of (arr || [])) s.add(wordAudioSlug(w.word))
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {})
   }
-  return s
-})()
-
-const preloadedAudioUrls = new Set()
-function preloadWordAudio(word) {
-  const slug = wordAudioSlug(word)
-  if (!slug || !BUNDLED_TOPIC_SLUGS.has(slug)) return
-  const url = `./assets/audio/${slug}.mp3`
-  if (preloadedAudioUrls.has(url)) return
-  preloadedAudioUrls.add(url)
-  fetch(url).catch(() => {})
+  return audioCtx
 }
 
-function getSharedAudio() {
-  if (!sharedAudioEl) {
-    sharedAudioEl = new Audio()
-    sharedAudioEl.preload = 'auto'
-    sharedAudioEl.playsInline = true
-  }
-  return sharedAudioEl
-}
-
-function unlockSharedAudio() {
-  if (audioUnlocked) return
+function clearMediaSession() {
   try {
-    const el = getSharedAudio()
-    el.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'
-    const p = el.play()
-    if (p && typeof p.then === 'function') {
-      p.then(() => { audioUnlocked = true }).catch(() => {})
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = null
+      navigator.mediaSession.playbackState = 'none'
     }
   } catch {}
+}
+
+function stopAllAudio() {
+  if (activeSourceNode) {
+    try { activeSourceNode.onended = null; activeSourceNode.stop(); activeSourceNode.disconnect() } catch {}
+    activeSourceNode = null
+  }
+  if (fallbackAudioEl) {
+    try {
+      fallbackAudioEl.onended = fallbackAudioEl.onerror = fallbackAudioEl.onplaying = null
+      fallbackAudioEl.pause()
+      fallbackAudioEl.removeAttribute('src')
+      fallbackAudioEl.load()
+    } catch {}
+    fallbackAudioEl = null
+  }
+  if (activeSpeakBtn) {
+    activeSpeakBtn.classList.remove('speaking')
+    activeSpeakBtn = null
+  }
+  clearMediaSession()
+}
+
+// Ensure iOS never keeps a Lock Screen media player when closing/backgrounding the app
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopAllAudio()
+})
+window.addEventListener('pagehide', stopAllAudio)
+
+async function playAudioBuffer(buffer, btn) {
+  const ctx = getAudioCtx()
+  if (!ctx || !buffer) return false
+  stopAllAudio()
+  if (ctx.state === 'suspended') {
+    try { await ctx.resume() } catch {}
+  }
+  return new Promise(resolve => {
+    const src = ctx.createBufferSource()
+    src.buffer = buffer
+    src.connect(ctx.destination)
+    activeSourceNode = src
+    activeSpeakBtn = btn || null
+    if (btn) btn.classList.add('speaking')
+    src.onended = () => {
+      if (activeSourceNode === src) activeSourceNode = null
+      if (btn) btn.classList.remove('speaking')
+      if (activeSpeakBtn === btn) activeSpeakBtn = null
+      resolve(true)
+    }
+    try {
+      src.start(0)
+    } catch {
+      if (btn) btn.classList.remove('speaking')
+      resolve(false)
+    }
+  })
+}
+
+async function decodeWavBlob(blob) {
+  const ctx = getAudioCtx()
+  if (!ctx || !blob) return null
+  try {
+    const arr = await blob.arrayBuffer()
+    return await ctx.decodeAudioData(arr.slice(0))
+  } catch {
+    return null
+  }
 }
 
 async function getPiperSession(showProgress = false) {
@@ -702,7 +747,7 @@ async function getPiperSession(showProgress = false) {
           const pct = Math.min(99, Math.round((p.loaded / p.total) * 100))
           if (pct - lastPct >= 15) {
             lastPct = pct
-            showToast(`Loading voice engine… ${pct}%`)
+            showToast(`Loading voice… ${pct}%`)
           }
         }
       })
@@ -716,17 +761,17 @@ async function getPiperSession(showProgress = false) {
   return piperLoading
 }
 
-async function getCachedPiperAudio(slug) {
-  if (blobUrlCache.has(slug)) return blobUrlCache.get(slug)
+async function getCachedPiperBuffer(slug) {
+  if (audioBufferCache.has(slug)) return audioBufferCache.get(slug)
   if (!('caches' in window)) return null
   try {
     const cache = await caches.open(CUSTOM_AUDIO_CACHE)
     const match = await cache.match(`./piper-audio/${slug}.wav`)
     if (!match) return null
     const blob = await match.blob()
-    const objUrl = URL.createObjectURL(blob)
-    blobUrlCache.set(slug, objUrl)
-    return objUrl
+    const buf = await decodeWavBlob(blob)
+    if (buf) audioBufferCache.set(slug, buf)
+    return buf
   } catch {
     return null
   }
@@ -740,9 +785,9 @@ async function savePiperAudio(slug, wavBlob) {
       await cache.put(`./piper-audio/${slug}.wav`, new Response(wavBlob, { headers: { 'Content-Type': 'audio/wav' } }))
     } catch {}
   }
-  const objUrl = URL.createObjectURL(wavBlob)
-  blobUrlCache.set(slug, objUrl)
-  return objUrl
+  const buf = await decodeWavBlob(wavBlob)
+  if (buf) audioBufferCache.set(slug, buf)
+  return buf
 }
 
 function getCandidateAudioUrls(word) {
@@ -755,34 +800,38 @@ function getCandidateAudioUrls(word) {
   ]
 }
 
-function playAudioUrl(url, btn, timeoutMs = 5000) {
+function playFallbackAudioUrl(url, btn, timeoutMs = 4500) {
   return new Promise((resolve, reject) => {
-    const el = getSharedAudio()
-    try { el.pause() } catch {}
-    el.onended = el.onerror = el.onplaying = null
-    if (activeSpeakBtn && activeSpeakBtn !== btn) {
-      activeSpeakBtn.classList.remove('speaking')
-    }
+    stopAllAudio()
+    const el = new Audio()
+    el.preload = 'auto'
+    el.playsInline = true
+    fallbackAudioEl = el
     activeSpeakBtn = btn || null
+    if (btn) btn.classList.add('speaking')
     let settled = false
 
-    const cleanup = () => {
+    const release = () => {
       clearTimeout(timer)
       el.onended = el.onerror = el.onplaying = null
+      try { el.pause(); el.removeAttribute('src'); el.load() } catch {}
+      if (fallbackAudioEl === el) fallbackAudioEl = null
+      clearMediaSession()
     }
     const fail = err => {
       if (settled) return
       settled = true
-      cleanup()
+      release()
+      if (btn) btn.classList.remove('speaking')
       reject(err || new Error('Audio failed'))
     }
 
     const timer = setTimeout(() => fail(new Error('Audio timeout')), timeoutMs)
-    el.onplaying = () => { audioUnlocked = true; clearTimeout(timer) }
+    el.onplaying = () => clearTimeout(timer)
     el.onended = () => {
       if (settled) return
       settled = true
-      cleanup()
+      release()
       if (btn) btn.classList.remove('speaking')
       resolve(true)
     }
@@ -797,42 +846,33 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
   const clean = String(word || '').trim()
   const slug = wordAudioSlug(clean)
   if (!slug) return null
+  if (playNow) getAudioCtx()
 
-  // 0. Topic words already have full-quality bundled AvaNeural MP3s — never regenerate
-  if (BUNDLED_TOPIC_SLUGS.has(slug)) {
-    const bundled = `./assets/audio/${slug}.mp3`
-    if (playNow) await playAudioUrl(bundled, btn, 4000).catch(() => {})
-    return bundled
-  }
-
-  // 1. Already cached Piper audio?
-  const cached = await getCachedPiperAudio(slug)
+  // 1. Already cached Piper AudioBuffer? (0ms instant, Web Audio API -> no iOS media player!)
+  const cached = await getCachedPiperBuffer(slug)
   if (cached) {
-    if (playNow) await playAudioUrl(cached, btn, 5000).catch(() => {})
+    if (playNow) await playAudioBuffer(cached, btn)
     return cached
   }
 
-  // 2. Unlock audio before async Piper synthesis so iOS Safari allows playback when ready
-  if (playNow) unlockSharedAudio()
-
-  // 3. Generate with Piper Neural TTS (fast, natural, free, runs locally in WASM)
+  // 2. Generate with Piper Neural TTS (fast, natural, free, runs locally in WASM)
   const session = await getPiperSession(showProgress)
   if (session) {
     try {
       const wavBlob = await session.predict(clean)
-      const objUrl = await savePiperAudio(slug, wavBlob)
-      if (objUrl) {
-        if (playNow) await playAudioUrl(objUrl, btn, 5000).catch(() => {})
-        return objUrl
+      const buf = await savePiperAudio(slug, wavBlob)
+      if (buf) {
+        if (playNow) await playAudioBuffer(buf, btn)
+        return buf
       }
     } catch {}
   }
 
-  // 4. Network fallback (Youdao US -> Google TTS) if Piper WASM unavailable
-  for (const url of getCandidateAudioUrls(clean)) {
-    if (playNow) {
+  // 3. Fallback online pronunciation if Piper unavailable
+  if (playNow) {
+    for (const url of getCandidateAudioUrls(clean)) {
       try {
-        await playAudioUrl(url, btn, 5000)
+        await playFallbackAudioUrl(url, btn, 4500)
         return url
       } catch {}
     }
@@ -860,56 +900,40 @@ function speakSystem(word, btn) {
 async function speakWord(word, btn) {
   const slug = wordAudioSlug(word)
   if (!slug) return
+  getAudioCtx()
   if (btn) btn.classList.add('speaking')
 
-  // 1. Topic words (250 bundled AvaNeural MP3s) — play synchronously with ZERO delay!
-  if (BUNDLED_TOPIC_SLUGS.has(slug)) {
-    try {
-      await playAudioUrl(`./assets/audio/${slug}.mp3`, btn, 4000)
-      return
-    } catch {
-      if (btn) btn.classList.remove('speaking')
-      speakSystem(word, btn)
-      return
-    }
+  // 1. In-memory decoded AudioBuffer -> 0ms instant, Web Audio API (NO lock screen player!)
+  if (audioBufferCache.has(slug)) {
+    await playAudioBuffer(audioBufferCache.get(slug), btn)
+    return
   }
 
-  // 2. Book words & custom words — play in-memory cached Piper audio synchronously if ready
-  if (blobUrlCache.has(slug)) {
-    try {
-      await playAudioUrl(blobUrlCache.get(slug), btn, 5000)
-      return
-    } catch {}
-  }
-
-  // 3. Check Cache API for previously generated Piper audio
-  const cached = await getCachedPiperAudio(slug)
+  // 2. Cache API Piper WAV -> ~3ms, Web Audio API (NO lock screen player!)
+  const cached = await getCachedPiperBuffer(slug)
   if (cached) {
-    try {
-      await playAudioUrl(cached, btn, 5000)
-      return
-    } catch {}
+    await playAudioBuffer(cached, btn)
+    return
   }
 
-  // 4. If Piper is already loaded, synthesize in ~150-250ms & cache
+  // 3. If Piper is already warm, synthesize (~150-250ms), cache, and play via Web Audio API
   if (piperSession) {
-    unlockSharedAudio()
     const generated = await generateWordAudio(word, { playNow: true, btn })
     if (generated) return
   } else {
-    // Warm up Piper in the background while playing natural online audio immediately
+    // Warm up Piper in background & cache this word, while playing immediately on this tap
     getPiperSession(false).then(s => {
       if (s) s.predict(String(word || '').trim()).then(b => savePiperAudio(slug, b)).catch(() => {})
     })
     for (const url of getCandidateAudioUrls(word)) {
       try {
-        await playAudioUrl(url, btn, 4000)
+        await playFallbackAudioUrl(url, btn, 4000)
         return
       } catch {}
     }
   }
 
-  // 5. Offline system voice fallback
+  // 4. Offline system voice fallback
   if (btn) btn.classList.remove('speaking')
   speakSystem(word, btn)
 }
@@ -1043,7 +1067,9 @@ function renderOverlay() {
       ? activeOverlay.listIds
       : getFeedWords().map(x => x.id)
     const idx = listIds.indexOf(w.id)
+    const prevId = listIds[(idx - 1 + listIds.length) % listIds.length] || w.id
     const nextId = listIds[(idx + 1 + listIds.length) % listIds.length] || w.id
+    const prevW = getWordById(prevId)
     const nextW = getWordById(nextId)
     const saved = isSaved(w.id)
     const cover = getCoverForWord(w)
@@ -1056,7 +1082,7 @@ function renderOverlay() {
         <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
         <div class="app-pill">${escapeHtml(schedLabel)}</div>
       </div>
-      <div class="app-card detail-anim">
+      <div class="app-card detail-anim detail-card-swipe" id="detailWordCard">
         <div class="src-row">
           ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
           <div>
@@ -1100,6 +1126,10 @@ function renderOverlay() {
       activeOverlay = { type: 'detail', wordId: nextW.id, listIds }
       renderOverlay()
     }
+    attachDetailCardSwipe(el.querySelector('#detailWordCard'), listIds.length > 1, dir => {
+      activeOverlay = { type: 'detail', wordId: dir > 0 ? nextW.id : prevW.id, listIds }
+      renderOverlay()
+    })
     bindCommonHandlers(el)
   } else if (activeOverlay.type === 'teacher') {
     const book = getActiveBook()
@@ -1138,26 +1168,26 @@ function renderOverlay() {
           </div>
         </details>
       </div>
-      <div class="app-eyebrow" style="color:var(--mute)">Add Word &amp; Generate Audio</div>
+      <div class="app-eyebrow" style="color:var(--mute)">Add Word</div>
       <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
         <input class="app-input" id="tWord" placeholder="Word">
         <input class="app-input" id="tDef" placeholder="Definition">
         <input class="app-input" id="tSyn" placeholder="Simpler synonyms (comma separated)">
-        <div class="app-btns" style="margin-top:2px">
-          <button class="app-btn" data-taction="gen-audio">Generate Audio</button>
-          <button class="app-btn saved" data-taction="add-word">Add to Class</button>
-        </div>
+        <button class="app-btn saved" data-taction="add-word" style="width:100%;margin-top:2px">Add to Class</button>
       </div>
       ${state.customWords.length ? `
         <div class="app-eyebrow" style="color:var(--mute)">Custom Book Words (${state.customWords.length})</div>
-        <div class="app-list">
-          ${state.customWords.slice(0, 6).map(w => `
-            <div class="app-item" style="cursor:default">
-              <div>
-                <div class="w" style="font-size:16px">${escapeHtml(w.word)}</div>
-                <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
+        <div class="app-list" id="teacherCustomList">
+          ${state.customWords.map(w => `
+            <div class="swipe-del-wrap" data-swipe-id="${w.id}">
+              <div class="swipe-del-bg" data-del-btn="${w.id}">Delete</div>
+              <div class="app-item swipe-del-fg" style="cursor:default">
+                <div>
+                  <div class="w" style="font-size:16px">${escapeHtml(w.word)}</div>
+                  <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
+                </div>
+                <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Play audio"><span class="ic">${ICONS.speaker}</span></button>
               </div>
-              <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Play audio"><span class="ic">${ICONS.speaker}</span></button>
             </div>
           `).join('')}
         </div>
@@ -2418,10 +2448,8 @@ function renderHomePane() {
   const feed = getFeedWords()
   homeIndex = ((homeIndex % feed.length) + feed.length) % feed.length
   const main = feed[homeIndex]
-  preloadWordAudio(main.word)
   const prevW = feed[(homeIndex - 1 + feed.length) % feed.length]
   const nextW = feed[(homeIndex + 1) % feed.length]
-  preloadWordAudio(nextW.word)
   const upNextLimit = cls === 'all' ? 16 : 4
   const upNext = feed.filter((_, i) => i !== homeIndex).slice(0, upNextLimit)
   const saved = isSaved(main.id)
@@ -2630,12 +2658,15 @@ function renderSavedPane() {
             ${g.words.map(w => {
               const done = state.recalledIds.includes(w.id)
               return `
-                <div class="saved-row" data-action="open-word" data-id="${w.id}" data-coll="${escapeHtml(g.name)}">
-                  <div class="saved-row-main">
-                    <span class="w">${escapeHtml(w.word)}</span>
-                    <span class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</span>
+                <div class="swipe-del-wrap compact" data-swipe-id="${w.id}">
+                  <div class="swipe-del-bg" data-del-btn="${w.id}">Remove</div>
+                  <div class="saved-row swipe-del-fg" data-action="open-word" data-id="${w.id}" data-coll="${escapeHtml(g.name)}">
+                    <div class="saved-row-main">
+                      <span class="w">${escapeHtml(w.word)}</span>
+                      <span class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</span>
+                    </div>
+                    <span class="saved-status-ic ${done ? 'done' : ''}"><span class="ic">${done ? ICONS.check : ICONS.saved}</span></span>
                   </div>
-                  <span class="saved-status-ic ${done ? 'done' : ''}"><span class="ic">${done ? ICONS.check : ICONS.saved}</span></span>
                 </div>
               `
             }).join('')}
@@ -2678,6 +2709,12 @@ function renderSavedPane() {
       openOverlay({ type: 'detail', wordId: el.dataset.id, listIds })
     }
   })
+  attachSwipeToDelete(pane, id => {
+    state.savedIds = state.savedIds.filter(x => x !== id)
+    saveState()
+    renderAll()
+    showToast('Removed from Saved')
+  })
   bindCommonHandlers(pane, true)
 }
 
@@ -2690,16 +2727,16 @@ function renderCurriculumPane() {
   }
   const book = BOOK_LIBRARY[state.activeBookId] || BOOK_LIBRARY[activeCls.bookIds[0]]
   const delLabel = state.deliveryMode === 'random' ? 'Random per student' : state.deliveryMode === 'ordered' ? 'In order daily' : 'Scheduled'
-  const shortBook = title => title.replace(/^The\s+/i, '').split('·')[0].trim().slice(0, 14)
+  const multiBooks = state.schoolConnected && activeCls.bookIds.length > 1
 
   pane.innerHTML = `
-    <div class="app-head">
-      <div class="app-brand">Curriculum</div>
+    <div class="app-head curr-head ${multiBooks ? 'multi-books' : ''}">
+      <div class="app-brand curr-brand">Curriculum</div>
       ${state.schoolConnected ? `
-        <div style="display:flex;align-items:center;gap:6px">
+        <div class="curr-dropdowns">
           ${activeCls.bookIds.length > 1 ? `
-            <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12.5px">
-              <span>${escapeHtml(shortBook(book.title))}</span>
+            <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
+              <span>${escapeHtml(book.title)}</span>
               <span class="ic class-chev">${ICONS.chevDown}</span>
               <select class="class-select-native" id="currBookSelect" aria-label="Select book">
                 ${activeCls.bookIds.map(bid => {
@@ -2709,7 +2746,7 @@ function renderCurriculumPane() {
               </select>
             </div>
           ` : ''}
-          <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12.5px">
+          <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
             <span>${escapeHtml(activeCls.label)}</span>
             <span class="ic class-chev">${ICONS.chevDown}</span>
             <select class="class-select-native" id="currClassSelect" aria-label="Select class">
@@ -2938,24 +2975,6 @@ function bindTeacherHandlers(root) {
       Promise.all(words.map(w => generateWordAudio(w))).then(() => showToast(`Audio ready for ${words.length} words`))
     }
   }
-  const genBtn = root.querySelector('[data-taction="gen-audio"]')
-  if (genBtn) {
-    genBtn.onclick = async () => {
-      const word = (root.querySelector('#tWord')?.value || '').trim()
-      if (!word) { showToast('Enter a word first'); return }
-      genBtn.textContent = 'Generating…'
-      genBtn.disabled = true
-      const url = await generateWordAudio(word, { playNow: true, showProgress: true })
-      genBtn.disabled = false
-      genBtn.textContent = 'Generate Audio'
-      if (url) {
-        showToast(`Audio saved for "${word}"`)
-      } else {
-        showToast(`Offline — using system voice`)
-        speakSystem(word, null)
-      }
-    }
-  }
   const addBtn = root.querySelector('[data-taction="add-word"]')
   if (addBtn) {
     addBtn.onclick = async () => {
@@ -2978,6 +2997,132 @@ function bindTeacherHandlers(root) {
       })
     }
   }
+  const customList = root.querySelector('#teacherCustomList')
+  if (customList) {
+    attachSwipeToDelete(customList, id => {
+      state.customWords = state.customWords.filter(w => w.id !== id)
+      saveState()
+      renderAll()
+      showToast('Deleted custom word')
+    })
+  }
+}
+
+/* ---------- Reusable Swipe-Left-to-Delete & Word Detail Swipe ---------- */
+function attachSwipeToDelete(container, onDelete) {
+  if (!container) return
+  container.querySelectorAll('.swipe-del-wrap').forEach(wrap => {
+    const id = wrap.dataset.swipeId
+    const fg = wrap.querySelector('.swipe-del-fg')
+    const delBg = wrap.querySelector('[data-del-btn]')
+    if (!fg || !id) return
+
+    const doDelete = () => {
+      fg.classList.remove('dragging')
+      fg.style.transform = 'translateX(-110%)'
+      setTimeout(() => onDelete(id), 180)
+    }
+    if (delBg) delBg.onclick = e => { e.stopPropagation(); doDelete() }
+
+    let sx = 0, sy = 0, curX = 0, baseX = 0, active = false, locked = null
+    const start = (x, y, target) => {
+      if (target?.closest('button')) return
+      sx = x; sy = y; active = true; locked = null
+      baseX = wrap.dataset.open === '1' ? -84 : 0
+      curX = baseX
+    }
+    const move = (x, y, e) => {
+      if (!active) return
+      const dx = x - sx
+      const dy = y - sy
+      if (locked === null && (Math.abs(dx) > 6 || Math.abs(dy) > 8)) {
+        // Only hijack left swipe (or right swipe when already open) so horizontal pager still works
+        if (Math.abs(dx) >= Math.abs(dy) * 0.7 && (dx < 0 || baseX < 0)) {
+          locked = 'h'
+          fg.classList.add('dragging')
+        } else {
+          locked = 'v'
+        }
+      }
+      if (locked === 'h') {
+        if (e && e.cancelable) e.preventDefault()
+        if (e) e.stopPropagation()
+        curX = Math.min(0, Math.max(-180, baseX + dx))
+        fg.style.transform = `translateX(${curX}px)`
+      }
+    }
+    const end = () => {
+      if (!active) return
+      active = false
+      fg.classList.remove('dragging')
+      if (locked === 'h') {
+        suppressClickUntil = Date.now() + 260
+        if (curX < -128) {
+          doDelete()
+        } else if (curX < -44) {
+          fg.style.transform = 'translateX(-84px)'
+          wrap.dataset.open = '1'
+        } else {
+          fg.style.transform = ''
+          wrap.dataset.open = '0'
+        }
+      }
+      locked = null
+    }
+
+    fg.addEventListener('touchstart', e => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target) }, { passive: true })
+    fg.addEventListener('touchmove', e => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e) }, { passive: false })
+    fg.addEventListener('touchend', end)
+    fg.addEventListener('touchcancel', end)
+    fg.addEventListener('mousedown', e => start(e.clientX, e.clientY, e.target))
+    window.addEventListener('mousemove', e => { if (active && e.buttons === 1) move(e.clientX, e.clientY, null) })
+    window.addEventListener('mouseup', end)
+  })
+}
+
+function attachDetailCardSwipe(card, canSwipe, onStep) {
+  if (!card || !canSwipe) return
+  let sx = 0, sy = 0, dx = 0, active = false, locked = null
+  const start = (x, y, target) => {
+    if (target?.closest('button')) return
+    sx = x; sy = y; dx = 0; active = true; locked = null
+  }
+  const move = (x, y, e) => {
+    if (!active) return
+    const curDx = x - sx
+    const curDy = y - sy
+    if (locked === null && (Math.abs(curDx) > 7 || Math.abs(curDy) > 10)) {
+      locked = Math.abs(curDx) >= Math.abs(curDy) * 0.7 ? 'h' : 'v'
+      if (locked === 'h') card.classList.add('dragging')
+    }
+    if (locked === 'h') {
+      if (e && e.cancelable) e.preventDefault()
+      if (e) e.stopPropagation()
+      dx = curDx
+      const p = Math.min(1, Math.abs(dx) / 180)
+      card.style.transform = `translateX(${dx * 0.7}px) scale(${1 - p * 0.08})`
+      card.style.opacity = String(1 - p * 0.45)
+    }
+  }
+  const end = () => {
+    if (!active) return
+    active = false
+    card.classList.remove('dragging')
+    if (locked === 'h' && Math.abs(dx) > 54) {
+      const dir = dx < 0 ? 1 : -1
+      card.style.transform = `translateX(${-dir * 120}px) scale(.9)`
+      card.style.opacity = '0'
+      setTimeout(() => onStep(dir), 170)
+    } else if (locked === 'h') {
+      card.style.transform = ''
+      card.style.opacity = ''
+    }
+    locked = null
+  }
+  card.addEventListener('touchstart', e => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target) }, { passive: true })
+  card.addEventListener('touchmove', e => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e) }, { passive: false })
+  card.addEventListener('touchend', end)
+  card.addEventListener('touchcancel', end)
 }
 
 /* ---------- Gestures: Word Card, Live 4-Page Pager, Draggable Dock Pill, Overlay Back ---------- */
@@ -3092,7 +3237,7 @@ function initGestures() {
   let pStartX = 0, pStartY = 0, pDx = 0, pLocked = null, pActive = false, pStartIdx = 0
 
   viewport.addEventListener('pointerdown', e => {
-    if (e.target.closest('#swipeDeck, input, select, textarea, button')) return
+    if (e.target.closest('#swipeDeck, .swipe-del-wrap, input, select, textarea, button')) return
     pStartX = e.clientX; pStartY = e.clientY; pDx = 0; pLocked = null; pActive = true
     pStartIdx = getTabIndex()
   })
@@ -3172,11 +3317,11 @@ function initGestures() {
   dock.addEventListener('pointerup', finishDock)
   dock.addEventListener('pointercancel', finishDock)
 
-  // 3. Overlay View 1:1 Swipe-Right Back Gesture
+  // 3. Overlay View 1:1 Swipe-Right Back Gesture (ignore swipe-delete rows & detail card)
   const overlay = document.getElementById('overlayView')
   let oStartX = 0, oStartY = 0, oDx = 0, oLocked = null, oActive = false
   overlay.addEventListener('pointerdown', e => {
-    if (e.target.closest('input, select, textarea, button')) return
+    if (e.target.closest('input, select, textarea, button, #detailWordCard, .swipe-del-wrap')) return
     oStartX = e.clientX; oStartY = e.clientY; oDx = 0; oLocked = null; oActive = true
   })
   overlay.addEventListener('pointermove', e => {
@@ -3301,6 +3446,32 @@ function initGestures() {
   paneHome.addEventListener('touchend', finishPtr)
   paneHome.addEventListener('touchcancel', finishPtr)
 
+  // 5. Onboarding Horizontal Swipe (Next / Back)
+  const obEl = document.getElementById('onboardOverlay')
+  let obSx = 0, obSy = 0, obDx = 0, obActive = false, obLocked = null
+  obEl.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest('input, textarea, select, button')) return
+    obSx = e.touches[0].clientX; obSy = e.touches[0].clientY; obDx = 0; obActive = true; obLocked = null
+  }, { passive: true })
+  obEl.addEventListener('touchmove', e => {
+    if (!obActive || e.touches.length !== 1) return
+    const dx = e.touches[0].clientX - obSx
+    const dy = e.touches[0].clientY - obSy
+    if (obLocked === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+      obLocked = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'h' : 'v'
+    }
+    if (obLocked === 'h') obDx = dx
+  }, { passive: true })
+  obEl.addEventListener('touchend', () => {
+    if (!obActive) return
+    obActive = false
+    if (obLocked === 'h' && Math.abs(obDx) > 58) {
+      if (obDx < 0 && onboardStep < 4) { onboardStep++; renderOnboarding() }
+      else if (obDx > 0 && onboardStep > 0) { onboardStep--; renderOnboarding() }
+    }
+    obLocked = null
+  })
+
   // Mouse fallback (for desktop/touchpad testing)
   paneHome.addEventListener('mousedown', e => startPtr(e.clientX, e.clientY, e.target))
   window.addEventListener('mousemove', e => { if (rActive && e.buttons === 1) movePtr(e.clientX, e.clientY, null) })
@@ -3354,6 +3525,9 @@ async function init() {
 
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
+
+  // Warm up Piper neural voice in background so tapping any word plays via Web Audio API fast
+  setTimeout(() => getPiperSession(false), 1500)
 }
 
 init()

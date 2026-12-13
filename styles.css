@@ -124,6 +124,40 @@ button, input, select, textarea { font-family: inherit; }
   font: 500 28px 'Libre Baskerville', serif;
   letter-spacing: -.015em;
   line-height: 1.1;
+  transition: opacity .24s ease, max-width .28s cubic-bezier(.22, 1, .36, 1), margin .28s ease;
+}
+.curr-head {
+  gap: 8px;
+}
+.curr-head .curr-brand {
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 1;
+}
+.curr-head.multi-books {
+  gap: 0;
+}
+.curr-head.multi-books .curr-brand {
+  opacity: 0;
+  max-width: 0;
+  margin: 0;
+  pointer-events: none;
+}
+.curr-dropdowns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+  transition: width .28s cubic-bezier(.22, 1, .36, 1);
+}
+.curr-head.multi-books .curr-dropdowns {
+  width: 100%;
+  justify-content: flex-end;
+}
+.curr-dropdowns .class-wrap {
+  white-space: nowrap;
 }
 .app-pill {
   font: 500 11px 'Geist Mono', monospace;
@@ -1663,6 +1697,45 @@ button, input, select, textarea { font-family: inherit; }
   transition: transform .24s cubic-bezier(.22, 1, .36, 1);
 }
 .rem-swipe-wrap .rem-row.dragging { transition: none; }
+
+/* Reusable iOS Swipe-Left-to-Delete (Teacher Custom Words & Saved Rows) */
+.swipe-del-wrap {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--red);
+}
+.swipe-del-wrap.compact {
+  border-radius: 10px;
+}
+.swipe-del-bg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 16px;
+  color: #fff;
+  font: 600 13px 'Geist', sans-serif;
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+.swipe-del-fg {
+  position: relative;
+  z-index: 2;
+  touch-action: pan-y;
+  will-change: transform;
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1);
+}
+.swipe-del-fg.dragging { transition: none; }
+
+/* Word Detail Horizontal Card Swipe */
+.detail-card-swipe {
+  touch-action: pan-y;
+  will-change: transform, opacity;
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+}
+.detail-card-swipe.dragging { transition: none; }
 
 /* Squircle Toggle Switch */
 .sq-toggle {
