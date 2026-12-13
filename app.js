@@ -1,5 +1,5 @@
 ;(() => {
-const { BOOK_LIBRARY, INDEPENDENT_TRACKS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
+const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
@@ -16,7 +16,14 @@ function loadState() {
       profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) }
     }
     if (!Array.isArray(merged.reminders)) merged.reminders = structuredClone(DEFAULT_STATE.reminders)
+    if (!Array.isArray(merged.remHistory)) merged.remHistory = []
+    if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
     if (merged.profile.ageGroup === 'Working Adult') merged.profile.ageGroup = 'Adult'
+    // Migrate legacy reminder format to topic-based reminders
+    merged.reminders = merged.reminders.map(r => {
+      if (Array.isArray(r.topics) && r.topics.length) return r
+      return { id: r.id || ('r-' + Math.random()), time: r.time || '8:00 AM', topics: ['all'], enabled: r.enabled !== false }
+    })
     return merged
   } catch {
     return structuredClone(DEFAULT_STATE)
@@ -51,9 +58,7 @@ let remWheelOpen = false
 let remHour = 4
 let remMin = 0
 let remAmpm = 'PM'
-let remMode = 'saved_random' // 'saved_random' | 'specific' | 'saved_subset'
-let remSpecificId = 'supercilious'
-let remSubsetIds = ['supercilious', 'feigned']
+let remTopics = ['all'] // ['all'] or array of interest IDs / 'school'
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
@@ -288,18 +293,53 @@ async function requestNotifPermission() {
   }
 }
 
+function getWordsForTopics(topics) {
+  const list = Array.isArray(topics) && topics.length ? topics : ['all']
+  const pool = []
+  const seen = new Set()
+  const add = arr => {
+    for (const w of (arr || [])) {
+      if (w && !seen.has(w.id)) { seen.add(w.id); pool.push(w) }
+    }
+  }
+
+  if (list.includes('all')) {
+    add(getIndependentWords())
+    if (state.schoolConnected) add(getActiveBook().words)
+  } else {
+    for (const t of list) {
+      if (t === 'school') add(getActiveBook().words)
+      else if (INDEPENDENT_TRACKS[t]) add(INDEPENDENT_TRACKS[t].words)
+    }
+  }
+  return pool.length ? pool : getFeedWords()
+}
+
 function pickWordForReminder(rem) {
-  const all = getAllWords()
-  if (rem?.mode === 'specific' && rem.wordId) {
-    return all.find(w => w.id === rem.wordId) || getFeedWords()[0]
+  const pool = getWordsForTopics(rem?.topics)
+  if (!pool.length) return null
+
+  const recent = new Set((state.remHistory || []).slice(-10))
+  let candidates = pool.filter(w => !recent.has(w.id))
+  if (!candidates.length) candidates = pool // only if pool has <= 10 words
+
+  // Least-seen algorithm: pick randomly among the words with the lowest view count
+  const views = state.wordViews || {}
+  let minViews = Infinity
+  for (const w of candidates) {
+    const v = views[w.id] || 0
+    if (v < minViews) minViews = v
   }
-  if (rem?.mode === 'saved_subset' && rem.subsetIds?.length) {
-    const sub = rem.subsetIds.map(id => all.find(w => w.id === id)).filter(Boolean)
-    if (sub.length) return sub[Math.floor(Math.random() * sub.length)]
+  const leastSeen = candidates.filter(w => (views[w.id] || 0) === minViews)
+  const picked = leastSeen[Math.floor(Math.random() * leastSeen.length)]
+
+  // Record in last-10 history and increment view count
+  if (picked) {
+    state.wordViews = { ...views, [picked.id]: (views[picked.id] || 0) + 1 }
+    state.remHistory = [...(state.remHistory || []).filter(id => id !== picked.id), picked.id].slice(-10)
+    saveState()
   }
-  const saved = state.savedIds.map(id => all.find(w => w.id === id)).filter(Boolean)
-  const pool = saved.length ? saved : getFeedWords()
-  return pool[Math.floor(Math.random() * pool.length)]
+  return picked
 }
 
 async function sendRealNotification(wordObj, delayMs = 0) {
@@ -378,16 +418,25 @@ function getActiveBook() {
 }
 
 function getIndependentWords() {
-  if (state.profile.ageGroup === 'Elementary') return INDEPENDENT_TRACKS.elementary.words
+  const stage = state.profile.ageGroup
+  if (stage === 'Elementary') return INDEPENDENT_TRACKS.elementary.words
+
   const chosen = Array.isArray(state.profile.interests) && state.profile.interests.length
     ? state.profile.interests
     : ['everyday']
-  const buckets = chosen
-    .map(id => (INDEPENDENT_TRACKS[id] || INDEPENDENT_TRACKS.everyday).words)
-    .filter(b => b && b.length)
+  const buckets = []
+
+  // Include dedicated level word bank first for Middle School, College, or Adult
+  if (LEVEL_WORDS && LEVEL_WORDS[stage]) {
+    buckets.push(LEVEL_WORDS[stage])
+  }
+  for (const id of chosen) {
+    const tr = INDEPENDENT_TRACKS[id] || INDEPENDENT_TRACKS.everyday
+    if (tr?.words?.length) buckets.push(tr.words)
+  }
   if (!buckets.length) return INDEPENDENT_TRACKS.everyday.words
 
-  // Interleave words round-robin across selected interests so every refresh feels varied
+  // Interleave round-robin across level + selected interests
   const out = []
   const seen = new Set()
   const maxLen = Math.max(...buckets.map(b => b.length))
@@ -416,6 +465,9 @@ function getAllWords() {
   const all = [...state.customWords]
   for (const b of Object.values(BOOK_LIBRARY)) all.push(...b.words)
   for (const tr of Object.values(INDEPENDENT_TRACKS)) all.push(...tr.words)
+  if (LEVEL_WORDS) {
+    for (const arr of Object.values(LEVEL_WORDS)) all.push(...arr)
+  }
   const seen = new Set()
   return all.filter(w => {
     if (seen.has(w.id)) return false
@@ -550,15 +602,14 @@ function formatTime(h, m, ap) {
 }
 
 function describeReminderRule(r) {
-  if (r.mode === 'specific') {
-    const w = getAllWords().find(x => x.id === r.wordId)
-    return w ? w.word : 'Specific word'
-  }
-  if (r.mode === 'saved_subset') {
-    const n = (r.subsetIds || []).length
-    return `Random · ${n} selected`
-  }
-  return 'Random · Saved'
+  const topics = Array.isArray(r.topics) ? r.topics : ['all']
+  if (topics.includes('all')) return 'All your topics'
+  const labels = topics.map(t => {
+    if (t === 'school') return getActiveBook().title
+    return (INTEREST_OPTIONS.find(o => o.id === t) || {}).label || t
+  })
+  if (labels.length <= 2) return labels.join(', ')
+  return `${labels[0]}, ${labels[1]} +${labels.length - 2}`
 }
 
 /* ---------- Pager & Draggable Dock Sync ---------- */
@@ -903,15 +954,19 @@ function handleAvatarFile(file) {
   reader.readAsDataURL(file)
 }
 
-/* ---------- Taller Bottom Sheet: Custom Reminders (with Apple Clock Wheel) ---------- */
+/* ---------- Taller Bottom Sheet: Interest-Based Reminders (with Apple Clock Wheel) ---------- */
 function openRemindersModal() {
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
   const perm = getNotifState()
-  const allWords = getAllWords()
-  const savedWords = state.savedIds.map(id => allWords.find(w => w.id === id)).filter(Boolean)
   const hours = Array.from({ length: 12 }, (_, i) => i + 1)
   const mins = Array.from({ length: 60 }, (_, i) => i)
+
+  const topicChoices = [
+    { id: 'all', label: 'All My Topics' },
+    ...(state.schoolConnected ? [{ id: 'school', label: getActiveBook().title }] : []),
+    ...INTEREST_OPTIONS
+  ]
 
   sheet.classList.add('tall')
   content.innerHTML = `
@@ -945,25 +1000,13 @@ function openRemindersModal() {
     `}
 
     <div>
-      <div class="app-pos" style="margin-bottom:6px">WORD SOURCE</div>
-      <div class="app-seg">
-        <button class="${remMode === 'saved_random' ? 'on' : ''}" data-rmode="saved_random">Random Saved</button>
-        <button class="${remMode === 'specific' ? 'on' : ''}" data-rmode="specific">Specific</button>
-        <button class="${remMode === 'saved_subset' ? 'on' : ''}" data-rmode="saved_subset">Selection</button>
-      </div>
-    </div>
-
-    ${remMode === 'specific' ? `
-      <select class="app-select" id="remWordSel">
-        ${allWords.map(w => `<option value="${w.id}" ${w.id === remSpecificId ? 'selected' : ''}>${escapeHtml(w.word)}</option>`).join('')}
-      </select>
-    ` : remMode === 'saved_subset' ? `
-      <div class="subset-chips">
-        ${savedWords.map(w => `
-          <button class="subset-chip ${remSubsetIds.includes(w.id) ? 'on' : ''}" data-subid="${w.id}">${escapeHtml(w.word)}</button>
+      <div class="app-pos" style="margin-bottom:6px">REMIND FROM</div>
+      <div class="subset-chips" style="max-height:112px">
+        ${topicChoices.map(t => `
+          <button class="subset-chip ${remTopics.includes(t.id) ? 'on' : ''}" data-rtopic="${t.id}">${escapeHtml(t.label)}</button>
         `).join('')}
       </div>
-    ` : ''}
+    </div>
 
     <button class="app-btn p" id="addRemBtn" style="width:100%">+ Add Reminder (${formatTime(remHour, remMin, remAmpm)})</button>
 
@@ -1020,33 +1063,31 @@ function openRemindersModal() {
     setupWheel('#wheelAp', ['AM', 'PM'], remAmpm, v => { remAmpm = v })
   }
 
-  content.querySelectorAll('[data-rmode]').forEach(btn => {
-    btn.onclick = () => { remMode = btn.dataset.rmode; openRemindersModal() }
-  })
-  const wordSel = content.querySelector('#remWordSel')
-  if (wordSel) wordSel.onchange = e => { remSpecificId = e.target.value }
-  content.querySelectorAll('[data-subid]').forEach(btn => {
+  content.querySelectorAll('[data-rtopic]').forEach(btn => {
     btn.onclick = () => {
-      const id = btn.dataset.subid
-      if (remSubsetIds.includes(id)) remSubsetIds = remSubsetIds.filter(x => x !== id)
-      else remSubsetIds = [...remSubsetIds, id]
+      const id = btn.dataset.rtopic
+      if (id === 'all') {
+        remTopics = ['all']
+      } else {
+        const next = remTopics.filter(x => x !== 'all')
+        if (next.includes(id)) {
+          const filtered = next.filter(x => x !== id)
+          remTopics = filtered.length ? filtered : ['all']
+        } else {
+          remTopics = [...next, id]
+        }
+      }
       openRemindersModal()
     }
   })
 
   content.querySelector('#addRemBtn').onclick = () => {
-    if (remMode === 'saved_subset' && !remSubsetIds.length) {
-      showToast('Select at least one saved word')
-      return
-    }
     state.reminders = [
       ...state.reminders,
       {
         id: 'r-' + Date.now(),
         time: formatTime(remHour, remMin, remAmpm),
-        mode: remMode,
-        wordId: remMode === 'specific' ? remSpecificId : null,
-        subsetIds: remMode === 'saved_subset' ? [...remSubsetIds] : [],
+        topics: [...remTopics],
         enabled: true
       }
     ]
@@ -1714,7 +1755,11 @@ function renderHomePane() {
     </div>
 
     <div class="swipe-dots">
-      ${feed.slice(0, 6).map((_, i) => `<span class="swipe-dot ${i === homeIndex ? 'on' : ''}" data-dot="${i}"></span>`).join('')}
+      ${(() => {
+        const count = Math.min(6, feed.length)
+        const activeDot = homeIndex % count
+        return Array.from({ length: count }, (_, i) => `<span class="swipe-dot ${i === activeDot ? 'on' : ''}" data-dot="${i}"></span>`).join('')
+      })()}
     </div>
 
     <div class="app-eyebrow" style="color:var(--mute)">Up Next</div>
@@ -1741,7 +1786,12 @@ function renderHomePane() {
     }
   }
   pane.querySelectorAll('[data-dot]').forEach(dot => {
-    dot.onclick = () => { homeIndex = Number(dot.dataset.dot); renderHomePane() }
+    dot.onclick = () => {
+      const count = Math.min(6, feed.length)
+      const base = Math.floor(homeIndex / count) * count
+      homeIndex = (base + Number(dot.dataset.dot)) % feed.length
+      renderHomePane()
+    }
   })
   attachCardSwipe(pane.querySelector('#swipeDeck'), feed.length)
   bindCommonHandlers(pane)
@@ -2162,24 +2212,26 @@ function attachCardSwipe(deck, total) {
     if (ghostNext) { ghostNext.style.transform = ''; ghostNext.style.opacity = '' }
   }
 
-  deck.addEventListener('pointerdown', e => {
-    if (e.target.closest('button')) return
-    startX = e.clientX; startY = e.clientY; dx = 0; active = true; locked = null
-  })
-  deck.addEventListener('pointermove', e => {
+  const onStart = (x, y, target) => {
+    if (target?.closest('button')) return
+    startX = x; startY = y; dx = 0; active = true; locked = null
+  }
+
+  const onMove = (x, y, e) => {
     if (!active) return
-    const curDx = e.clientX - startX
-    const curDy = e.clientY - startY
-    if (locked === null && (Math.abs(curDx) > 8 || Math.abs(curDy) > 8)) {
-      locked = Math.abs(curDx) > Math.abs(curDy) ? 'h' : 'v'
+    const curDx = x - startX
+    const curDy = y - startY
+    if (locked === null && (Math.abs(curDx) > 6 || Math.abs(curDy) > 10)) {
+      // Generous horizontal cone so natural thumb swipes don't accidentally scroll vertically
+      locked = Math.abs(curDx) >= Math.abs(curDy) * 0.55 ? 'h' : 'v'
       if (locked === 'h') {
         card.classList.add('dragging')
         ghostPrev?.classList.add('dragging')
         ghostNext?.classList.add('dragging')
-        deck.setPointerCapture?.(e.pointerId)
       }
     }
     if (locked === 'h') {
+      if (e && e.cancelable) e.preventDefault()
       dx = curDx
       const w = deck.offsetWidth || 350
       const p = Math.min(1, Math.abs(dx) / (w * 0.72))
@@ -2202,15 +2254,16 @@ function attachCardSwipe(deck, total) {
         incoming.style.opacity = String(p)
       }
     }
-  })
-  const finish = () => {
+  }
+
+  const onEnd = () => {
     if (!active) return
     active = false
     card.classList.remove('dragging')
     ghostPrev?.classList.remove('dragging')
     ghostNext?.classList.remove('dragging')
 
-    if (locked === 'h' && Math.abs(dx) > 52) {
+    if (locked === 'h' && Math.abs(dx) > 48) {
       suppressClickUntil = Date.now() + 280
       const dir = dx < 0 ? 1 : -1
       const incoming = dir === 1 ? ghostNext : ghostPrev
@@ -2229,8 +2282,21 @@ function attachCardSwipe(deck, total) {
     }
     locked = null
   }
-  deck.addEventListener('pointerup', finish)
-  deck.addEventListener('pointercancel', finish)
+
+  // Native touch events so e.preventDefault() locks vertical scroll immediately on iPhone
+  deck.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY, e.target)
+  }, { passive: true })
+  deck.addEventListener('touchmove', e => {
+    if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY, e)
+  }, { passive: false })
+  deck.addEventListener('touchend', onEnd)
+  deck.addEventListener('touchcancel', onEnd)
+
+  // Mouse fallback
+  deck.addEventListener('mousedown', e => onStart(e.clientX, e.clientY, e.target))
+  window.addEventListener('mousemove', e => { if (active && e.buttons === 1) onMove(e.clientX, e.clientY, null) })
+  window.addEventListener('mouseup', onEnd)
 }
 
 function initGestures() {

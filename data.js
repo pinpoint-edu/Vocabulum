@@ -414,6 +414,63 @@ const SAMPLE_STUDENTS = [
   { name: 'Student 4', period: 'Period 2' }
 ]
 
+const LEVEL_WORDS = {
+  'Middle School': makeWords('middle', 'Middle School', [
+    ['Persevere', 'v.', 'To keep trying even when something gets tough.', ['keep going', 'push through', 'stick with it'], 'She chose to persevere until she nailed the kickflip.'],
+    ['Elaborate', 'v.', 'To explain something in more detail.', ['expand on', 'explain more', 'add detail'], 'Could you elaborate on why that experiment worked?'],
+    ['Reluctant', 'adj.', 'Unwilling or hesitant to do something.', ['hesitant', 'unsure', 'slow to agree'], 'He was reluctant to jump into the freezing lake first.'],
+    ['Vivid', 'adj.', 'Producing bright, clear, lifelike images in the mind.', ['bright', 'colorful', 'clear', 'lifelike'], 'Her vivid description made the storm feel real.'],
+    ['Peculiar', 'adj.', 'Strange, unusual, or different from what you expect.', ['weird', 'odd', 'unusual'], 'A peculiar humming sound came from the old locker.'],
+    ['Baffled', 'adj.', 'Completely confused or unable to figure something out.', ['stumped', 'confused', 'puzzled'], 'The magician’s final trick left the whole row baffled.'],
+    ['Scarce', 'adj.', 'Hard to find; in very short supply.', ['rare', 'limited', 'running low'], 'Fresh water was scarce along the desert trail.'],
+    ['Thrive', 'v.', 'To grow strong, healthy, and successful.', ['flourish', 'grow well', 'do great'], 'Some plants thrive in shade while others need full sun.'],
+    ['Cautious', 'adj.', 'Careful to avoid mistakes or danger.', ['careful', 'watchful', 'wary'], 'Be cautious when walking across wet marble steps.'],
+    ['Glimpse', 'n.', 'A very quick or brief look at something.', ['quick look', 'peek', 'flash'], 'We caught a glimpse of a deer before it darted into the trees.'],
+    ['Humble', 'adj.', 'Not boastful; modest about your own achievements.', ['modest', 'down-to-earth', 'grounded'], 'Even after winning MVP, he stayed completely humble.'],
+    ['Fragment', 'n.', 'A small piece broken off or left over from a whole.', ['piece', 'bit', 'shard'], 'They found a pottery fragment near the riverbank.'],
+    ['Adapt', 'v.', 'To adjust smoothly to new conditions or changes.', ['adjust', 'fit in', 'shift'], 'Good teams adapt quickly when plans change.'],
+    ['Determined', 'adj.', 'Firmly set on reaching a goal without backing down.', ['focused', 'driven', 'resolved'], 'She was determined to finish the book before Friday.'],
+    ['Fierce', 'adj.', 'Intense, powerful, and full of energy.', ['intense', 'strong', 'bold'], 'A fierce wind rattled the gym doors during practice.'],
+    ['Mysterious', 'adj.', 'Hard to explain or understand; full of intrigue.', ['secretive', 'puzzling', 'unknown'], 'A mysterious note was taped inside the library book.']
+  ]),
+  'College': makeWords('college', 'College', [
+    ['Paradigm', 'n.', 'A foundational framework or model that shapes how a field thinks.', ['framework', 'model', 'worldview'], 'Smartphones created a new paradigm for daily learning.'],
+    ['Cogent', 'adj.', 'Clear, logical, and deeply convincing in argument.', ['convincing', 'sharp', 'well-reasoned'], 'Her cogent thesis paper earned top marks in the seminar.'],
+    ['Dichotomy', 'n.', 'A sharp division or contrast between two opposing things.', ['split', 'two-way contrast', 'divide'], 'There is a clear dichotomy between cramming and spaced recall.'],
+    ['Disparate', 'adj.', 'Fundamentally different in kind; not easily compared.', ['unrelated', 'very different', 'mixed'], 'The course weaves together disparate sources from law and art.'],
+    ['Equivocal', 'adj.', 'Open to multiple interpretations, often deliberately unclear.', ['ambiguous', 'hedging', 'noncommittal'], 'His equivocal answer left both sides thinking he agreed.'],
+    ['Ameliorate', 'v.', 'To make a bad or unsatisfactory situation noticeably better.', ['improve', 'ease', 'fix up'], 'Early tutoring can ameliorate reading gaps before finals.'],
+    ['Ostensible', 'adj.', 'Stated or appearing to be true, though not necessarily the real reason.', ['apparent', 'surface-level', 'claimed'], 'The ostensible goal was speed, though cost mattered just as much.'],
+    ['Axiom', 'n.', 'A statement accepted as obviously true and used as a starting point.', ['core truth', 'basic rule', 'given'], 'In geometry, every proof builds upward from a few simple axioms.'],
+    ['Pellucid', 'adj.', 'Translucently clear in style, meaning, or appearance.', ['crystal clear', 'pure', 'effortless'], 'Great professors write pellucid notes that demystify hard ideas.'],
+    ['Pedagogical', 'adj.', 'Relating to the methods and craft of effective teaching.', ['teaching-focused', 'educational', 'instructional'], 'Simpler-synonym anchoring is a practical pedagogical technique.'],
+    ['Ubiquity', 'n.', 'The state of being present everywhere at once.', ['being everywhere', 'all-around presence'], 'The ubiquity of phones makes micro-learning effortless.'],
+    ['Nuanced', 'adj.', 'Characterized by subtle shades of meaning rather than oversimplification.', ['subtle', 'layered', 'thoughtful'], 'College debates reward nuanced arguments over hot takes.'],
+    ['Pragmatism', 'n.', 'Judging ideas by their practical, real-world results.', ['practicality', 'realism', 'results-first'], 'Engineering pragmatism balances perfection against shipping on time.'],
+    ['Synthesis', 'n.', 'Weaving multiple ideas or sources into one unified insight.', ['blending', 'bringing together', 'combination'], 'Strong essays go beyond summary to real synthesis.'],
+    ['Conjecture', 'n.', 'An opinion or conclusion formed without complete proof yet.', ['guesswork', 'speculation', 'unproven idea'], 'Without survey data, that estimate is pure conjecture.'],
+    ['Salience', 'n.', 'The quality of standing out clearly and grabbing attention.', ['prominence', 'standout factor', 'clarity'], 'Repetition increases the salience of newly learned vocabulary.']
+  ]),
+  'Adult': makeWords('adult', 'Adult', [
+    ['Discernment', 'n.', 'The ability to judge people, choices, and situations wisely.', ['good judgment', 'sharp eye', 'wisdom'], 'Good discernment helps you spot real value from hype.'],
+    ['Candor', 'n.', 'Open, honest, and sincere expression without games.', ['honesty', 'openness', 'straight talk'], 'Everyone appreciated her candor during the budget review.'],
+    ['Prudent', 'adj.', 'Acting with care and thought for the future.', ['wise', 'careful', 'sensible'], 'Keeping an emergency cushion is always a prudent move.'],
+    ['Expedite', 'v.', 'To make an action or process happen sooner or more smoothly.', ['speed up', 'fast-track', 'move along'], 'Sending the forms early helped expedite the approval.'],
+    ['Amicable', 'adj.', 'Friendly and cooperative, especially when resolving a disagreement.', ['friendly', 'civil', 'peaceful'], 'Both neighbors reached an amicable agreement over the fence.'],
+    ['Forthright', 'adj.', 'Direct, outspoken, and straightforward in speech.', ['direct', 'upfront', 'plain-spoken'], 'A forthright email saves three rounds of awkward follow-ups.'],
+    ['Equanimity', 'n.', 'Calm mental steadiness, especially in a stressful situation.', ['calmness', 'poise', 'level-headedness'], 'He handled the flight cancellation with remarkable equanimity.'],
+    ['Reciprocal', 'adj.', 'Given, felt, or done equally in return by both sides.', ['mutual', 'two-way', 'shared'], 'Healthy partnerships rely on reciprocal respect.'],
+    ['Judicious', 'adj.', 'Showing good sense and careful judgment in decisions.', ['smart', 'well-judged', 'thoughtful'], 'A judicious use of time beats working twice as many hours.'],
+    ['Brevity', 'n.', 'Clear, concise use of few words; short duration.', ['shortness', 'conciseness', 'keeping it brief'], 'Busy people always respect brevity in a message.'],
+    ['Conscientious', 'adj.', 'Wishing to do your work or duty thoroughly and well.', ['thorough', 'reliable', 'careful'], 'A conscientious mechanic double-checks every bolt.'],
+    ['Steadfast', 'adj.', 'Firm, loyal, and unwavering through ups and downs.', ['steady', 'loyal', 'rock-solid'], 'Her steadfast support made a huge difference all year.'],
+    ['Temperament', 'n.', 'A person’s natural emotional style and way of reacting.', ['nature', 'disposition', 'personality'], 'His calm temperament makes him great in high-pressure rooms.'],
+    ['Deference', 'n.', 'Polite, respectful consideration for someone else’s view or experience.', ['respect', 'courtesy', 'regard'], 'Out of deference to the host, everyone arrived on time.'],
+    ['Tact', 'n.', 'Skill and sensitivity in handling tricky situations gracefully.', ['grace', 'diplomacy', 'thoughtfulness'], 'Saying no with tact keeps relationships strong.'],
+    ['Resilience', 'n.', 'The capacity to bounce back stronger after hard seasons.', ['grit', 'toughness', 'bounce-back'], 'Everyday resilience is built one small challenge at a time.']
+  ])
+}
+
 const DEFAULT_STATE = {
   onboarded: false,
   role: 'student',
@@ -433,9 +490,11 @@ const DEFAULT_STATE = {
     interests: ['everyday', 'business']
   },
   reminders: [
-    { id: 'r1', time: '8:00 AM', mode: 'saved_random', wordId: null, subsetIds: [], enabled: true },
-    { id: 'r2', time: '4:00 PM', mode: 'specific', wordId: 'supercilious', subsetIds: [], enabled: true }
+    { id: 'r1', time: '8:00 AM', topics: ['everyday', 'business'], enabled: true },
+    { id: 'r2', time: '4:00 PM', topics: ['all'], enabled: true }
   ],
+  remHistory: [],
+  wordViews: {},
   savedIds: ['supercilious', 'feigned', 'epigram', 'incredulous', 'everyday-pragmatic'],
   recalledIds: ['supercilious', 'feigned'],
   deliveryMode: 'random',
@@ -490,5 +549,5 @@ const WORD_META = {
   'history-anachronism': { pron: 'uh-NAK-ruh-niz-um', root: 'Greek ana- ("against") + chronos ("time")' }
 }
 
-window.VOCABULUM_DATA = { BOOK_LIBRARY, INDEPENDENT_TRACKS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS }
+window.VOCABULUM_DATA = { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS }
 })()
