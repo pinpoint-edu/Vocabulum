@@ -1,0 +1,91 @@
+const CACHE_NAME = 'vocabulum-pwa-v1'
+const ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './data.js',
+  './app.js',
+  './manifest.webmanifest',
+  './assets/gatsby.jpg',
+  './assets/icon-180.png',
+  './assets/icon-192.png',
+  './assets/icon-512.png'
+]
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+  )
+})
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  )
+})
+
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return
+  const url = new URL(event.request.url)
+  if (url.origin !== self.location.origin) return
+
+  event.respondWith(
+    caches.match(event.request).then(cached => {
+      const network = fetch(event.request).then(resp => {
+        if (resp && resp.status === 200) {
+          const copy = resp.clone()
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy))
+        }
+        return resp
+      }).catch(() => cached)
+      return cached || network
+    })
+  )
+})
+
+function showWordNotification(payload) {
+  const title = payload.title || 'Vocabulum'
+  const options = {
+    body: payload.body || '',
+    icon: './assets/icon-192.png',
+    badge: './assets/icon-192.png',
+    tag: payload.tag || 'vocabulum-word',
+    renotify: true,
+    data: { wordId: payload.wordId || null }
+  }
+  return self.registration.showNotification(title, options)
+}
+
+self.addEventListener('message', event => {
+  const msg = event.data
+  if (!msg || !msg.type) return
+
+  if (msg.type === 'SHOW_NOTIFICATION') {
+    event.waitUntil(showWordNotification(msg.payload || {}))
+  } else if (msg.type === 'SCHEDULE_NOTIFICATION') {
+    const delayMs = Math.max(0, Math.min(60000, Number(msg.delayMs) || 5000))
+    event.waitUntil(
+      new Promise(resolve => setTimeout(resolve, delayMs)).then(() => showWordNotification(msg.payload || {}))
+    )
+  }
+})
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close()
+  const wordId = event.notification.data?.wordId
+  const targetUrl = wordId ? `./?word=${encodeURIComponent(wordId)}` : './'
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.postMessage({ type: 'OPEN_WORD', wordId })
+          return client.focus()
+        }
+      }
+      return self.clients.openWindow(targetUrl)
+    })
+  )
+})

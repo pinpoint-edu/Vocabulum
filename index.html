@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Vocabulum</title>
+<meta name="theme-color" content="#efe5cf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vocabulum">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,500;0,700;1,400&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app-shell" id="appShell">
+  <main class="app-body" id="appBody"></main>
+
+  <nav class="dock" id="appDock" aria-label="Navigation">
+    <button class="dock-btn on" data-tab="home" aria-label="Home"><span class="ic" id="ic-home"></span></button>
+    <button class="dock-btn" data-tab="saved" aria-label="Saved"><span class="ic" id="ic-saved"></span></button>
+    <button class="dock-btn" data-tab="curriculum" aria-label="Curriculum"><span class="ic" id="ic-curr"></span></button>
+    <button class="dock-btn" data-tab="profile" aria-label="Profile"><span class="ic" id="ic-prof"></span></button>
+  </nav>
+
+  <!-- Native-style Bottom Sheet (Reminders / Recall Quiz) -->
+  <div class="sheet-backdrop" id="sheetBackdrop">
+    <div class="sheet" id="sheet">
+      <div class="sheet-grabber" id="sheetGrabber"><span></span></div>
+      <div class="sheet-content" id="sheetContent"></div>
+    </div>
+  </div>
+
+  <!-- Subtle In-App Toast -->
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

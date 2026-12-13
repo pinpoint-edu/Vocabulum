@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#efe5cf"/>
+  <!-- Classic Baskerville-inspired serif V -->
+  <path fill="#2a2018" d="
+    M 192 232 L 424 232 L 424 268
+    C 372 272 356 286 368 320
+    L 528 730
+    L 678 332
+    C 694 288 676 272 612 268
+    L 612 232 L 832 232 L 832 268
+    C 776 274 754 294 734 344
+    L 538 824 L 486 824
+    L 278 336
+    C 258 288 238 274 192 268 Z"/>
+</svg>
