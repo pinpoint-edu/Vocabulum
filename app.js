@@ -625,7 +625,7 @@ function renderOverlay() {
           ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
           <div>
             <div class="app-eyebrow">${escapeHtml(w.source)}</div>
-            <div class="app-pos">${escapeHtml(w.loc)}</div>
+            ${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? `<div class="app-pos">${escapeHtml(w.loc)}</div>` : ''}
           </div>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
@@ -1638,7 +1638,7 @@ function buildWordCardHtml(w, meta, saved, activeRems) {
       ${meta.cover ? `<img class="src-cover" src="${meta.cover}" alt="">` : ''}
       <div>
         <div class="app-eyebrow">${escapeHtml(w.source)}</div>
-        <div class="app-pos">${escapeHtml(w.loc)}</div>
+        ${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? `<div class="app-pos">${escapeHtml(w.loc)}</div>` : ''}
       </div>
     </div>
     <div data-action="open-word" data-id="${w.id}">
@@ -1712,7 +1712,7 @@ function renderHomePane() {
         <div class="app-item" data-action="open-word" data-id="${w.id}">
           <div>
             <div class="w">${escapeHtml(w.word)}</div>
-            <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))} · ${escapeHtml(w.loc)}</div>
+            <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? ' · ' + escapeHtml(w.loc) : ''}</div>
           </div>
           <span class="tag">${escapeHtml(w.schedule || 'TODAY')}</span>
         </div>
