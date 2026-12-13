@@ -2,8 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.33'
-const APP_BUILD = 'vocabulum-pwa-v33'
+const APP_VERSION = '1.0.34'
+const APP_BUILD = 'vocabulum-pwa-v34'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -149,13 +149,48 @@ async function loadSFSymbols() {
   }))
 }
 
-/* ---------- Online U.S. School Database & Geolocation ---------- */
+/* ---------- Online U.S. School Database (Official NCES) & Geolocation ---------- */
+const NCES_K12_URL = 'https://nces.ed.gov/opengis/rest/services/K12_School_Locations/EDGE_GEOCODE_PUBLICSCH_2223/MapServer/0/query'
+const NCES_COLLEGE_URL = 'https://nces.ed.gov/opengis/rest/services/Postsecondary_School_Locations/EDGE_GEOCODE_POSTSECONDARYSCH_1920/MapServer/0/query'
+
 function haversineMiles(lat1, lon1, lat2, lon2) {
   const R = 3958.8
   const dLat = (lat2 - lat1) * Math.PI / 180
   const dLon = (lon2 - lon1) * Math.PI / 180
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function cleanSchoolName(raw) {
+  const s = String(raw || '').trim()
+  if (!s) return ''
+  // Convert ALL CAPS NCES names to readable Title Case
+  if (s === s.toUpperCase() && /[A-Z]{3}/.test(s)) {
+    return s.toLowerCase().replace(/\b([a-z])/g, m => m.toUpperCase())
+      .replace(/\b(Of|And|The|At|In|For)\b/g, (m, _, off) => off === 0 ? m : m.toLowerCase())
+      .replace(/\b(Hs|Ms|Es|Jr|Sr|St)\b/g, m => m.toUpperCase())
+  }
+  return s
+}
+
+function isRealSchoolName(name) {
+  const s = String(name || '').trim()
+  if (s.length < 3) return false
+  if (/\b(bus\s*loop|bus\s*stop|parking|driveway|alley|street|road|ave|avenue|blvd|lane|court|trail|field|stadium|gymnasium|cafeteria|annex\s*lot)\b/i.test(s)) return false
+  return true
+}
+
+async function queryNcesSchools(baseUrl, params) {
+  const qs = new URLSearchParams({
+    outFields: 'NAME,CITY,STATE,LAT,LON',
+    returnGeometry: 'false',
+    f: 'json',
+    ...params
+  })
+  const resp = await fetchWithTimeout(`${baseUrl}?${qs.toString()}`, {}, 6500)
+  if (!resp.ok) return []
+  const data = await resp.json()
+  return (data.features || []).map(f => f.attributes).filter(Boolean)
 }
 
 async function searchUSSchools(query) {
@@ -166,21 +201,50 @@ async function searchUSSchools(query) {
   renderSchoolUi()
 
   try {
-    const searchTerm = /school|high|middle|elementary|academy|college|university/i.test(q) ? q : `${q} school`
-    const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&addressdetails=1&limit=14&q=${encodeURIComponent(searchTerm)}`
-    const resp = await fetch(url, { headers: { Accept: 'application/json' } })
-    const data = await resp.json()
+    const safeSql = q.toUpperCase().replace(/[^A-Z0-9\s\-]/g, '').trim()
     const seen = new Set()
     const list = []
-    for (const item of data) {
-      const name = item.name || (item.display_name || '').split(',')[0].trim()
-      if (!name || seen.has(name.toLowerCase())) continue
-      seen.add(name.toLowerCase())
-      const addr = item.address || {}
-      const city = addr.city || addr.town || addr.village || addr.county || ''
-      const st = addr.state || ''
-      list.push({ name, city: [city, st].filter(Boolean).join(', '), dist: null })
+    const addSchool = (rawName, city, stateCode) => {
+      const name = cleanSchoolName(rawName)
+      if (!isRealSchoolName(name)) return
+      const key = `${name.toLowerCase()}|${(stateCode || '').toLowerCase()}`
+      if (seen.has(key)) return
+      seen.add(key)
+      const loc = [cleanSchoolName(city), (stateCode || '').toUpperCase()].filter(Boolean).join(', ')
+      list.push({ name, city: loc, dist: null })
     }
+
+    // 1. Official U.S. Dept. of Education NCES K-12 & College directories (parallel)
+    if (safeSql.length >= 2) {
+      const where = `UPPER(NAME) LIKE '%${safeSql}%'`
+      const [k12, col] = await Promise.all([
+        queryNcesSchools(NCES_K12_URL, { where, resultRecordCount: '12' }).catch(() => []),
+        queryNcesSchools(NCES_COLLEGE_URL, { where, resultRecordCount: '6' }).catch(() => [])
+      ])
+      for (const r of [...k12, ...col]) addSchool(r.NAME, r.CITY, r.STATE)
+    }
+
+    // 2. Strictly filtered Nominatim fallback ONLY if NCES returned nothing
+    if (!list.length) {
+      const searchTerm = /school|high|middle|elementary|academy|college|university/i.test(q) ? q : `${q} school`
+      const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&addressdetails=1&limit=15&q=${encodeURIComponent(searchTerm)}`
+      const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 6500)
+      if (resp.ok) {
+        const data = await resp.json()
+        for (const item of data) {
+          if (item.class !== 'amenity' || !/^(school|college|university)$/i.test(item.type || '')) continue
+          const name = item.name || (item.display_name || '').split(',')[0].trim()
+          const addr = item.address || {}
+          addSchool(name, addr.city || addr.town || addr.village || addr.county || '', addr.state || '')
+        }
+      }
+    }
+
+    // Prefer High / Middle / Elementary / University matches over generic
+    list.sort((a, b) => {
+      const score = n => (n.toLowerCase().startsWith(q.toLowerCase()) ? 2 : 0) + (/high|middle|elementary|university|college|academy/i.test(n) ? 1 : 0)
+      return score(b.name) - score(a.name)
+    })
     schoolResults = list.slice(0, 5)
     if (!schoolResults.length) schoolError = 'No U.S. schools found. Try another name.'
   } catch {
@@ -217,60 +281,57 @@ async function findNearbyUSSchools() {
       const seen = new Set()
       const list = []
 
-      const addSchool = (name, city, elLat, elLon) => {
-        if (!name) return
-        const clean = name.trim()
+      const addSchool = (rawName, city, elLat, elLon) => {
+        const clean = cleanSchoolName(rawName)
+        if (!isRealSchoolName(clean)) return
         const key = clean.toLowerCase()
-        if (!clean || seen.has(key)) return
+        if (seen.has(key)) return
         seen.add(key)
         const dist = (elLat != null && elLon != null) ? haversineMiles(lat, lon, Number(elLat), Number(elLon)) : null
         list.push({ name: clean, city: city || '', dist })
       }
 
-      // 1. Fast Overpass query across mirrors (16km radius)
-      const q = `[out:json][timeout:10];(nwr["amenity"~"^(school|college|university)$"]["name"](around:16000,${lat},${lon}););out center 25;`
-      const endpoints = [
-        'https://overpass.kumi.systems/api/interpreter',
-        'https://overpass-api.de/api/interpreter'
-      ]
-      for (const ep of endpoints) {
-        if (list.length >= 6) break
-        try {
-          const resp = await fetchWithTimeout(ep, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'data=' + encodeURIComponent(q)
-          }, 6500)
-          if (!resp.ok) continue
-          const data = await resp.json()
-          for (const el of (data.elements || [])) {
-            const elLat = el.lat ?? el.center?.lat
-            const elLon = el.lon ?? el.center?.lon
-            const city = [el.tags?.['addr:city'], el.tags?.['addr:state']].filter(Boolean).join(', ')
-            addSchool(el.tags?.name, city, elLat, elLon)
-          }
-        } catch {}
-      }
+      // 1. Official NCES spatial bounding-box query (~15 mile radius)
+      try {
+        const env = `${(lon - 0.22).toFixed(4)},${(lat - 0.18).toFixed(4)},${(lon + 0.22).toFixed(4)},${(lat + 0.18).toFixed(4)}`
+        const geoParams = {
+          geometry: env,
+          geometryType: 'esriGeometryEnvelope',
+          inSR: '4326',
+          spatialRel: 'esriSpatialRelIntersects',
+          resultRecordCount: '25'
+        }
+        const [k12, col] = await Promise.all([
+          queryNcesSchools(NCES_K12_URL, geoParams).catch(() => []),
+          queryNcesSchools(NCES_COLLEGE_URL, { ...geoParams, resultRecordCount: '8' }).catch(() => [])
+        ])
+        for (const r of [...k12, ...col]) {
+          const loc = [cleanSchoolName(r.CITY), (r.STATE || '').toUpperCase()].filter(Boolean).join(', ')
+          addSchool(r.NAME, loc, r.LAT, r.LON)
+        }
+      } catch {}
 
-      // 2. Reliable Nominatim bounded viewbox fallback if Overpass is busy/rate-limited
-      if (list.length < 4) {
-        try {
-          const left = (lon - 0.25).toFixed(4)
-          const right = (lon + 0.25).toFixed(4)
-          const top = (lat + 0.2).toFixed(4)
-          const bottom = (lat - 0.2).toFixed(4)
-          const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&addressdetails=1&bounded=1&viewbox=${left},${top},${right},${bottom}&limit=20&q=school`
-          const resp = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 7000)
-          if (resp.ok) {
+      // 2. Fallback Overpass strictly filtered to amenity=school|college|university
+      if (list.length < 3) {
+        const q = `[out:json][timeout:10];(nwr["amenity"~"^(school|college|university)$"]["name"](around:16000,${lat},${lon}););out center 20;`
+        for (const ep of ['https://overpass.kumi.systems/api/interpreter', 'https://overpass-api.de/api/interpreter']) {
+          if (list.length >= 5) break
+          try {
+            const resp = await fetchWithTimeout(ep, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: 'data=' + encodeURIComponent(q)
+            }, 6000)
+            if (!resp.ok) continue
             const data = await resp.json()
-            for (const item of data) {
-              const name = item.name || (item.display_name || '').split(',')[0]
-              const addr = item.address || {}
-              const city = [addr.city || addr.town || addr.village || addr.county, addr.state].filter(Boolean).join(', ')
-              addSchool(name, city, item.lat, item.lon)
+            for (const el of (data.elements || [])) {
+              const elLat = el.lat ?? el.center?.lat
+              const elLon = el.lon ?? el.center?.lon
+              const city = [el.tags?.['addr:city'], el.tags?.['addr:state']].filter(Boolean).join(', ')
+              addSchool(el.tags?.name, city, elLat, elLon)
             }
-          }
-        } catch {}
+          } catch {}
+        }
       }
 
       list.sort((a, b) => (a.dist ?? 999) - (b.dist ?? 999))
@@ -2872,12 +2933,11 @@ function renderCurriculumPane() {
   }
   const book = BOOK_LIBRARY[state.activeBookId] || BOOK_LIBRARY[activeCls.bookIds[0]]
   const delLabel = state.deliveryMode === 'random' ? 'Random per student' : state.deliveryMode === 'ordered' ? 'In order daily' : 'Scheduled'
-  const multiBooks = state.schoolConnected && activeCls.bookIds.length > 1
-  const initMulti = lastCurrMultiBooks !== null ? lastCurrMultiBooks : multiBooks
+  const titleChars = 'Curriculum'.split('').map(ch => `<span class="curr-ch">${ch}</span>`).join('')
 
   pane.innerHTML = `
-    <div class="app-head curr-head ${initMulti ? 'multi-books' : ''}">
-      <div class="app-brand curr-brand"><span>C</span><span class="curr-brand-rest">urriculum</span></div>
+    <div class="app-head curr-head">
+      <div class="app-brand curr-brand" id="currBrand">${titleChars}</div>
       ${state.schoolConnected ? `
         <div class="curr-dropdowns">
           ${activeCls.bookIds.length > 1 ? `
@@ -2933,16 +2993,20 @@ function renderCurriculumPane() {
         <button class="app-btn p" data-action="find-school" style="width:100%">Find &amp; Connect School</button>
       </div>
     `}
-    <button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>
+    ${state.schoolConnected && state.profile.school ? `<button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>` : ''}
   `
-  if (lastCurrMultiBooks !== null && lastCurrMultiBooks !== multiBooks) {
+  const syncCurriculumTitleFit = () => {
     const head = pane.querySelector('.curr-head')
-    if (head) {
-      head.getBoundingClientRect()
-      requestAnimationFrame(() => head.classList.toggle('multi-books', multiBooks))
-    }
+    const brand = pane.querySelector('#currBrand')
+    const drops = pane.querySelector('.curr-dropdowns')
+    if (!head || !brand) return
+    const avail = drops ? Math.max(20, head.clientWidth - drops.offsetWidth - 10) : head.clientWidth
+    brand.querySelectorAll('.curr-ch').forEach((ch, idx) => {
+      const rightEdge = ch.offsetLeft + ch.offsetWidth
+      ch.classList.toggle('covered', idx > 0 && rightEdge > avail)
+    })
   }
-  lastCurrMultiBooks = multiBooks
+  requestAnimationFrame(syncCurriculumTitleFit)
   const clsSel = pane.querySelector('#currClassSelect')
   if (clsSel) clsSel.onchange = e => {
     currClass = e.target.value

@@ -127,25 +127,25 @@ button, input, select, textarea { font-family: inherit; }
   transition: opacity .24s ease, max-width .28s cubic-bezier(.22, 1, .36, 1), margin .28s ease;
 }
 .curr-head {
+  position: relative;
   gap: 8px;
 }
 .curr-head .curr-brand {
+  position: relative;
   display: inline-flex;
   align-items: baseline;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
 }
-.curr-head .curr-brand-rest {
+.curr-head .curr-ch {
   display: inline-block;
-  max-width: 150px;
-  opacity: 1;
-  overflow: hidden;
-  vertical-align: bottom;
-  transition: opacity .26s ease, max-width .34s cubic-bezier(.22, 1, .36, 1);
+  transition: opacity .22s ease, transform .24s ease;
 }
-.curr-head.multi-books .curr-brand-rest {
+.curr-head .curr-ch.covered {
   opacity: 0;
-  max-width: 0;
+  transform: translateX(-3px);
 }
 .curr-dropdowns {
   display: flex;
@@ -1935,6 +1935,7 @@ button, input, select, textarea { font-family: inherit; }
   flex-direction: column;
   gap: 14px;
   min-height: 0;
+  padding-bottom: calc(var(--safe-bottom) + 44px);
 }
 .sheet.fullscreen .prac-stage {
   flex: 1;
@@ -2017,8 +2018,21 @@ button, input, select, textarea { font-family: inherit; }
 :root[data-theme="dark"] .sq-toggle { background: #383026; }
 :root[data-theme="dark"] .sheet-backdrop { background: rgba(0, 0, 0, .58); }
 :root[data-theme="dark"] .sheet-backdrop.fullscreen-mode { background: var(--paper); }
-:root[data-theme="dark"] .toast { background: #f2ead9; color: #161310; }
-:root[data-theme="dark"] .app-btn.p { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+:root[data-theme="dark"] .toast { background: #2d251e; color: #f2ead9; border: 1px solid #4a3d30; }
+:root[data-theme="dark"] .app-btn.p,
+:root[data-theme="dark"] .app-seg button.on,
+:root[data-theme="dark"] .chip-btn.on,
+:root[data-theme="dark"] .stage-opt.on,
+:root[data-theme="dark"] .interest-box.on,
+:root[data-theme="dark"] .sheet-icon-btn.confirm {
+  background: #b84a36;
+  color: #f7f0de;
+  border-color: #d96b57;
+}
+:root[data-theme="dark"] .school-row.on {
+  background: rgba(184, 74, 54, .22);
+  border-color: #d96b57;
+}
 :root[data-theme="dark"] .app-btn.saved { background: rgba(105, 169, 121, .18); border-color: rgba(105, 169, 121, .45); color: var(--green); }
 :root[data-theme="dark"] .rem-wheel-wrap::before,
 :root[data-theme="dark"] .rem-wheel-wrap::after { background: none; }
