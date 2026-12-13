@@ -2,8 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.38'
-const APP_BUILD = 'vocabulum-pwa-v38'
+const APP_VERSION = '1.0.39'
+const APP_BUILD = 'vocabulum-pwa-v39'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -93,12 +93,19 @@ function saveState() {
 const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
 function updateStatusBarColor(hex) {
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.remove())
-  const meta = document.createElement('meta')
-  meta.name = 'theme-color'
-  meta.content = hex
-  document.head.appendChild(meta)
   document.documentElement.style.backgroundColor = hex
   if (document.body) document.body.style.backgroundColor = hex
+
+  requestAnimationFrame(() => {
+    const meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    meta.content = hex
+    document.head.appendChild(meta)
+    document.documentElement.style.opacity = '0.999'
+    requestAnimationFrame(() => {
+      document.documentElement.style.opacity = ''
+    })
+  })
 }
 function applyTheme() {
   const pref = state.theme || 'system'
