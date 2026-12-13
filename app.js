@@ -1041,13 +1041,102 @@ function openNotificationWordSheet(wordId) {
   }
 }
 
+function parseTypedTime(raw) {
+  const digits = String(raw || '').replace(/[^0-9]/g, '')
+  let h = remHour, m = remMin
+  if (digits.length === 1 || digits.length === 2) {
+    h = parseInt(digits, 10)
+    m = 0
+  } else if (digits.length === 3) {
+    h = parseInt(digits[0], 10)
+    m = parseInt(digits.slice(1), 10)
+  } else if (digits.length >= 4) {
+    h = parseInt(digits.slice(0, 2), 10)
+    m = parseInt(digits.slice(2, 4), 10)
+  }
+  if (!isNaN(h) && h >= 1 && h <= 12) remHour = h
+  else if (!isNaN(h) && h === 0) remHour = 12
+  else if (!isNaN(h) && h > 12 && h <= 23) { remHour = h - 12; remAmpm = 'PM' }
+  if (!isNaN(m) && m >= 0 && m <= 59) remMin = m
+}
+
+function attachReminderSwipe(wrap, remId) {
+  const row = wrap.querySelector('.rem-row')
+  const delBg = wrap.querySelector('.rem-delete-bg')
+  if (!row) return
+  let sx = 0, sy = 0, dx = 0, active = false, locked = null, revealed = false
+
+  const deleteNow = () => {
+    row.style.transform = 'translateX(-110%)'
+    wrap.style.transition = 'max-height .2s ease, opacity .2s ease'
+    wrap.style.maxHeight = wrap.offsetHeight + 'px'
+    requestAnimationFrame(() => {
+      wrap.style.maxHeight = '0px'
+      wrap.style.opacity = '0'
+    })
+    setTimeout(() => {
+      state.reminders = state.reminders.filter(x => x.id !== remId)
+      saveState()
+      renderAll()
+      openRemindersModal()
+    }, 200)
+  }
+
+  if (delBg) delBg.onclick = deleteNow
+
+  const start = (x, y, target) => {
+    if (target?.closest('.sq-toggle')) return
+    sx = x; sy = y; dx = revealed ? -78 : 0; active = true; locked = null
+  }
+  const move = (x, y, e) => {
+    if (!active) return
+    const curDx = x - sx
+    const curDy = y - sy
+    if (locked === null && (Math.abs(curDx) > 7 || Math.abs(curDy) > 10)) {
+      locked = Math.abs(curDx) >= Math.abs(curDy) * 0.7 ? 'h' : 'v'
+      if (locked === 'h') row.classList.add('dragging')
+    }
+    if (locked === 'h') {
+      if (e && e.cancelable) e.preventDefault()
+      const base = revealed ? -78 : 0
+      dx = Math.min(0, Math.max(-wrap.offsetWidth, base + curDx))
+      row.style.transform = `translateX(${dx}px)`
+    }
+  }
+  const end = () => {
+    if (!active) return
+    active = false
+    row.classList.remove('dragging')
+    if (locked === 'h') {
+      const w = wrap.offsetWidth || 320
+      if (dx < -w * 0.42) {
+        deleteNow()
+      } else if (dx < -46) {
+        revealed = true
+        row.style.transform = 'translateX(-78px)'
+      } else {
+        revealed = false
+        row.style.transform = 'translateX(0)'
+      }
+    }
+    locked = null
+  }
+
+  row.addEventListener('touchstart', e => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target) }, { passive: true })
+  row.addEventListener('touchmove', e => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e) }, { passive: false })
+  row.addEventListener('touchend', end)
+  row.addEventListener('touchcancel', end)
+  row.addEventListener('mousedown', e => start(e.clientX, e.clientY, e.target))
+  window.addEventListener('mousemove', e => { if (active && e.buttons === 1) move(e.clientX, e.clientY, null) })
+  window.addEventListener('mouseup', end)
+}
+
 /* ---------- Compact Redesigned Reminders Sheet ---------- */
 function openRemindersModal() {
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
   const perm = getNotifState()
-  const hours = Array.from({ length: 12 }, (_, i) => i + 1)
-  const mins = Array.from({ length: 60 }, (_, i) => i)
+  const showHint = !state.seenRemSwipeHint && state.reminders.length > 0
 
   const topicChoices = [
     { id: 'all', label: 'All Topics' },
@@ -1055,45 +1144,34 @@ function openRemindersModal() {
     ...INTEREST_OPTIONS
   ]
 
-  sheet.classList.add('tall')
-  sheet.classList.toggle('lock-scroll', remWheelOpen)
+  sheet.classList.add('tall', 'fixed-scroll')
+  sheet.classList.remove('lock-scroll')
 
   content.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex:none">
       <div class="serif" style="font-size:22px">Reminders</div>
       <button class="sheet-icon-btn confirm" id="closeRemBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
-    ${perm === 'needs-install' ? `<div class="notif-status"><b>iOS Alerts:</b> Share → <b>Add to Home Screen</b>, then open from your Home Screen.</div>` : ''}
-    ${perm === 'default' ? `<button class="app-btn p" id="enableNotifBtn" style="width:100%">Enable iOS Notifications</button>` : ''}
+    ${perm === 'needs-install' ? `<div class="notif-status" style="flex:none"><b>iOS Alerts:</b> Share → <b>Add to Home Screen</b>, then open from your Home Screen.</div>` : ''}
+    ${perm === 'default' ? `<button class="app-btn p" id="enableNotifBtn" style="width:100%;flex:none">Enable iOS Notifications</button>` : ''}
 
-    <div class="rem-composer">
-      ${!remWheelOpen ? `
-        <div class="rem-composer-top">
-          <button class="rem-time-pill" id="openWheelBtn">
+    <div class="rem-composer" style="flex:none">
+      <div class="rem-composer-top">
+        ${!remWheelOpen ? `
+          <button class="rem-time-pill" id="openTimeEditBtn">
             <b>${formatTime(remHour, remMin, remAmpm)}</b>
             <small>Edit</small>
           </button>
-          <button class="app-btn p" id="addRemBtn" style="padding:10px 18px;border-radius:14px">+ Add</button>
-        </div>
-      ` : `
-        <div style="display:flex;flex-direction:column;align-items:center;gap:8px" id="wheelBox">
-          <div class="time-inline-wheels" id="wheelPicker">
-            <div class="wheel-highlight"></div>
-            <div class="wheel-col" id="wheelH">
-              ${hours.map(h => `<div class="wheel-opt ${h === remHour ? 'on' : ''}" data-h="${h}">${h}</div>`).join('')}
-            </div>
-            <div class="wheel-colon">:</div>
-            <div class="wheel-col" id="wheelM">
-              ${mins.map(m => `<div class="wheel-opt ${m === remMin ? 'on' : ''}" data-m="${m}">${String(m).padStart(2, '0')}</div>`).join('')}
-            </div>
-            <div class="wheel-col" id="wheelAp">
-              ${['AM', 'PM'].map(ap => `<div class="wheel-opt ap-opt ${ap === remAmpm ? 'on' : ''}" data-ap="${ap}">${ap}</div>`).join('')}
-            </div>
+        ` : `
+          <div class="rem-time-edit">
+            <input class="rem-time-input" id="remTimeInput" inputmode="numeric" maxlength="5" value="${remHour}:${String(remMin).padStart(2, '0')}" aria-label="Time">
+            <button class="ampm-btn" id="ampmToggleBtn" type="button">${remAmpm}</button>
+            <button class="sheet-icon-btn confirm" id="saveTypedTimeBtn" style="width:28px;height:28px" aria-label="Save time"><span class="ic" style="height:12px">${ICONS.checkmark}</span></button>
           </div>
-          <button class="sheet-icon-btn confirm" id="saveWheelTimeBtn" aria-label="Set Time"><span class="ic">${ICONS.checkmark}</span></button>
-        </div>
-      `}
+        `}
+        <button class="app-btn p" id="addRemBtn" style="padding:10px 18px;border-radius:14px">+ Add</button>
+      </div>
 
       <div>
         <div class="app-pos" style="margin-bottom:6px;text-align:center">TOPICS</div>
@@ -1105,63 +1183,64 @@ function openRemindersModal() {
       </div>
     </div>
 
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <div class="app-pos">ACTIVE (${state.reminders.length})</div>
-      ${state.reminders.length ? state.reminders.map(r => `
-        <div class="rem-row">
-          <div>
-            <div class="rtime">${escapeHtml(r.time)}</div>
-            <div class="rmeta">${escapeHtml(describeReminderRule(r))}</div>
+    <div class="app-pos" style="flex:none">ACTIVE (${state.reminders.length})</div>
+    <div class="rem-list-scroll" id="remListScroll">
+      ${state.reminders.length ? state.reminders.map((r, idx) => `
+        <div class="rem-swipe-wrap ${showHint && idx === 0 ? 'hint-demo' : ''}" data-remwrap="${r.id}">
+          <div class="rem-delete-bg">Delete</div>
+          <div class="rem-row">
+            <div>
+              <div class="rtime">${escapeHtml(r.time)}</div>
+              <div class="rmeta">${escapeHtml(describeReminderRule(r))}</div>
+            </div>
+            <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-toggle-rem="${r.id}" aria-label="Toggle reminder"></button>
           </div>
-          <div style="display:flex;align-items:center;gap:10px">
-            <input type="checkbox" data-toggle-rem="${r.id}" ${r.enabled ? 'checked' : ''} style="width:19px;height:19px;accent-color:var(--red)">
-            <button class="rem-del" data-del-rem="${r.id}" aria-label="Delete">×</button>
-          </div>
+          ${showHint && idx === 0 ? '<span class="rem-finger-dot" aria-hidden="true"></span>' : ''}
         </div>
-      `).join('') : `<div class="app-pos" style="text-align:center;padding:8px">No reminders yet</div>`}
+      `).join('') : `<div class="app-pos" style="text-align:center;padding:12px">No reminders yet</div>`}
     </div>
   `
 
   sheet.style.transform = ''
   document.getElementById('sheetBackdrop').classList.add('open')
 
+  if (showHint) {
+    state.seenRemSwipeHint = true
+    saveState()
+  }
+
   content.querySelector('#closeRemBtn').onclick = closeSheet
   const enBtn = content.querySelector('#enableNotifBtn')
   if (enBtn) enBtn.onclick = async () => { await requestNotifPermission(); openRemindersModal() }
 
-  const openWheelBtn = content.querySelector('#openWheelBtn')
-  if (openWheelBtn) openWheelBtn.onclick = () => { remWheelOpen = true; openRemindersModal() }
+  const openEditBtn = content.querySelector('#openTimeEditBtn')
+  if (openEditBtn) openEditBtn.onclick = () => { remWheelOpen = true; openRemindersModal() }
 
   if (remWheelOpen) {
-    const wp = content.querySelector('#wheelPicker')
-    if (wp) {
-      wp.addEventListener('pointerdown', e => e.stopPropagation())
-      wp.addEventListener('touchstart', e => e.stopPropagation(), { passive: true })
-      wp.addEventListener('touchmove', e => e.stopPropagation(), { passive: true })
+    const inp = content.querySelector('#remTimeInput')
+    const apBtn = content.querySelector('#ampmToggleBtn')
+    const okBtn = content.querySelector('#saveTypedTimeBtn')
+    if (inp) {
+      inp.focus()
+      inp.select()
+      inp.onkeydown = e => {
+        if (e.key === 'Enter') {
+          parseTypedTime(inp.value)
+          remWheelOpen = false
+          openRemindersModal()
+        }
+      }
     }
-    const setupWheel = (id, values, current, onChange) => {
-      const col = content.querySelector(id)
-      if (!col) return
-      const idx = Math.max(0, values.indexOf(current))
-      col.scrollTop = idx * 36
-      let t = null
-      col.addEventListener('scroll', () => {
-        clearTimeout(t)
-        t = setTimeout(() => {
-          const i = Math.max(0, Math.min(values.length - 1, Math.round(col.scrollTop / 36)))
-          onChange(values[i])
-          col.querySelectorAll('.wheel-opt').forEach((el, k) => el.classList.toggle('on', k === i))
-        }, 45)
-      })
-      col.querySelectorAll('.wheel-opt').forEach((el, i) => {
-        el.onclick = () => col.scrollTo({ top: i * 36, behavior: 'smooth' })
-      })
+    if (apBtn) apBtn.onclick = () => {
+      if (inp) parseTypedTime(inp.value)
+      remAmpm = remAmpm === 'AM' ? 'PM' : 'AM'
+      apBtn.textContent = remAmpm
     }
-    setupWheel('#wheelH', hours, remHour, v => { remHour = v })
-    setupWheel('#wheelM', mins, remMin, v => { remMin = v })
-    setupWheel('#wheelAp', ['AM', 'PM'], remAmpm, v => { remAmpm = v })
-    const saveTimeBtn = content.querySelector('#saveWheelTimeBtn')
-    if (saveTimeBtn) saveTimeBtn.onclick = () => { remWheelOpen = false; openRemindersModal() }
+    if (okBtn) okBtn.onclick = () => {
+      if (inp) parseTypedTime(inp.value)
+      remWheelOpen = false
+      openRemindersModal()
+    }
   }
 
   content.querySelectorAll('[data-rtopic]').forEach(btn => {
@@ -1185,6 +1264,8 @@ function openRemindersModal() {
   const addBtn = content.querySelector('#addRemBtn')
   if (addBtn) {
     addBtn.onclick = () => {
+      const inp = content.querySelector('#remTimeInput')
+      if (inp) parseTypedTime(inp.value)
       state.reminders = [
         ...state.reminders,
         {
@@ -1201,21 +1282,21 @@ function openRemindersModal() {
     }
   }
 
-  content.querySelectorAll('[data-toggle-rem]').forEach(chk => {
-    chk.onchange = () => {
-      const r = state.reminders.find(x => x.id === chk.dataset.toggleRem)
-      if (r) r.enabled = chk.checked
-      saveState()
-      renderAll()
+  content.querySelectorAll('[data-toggle-rem]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const r = state.reminders.find(x => x.id === btn.dataset.toggleRem)
+      if (r) {
+        r.enabled = !r.enabled
+        btn.classList.toggle('on', r.enabled)
+        saveState()
+        renderAll()
+      }
     }
   })
-  content.querySelectorAll('[data-del-rem]').forEach(btn => {
-    btn.onclick = () => {
-      state.reminders = state.reminders.filter(x => x.id !== btn.dataset.delRem)
-      saveState()
-      renderAll()
-      openRemindersModal()
-    }
+
+  content.querySelectorAll('[data-remwrap]').forEach(wrap => {
+    attachReminderSwipe(wrap, wrap.dataset.remwrap)
   })
 }
 
@@ -1346,7 +1427,7 @@ function openSettingsSheet() {
 function closeSheet() {
   document.getElementById('sheetBackdrop').classList.remove('open')
   const sheet = document.getElementById('sheet')
-  sheet.classList.remove('dragging', 'tall', 'lock-scroll')
+  sheet.classList.remove('dragging', 'tall', 'lock-scroll', 'fixed-scroll')
   sheet.style.transform = ''
   remWheelOpen = false
 }
@@ -2567,8 +2648,9 @@ function initGestures() {
   let sStartY = 0, sDy = 0, sActive = false
   sheet.addEventListener('pointerdown', e => {
     if (remWheelOpen) return
+    if (e.target.closest('#remListScroll') && (document.getElementById('remListScroll')?.scrollTop || 0) > 0) return
     if (e.target !== grabber && !grabber.contains(e.target) && sheet.scrollTop > 0) return
-    if (e.target.closest('button, input, label, #wheelPicker')) return
+    if (e.target.closest('button, input, label, .rem-swipe-wrap')) return
     sStartY = e.clientY; sDy = 0; sActive = true
     sheet.classList.add('dragging')
   })
