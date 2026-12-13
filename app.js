@@ -2,8 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.35'
-const APP_BUILD = 'vocabulum-pwa-v35'
+const APP_VERSION = '1.0.36'
+const APP_BUILD = 'vocabulum-pwa-v36'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -1726,6 +1726,18 @@ function openSettingsSheet() {
       </div>
     </div>
 
+    <div>
+      <div class="app-pos" style="margin-bottom:5px">GRADE / LEVEL</div>
+      <select class="app-select" id="setStageSel">
+        ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="app-btns" style="margin-top:0">
+      <button class="app-btn" id="setInterestsBtn">Edit Interests</button>
+      <button class="app-btn" id="setRemindersBtn">Reminders</button>
+    </div>
+
     <div class="app-btns" style="margin-top:0">
       <button class="app-btn" id="setPhotoBtn">${state.profile.avatar ? 'Change Photo' : 'Upload Photo'}</button>
       <button class="app-btn" id="setSchoolBtn">${state.profile.school ? 'Change School' : 'Find School'}</button>
@@ -1804,6 +1816,15 @@ function openSettingsSheet() {
     saveState()
     renderProfilePane()
   }
+  content.querySelector('#setStageSel').onchange = e => {
+    state.profile.ageGroup = e.target.value
+    saveState()
+    renderHomePane()
+    renderProfilePane()
+    showToast('Level updated')
+  }
+  content.querySelector('#setInterestsBtn').onclick = () => { closeSheet(); setTimeout(openInterestsSheet, 180) }
+  content.querySelector('#setRemindersBtn').onclick = () => { closeSheet(); setTimeout(openRemindersModal, 180) }
   content.querySelector('#setPhotoBtn').onclick = () => { closeSheet(); triggerAvatarUpload() }
   content.querySelector('#setSchoolBtn').onclick = () => { closeSheet(); openOverlay({ type: 'school' }) }
   const rmBtn = content.querySelector('#rmPhotoBtn')
@@ -2831,7 +2852,7 @@ function renderCurriculumPane() {
           <div class="app-eyebrow">${escapeHtml(schoolAbbrev(state.profile.school))} · ${escapeHtml(activeCls.label)}</div>
           <div class="app-word" style="font-size:22px;margin:2px 0">${escapeHtml(book.title)}</div>
           <div class="app-pos" style="margin-bottom:4px">${escapeHtml(book.author)}</div>
-          <div class="app-pos">${escapeHtml(book.chapters)} · ${delLabel}</div>
+          <div class="app-pos">${escapeHtml(book.chapters)}</div>
         </div>
       </div>
       <div class="app-eyebrow" style="color:var(--mute)">Assigned (${book.words.length})</div>
@@ -2883,6 +2904,10 @@ function renderCurriculumPane() {
 function renderProfilePane() {
   const pane = document.getElementById('pane-profile')
   const activeRems = state.reminders.filter(r => r.enabled).length
+  const chosenInterests = (Array.isArray(state.profile.interests) ? state.profile.interests : [])
+    .map(id => (INTEREST_OPTIONS.find(o => o.id === id) || {}).label)
+    .filter(Boolean)
+  const classBooks = state.schoolConnected ? Object.values(BOOK_LIBRARY) : []
 
   pane.innerHTML = `
     <div class="app-head">
@@ -2901,44 +2926,62 @@ function renderProfilePane() {
       </button>
     </div>
 
-    <div class="app-list">
-      <div class="app-item" style="cursor:default">
-        <div style="flex:1">
-          <div class="w" style="font-size:16px">Level</div>
-          <div class="s">${escapeHtml(state.profile.ageGroup)}</div>
-        </div>
-        <select class="app-select" id="ageSel" style="width:auto;padding:7px 10px;font-size:13.5px">
-          ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
-        </select>
+    <div class="prof-stats">
+      <div class="prof-stat"><b>${state.savedIds.length}</b><small>Saved</small></div>
+      <div class="prof-stat"><b>${state.recalledIds.length}</b><small>Mastered</small></div>
+      <div class="prof-stat"><b>${activeRems}</b><small>Daily</small></div>
+    </div>
+
+    <div class="prof-info-card">
+      <div class="prof-info-row">
+        <span class="k">School</span>
+        <span class="v">
+          ${state.profile.school ? escapeHtml(state.profile.school) : 'Independent'}
+          ${state.profile.school && state.profile.schoolCity ? `<span class="sub">${escapeHtml(state.profile.schoolCity)}</span>` : ''}
+        </span>
       </div>
-      <div class="app-item" id="openInterestsBtn">
-        <div>
-          <div class="w" style="font-size:16px">Interests</div>
-          <div class="s">${escapeHtml(getIndependentLabel())}</div>
-        </div>
-        <span class="tag">EDIT</span>
-      </div>
-      <div class="app-item" data-action="find-school">
-        <div>
-          <div class="w" style="font-size:16px">School</div>
-          <div class="s">${state.profile.school ? escapeHtml(state.profile.school) : 'Not connected'}</div>
-        </div>
-        <span class="tag">${state.profile.school ? 'CHANGE' : 'FIND'}</span>
-      </div>
-      <div class="app-item" data-action="open-reminders">
-        <div>
-          <div class="w" style="font-size:16px">Reminders</div>
-          <div class="s">${activeRems} active</div>
-        </div>
-        <span class="tag">EDIT</span>
+      <div class="prof-info-row" style="border-top:1px solid var(--line);padding-top:10px">
+        <span class="k">Level</span>
+        <span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span>
       </div>
     </div>
+
+    ${classBooks.length ? `
+      <div class="app-eyebrow" style="color:var(--mute)">Reading in Class</div>
+      <div class="prof-books">
+        ${classBooks.map(b => `
+          <button class="prof-book-card" data-prof-book="${b.id}">
+            ${b.cover ? `<img src="${b.cover}" alt="${escapeHtml(b.title)}">` : ''}
+            <span class="bs">${escapeHtml(b.subject)}</span>
+            <span class="bt">${escapeHtml(b.title)}</span>
+          </button>
+        `).join('')}
+      </div>
+    ` : ''}
+
+    ${chosenInterests.length ? `
+      <div class="app-eyebrow" style="color:var(--mute)">Interests</div>
+      <div class="prof-tags">
+        ${chosenInterests.map(label => `<span class="prof-tag">${escapeHtml(label)}</span>`).join('')}
+      </div>
+    ` : ''}
   `
 
   pane.querySelector('#openSettingsBtn').onclick = openSettingsSheet
   pane.querySelector('#avatarUploadBtn').onclick = triggerAvatarUpload
-  pane.querySelector('#openInterestsBtn').onclick = openInterestsSheet
-  pane.querySelector('#ageSel').onchange = e => { state.profile.ageGroup = e.target.value; saveState(); renderHomePane(); renderProfilePane(); showToast('Updated') }
+  pane.querySelectorAll('[data-prof-book]').forEach(btn => {
+    btn.onclick = () => {
+      const bid = btn.dataset.profBook
+      const classes = getCurriculumClasses()
+      for (const c of Object.values(classes)) {
+        if (c.bookIds.includes(bid)) { currClass = c.id; break }
+      }
+      state.activeBookId = bid
+      saveState()
+      renderCurriculumPane()
+      switchTab('curriculum')
+    }
+  })
   bindCommonHandlers(pane)
 }
 
