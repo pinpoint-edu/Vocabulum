@@ -25,6 +25,11 @@ function loadState() {
 let state = loadState()
 let savedSearch = ''
 let homeIndex = 0
+let feedShift = 0
+let ptrRefreshing = false
+let savedWordSort = 'recent'   // 'recent' | 'az' | 'review'
+let savedCollSort = 'default'  // 'default' | 'count' | 'az'
+let collapsedColls = new Set()
 let toastTimer = null
 let suppressClickUntil = 0
 let swReg = null
@@ -421,9 +426,14 @@ function getEffectiveClass() {
 
 function getFeedWords() {
   const cls = getEffectiveClass()
-  if (cls === 'ela') return [...state.customWords.filter(w => w.track === 'ela'), ...getActiveBook().words]
-  if (cls === 'bio') return [...state.customWords.filter(w => w.track === 'bio'), ...BOOK_LIBRARY.apbio.words]
-  return getIndependentWords()
+  let base
+  if (cls === 'ela') base = [...state.customWords.filter(w => w.track === 'ela'), ...getActiveBook().words]
+  else if (cls === 'bio') base = [...state.customWords.filter(w => w.track === 'bio'), ...BOOK_LIBRARY.apbio.words]
+  else base = getIndependentWords()
+
+  if (!base.length || feedShift === 0) return base
+  const shift = ((feedShift % base.length) + base.length) % base.length
+  return [...base.slice(shift), ...base.slice(0, shift)]
 }
 
 function getClassMeta(cls) {
@@ -450,7 +460,9 @@ function getCollectionName(w) {
   for (const b of Object.values(BOOK_LIBRARY)) {
     if (b.words.some(x => x.id === w.id)) return b.title
   }
-  if (w.source && w.source.startsWith('Independent')) return 'Independent'
+  for (const tr of Object.values(INDEPENDENT_TRACKS)) {
+    if (tr.words.some(x => x.id === w.id)) return tr.label
+  }
   return w.source || 'Saved'
 }
 
@@ -1651,6 +1663,9 @@ function renderHomePane() {
   const activeRems = state.reminders.filter(r => r.enabled).length
 
   pane.innerHTML = `
+    <div class="ptr-indicator ${ptrRefreshing ? 'refreshing' : ''}" id="ptrIndicator">
+      <div class="ptr-spinner" id="ptrSpinner"></div>
+    </div>
     <div class="app-head">
       <div class="app-brand">Vocabulum</div>
       <div class="class-wrap">
@@ -1706,6 +1721,70 @@ function renderHomePane() {
   bindCommonHandlers(pane)
 }
 
+function openManageCollectionsSheet(allCollNames) {
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall')
+
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="serif" style="font-size:22px">Manage Saved</div>
+      <button class="chip-btn" id="mngDoneBtn">Done</button>
+    </div>
+
+    <div>
+      <div class="app-pos" style="margin-bottom:6px">SORT WORDS</div>
+      <div class="app-seg">
+        <button class="${savedWordSort === 'recent' ? 'on' : ''}" data-wsort="recent">Recent</button>
+        <button class="${savedWordSort === 'az' ? 'on' : ''}" data-wsort="az">A – Z</button>
+        <button class="${savedWordSort === 'review' ? 'on' : ''}" data-wsort="review">Unrecalled</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="app-pos" style="margin-bottom:6px">SORT COLLECTIONS</div>
+      <div class="app-seg">
+        <button class="${savedCollSort === 'default' ? 'on' : ''}" data-csort="default">Default</button>
+        <button class="${savedCollSort === 'count' ? 'on' : ''}" data-csort="count">Most Words</button>
+        <button class="${savedCollSort === 'az' ? 'on' : ''}" data-csort="az">A – Z</button>
+      </div>
+    </div>
+
+    <div class="app-btns" style="margin-top:2px">
+      <button class="app-btn" id="mngExpandBtn">Expand All</button>
+      <button class="app-btn" id="mngCollapseBtn">Collapse All</button>
+    </div>
+  `
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
+
+  content.querySelector('#mngDoneBtn').onclick = closeSheet
+  content.querySelectorAll('[data-wsort]').forEach(btn => {
+    btn.onclick = () => {
+      savedWordSort = btn.dataset.wsort
+      renderSavedPane()
+      openManageCollectionsSheet(allCollNames)
+    }
+  })
+  content.querySelectorAll('[data-csort]').forEach(btn => {
+    btn.onclick = () => {
+      savedCollSort = btn.dataset.csort
+      renderSavedPane()
+      openManageCollectionsSheet(allCollNames)
+    }
+  })
+  content.querySelector('#mngExpandBtn').onclick = () => {
+    collapsedColls.clear()
+    renderSavedPane()
+    closeSheet()
+  }
+  content.querySelector('#mngCollapseBtn').onclick = () => {
+    collapsedColls = new Set(allCollNames)
+    renderSavedPane()
+    closeSheet()
+  }
+}
+
 function renderSavedPane() {
   const pane = document.getElementById('pane-saved')
   const savedWords = state.savedIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
@@ -1713,7 +1792,7 @@ function renderSavedPane() {
     ? savedWords.filter(w => w.word.toLowerCase().includes(savedSearch.toLowerCase()) || w.synonyms.join(' ').toLowerCase().includes(savedSearch.toLowerCase()))
     : savedWords
 
-  // Group saved words into collections by book / source
+  // Group saved words automatically into Book & Interest collections
   const groups = new Map()
   for (const w of filtered) {
     const key = getCollectionName(w)
@@ -1721,37 +1800,55 @@ function renderSavedPane() {
     groups.get(key).words.push(w)
   }
 
+  let groupList = [...groups.values()]
+  for (const g of groupList) {
+    if (savedWordSort === 'az') g.words.sort((a, b) => a.word.localeCompare(b.word))
+    else if (savedWordSort === 'review') g.words.sort((a, b) => Number(state.recalledIds.includes(a.id)) - Number(state.recalledIds.includes(b.id)))
+  }
+  if (savedCollSort === 'count') groupList.sort((a, b) => b.words.length - a.words.length)
+  else if (savedCollSort === 'az') groupList.sort((a, b) => a.name.localeCompare(b.name))
+
+  const allCollNames = groupList.map(g => g.name)
+
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Saved</div>
+      <button class="chip-btn" id="manageSavedBtn">Manage</button>
     </div>
     <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
     ${savedWords.length ? `<button class="app-btn p" data-action="practice-all" style="width:100%">Practice All (${savedWords.length})</button>` : ''}
-    ${groups.size ? [...groups.values()].map(g => `
-      <div class="coll-group">
-        <div class="coll-head">
-          <div class="coll-head-left">
-            ${g.cover ? `<img class="coll-cover" src="${g.cover}" alt="">` : ''}
-            <span class="coll-title">${escapeHtml(g.name)}</span>
-            <span class="coll-count">${g.words.length}</span>
-          </div>
-          <button class="chip-btn" data-practice-coll="${escapeHtml(g.name)}">Practice</button>
-        </div>
-        <div class="app-list">
-          ${g.words.map(w => `
-            <div class="app-item" data-action="open-word" data-id="${w.id}">
-              <div>
-                <div class="w">${escapeHtml(w.word)}</div>
-                <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
-              </div>
-              <span class="tag">${state.recalledIds.includes(w.id) ? '✓' : 'SAVED'}</span>
+    ${groupList.length ? groupList.map(g => {
+      const isOpen = !collapsedColls.has(g.name)
+      return `
+        <div class="coll-card ${isOpen ? 'open' : ''}">
+          <button class="coll-trigger" data-toggle-coll="${escapeHtml(g.name)}">
+            <div class="coll-head-left">
+              ${g.cover ? `<img class="coll-cover" src="${g.cover}" alt="">` : ''}
+              <span class="coll-title">${escapeHtml(g.name)}</span>
+              <span class="coll-count">${g.words.length}</span>
             </div>
-          `).join('')}
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="chip-btn" data-practice-coll="${escapeHtml(g.name)}">Practice</span>
+              <span class="ic coll-chev">${ICONS.chevDown}</span>
+            </div>
+          </button>
+          <div class="coll-body">
+            ${g.words.map(w => `
+              <div class="app-item" data-action="open-word" data-id="${w.id}">
+                <div>
+                  <div class="w">${escapeHtml(w.word)}</div>
+                  <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
+                </div>
+                <span class="tag">${state.recalledIds.includes(w.id) ? '✓' : 'SAVED'}</span>
+              </div>
+            `).join('')}
+          </div>
         </div>
-      </div>
-    `).join('') : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
+      `
+    }).join('') : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
   `
 
+  pane.querySelector('#manageSavedBtn').onclick = () => openManageCollectionsSheet(allCollNames)
   const inp = pane.querySelector('#savedSearchInput')
   inp.oninput = e => {
     savedSearch = e.target.value
@@ -1762,9 +1859,18 @@ function renderSavedPane() {
   const pracAll = pane.querySelector('[data-action="practice-all"]')
   if (pracAll) pracAll.onclick = () => openPracticeMenu([...state.savedIds], 'All Saved')
   pane.querySelectorAll('[data-practice-coll]').forEach(btn => {
-    btn.onclick = () => {
+    btn.onclick = e => {
+      e.stopPropagation()
       const g = groups.get(btn.dataset.practiceColl)
       if (g) openPracticeMenu(g.words.map(w => w.id), g.name)
+    }
+  })
+  pane.querySelectorAll('[data-toggle-coll]').forEach(btn => {
+    btn.onclick = () => {
+      const name = btn.dataset.toggleColl
+      if (collapsedColls.has(name)) collapsedColls.delete(name)
+      else collapsedColls.add(name)
+      renderSavedPane()
     }
   })
   bindCommonHandlers(pane)
@@ -2228,6 +2334,60 @@ function initGestures() {
   }
   sheet.addEventListener('pointerup', finishSheet)
   sheet.addEventListener('pointercancel', finishSheet)
+
+  // 5. Pull-to-Refresh on Home pane
+  const paneHome = document.getElementById('pane-home')
+  let rStartY = 0, rStartX = 0, rPull = 0, rActive = false
+  paneHome.addEventListener('pointerdown', e => {
+    if (ptrRefreshing || paneHome.scrollTop > 0) return
+    if (e.target.closest('select, input, button')) return
+    rStartY = e.clientY
+    rStartX = e.clientX
+    rPull = 0
+    rActive = true
+  })
+  paneHome.addEventListener('pointermove', e => {
+    if (!rActive || ptrRefreshing) return
+    if (paneHome.scrollTop > 0) { rActive = false; return }
+    const dy = e.clientY - rStartY
+    const dx = e.clientX - rStartX
+    if (dy <= 6 || Math.abs(dx) > dy) return
+    rPull = Math.min(78, dy * 0.52)
+    const ind = document.getElementById('ptrIndicator')
+    const sp = document.getElementById('ptrSpinner')
+    if (ind) {
+      ind.classList.add('dragging')
+      ind.style.height = `${rPull}px`
+      ind.style.opacity = String(Math.min(1, rPull / 40))
+    }
+    if (sp) sp.style.transform = `rotate(${rPull * 5}deg)`
+  })
+  const finishPtr = () => {
+    if (!rActive) return
+    rActive = false
+    const ind = document.getElementById('ptrIndicator')
+    if (!ind) return
+    ind.classList.remove('dragging')
+    if (rPull >= 48) {
+      ptrRefreshing = true
+      ind.style.height = ''
+      ind.style.opacity = ''
+      ind.classList.add('refreshing')
+      setTimeout(() => {
+        feedShift += 1
+        homeIndex = 0
+        ptrRefreshing = false
+        renderHomePane()
+        showToast('Words refreshed')
+      }, 650)
+    } else {
+      ind.style.height = '0px'
+      ind.style.opacity = '0'
+    }
+    rPull = 0
+  }
+  paneHome.addEventListener('pointerup', finishPtr)
+  paneHome.addEventListener('pointercancel', finishPtr)
 }
 
 /* ---------- Modal Backdrops & Global Clicks ---------- */

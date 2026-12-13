@@ -1263,3 +1263,72 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--card);
   box-shadow: 0 4px 12px rgba(42, 32, 24, .16);
 }
+
+/* ---------- Pull-to-Refresh Spinner (Home) ---------- */
+.ptr-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 0;
+  overflow: hidden;
+  transition: height .28s cubic-bezier(.22, 1, .36, 1), opacity .2s ease;
+  opacity: 0;
+  margin-top: -6px;
+}
+.ptr-indicator.dragging { transition: none; }
+.ptr-indicator.refreshing { height: 44px; opacity: 1; }
+.ptr-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(42, 32, 24, .18);
+  border-top-color: var(--red);
+}
+.ptr-indicator.refreshing .ptr-spinner {
+  animation: ptrSpin .7s linear infinite;
+}
+@keyframes ptrSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- Collapsible Saved Collection Dropdowns ---------- */
+.coll-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.coll-trigger {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--ink);
+  text-align: left;
+}
+.coll-chev {
+  height: 11px;
+  color: var(--mute);
+  transition: transform .22s ease;
+  flex: none;
+}
+.coll-card.open .coll-chev { transform: rotate(180deg); }
+.coll-body {
+  display: none;
+  padding: 0 12px 12px;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid rgba(200, 184, 150, .5);
+  padding-top: 10px;
+}
+.coll-card.open .coll-body { display: flex; }
+.coll-body .app-item {
+  background: var(--inset);
+  border-color: rgba(200, 184, 150, .7);
+  padding: 11px 13px;
+}
