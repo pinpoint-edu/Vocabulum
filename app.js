@@ -617,13 +617,28 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2400)
 }
 
+function pickBestVoice() {
+  if (!('speechSynthesis' in window)) return null
+  const voices = window.speechSynthesis.getVoices() || []
+  const en = voices.filter(v => /^en[-_]US/i.test(v.lang) || /^en/i.test(v.lang))
+  if (!en.length) return null
+  const preferred = ['ava', 'zoe', 'samantha', 'nicky', 'aaron', 'siri', 'enhanced', 'premium', 'natural']
+  for (const key of preferred) {
+    const found = en.find(v => v.name.toLowerCase().includes(key))
+    if (found) return found
+  }
+  return en.find(v => /^en[-_]US/i.test(v.lang)) || en[0]
+}
+
 function speakWord(word, btn) {
   if (!('speechSynthesis' in window)) return
   try {
     window.speechSynthesis.cancel()
     const u = new SpeechSynthesisUtterance(word)
-    u.lang = 'en-US'
-    u.rate = 0.9
+    const best = pickBestVoice()
+    if (best) u.voice = best
+    u.lang = best?.lang || 'en-US'
+    u.rate = 0.92
     if (btn) {
       btn.classList.add('speaking')
       u.onend = u.onerror = () => btn.classList.remove('speaking')
@@ -1543,25 +1558,35 @@ function openRecallQuiz(wordId) {
   const options = [w, ...distractors].sort(() => Math.random() - 0.5)
   const content = document.getElementById('sheetContent')
 
+  const letters = ['A', 'B', 'C', 'D']
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="app-eyebrow">Recall</div>
-      <button class="speak-btn" id="quizSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="speak-btn" id="quizSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+        <button class="sheet-icon-btn" id="rqCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
+      </div>
     </div>
-    <div class="sheet-title" style="font-size:30px;margin-bottom:4px">${escapeHtml(w.word)}</div>
-    <div class="app-pos" style="margin-bottom:14px">${escapeHtml(w.pos)}</div>
-    <div style="display:flex;flex-direction:column;gap:9px">
-      ${options.map(opt => `<button class="quiz-opt" data-oid="${opt.id}">${escapeHtml(opt.synonyms.slice(0, 3).join(', '))}</button>`).join('')}
+    <div class="sheet-title" style="font-size:30px;margin:2px 0 2px">${escapeHtml(w.word)}</div>
+    <div class="app-pos" style="margin-bottom:6px">${escapeHtml(w.pos)}</div>
+    <div class="quiz-grid">
+      ${options.map((opt, i) => `
+        <button class="quiz-tile" data-oid="${opt.id}">
+          <span class="qt-letter">${letters[i]}</span>
+          <span>${escapeHtml(opt.synonyms.slice(0, 3).join(', '))}</span>
+        </button>
+      `).join('')}
     </div>
-    <div id="quizFeedback" style="margin-top:14px;font-size:14px;min-height:22px;color:var(--mute);line-height:1.4"></div>
+    <div id="quizFeedback" style="margin-top:6px;font-size:13.5px;min-height:20px;color:var(--mute);line-height:1.4"></div>
   `
   document.getElementById('sheet').style.transform = ''
   document.getElementById('sheetBackdrop').classList.add('open')
 
+  content.querySelector('#rqCloseBtn').onclick = closeSheet
   const sp = content.querySelector('#quizSpeakBtn')
   sp.onclick = () => speakWord(w.word, sp)
 
-  content.querySelectorAll('.quiz-opt').forEach(btn => {
+  content.querySelectorAll('.quiz-tile').forEach(btn => {
     btn.onclick = () => {
       const ok = btn.dataset.oid === w.id
       btn.classList.add(ok ? 'correct' : 'wrong')
@@ -1651,21 +1676,28 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
       <button class="sheet-icon-btn" id="fcExitBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
     </div>
     <div class="prac-stage">
-      <div class="fc-scene" id="fcScene">
-        <div class="fc-card" id="fcCard">
-          <div class="fc-face fc-front">
-            <button class="speak-btn" id="fcSpeakBtn" aria-label="Listen" style="margin-bottom:4px"><span class="ic">${ICONS.speaker}</span></button>
-            <div class="serif" style="font-size:32px;line-height:1.1">${escapeHtml(w.word)}</div>
-            <div class="app-pos">${escapeHtml(w.pos)}${wm.pron ? ' · /' + escapeHtml(wm.pron) + '/' : ''}</div>
-            <div class="fc-hint">Tap card to flip</div>
-          </div>
-          <div class="fc-face fc-back">
-            <div>
-              <div class="app-eyebrow">${escapeHtml(w.word)} · ${escapeHtml(w.pos)}</div>
-              <div class="app-def" style="margin:6px 0 8px;font-size:15px">${escapeHtml(w.def)}</div>
-              ${w.quote ? `<div class="quote-box" style="margin:6px 0;font-size:13px"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
+      <div class="fc-wrap" id="fcWrap">
+        <span class="fc-stamp got" id="fcStampGot">Got It ✓</span>
+        <span class="fc-stamp still" id="fcStampStill">Again</span>
+        <div class="fc-drag-shell" id="fcDragShell">
+          <div class="fc-scene" id="fcScene">
+            <div class="fc-card" id="fcCard">
+              <div class="fc-face fc-front">
+                <button class="speak-btn" id="fcSpeakBtn" aria-label="Listen" style="margin-bottom:4px"><span class="ic">${ICONS.speaker}</span></button>
+                <div class="serif" style="font-size:34px;line-height:1.1">${escapeHtml(w.word)}</div>
+                <div class="app-pos">${escapeHtml(w.pos)}${wm.pron ? ' · /' + escapeHtml(wm.pron) + '/' : ''}</div>
+                <div class="fc-hint">Tap to flip · Swipe left or right</div>
+              </div>
+              <div class="fc-face fc-back">
+                <div>
+                  <div class="app-eyebrow">${escapeHtml(w.word)} · ${escapeHtml(w.pos)}</div>
+                  <div class="app-def" style="margin:6px 0 8px;font-size:15px">${escapeHtml(w.def)}</div>
+                  ${w.quote ? `<div class="quote-box" style="margin:6px 0;font-size:13px"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
+                  ${wm.root ? `<div class="root-note" style="margin-top:6px;padding-top:6px;font-size:12px"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
+                </div>
+                <div class="app-syn" style="padding-top:8px"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
+              </div>
             </div>
-            <div class="app-syn" style="padding-top:8px"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
           </div>
         </div>
       </div>
@@ -1676,21 +1708,78 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
     </div>
   `
 
+  const wrap = content.querySelector('#fcWrap')
+  const dragShell = content.querySelector('#fcDragShell')
   const card = content.querySelector('#fcCard')
+  const stampGot = content.querySelector('#fcStampGot')
+  const stampStill = content.querySelector('#fcStampStill')
+
   content.querySelector('#fcExitBtn').onclick = closeSheet
   const sp = content.querySelector('#fcSpeakBtn')
   sp.onclick = e => { e.stopPropagation(); speakWord(w.word, sp) }
-  content.querySelector('#fcScene').onclick = () => card.classList.toggle('flipped')
 
+  let advancing = false
   const advance = (gotIt) => {
+    if (advancing) return
+    advancing = true
     if (gotIt && !state.recalledIds.includes(w.id)) {
       state.recalledIds.push(w.id)
       saveState()
       renderSavedPane()
     }
-    card.classList.add(gotIt ? 'exit-right' : 'exit-left')
-    setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0)), 220)
+    dragShell.classList.remove('dragging')
+    dragShell.style.transform = `translateX(${gotIt ? 150 : -150}px) scale(.86)`
+    dragShell.style.opacity = '0'
+    setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0)), 210)
   }
+
+  // Interactive tap-to-flip + 1:1 swipe left/right to rate
+  let sx = 0, sy = 0, dx = 0, active = false, moved = false
+  const onStart = (x, y, target) => {
+    if (target?.closest('button')) return
+    sx = x; sy = y; dx = 0; active = true; moved = false
+    dragShell.classList.add('dragging')
+  }
+  const onMove = (x, y, e) => {
+    if (!active) return
+    const curDx = x - sx
+    const curDy = y - sy
+    if (Math.abs(curDx) > 8 || Math.abs(curDy) > 8) moved = true
+    if (Math.abs(curDx) >= Math.abs(curDy) * 0.6) {
+      if (e && e.cancelable) e.preventDefault()
+      dx = curDx
+      const p = Math.min(1, Math.abs(dx) / 110)
+      dragShell.style.transform = `translateX(${dx * 0.85}px) scale(${1 - p * 0.08})`
+      stampGot.style.opacity = dx > 12 ? String(p) : '0'
+      stampStill.style.opacity = dx < -12 ? String(p) : '0'
+    }
+  }
+  const onEnd = () => {
+    if (!active) return
+    active = false
+    dragShell.classList.remove('dragging')
+    stampGot.style.opacity = '0'
+    stampStill.style.opacity = '0'
+    if (!moved) {
+      card.classList.toggle('flipped')
+      dragShell.style.transform = ''
+    } else if (dx > 72) {
+      advance(true)
+    } else if (dx < -72) {
+      advance(false)
+    } else {
+      dragShell.style.transform = ''
+    }
+  }
+
+  wrap.addEventListener('touchstart', e => { if (e.touches.length === 1) { e.stopPropagation(); onStart(e.touches[0].clientX, e.touches[0].clientY, e.target) } }, { passive: true })
+  wrap.addEventListener('touchmove', e => { if (e.touches.length === 1) { e.stopPropagation(); onMove(e.touches[0].clientX, e.touches[0].clientY, e) } }, { passive: false })
+  wrap.addEventListener('touchend', e => { e.stopPropagation(); onEnd() })
+  wrap.addEventListener('touchcancel', onEnd)
+  wrap.addEventListener('mousedown', e => { e.stopPropagation(); onStart(e.clientX, e.clientY, e.target) })
+  window.addEventListener('mousemove', e => { if (active && e.buttons === 1) onMove(e.clientX, e.clientY, null) })
+  window.addEventListener('mouseup', onEnd)
+
   content.querySelector('#fcStillBtn').onclick = () => advance(false)
   content.querySelector('#fcGotBtn').onclick = () => advance(true)
 }
@@ -1732,14 +1821,16 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
   let sub = escapeHtml(w.pos)
   let optLabel = opt => escapeHtml(opt.synonyms.slice(0, 3).join(', '))
 
+  const letters = ['A', 'B', 'C', 'D']
+  const trimDef = s => s.length > 64 ? s.slice(0, 61).trim() + '…' : s
   if (qType === 'def') {
     promptLabel = 'WHAT DOES IT MEAN?'
-    optLabel = opt => escapeHtml(opt.def)
+    optLabel = opt => escapeHtml(trimDef(opt.def))
   } else if (qType === 'rev') {
     promptLabel = 'WHICH WORD MATCHES?'
     headline = escapeHtml(w.synonyms.slice(0, 3).join(', '))
     sub = escapeHtml(w.def)
-    optLabel = opt => `<b>${escapeHtml(opt.word)}</b> <span class="mono" style="font-size:12px;color:var(--mute)">${escapeHtml(opt.pos)}</span>`
+    optLabel = opt => `<span class="serif" style="font-size:18px">${escapeHtml(opt.word)}</span><span class="mono" style="font-size:11px;color:var(--mute);margin-top:3px">${escapeHtml(opt.pos)}</span>`
   }
 
   content.innerHTML = `
@@ -1755,8 +1846,13 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
       <div class="app-pos">${promptLabel}</div>
       <div class="sheet-title" style="font-size:${qType === 'rev' ? '22px' : '30px'};margin:0">${headline}</div>
       <div class="app-pos" style="margin-bottom:4px;line-height:1.4">${sub}</div>
-      <div style="display:flex;flex-direction:column;gap:9px">
-        ${options.map(opt => `<button class="quiz-opt" data-oid="${opt.id}">${optLabel(opt)}</button>`).join('')}
+      <div class="quiz-grid">
+        ${options.map((opt, i) => `
+          <button class="quiz-tile" data-oid="${opt.id}">
+            <span class="qt-letter">${letters[i]}</span>
+            ${optLabel(opt)}
+          </button>
+        `).join('')}
       </div>
     </div>
   `

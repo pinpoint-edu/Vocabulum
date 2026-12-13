@@ -1729,3 +1729,102 @@ button, input, select, textarea { font-family: inherit; }
   85% { opacity: 0; transform: translateX(-76px) scale(1.1); }
   100% { opacity: 0; transform: translateX(0); }
 }
+
+/* ---------- Redesigned 2x2 Big Square Quiz & Interactive Swipeable Flashcards ---------- */
+.quiz-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.quiz-tile {
+  position: relative;
+  min-height: 112px;
+  padding: 16px 12px 12px;
+  border-radius: 18px;
+  border: 1.5px solid var(--line);
+  background: var(--inset);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.32;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform .13s ease, background .18s ease, border-color .18s ease, color .18s ease;
+}
+.quiz-tile:active { transform: scale(.95); }
+.quiz-tile .qt-letter {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font: 600 10px 'Geist Mono', monospace;
+  color: var(--mute);
+  opacity: .75;
+}
+.quiz-tile.correct {
+  background: rgba(61, 99, 71, .18);
+  border-color: var(--green);
+  color: var(--green);
+  animation: tilePop .28s cubic-bezier(.22, 1, .36, 1);
+}
+.quiz-tile.wrong {
+  background: rgba(140, 47, 32, .16);
+  border-color: var(--red);
+  color: var(--red);
+  animation: tileShake .3s ease;
+}
+@keyframes tilePop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+@keyframes tileShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+/* Interactive Swipeable 3D Flashcard */
+.fc-wrap {
+  position: relative;
+  width: 100%;
+  touch-action: none;
+}
+.fc-stamp {
+  position: absolute;
+  top: 14px;
+  z-index: 6;
+  padding: 5px 11px;
+  border-radius: 99px;
+  font: 700 11px 'Geist Mono', monospace;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+}
+.fc-stamp.got {
+  right: 14px;
+  background: rgba(61, 99, 71, .16);
+  border: 1.5px solid var(--green);
+  color: var(--green);
+}
+.fc-stamp.still {
+  left: 14px;
+  background: rgba(140, 47, 32, .14);
+  border: 1.5px solid var(--red);
+  color: var(--red);
+}
+.fc-drag-shell {
+  will-change: transform, opacity;
+  transition: transform .26s cubic-bezier(.22, 1, .36, 1), opacity .22s ease;
+}
+.fc-drag-shell.dragging { transition: none; }
+.fc-scene {
+  min-height: 270px;
+}
+.fc-card {
+  min-height: 270px;
+}
