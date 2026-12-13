@@ -54,13 +54,14 @@ let swReg = null
 let lastNotifSlot = ''
 
 // Pure Generated Neural Audio (Piper VITS WASM + Web Audio API -> zero iOS Lock Screen media player)
-const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v1'
-const PIPER_VOICE_ID = 'en_US-amy-low'
+const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v2'
+const PIPER_VOICE_ID = 'en_US-lessac-medium'
 let audioCtx = null
 let activeSourceNode = null
 let fallbackAudioEl = null
 let activeSpeakBtn = null
 let audioBufferCache = new Map()
+let cachedPiperSlugs = new Set()
 let piperSession = null
 let piperLoading = null
 
@@ -778,12 +779,25 @@ async function getCachedPiperBuffer(slug) {
   }
 }
 
+async function loadCachedPiperIndex() {
+  if (!('caches' in window)) return
+  try {
+    const cache = await caches.open(CUSTOM_AUDIO_CACHE)
+    const keys = await cache.keys()
+    for (const req of keys) {
+      const m = req.url.match(/\/piper-audio\/([a-z0-9]+)\.wav$/i)
+      if (m) cachedPiperSlugs.add(m[1])
+    }
+  } catch {}
+}
+
 async function savePiperAudio(slug, wavBlob) {
   if (!wavBlob) return null
   if ('caches' in window) {
     try {
       const cache = await caches.open(CUSTOM_AUDIO_CACHE)
       await cache.put(`./piper-audio/${slug}.wav`, new Response(wavBlob, { headers: { 'Content-Type': 'audio/wav' } }))
+      cachedPiperSlugs.add(slug)
     } catch {}
   }
   const buf = await decodeWavBlob(wavBlob)
@@ -795,9 +809,10 @@ function getCandidateAudioUrls(word) {
   const clean = String(word || '').trim()
   if (!clean) return []
   const enc = encodeURIComponent(clean)
+  // Google Translate TTS first (consistent natural neural voice for technical words like "deterministic")
   return [
-    `https://dict.youdao.com/dictvoice?audio=${enc}&type=2`,
-    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-US&q=${enc}`
+    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-US&q=${enc}`,
+    `https://dict.youdao.com/dictvoice?audio=${enc}&type=2`
   ]
 }
 
@@ -910,11 +925,13 @@ async function speakWord(word, btn) {
     return
   }
 
-  // 2. Cache API Piper WAV -> ~3ms, Web Audio API (NO lock screen player!)
-  const cached = await getCachedPiperBuffer(slug)
-  if (cached) {
-    await playAudioBuffer(cached, btn)
-    return
+  // 2. Cache API Piper WAV (only await if known to be cached so iOS gesture isn't lost!)
+  if (cachedPiperSlugs.has(slug)) {
+    const cached = await getCachedPiperBuffer(slug)
+    if (cached) {
+      await playAudioBuffer(cached, btn)
+      return
+    }
   }
 
   // 3. If Piper is already warm, synthesize (~150-250ms), cache, and play via Web Audio API
@@ -922,7 +939,7 @@ async function speakWord(word, btn) {
     const generated = await generateWordAudio(word, { playNow: true, btn })
     if (generated) return
   } else {
-    // Warm up Piper in background & cache this word, while playing immediately on this tap
+    // Warm up Piper in background & cache this word, while playing synchronously on tap (never loses iOS gesture!)
     getPiperSession(false).then(s => {
       if (s) s.predict(String(word || '').trim()).then(b => savePiperAudio(slug, b)).catch(() => {})
     })
@@ -1078,31 +1095,41 @@ function renderOverlay() {
     const enabledCount = state.reminders.filter(r => r.enabled).length
     const schedLabel = activeOverlay.schedLabel || getScheduledSlotLabel(Math.max(0, idx))
 
+    const buildDetailCard = item => {
+      const c = getCoverForWord(item)
+      const m = getWordMeta(item.id)
+      return `
+        <div class="src-row">
+          ${c ? `<img class="src-cover" src="${c}" alt="">` : ''}
+          <div>
+            <div class="app-eyebrow">${escapeHtml(item.source)}</div>
+            ${item.loc && item.loc.toLowerCase() !== (item.source || '').toLowerCase() ? `<div class="app-pos">${escapeHtml(item.loc)}</div>` : ''}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
+            <div class="app-word">${escapeHtml(item.word)}</div>
+            <div class="app-pos">${escapeHtml(item.pos)}</div>
+          </div>
+          <button class="speak-btn" data-action="speak" data-word="${escapeHtml(item.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+        </div>
+        ${m.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(m.pron)}/</div>` : ''}
+        <div class="app-def">${escapeHtml(item.def)}</div>
+        ${item.quote ? `<div class="quote-box"><i>"${escapeHtml(item.quote)}"</i></div>` : ''}
+        <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>
+        ${m.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(m.root)}</div>` : ''}
+      `
+    }
+
     el.innerHTML = `
       <div class="app-head">
         <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
         <div class="app-pill">${escapeHtml(schedLabel)}</div>
       </div>
-      <div class="app-card detail-anim detail-card-swipe" id="detailWordCard">
-        <div class="src-row">
-          ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
-          <div>
-            <div class="app-eyebrow">${escapeHtml(w.source)}</div>
-            ${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? `<div class="app-pos">${escapeHtml(w.loc)}</div>` : ''}
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-          <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
-            <div class="app-word">${escapeHtml(w.word)}</div>
-            <div class="app-pos">${escapeHtml(w.pos)}</div>
-          </div>
-          <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-        </div>
-        ${wm.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(wm.pron)}/</div>` : ''}
-        <div class="app-def">${escapeHtml(w.def)}</div>
-        ${w.quote ? `<div class="quote-box"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
-        <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
-        ${wm.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
+      <div class="swipe-deck" id="detailSwipeDeck">
+        <div class="app-card swipe-ghost" id="detailGhostPrev">${buildDetailCard(prevW)}</div>
+        <div class="app-card swipe-ghost" id="detailGhostNext">${buildDetailCard(nextW)}</div>
+        <div class="app-card swipe-card" id="detailWordCard">${buildDetailCard(w)}</div>
       </div>
       <div class="app-item" data-action="open-reminders">
         <div>
@@ -1127,7 +1154,7 @@ function renderOverlay() {
       activeOverlay = { type: 'detail', wordId: nextW.id, listIds }
       renderOverlay()
     }
-    attachDetailCardSwipe(el.querySelector('#detailWordCard'), listIds.length > 1, dir => {
+    attachDetailDeckSwipe(el.querySelector('#detailSwipeDeck'), listIds.length > 1, dir => {
       activeOverlay = { type: 'detail', wordId: dir > 0 ? nextW.id : prevW.id, listIds }
       renderOverlay()
     })
@@ -3090,9 +3117,20 @@ function attachSwipeToDelete(container, onDelete) {
   })
 }
 
-function attachDetailCardSwipe(card, canSwipe, onStep) {
-  if (!card || !canSwipe) return
+function attachDetailDeckSwipe(deck, canSwipe, onStep) {
+  if (!deck || !canSwipe) return
+  const card = deck.querySelector('#detailWordCard')
+  const ghostPrev = deck.querySelector('#detailGhostPrev')
+  const ghostNext = deck.querySelector('#detailGhostNext')
+  if (!card) return
+
   let sx = 0, sy = 0, dx = 0, active = false, locked = null
+  const resetAll = () => {
+    card.style.transform = ''
+    card.style.opacity = ''
+    if (ghostPrev) { ghostPrev.style.transform = ''; ghostPrev.style.opacity = '' }
+    if (ghostNext) { ghostNext.style.transform = ''; ghostNext.style.opacity = '' }
+  }
   const start = (x, y, target) => {
     if (target?.closest('button')) return
     sx = x; sy = y; dx = 0; active = true; locked = null
@@ -3101,38 +3139,64 @@ function attachDetailCardSwipe(card, canSwipe, onStep) {
     if (!active) return
     const curDx = x - sx
     const curDy = y - sy
-    if (locked === null && (Math.abs(curDx) > 7 || Math.abs(curDy) > 10)) {
-      locked = Math.abs(curDx) >= Math.abs(curDy) * 0.7 ? 'h' : 'v'
-      if (locked === 'h') card.classList.add('dragging')
+    if (locked === null && (Math.abs(curDx) > 6 || Math.abs(curDy) > 10)) {
+      locked = Math.abs(curDx) >= Math.abs(curDy) * 0.55 ? 'h' : 'v'
+      if (locked === 'h') {
+        card.classList.add('dragging')
+        ghostPrev?.classList.add('dragging')
+        ghostNext?.classList.add('dragging')
+      }
     }
     if (locked === 'h') {
       if (e && e.cancelable) e.preventDefault()
       if (e) e.stopPropagation()
       dx = curDx
-      const p = Math.min(1, Math.abs(dx) / 180)
-      card.style.transform = `translateX(${dx * 0.7}px) scale(${1 - p * 0.08})`
-      card.style.opacity = String(1 - p * 0.45)
+      const w = deck.offsetWidth || 350
+      const p = Math.min(1, Math.abs(dx) / (w * 0.72))
+      card.style.transform = `translateX(${dx * 0.78}px) scale(${1 - p * 0.16})`
+      card.style.opacity = String(1 - p * 0.75)
+
+      const incoming = dx < 0 ? ghostNext : ghostPrev
+      const other = dx < 0 ? ghostPrev : ghostNext
+      if (other) {
+        other.style.opacity = '0'
+        other.style.transform = 'scale(.84)'
+      }
+      if (incoming) {
+        const sign = dx < 0 ? 1 : -1
+        incoming.style.transform = `translateX(${sign * (1 - p) * 56}px) scale(${0.84 + p * 0.16})`
+        incoming.style.opacity = String(p)
+      }
     }
   }
   const end = () => {
     if (!active) return
     active = false
     card.classList.remove('dragging')
-    if (locked === 'h' && Math.abs(dx) > 54) {
+    ghostPrev?.classList.remove('dragging')
+    ghostNext?.classList.remove('dragging')
+    if (locked === 'h' && Math.abs(dx) > 48) {
       const dir = dx < 0 ? 1 : -1
-      card.style.transform = `translateX(${-dir * 120}px) scale(.9)`
+      const incoming = dir === 1 ? ghostNext : ghostPrev
+      card.style.transform = `translateX(${-dir * 130}px) scale(.82)`
       card.style.opacity = '0'
-      setTimeout(() => onStep(dir), 170)
+      if (incoming) {
+        incoming.style.transform = 'translateX(0px) scale(1)'
+        incoming.style.opacity = '1'
+      }
+      setTimeout(() => onStep(dir), 220)
     } else if (locked === 'h') {
-      card.style.transform = ''
-      card.style.opacity = ''
+      resetAll()
     }
     locked = null
   }
-  card.addEventListener('touchstart', e => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target) }, { passive: true })
-  card.addEventListener('touchmove', e => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e) }, { passive: false })
-  card.addEventListener('touchend', end)
-  card.addEventListener('touchcancel', end)
+  deck.addEventListener('touchstart', e => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target) }, { passive: true })
+  deck.addEventListener('touchmove', e => { if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY, e) }, { passive: false })
+  deck.addEventListener('touchend', end)
+  deck.addEventListener('touchcancel', end)
+  deck.addEventListener('mousedown', e => start(e.clientX, e.clientY, e.target))
+  window.addEventListener('mousemove', e => { if (active && e.buttons === 1) move(e.clientX, e.clientY, null) })
+  window.addEventListener('mouseup', end)
 }
 
 /* ---------- Gestures: Word Card, Live 4-Page Pager, Draggable Dock Pill, Overlay Back ---------- */
@@ -3331,7 +3395,7 @@ function initGestures() {
   const overlay = document.getElementById('overlayView')
   let oStartX = 0, oStartY = 0, oDx = 0, oLocked = null, oActive = false
   overlay.addEventListener('pointerdown', e => {
-    if (e.target.closest('input, select, textarea, button, #detailWordCard, .swipe-del-wrap')) return
+    if (e.target.closest('input, select, textarea, button, #detailSwipeDeck, .swipe-del-wrap')) return
     oStartX = e.clientX; oStartY = e.clientY; oDx = 0; oLocked = null; oActive = true
   })
   overlay.addEventListener('pointermove', e => {
@@ -3536,7 +3600,8 @@ async function init() {
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
 
-  // Warm up Piper neural voice in background so tapping any word plays via Web Audio API fast
+  // Warm up Piper neural voice + cached slug index in background
+  loadCachedPiperIndex()
   setTimeout(() => getPiperSession(false), 1500)
 }
 
