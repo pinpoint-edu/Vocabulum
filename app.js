@@ -41,6 +41,7 @@ let state = loadState()
 let savedSearch = ''
 let homeIndex = 0
 let currClass = 'ela'
+let lastCurrMultiBooks = null
 let lastOnboardStep = -1
 let feedShift = 0
 let ptrRefreshing = false
@@ -390,7 +391,7 @@ async function sendRealNotification(wordObj, delayMs = 0) {
 
   const payload = {
     title: `${w.word} (${w.pos})`,
-    body: `${w.synonyms.slice(0, 3).join(', ')} — ${w.def}`,
+    body: `${w.synonyms.slice(0, 3).join(', ')}. ${w.def}`,
     wordId: w.id,
     tag: 'word-' + Date.now()
   }
@@ -411,7 +412,7 @@ async function sendRealNotification(wordObj, delayMs = 0) {
     const reg = await navigator.serviceWorker.ready
     swReg = reg
     if (delayMs > 0) {
-      showToast(`Sending in ${Math.round(delayMs / 1000)}s — lock your iPhone`)
+      showToast(`Sending in ${Math.round(delayMs / 1000)}s. Lock your iPhone`)
       if (reg.active) {
         reg.active.postMessage({ type: 'SCHEDULE_NOTIFICATION', delayMs, payload })
       } else {
@@ -2256,7 +2257,7 @@ function renderOnboarding() {
       <div class="onboard-hero">
         <img src="assets/icon-192.png" alt="Vocabulum">
         <div class="serif" style="font-size:34px;line-height:1.1">Vocabulum</div>
-        <p class="onboard-desc">Daily advanced English and class vocabulary—defined clearly with simpler synonyms you already know.</p>
+        <p class="onboard-desc">Daily advanced English and class vocabulary, defined clearly with simpler synonyms you already know.</p>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px">
         <div class="name-row">
@@ -2299,7 +2300,7 @@ function renderOnboarding() {
   } else if (onboardStep === 3) {
     bodyHtml = `
       <div class="serif" style="font-size:28px;line-height:1.15">Find your school</div>
-      <p class="onboard-desc">Connect your school to sync vocabulary with your class books—or skip to use Vocabulum on your own.</p>
+      <p class="onboard-desc">Connect your school to sync vocabulary with your class books, or skip to use Vocabulum on your own.</p>
       <div style="display:flex;gap:8px">
         <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools..." value="${escapeHtml(schoolQuery)}">
         <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
@@ -2728,10 +2729,11 @@ function renderCurriculumPane() {
   const book = BOOK_LIBRARY[state.activeBookId] || BOOK_LIBRARY[activeCls.bookIds[0]]
   const delLabel = state.deliveryMode === 'random' ? 'Random per student' : state.deliveryMode === 'ordered' ? 'In order daily' : 'Scheduled'
   const multiBooks = state.schoolConnected && activeCls.bookIds.length > 1
+  const initMulti = lastCurrMultiBooks !== null ? lastCurrMultiBooks : multiBooks
 
   pane.innerHTML = `
-    <div class="app-head curr-head ${multiBooks ? 'multi-books' : ''}">
-      <div class="app-brand curr-brand">Curriculum</div>
+    <div class="app-head curr-head ${initMulti ? 'multi-books' : ''}">
+      <div class="app-brand curr-brand"><span>C</span><span class="curr-brand-rest">urriculum</span></div>
       ${state.schoolConnected ? `
         <div class="curr-dropdowns">
           ${activeCls.bookIds.length > 1 ? `
@@ -2789,6 +2791,14 @@ function renderCurriculumPane() {
     `}
     <button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>
   `
+  if (lastCurrMultiBooks !== null && lastCurrMultiBooks !== multiBooks) {
+    const head = pane.querySelector('.curr-head')
+    if (head) {
+      head.getBoundingClientRect()
+      requestAnimationFrame(() => head.classList.toggle('multi-books', multiBooks))
+    }
+  }
+  lastCurrMultiBooks = multiBooks
   const clsSel = pane.querySelector('#currClassSelect')
   if (clsSel) clsSel.onchange = e => {
     currClass = e.target.value

@@ -130,19 +130,22 @@ button, input, select, textarea { font-family: inherit; }
   gap: 8px;
 }
 .curr-head .curr-brand {
-  max-width: 180px;
-  overflow: hidden;
+  display: inline-flex;
+  align-items: baseline;
+  flex-shrink: 0;
   white-space: nowrap;
-  flex-shrink: 1;
 }
-.curr-head.multi-books {
-  gap: 0;
+.curr-head .curr-brand-rest {
+  display: inline-block;
+  max-width: 150px;
+  opacity: 1;
+  overflow: hidden;
+  vertical-align: bottom;
+  transition: opacity .26s ease, max-width .34s cubic-bezier(.22, 1, .36, 1);
 }
-.curr-head.multi-books .curr-brand {
+.curr-head.multi-books .curr-brand-rest {
   opacity: 0;
   max-width: 0;
-  margin: 0;
-  pointer-events: none;
 }
 .curr-dropdowns {
   display: flex;
@@ -150,11 +153,6 @@ button, input, select, textarea { font-family: inherit; }
   gap: 6px;
   margin-left: auto;
   flex-shrink: 0;
-  transition: width .28s cubic-bezier(.22, 1, .36, 1);
-}
-.curr-head.multi-books .curr-dropdowns {
-  width: 100%;
-  justify-content: flex-end;
 }
 .curr-dropdowns .class-wrap {
   white-space: nowrap;
