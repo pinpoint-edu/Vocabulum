@@ -18,6 +18,7 @@ function loadState() {
     if (!Array.isArray(merged.reminders)) merged.reminders = structuredClone(DEFAULT_STATE.reminders)
     if (!Array.isArray(merged.remHistory)) merged.remHistory = []
     if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
+    if (!merged.customAudioUrls || typeof merged.customAudioUrls !== 'object') merged.customAudioUrls = {}
     if (merged.profile.ageGroup === 'Working Adult') merged.profile.ageGroup = 'Adult'
     // Migrate legacy single `name` into `firstName` + `lastName`
     if (!merged.profile.firstName && merged.profile.name) {
@@ -51,10 +52,10 @@ let suppressClickUntil = 0
 let swReg = null
 let lastNotifSlot = ''
 
-// Studio Neural MP3s (bundled in assets/audio/) + In-App Audio Generator (Cache API)
+// Studio Neural MP3s (bundled in assets/audio/) + In-App Audio Generator
 const CUSTOM_AUDIO_CACHE = 'vocabulum-custom-audio-v1'
-let currentAudioEl = null
-let blobUrlCache = new Map()
+let sharedAudioEl = null
+let activeSpeakBtn = null
 
 // Overlay state: null | { type: 'detail', wordId } | { type: 'teacher' } | { type: 'school' }
 let activeOverlay = null
@@ -639,70 +640,133 @@ function wordAudioSlug(word) {
   return String(word || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
-async function generateWordAudio(word) {
-  const slug = wordAudioSlug(word)
-  if (!slug) return null
-  try {
-    const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.trim())}`)
-    if (!resp.ok) return null
-    const data = await resp.json()
-    let audioUrl = ''
-    for (const entry of (data || [])) {
-      for (const p of (entry.phonetics || [])) {
-        if (p.audio) {
-          audioUrl = p.audio.startsWith('//') ? 'https:' + p.audio : p.audio
-          if (/-us\.mp3/i.test(audioUrl)) break
-        }
-      }
-      if (/-us\.mp3/i.test(audioUrl)) break
-    }
-    if (!audioUrl) return null
-    const mp3Resp = await fetch(audioUrl)
-    if (!mp3Resp.ok) return null
-    const blob = await mp3Resp.blob()
-    if ('caches' in window) {
-      const cache = await caches.open(CUSTOM_AUDIO_CACHE)
-      await cache.put(`./custom-audio/${slug}.mp3`, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } }))
-    }
-    const objUrl = URL.createObjectURL(blob)
-    blobUrlCache.set(slug, objUrl)
-    return objUrl
-  } catch {
-    return null
-  }
+function getCandidateAudioUrls(word) {
+  const clean = String(word || '').trim()
+  if (!clean) return []
+  const enc = encodeURIComponent(clean)
+  return [
+    `https://dict.youdao.com/dictvoice?audio=${enc}&type=2`,
+    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-US&q=${enc}`
+  ]
 }
 
-async function getCachedCustomAudio(slug) {
-  if (blobUrlCache.has(slug)) return blobUrlCache.get(slug)
-  if (!('caches' in window)) return null
-  try {
-    const cache = await caches.open(CUSTOM_AUDIO_CACHE)
-    const match = await cache.match(`./custom-audio/${slug}.mp3`)
-    if (!match) return null
-    const blob = await match.blob()
-    const objUrl = URL.createObjectURL(blob)
-    blobUrlCache.set(slug, objUrl)
-    return objUrl
-  } catch {
-    return null
-  }
+function cacheAudioOpaque(url) {
+  if (!('caches' in window) || !url) return
+  fetch(url, { mode: 'no-cors' })
+    .then(resp => caches.open(CUSTOM_AUDIO_CACHE).then(c => c.put(url, resp)))
+    .catch(() => {})
 }
 
-function playAudioUrl(url, btn) {
+function probeAudioUrl(url, timeoutMs = 4500) {
+  return new Promise(resolve => {
+    const el = new Audio()
+    el.preload = 'metadata'
+    let settled = false
+    const done = ok => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      el.onloadedmetadata = el.oncanplay = el.onerror = null
+      try { el.src = '' } catch {}
+      resolve(ok)
+    }
+    const timer = setTimeout(() => done(false), timeoutMs)
+    el.onloadedmetadata = () => done(isFinite(el.duration) ? el.duration > 0.08 : true)
+    el.oncanplay = () => done(true)
+    el.onerror = () => done(false)
+    el.src = url
+    try { el.load() } catch { done(false) }
+  })
+}
+
+function getSharedAudio() {
+  if (!sharedAudioEl) {
+    sharedAudioEl = new Audio()
+    sharedAudioEl.preload = 'auto'
+    sharedAudioEl.playsInline = true
+  }
+  return sharedAudioEl
+}
+
+function playAudioUrl(url, btn, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
-    const el = new Audio(url)
-    currentAudioEl = el
+    const el = getSharedAudio()
+    try { el.pause() } catch {}
+    el.onended = el.onerror = el.onplaying = null
+    if (activeSpeakBtn && activeSpeakBtn !== btn) {
+      activeSpeakBtn.classList.remove('speaking')
+    }
+    activeSpeakBtn = btn || null
+    let settled = false
+
+    const cleanup = () => {
+      clearTimeout(timer)
+      el.onended = el.onerror = el.onplaying = null
+    }
+    const fail = err => {
+      if (settled) return
+      settled = true
+      cleanup()
+      reject(err || new Error('Audio failed'))
+    }
+
+    const timer = setTimeout(() => fail(new Error('Audio timeout')), timeoutMs)
+    el.onplaying = () => clearTimeout(timer)
     el.onended = () => {
+      if (settled) return
+      settled = true
+      cleanup()
       if (btn) btn.classList.remove('speaking')
-      if (currentAudioEl === el) currentAudioEl = null
       resolve(true)
     }
-    el.onerror = () => {
-      if (currentAudioEl === el) currentAudioEl = null
-      reject(new Error('Audio load failed'))
-    }
-    el.play().catch(reject)
+    el.onerror = () => fail(new Error('Audio load failed'))
+    el.src = url
+    const p = el.play()
+    if (p && typeof p.catch === 'function') p.catch(fail)
   })
+}
+
+async function generateWordAudio(word, { playNow = false, btn = null } = {}) {
+  const clean = String(word || '').trim()
+  const slug = wordAudioSlug(clean)
+  if (!slug) return null
+
+  const saveUrl = url => {
+    if (!state.customAudioUrls || typeof state.customAudioUrls !== 'object') state.customAudioUrls = {}
+    state.customAudioUrls[slug] = url
+    saveState()
+    cacheAudioOpaque(url)
+    return url
+  }
+
+  // Try bundled neural MP3 first (instant if word is already in library)
+  const bundled = `./assets/audio/${slug}.mp3`
+  if (playNow) {
+    try {
+      await playAudioUrl(bundled, btn, 2500)
+      return bundled
+    } catch {}
+  } else {
+    try {
+      const head = await fetch(bundled, { method: 'HEAD' })
+      if (head.ok) return bundled
+    } catch {}
+  }
+
+  // Try free, no-account TTS / pronunciation endpoints directly via <audio> (no CORS block)
+  const candidates = getCandidateAudioUrls(clean)
+  for (const url of candidates) {
+    if (playNow) {
+      try {
+        await playAudioUrl(url, btn, 5000)
+        return saveUrl(url)
+      } catch {}
+    } else {
+      const ok = await probeAudioUrl(url, 4500)
+      if (ok) return saveUrl(url)
+    }
+  }
+  return null
 }
 
 function speakSystem(word, btn) {
@@ -723,38 +787,32 @@ function speakSystem(word, btn) {
 }
 
 async function speakWord(word, btn) {
-  if (currentAudioEl) {
-    try { currentAudioEl.pause() } catch {}
-    currentAudioEl = null
+  if (sharedAudioEl) {
+    try { sharedAudioEl.pause() } catch {}
   }
   const slug = wordAudioSlug(word)
   if (btn) btn.classList.add('speaking')
 
-  // 1. Try bundled neural MP3 (assets/audio/<slug>.mp3)
+  // 1. Try bundled compressed neural MP3 (assets/audio/<slug>.mp3)
   try {
-    await playAudioUrl(`./assets/audio/${slug}.mp3`, btn)
+    await playAudioUrl(`./assets/audio/${slug}.mp3`, btn, 2500)
     return
   } catch {}
 
-  // 2. Try locally cached teacher/generated audio
-  const cached = await getCachedCustomAudio(slug)
-  if (cached) {
+  // 2. Try saved teacher/generated audio URL
+  const savedUrl = state.customAudioUrls?.[slug]
+  if (savedUrl) {
     try {
-      await playAudioUrl(cached, btn)
+      await playAudioUrl(savedUrl, btn, 5000)
       return
     } catch {}
   }
 
-  // 3. Auto-generate real audio on demand & cache it
-  const generated = await generateWordAudio(word)
-  if (generated) {
-    try {
-      await playAudioUrl(generated, btn)
-      return
-    } catch {}
-  }
+  // 3. Generate & play real audio on demand (Youdao US -> Google TTS) and save it
+  const generated = await generateWordAudio(word, { playNow: true, btn })
+  if (generated) return
 
-  // 4. Seamless system voice fallback
+  // 4. Offline system voice fallback
   if (btn) btn.classList.remove('speaking')
   speakSystem(word, btn)
 }
@@ -2787,13 +2845,14 @@ function bindTeacherHandlers(root) {
       const word = (root.querySelector('#tWord')?.value || '').trim()
       if (!word) { showToast('Enter a word first'); return }
       genBtn.textContent = 'Generating…'
-      const url = await generateWordAudio(word)
+      genBtn.disabled = true
+      const url = await generateWordAudio(word, { playNow: true })
+      genBtn.disabled = false
       genBtn.textContent = 'Generate Audio'
       if (url) {
-        showToast(`Audio ready for "${word}"`)
-        playAudioUrl(url, null).catch(() => {})
+        showToast(`Audio saved for "${word}"`)
       } else {
-        showToast(`Using system voice for "${word}"`)
+        showToast(`Offline — using system voice`)
         speakSystem(word, null)
       }
     }
