@@ -563,6 +563,69 @@ button, input, select, textarea { font-family: inherit; }
   text-transform: uppercase;
 }
 
+.time-inline-box {
+  margin: 0 auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: var(--inset);
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  padding: 10px 22px;
+  color: var(--ink);
+  min-width: 224px;
+}
+.time-inline-wheels {
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px 14px 54px 56px;
+  align-items: center;
+  height: 112px;
+  overflow: hidden;
+}
+.time-inline-wheels::before, .time-inline-wheels::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 36px;
+  pointer-events: none;
+  z-index: 3;
+}
+.time-inline-wheels::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--inset) 12%, rgba(236, 226, 201, 0));
+}
+.time-inline-wheels::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--inset) 12%, rgba(236, 226, 201, 0));
+}
+.time-inline-wheels .wheel-highlight {
+  left: 0;
+  right: 0;
+  height: 36px;
+}
+.time-inline-wheels .wheel-col {
+  height: 112px;
+  padding: 38px 0;
+}
+.time-inline-wheels .wheel-opt {
+  height: 36px;
+  font-size: 26px;
+}
+.time-inline-wheels .wheel-opt.ap-opt {
+  font-size: 18px;
+}
+.rem-from-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.rem-from-block .subset-chips {
+  justify-content: center;
+}
 .wheel-picker {
   position: relative;
   display: grid;
@@ -842,8 +905,8 @@ button, input, select, textarea { font-family: inherit; }
 
 /* ---------- Profile Avatar, Dock Avatar, Settings Gear & Tall Sheet ---------- */
 .sheet.tall {
-  max-height: 88dvh;
-  min-height: 70dvh;
+  max-height: 92dvh;
+  min-height: 82dvh;
 }
 .sheet-content {
   display: flex;

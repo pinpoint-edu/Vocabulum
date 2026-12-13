@@ -476,7 +476,7 @@ const DEFAULT_STATE = {
   role: 'student',
   tab: 'home',
   detailWordId: null,
-  activeClass: 'ela',
+  activeClass: 'all',
   schoolConnected: false,
   districtContract: true,
   profile: {

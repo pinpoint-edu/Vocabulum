@@ -75,7 +75,8 @@ const ICONS = {
   chevLeft: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 3.2 5.7 8l4.8 4.8-1.2 1.2L3.3 8l6-6 1.2 1.2Z"/></svg>',
   speaker: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1a7 7 0 0 1 0 12.8v2.1a9 9 0 0 0 0-17Z"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.2h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.3-4-4 1.4-1.4 2.6 2.6 5.4-5.4 1.4 1.4-6.8 6.8Z"/></svg>'
+  check: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.3-4-4 1.4-1.4 2.6 2.6 5.4-5.4 1.4 1.4-6.8 6.8Z"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>'
 }
 
 async function loadSFSymbols() {
@@ -90,7 +91,8 @@ async function loadSFSymbols() {
     chevLeft: ['sfChevronLeft.js', 'sfChevronLeft'],
     speaker: ['sfSpeakerWave2Fill.js', 'sfSpeakerWave2Fill'],
     gear: ['sfGearshapeFill.js', 'sfGearshapeFill'],
-    check: ['sfCheckmarkCircleFill.js', 'sfCheckmarkCircleFill']
+    check: ['sfCheckmarkCircleFill.js', 'sfCheckmarkCircleFill'],
+    pencil: ['sfPencil.js', 'sfPencil']
   }
   await Promise.all(Object.entries(map).map(async ([k, [file, exp]]) => {
     try {
@@ -481,15 +483,37 @@ function getWordById(id) {
 }
 
 function getEffectiveClass() {
-  return state.schoolConnected ? state.activeClass : 'ind'
+  if (!state.schoolConnected) return state.activeClass === 'all' ? 'all' : 'ind'
+  return state.activeClass || 'all'
 }
 
 function getFeedWords() {
   const cls = getEffectiveClass()
   let base
-  if (cls === 'ela') base = [...state.customWords.filter(w => w.track === 'ela'), ...getActiveBook().words]
-  else if (cls === 'bio') base = [...state.customWords.filter(w => w.track === 'bio'), ...BOOK_LIBRARY.apbio.words]
-  else base = getIndependentWords()
+  if (cls === 'all') {
+    const buckets = [getIndependentWords()]
+    if (state.schoolConnected) {
+      buckets.unshift(getActiveBook().words.slice(0, 4))
+      buckets.push(BOOK_LIBRARY.apbio.words.slice(0, 4))
+    }
+    const out = []
+    const seen = new Set()
+    const maxLen = Math.max(...buckets.map(b => b.length))
+    for (let i = 0; i < maxLen; i++) {
+      for (const b of buckets) {
+        const w = b[i]
+        if (w && !seen.has(w.id)) { seen.add(w.id); out.push(w) }
+      }
+    }
+    base = out
+  } else if (cls === 'ela') {
+    // Individual class: show only next 48 hours (max 4 words)
+    base = [...state.customWords.filter(w => w.track === 'ela'), ...getActiveBook().words].slice(0, 4)
+  } else if (cls === 'bio') {
+    base = [...state.customWords.filter(w => w.track === 'bio'), ...BOOK_LIBRARY.apbio.words].slice(0, 4)
+  } else {
+    base = getIndependentWords()
+  }
 
   if (!base.length || feedShift === 0) return base
   const shift = ((feedShift % base.length) + base.length) % base.length
@@ -497,6 +521,7 @@ function getFeedWords() {
 }
 
 function getClassMeta(cls) {
+  if (cls === 'all') return { label: 'All', cover: null }
   if (cls === 'ela') {
     const b = getActiveBook()
     return { label: b.subject || 'ELA', cover: b.cover }
@@ -984,24 +1009,27 @@ function openRemindersModal() {
         <small>Tap to set time</small>
       </button>
     ` : `
-      <div class="wheel-picker" id="wheelPicker">
-        <div class="wheel-highlight"></div>
-        <div class="wheel-col" id="wheelH">
-          ${hours.map(h => `<div class="wheel-opt ${h === remHour ? 'on' : ''}" data-h="${h}">${h}</div>`).join('')}
+      <div class="time-inline-box" id="wheelPicker">
+        <div class="time-inline-wheels">
+          <div class="wheel-highlight"></div>
+          <div class="wheel-col" id="wheelH">
+            ${hours.map(h => `<div class="wheel-opt ${h === remHour ? 'on' : ''}" data-h="${h}">${h}</div>`).join('')}
+          </div>
+          <div class="wheel-colon">:</div>
+          <div class="wheel-col" id="wheelM">
+            ${mins.map(m => `<div class="wheel-opt ${m === remMin ? 'on' : ''}" data-m="${m}">${String(m).padStart(2, '0')}</div>`).join('')}
+          </div>
+          <div class="wheel-col" id="wheelAp">
+            ${['AM', 'PM'].map(ap => `<div class="wheel-opt ap-opt ${ap === remAmpm ? 'on' : ''}" data-ap="${ap}">${ap}</div>`).join('')}
+          </div>
         </div>
-        <div class="wheel-colon">:</div>
-        <div class="wheel-col" id="wheelM">
-          ${mins.map(m => `<div class="wheel-opt ${m === remMin ? 'on' : ''}" data-m="${m}">${String(m).padStart(2, '0')}</div>`).join('')}
-        </div>
-        <div class="wheel-col" id="wheelAp">
-          ${['AM', 'PM'].map(ap => `<div class="wheel-opt ${ap === remAmpm ? 'on' : ''}" data-ap="${ap}">${ap}</div>`).join('')}
-        </div>
+        <button class="chip-btn on" id="saveWheelTimeBtn">Set Time</button>
       </div>
     `}
 
-    <div>
-      <div class="app-pos" style="margin-bottom:6px">REMIND FROM</div>
-      <div class="subset-chips" style="max-height:112px">
+    <div class="rem-from-block">
+      <div class="app-pos" style="margin-bottom:8px">REMIND FROM</div>
+      <div class="subset-chips" style="max-height:118px">
         ${topicChoices.map(t => `
           <button class="subset-chip ${remTopics.includes(t.id) ? 'on' : ''}" data-rtopic="${t.id}">${escapeHtml(t.label)}</button>
         `).join('')}
@@ -1042,12 +1070,12 @@ function openRemindersModal() {
       const col = content.querySelector(id)
       if (!col) return
       const idx = Math.max(0, values.indexOf(current))
-      col.scrollTop = idx * 40
+      col.scrollTop = idx * 36
       let t = null
       col.addEventListener('scroll', () => {
         clearTimeout(t)
         t = setTimeout(() => {
-          const i = Math.max(0, Math.min(values.length - 1, Math.round(col.scrollTop / 40)))
+          const i = Math.max(0, Math.min(values.length - 1, Math.round(col.scrollTop / 36)))
           onChange(values[i])
           col.querySelectorAll('.wheel-opt').forEach((el, k) => el.classList.toggle('on', k === i))
           const addBtn = content.querySelector('#addRemBtn')
@@ -1055,12 +1083,14 @@ function openRemindersModal() {
         }, 50)
       })
       col.querySelectorAll('.wheel-opt').forEach((el, i) => {
-        el.onclick = () => col.scrollTo({ top: i * 40, behavior: 'smooth' })
+        el.onclick = () => col.scrollTo({ top: i * 36, behavior: 'smooth' })
       })
     }
     setupWheel('#wheelH', hours, remHour, v => { remHour = v })
     setupWheel('#wheelM', mins, remMin, v => { remMin = v })
     setupWheel('#wheelAp', ['AM', 'PM'], remAmpm, v => { remAmpm = v })
+    const saveTimeBtn = content.querySelector('#saveWheelTimeBtn')
+    if (saveTimeBtn) saveTimeBtn.onclick = () => { remWheelOpen = false; openRemindersModal() }
   }
 
   content.querySelectorAll('[data-rtopic]').forEach(btn => {
@@ -1674,9 +1704,10 @@ function renderOnboarding() {
 /* ---------- Render All 4 Pager Panes ---------- */
 function buildWordCardHtml(w, meta, saved, activeRems) {
   const wm = getWordMeta(w.id)
+  const cover = meta.cover || getCoverForWord(w)
   return `
     <div class="src-row" data-action="open-word" data-id="${w.id}">
-      ${meta.cover ? `<img class="src-cover" src="${meta.cover}" alt="">` : ''}
+      ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
       <div>
         <div class="app-eyebrow">${escapeHtml(w.source)}</div>
         ${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? `<div class="app-pos">${escapeHtml(w.loc)}</div>` : ''}
@@ -1739,6 +1770,7 @@ function renderHomePane() {
         <span>${escapeHtml(meta.label)}</span>
         <span class="ic class-chev">${ICONS.chevDown}</span>
         <select class="class-select-native" id="classSelect" aria-label="Select class or track">
+          <option value="all" ${cls === 'all' ? 'selected' : ''}>All</option>
           ${state.schoolConnected ? `
             <option value="ela" ${cls === 'ela' ? 'selected' : ''}>${escapeHtml(getActiveBook().subject)}</option>
             <option value="bio" ${cls === 'bio' ? 'selected' : ''}>AP Biology</option>
@@ -1762,15 +1794,15 @@ function renderHomePane() {
       })()}
     </div>
 
-    <div class="app-eyebrow" style="color:var(--mute)">Up Next</div>
+    <div class="app-eyebrow" style="color:var(--mute)">${cls === 'ela' || cls === 'bio' ? 'Next 48 Hours' : 'Up Next'}</div>
     <div class="app-list">
       ${upNext.map(w => `
-        <div class="app-item" data-action="open-word" data-id="${w.id}">
+        <div class="app-item" data-action="open-word" data-id="${w.id}" style="${cls === 'all' ? 'padding:9px 13px' : ''}">
           <div>
-            <div class="w">${escapeHtml(w.word)}</div>
+            <div class="w" style="${cls === 'all' ? 'font-size:16px' : ''}">${escapeHtml(w.word)}</div>
             <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? ' · ' + escapeHtml(w.loc) : ''}</div>
           </div>
-          <span class="tag">${escapeHtml(w.schedule || 'TODAY')}</span>
+          <span class="tag">${cls === 'all' ? escapeHtml(w.source.split('·')[0].trim().slice(0, 14).toUpperCase()) : escapeHtml(w.schedule || '48H')}</span>
         </div>
       `).join('')}
     </div>
@@ -2028,7 +2060,7 @@ function renderProfilePane() {
     <div class="profile-hero">
       <button class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" id="avatarUploadBtn" aria-label="Upload profile photo">
         ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : `<span class="ic" style="height:34px;opacity:.55">${ICONS.prof}</span>`}
-        <span class="avatar-badge">+</span>
+        <span class="avatar-badge">${state.profile.avatar ? `<span class="ic" style="height:12px">${ICONS.pencil}</span>` : '+'}</span>
       </button>
       <div class="serif" style="font-size:22px;line-height:1.15">${escapeHtml(state.profile.name || 'Your Name')}</div>
       ${state.profile.username ? `<div class="app-pos">@${escapeHtml(state.profile.username)}</div>` : ''}
