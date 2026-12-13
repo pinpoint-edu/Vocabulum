@@ -1944,8 +1944,35 @@ button, input, select, textarea { font-family: inherit; }
   align-items: center;
   font-size: 13.5px;
 }
-.about-row span:first-child { color: var(--mute); }
+.about-row span:first-child { color: var(--mute); display: inline-flex; align-items: center; gap: 7px; }
 .about-row span:last-child { font-weight: 600; }
+
+/* Google Fonts Material Symbols Rounded */
+.ms {
+  font-family: 'Material Symbols Rounded';
+  font-weight: 500;
+  font-style: normal;
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  user-select: none;
+  flex: none;
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+}
+.ms-sm { font-size: 16px; }
+.ms-xs { font-size: 14px; }
+.ms-mute { color: var(--mute); }
+.set-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.app-seg button .ms { font-size: 15px; margin-right: 4px; }
+.prof-stat .ms { font-size: 16px; color: var(--red); margin-bottom: 4px; }
+.prof-info-row .k { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ---------- Authentic Profile Page ---------- */
 .prof-stats {

@@ -2,8 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.36'
-const APP_BUILD = 'vocabulum-pwa-v36'
+const APP_VERSION = '1.0.37'
+const APP_BUILD = 'vocabulum-pwa-v37'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -104,6 +104,9 @@ darkMediaQuery.addEventListener?.('change', () => {
 applyTheme()
 
 /* ---------- Icons ---------- */
+function ms(name, cls = '') {
+  return `<span class="ms ${cls}" aria-hidden="true">${name}</span>`
+}
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V21h6.5v-6.5h5V21H21V10.5L12 3Z"/></svg>',
   saved: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></svg>',
@@ -1075,12 +1078,12 @@ function renderOverlay() {
           </div>
         </details>
       </div>
-      <div class="app-eyebrow" style="color:var(--mute)">Add Word</div>
+      <div class="app-eyebrow" style="color:var(--mute)"><span class="set-label">${ms('add_circle', 'ms-xs')} Add Word</span></div>
       <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
         <input class="app-input" id="tWord" placeholder="Word">
         <input class="app-input" id="tDef" placeholder="Definition">
         <input class="app-input" id="tSyn" placeholder="Simpler synonyms (comma separated)">
-        <button class="app-btn saved" data-taction="add-word" style="width:100%;margin-top:2px">Add to Class</button>
+        <button class="app-btn saved" data-taction="add-word" style="width:100%;margin-top:2px">${ms('add_circle', 'ms-sm')} Add to Class</button>
       </div>
       ${state.customWords.length ? `
         <div class="app-eyebrow" style="color:var(--mute)">Custom Book Words (${state.customWords.length})</div>
@@ -1699,16 +1702,16 @@ function openSettingsSheet() {
     </div>
 
     <div>
-      <div class="app-pos" style="margin-bottom:6px">APPEARANCE</div>
+      <div class="app-pos set-label" style="margin-bottom:6px">${ms('palette', 'ms-xs')} APPEARANCE</div>
       <div class="app-seg">
-        <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-theme-opt="system">System</button>
-        <button class="${state.theme === 'light' ? 'on' : ''}" data-theme-opt="light">Light</button>
-        <button class="${state.theme === 'dark' ? 'on' : ''}" data-theme-opt="dark">Dark</button>
+        <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-theme-opt="system">${ms('contrast', 'ms-xs')}System</button>
+        <button class="${state.theme === 'light' ? 'on' : ''}" data-theme-opt="light">${ms('light_mode', 'ms-xs')}Light</button>
+        <button class="${state.theme === 'dark' ? 'on' : ''}" data-theme-opt="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
       </div>
     </div>
 
     <div>
-      <div class="app-pos" style="margin-bottom:5px">USERNAME</div>
+      <div class="app-pos set-label" style="margin-bottom:5px">${ms('alternate_email', 'ms-xs')} USERNAME</div>
       <div class="at-input-wrap">
         <span>@</span>
         <input id="setUsername" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
@@ -1717,35 +1720,35 @@ function openSettingsSheet() {
 
     <div class="name-row">
       <div>
-        <div class="app-pos" style="margin-bottom:5px">FIRST NAME</div>
+        <div class="app-pos set-label" style="margin-bottom:5px">${ms('badge', 'ms-xs')} FIRST NAME</div>
         <input class="app-input" id="setFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
       </div>
       <div>
-        <div class="app-pos" style="margin-bottom:5px">LAST NAME</div>
+        <div class="app-pos set-label" style="margin-bottom:5px">LAST NAME</div>
         <input class="app-input" id="setLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
       </div>
     </div>
 
     <div>
-      <div class="app-pos" style="margin-bottom:5px">GRADE / LEVEL</div>
+      <div class="app-pos set-label" style="margin-bottom:5px">${ms('school', 'ms-xs')} GRADE / LEVEL</div>
       <select class="app-select" id="setStageSel">
         ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
       </select>
     </div>
 
     <div class="app-btns" style="margin-top:0">
-      <button class="app-btn" id="setInterestsBtn">Edit Interests</button>
-      <button class="app-btn" id="setRemindersBtn">Reminders</button>
+      <button class="app-btn" id="setInterestsBtn">${ms('interests', 'ms-sm')} Interests</button>
+      <button class="app-btn" id="setRemindersBtn">${ms('notifications_active', 'ms-sm')} Reminders</button>
     </div>
 
     <div class="app-btns" style="margin-top:0">
-      <button class="app-btn" id="setPhotoBtn">${state.profile.avatar ? 'Change Photo' : 'Upload Photo'}</button>
-      <button class="app-btn" id="setSchoolBtn">${state.profile.school ? 'Change School' : 'Find School'}</button>
+      <button class="app-btn" id="setPhotoBtn">${ms('photo_camera', 'ms-sm')} ${state.profile.avatar ? 'Change Photo' : 'Upload Photo'}</button>
+      <button class="app-btn" id="setSchoolBtn">${ms('account_balance', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
     </div>
-    ${state.profile.avatar ? `<button class="app-btn" id="rmPhotoBtn" style="width:100%">Remove Photo</button>` : ''}
+    ${state.profile.avatar ? `<button class="app-btn" id="rmPhotoBtn" style="width:100%">${ms('delete', 'ms-sm')} Remove Photo</button>` : ''}
 
     <div class="dev-section">
-      <div class="app-eyebrow">About</div>
+      <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} About</div>
       <div class="about-card">
         <div style="display:flex;align-items:center;gap:12px">
           <img src="assets/icon-192.png" alt="Vocabulum" style="width:42px;height:42px;border-radius:11px;border:1px solid var(--line)">
@@ -1754,34 +1757,34 @@ function openSettingsSheet() {
             <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
           </div>
         </div>
-        <div class="about-row"><span>Version</span><span class="mono">v${APP_VERSION}</span></div>
-        <div class="about-row"><span>Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
-        <div class="about-row"><span>Voice Engine</span><span>Piper Neural (On-Device)</span></div>
-        <div class="about-row"><span>Storage</span><span>100% Local &amp; Private</span></div>
+        <div class="about-row"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
+        <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
+        <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>Piper Neural (On-Device)</span></div>
+        <div class="about-row"><span>${ms('lock', 'ms-sm ms-mute')} Storage</span><span>100% Local &amp; Private</span></div>
         ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
         <div class="app-btns" style="margin-top:2px">
-          <button class="app-btn" id="checkUpdateBtn">Check for Updates</button>
-          ${updateAvailable ? `<button class="app-btn p" id="applyUpdateBtn">Update Now</button>` : ''}
+          <button class="app-btn" id="checkUpdateBtn">${ms('refresh', 'ms-sm')} Check for Updates</button>
+          ${updateAvailable ? `<button class="app-btn p" id="applyUpdateBtn">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
         </div>
       </div>
     </div>
 
     <div class="dev-section">
-      <div class="app-eyebrow">Dev</div>
-      <button class="app-btn" id="devIntroBtn" style="width:100%">Redo Intro</button>
+      <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev</div>
+      <button class="app-btn" id="devIntroBtn" style="width:100%">${ms('replay', 'ms-sm')} Redo Intro</button>
       ${perm === 'granted' ? `
         <div class="app-btns" style="margin-top:0">
-          <button class="app-btn" id="devNotifNow">Test Notif Now</button>
-          <button class="app-btn p" id="devNotif5s">Test in 5s</button>
+          <button class="app-btn" id="devNotifNow">${ms('notifications', 'ms-sm')} Test Now</button>
+          <button class="app-btn p" id="devNotif5s">${ms('timer', 'ms-sm')} Test in 5s</button>
         </div>
       ` : `
-        <button class="app-btn p" id="devEnableNotif" style="width:100%">Enable iOS Notifications</button>
+        <button class="app-btn p" id="devEnableNotif" style="width:100%">${ms('notifications_active', 'ms-sm')} Enable iOS Notifications</button>
       `}
       <div class="app-btns" style="margin-top:0">
-        <button class="app-btn" id="devNotifSheet">Preview Alert UI</button>
-        <button class="app-btn" id="devWelcomeBtn">Test Welcome</button>
+        <button class="app-btn" id="devNotifSheet">${ms('preview', 'ms-sm')} Preview Alert</button>
+        <button class="app-btn" id="devWelcomeBtn">${ms('waving_hand', 'ms-sm')} Test Welcome</button>
       </div>
-      <button class="app-btn" id="devResetBtn" style="width:100%;color:var(--red)">Reset Local Data</button>
+      <button class="app-btn" id="devResetBtn" style="width:100%;color:var(--red)">${ms('delete_forever', 'ms-sm')} Reset Local Data</button>
     </div>
   `
 
@@ -1925,7 +1928,7 @@ function openRecallQuiz(wordId) {
       <div class="sheet-title" style="font-size:34px;margin:0">${escapeHtml(w.word)}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <div class="app-pos">${escapeHtml(w.pos)}</div>
-        <button class="example-btn" id="rqExampleBtn">Example</button>
+        <button class="example-btn" id="rqExampleBtn">${ms('format_quote', 'ms-sm')} Example</button>
       </div>
       <div id="rqExampleWrap"></div>
       <div class="quiz-grid" style="margin-top:4px">
@@ -1950,7 +1953,7 @@ function openRecallQuiz(wordId) {
   const exWrap = content.querySelector('#rqExampleWrap')
   exBtn.onclick = () => {
     const showing = exBtn.classList.toggle('on')
-    exBtn.textContent = showing ? 'Hide Example' : 'Example'
+    exBtn.innerHTML = `${ms('format_quote', 'ms-sm')} ${showing ? 'Hide Example' : 'Example'}`
     exWrap.innerHTML = showing ? `<div class="example-box">"${escapeHtml(getExampleSentence(w, false))}"</div>` : ''
   }
 
@@ -1990,12 +1993,12 @@ function openPracticeMenu(wordIds, title = 'Saved Words') {
     </div>
     <div class="mode-grid">
       <button class="mode-card" id="pickFlashcards">
-        <div class="app-eyebrow">FLIP CARDS</div>
+        <div class="app-eyebrow set-label">${ms('style', 'ms-xs')} FLIP CARDS</div>
         <div class="mc-title">Flashcards</div>
         <div class="mc-sub">Tap to flip for definition, synonyms &amp; quote</div>
       </button>
       <button class="mode-card" id="pickQuiz">
-        <div class="app-eyebrow">MULTIPLE CHOICE</div>
+        <div class="app-eyebrow set-label">${ms('quiz', 'ms-xs')} MULTIPLE CHOICE</div>
         <div class="mc-title">Quiz</div>
         <div class="mc-sub">Mix of meanings, synonyms &amp; reverse match</div>
       </button>
@@ -2239,7 +2242,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
       <div class="sheet-title" style="font-size:${qType === 'rev' ? '22px' : '34px'};margin:0">${headline}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <div class="app-pos" style="line-height:1.4">${sub}</div>
-        <button class="example-btn" id="qzExampleBtn" style="flex:none">Example</button>
+        <button class="example-btn" id="qzExampleBtn" style="flex:none">${ms('format_quote', 'ms-sm')} Example</button>
       </div>
       <div id="qzExampleWrap"></div>
       <div class="quiz-grid" style="margin-top:4px">
@@ -2263,7 +2266,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
   const qzExWrap = content.querySelector('#qzExampleWrap')
   qzExBtn.onclick = () => {
     const showing = qzExBtn.classList.toggle('on')
-    qzExBtn.textContent = showing ? 'Hide Example' : 'Example'
+    qzExBtn.innerHTML = `${ms('format_quote', 'ms-sm')} ${showing ? 'Hide Example' : 'Example'}`
     qzExWrap.innerHTML = showing ? `<div class="example-box">"${escapeHtml(getExampleSentence(w, qType === 'rev'))}"</div>` : ''
   }
 
@@ -2723,7 +2726,7 @@ function renderSavedPane() {
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Saved</div>
-      <button class="chip-btn" id="manageSavedBtn">Manage</button>
+      <button class="chip-btn set-label" id="manageSavedBtn">${ms('tune', 'ms-xs')} Manage</button>
     </div>
     <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
     ${savedWords.length ? `<button class="app-btn p" data-action="practice-all" style="width:100%">Practice All (${savedWords.length})</button>` : ''}
@@ -2874,7 +2877,7 @@ function renderCurriculumPane() {
         <button class="app-btn p" data-action="find-school" style="width:100%">Find &amp; Connect School</button>
       </div>
     `}
-    ${state.schoolConnected && state.profile.school ? `<button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>` : ''}
+    ${state.schoolConnected && state.profile.school ? `<button class="app-btn" data-action="open-teacher" style="width:100%">${ms('co_present', 'ms-sm')} Teacher Studio</button>` : ''}
   `
   const clsSel = pane.querySelector('#currClassSelect')
   if (clsSel) clsSel.onchange = e => {
@@ -2927,27 +2930,27 @@ function renderProfilePane() {
     </div>
 
     <div class="prof-stats">
-      <div class="prof-stat"><b>${state.savedIds.length}</b><small>Saved</small></div>
-      <div class="prof-stat"><b>${state.recalledIds.length}</b><small>Mastered</small></div>
-      <div class="prof-stat"><b>${activeRems}</b><small>Daily</small></div>
+      <div class="prof-stat">${ms('bookmark', 'ms-sm')}<b>${state.savedIds.length}</b><small>Saved</small></div>
+      <div class="prof-stat">${ms('verified', 'ms-sm')}<b>${state.recalledIds.length}</b><small>Mastered</small></div>
+      <div class="prof-stat">${ms('notifications', 'ms-sm')}<b>${activeRems}</b><small>Daily</small></div>
     </div>
 
     <div class="prof-info-card">
       <div class="prof-info-row">
-        <span class="k">School</span>
+        <span class="k">${ms('account_balance', 'ms-xs')} School</span>
         <span class="v">
           ${state.profile.school ? escapeHtml(state.profile.school) : 'Independent'}
           ${state.profile.school && state.profile.schoolCity ? `<span class="sub">${escapeHtml(state.profile.schoolCity)}</span>` : ''}
         </span>
       </div>
       <div class="prof-info-row" style="border-top:1px solid var(--line);padding-top:10px">
-        <span class="k">Level</span>
+        <span class="k">${ms('school', 'ms-xs')} Level</span>
         <span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span>
       </div>
     </div>
 
     ${classBooks.length ? `
-      <div class="app-eyebrow" style="color:var(--mute)">Reading in Class</div>
+      <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('menu_book', 'ms-xs')} Reading in Class</div>
       <div class="prof-books">
         ${classBooks.map(b => `
           <button class="prof-book-card" data-prof-book="${b.id}">
@@ -2960,7 +2963,7 @@ function renderProfilePane() {
     ` : ''}
 
     ${chosenInterests.length ? `
-      <div class="app-eyebrow" style="color:var(--mute)">Interests</div>
+      <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('interests', 'ms-xs')} Interests</div>
       <div class="prof-tags">
         ${chosenInterests.map(label => `<span class="prof-tag">${escapeHtml(label)}</span>`).join('')}
       </div>
