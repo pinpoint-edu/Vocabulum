@@ -123,8 +123,8 @@ async function searchUSSchools(query) {
       const st = addr.state || ''
       list.push({ name, city: [city, st].filter(Boolean).join(', '), dist: null })
     }
-    schoolResults = list
-    if (!list.length) schoolError = 'No U.S. schools found. Try another name.'
+    schoolResults = list.slice(0, 5)
+    if (!schoolResults.length) schoolError = 'No U.S. schools found. Try another name.'
   } catch {
     schoolError = 'Could not reach U.S. school directory. Check connection.'
   } finally {
@@ -216,7 +216,7 @@ async function findNearbyUSSchools() {
       }
 
       list.sort((a, b) => (a.dist ?? 999) - (b.dist ?? 999))
-      schoolResults = list.slice(0, 18)
+      schoolResults = list.slice(0, 5)
       if (!schoolResults.length) {
         schoolError = 'No nearby schools found. Try searching by name.'
       }
@@ -715,7 +715,7 @@ function syncDockAvatar() {
     el.innerHTML = `<img src="${state.profile.avatar}" alt="">`
   } else {
     el.classList.remove('has-photo')
-    el.innerHTML = ''
+    el.innerHTML = `<span class="ic">${ICONS.prof}</span>`
   }
 }
 
@@ -727,27 +727,100 @@ function triggerAvatarUpload() {
   }
 }
 
+function openCropSheet(img) {
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall')
+
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="serif" style="font-size:21px">Crop Photo</div>
+      <button class="chip-btn" id="cropCancelBtn">Cancel</button>
+    </div>
+    <div class="crop-stage" id="cropStage">
+      <canvas id="cropCanvas" width="220" height="220"></canvas>
+    </div>
+    <div class="crop-zoom-row">
+      <span class="app-pos">ZOOM</span>
+      <input type="range" id="cropZoom" min="1" max="3" step="0.02" value="1">
+    </div>
+    <button class="app-btn p" id="cropSaveBtn" style="width:100%">Save Photo</button>
+  `
+
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
+
+  const canvas = content.querySelector('#cropCanvas')
+  const ctx = canvas.getContext('2d')
+  const stage = content.querySelector('#cropStage')
+  const zoomInp = content.querySelector('#cropZoom')
+
+  const S = 220
+  const baseScale = Math.max(S / img.width, S / img.height)
+  let zoom = 1
+  let ox = 0
+  let oy = 0
+
+  const clampOffsets = () => {
+    const dw = img.width * baseScale * zoom
+    const dh = img.height * baseScale * zoom
+    const maxX = Math.max(0, (dw - S) / 2)
+    const maxY = Math.max(0, (dh - S) / 2)
+    ox = Math.max(-maxX, Math.min(maxX, ox))
+    oy = Math.max(-maxY, Math.min(maxY, oy))
+  }
+
+  const draw = () => {
+    clampOffsets()
+    const dw = img.width * baseScale * zoom
+    const dh = img.height * baseScale * zoom
+    ctx.clearRect(0, 0, S, S)
+    ctx.drawImage(img, (S - dw) / 2 + ox, (S - dh) / 2 + oy, dw, dh)
+  }
+
+  draw()
+
+  let dragging = false, sx = 0, sy = 0, sox = 0, soy = 0
+  stage.addEventListener('pointerdown', e => {
+    e.stopPropagation()
+    dragging = true
+    sx = e.clientX; sy = e.clientY
+    sox = ox; soy = oy
+    stage.setPointerCapture?.(e.pointerId)
+  })
+  stage.addEventListener('pointermove', e => {
+    if (!dragging) return
+    e.stopPropagation()
+    ox = sox + (e.clientX - sx)
+    oy = soy + (e.clientY - sy)
+    draw()
+  })
+  const stopDrag = () => { dragging = false }
+  stage.addEventListener('pointerup', stopDrag)
+  stage.addEventListener('pointercancel', stopDrag)
+
+  zoomInp.oninput = e => {
+    zoom = Number(e.target.value)
+    draw()
+  }
+
+  content.querySelector('#cropCancelBtn').onclick = closeSheet
+  content.querySelector('#cropSaveBtn').onclick = () => {
+    state.profile.avatar = canvas.toDataURL('image/jpeg', 0.86)
+    saveState()
+    syncDockAvatar()
+    renderProfilePane()
+    closeSheet()
+    showToast('Photo saved')
+  }
+}
+
 function handleAvatarFile(file) {
   if (!file) return
   const reader = new FileReader()
   reader.onload = () => {
     const img = new Image()
-    img.onload = () => {
-      const size = 160
-      const c = document.createElement('canvas')
-      c.width = size
-      c.height = size
-      const ctx = c.getContext('2d')
-      const min = Math.min(img.width, img.height)
-      const sx = (img.width - min) / 2
-      const sy = (img.height - min) / 2
-      ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size)
-      state.profile.avatar = c.toDataURL('image/jpeg', 0.85)
-      saveState()
-      syncDockAvatar()
-      renderProfilePane()
-      showToast('Profile photo updated')
-    }
+    img.onload = () => openCropSheet(img)
     img.src = reader.result
   }
   reader.readAsDataURL(file)
@@ -1281,17 +1354,14 @@ function renderHomePane() {
     <div class="app-head">
       <div class="app-brand">Vocabulum</div>
       <div class="class-wrap">
-        <button class="class-btn" id="classBtn">
-          <span>${escapeHtml(meta.label)}</span>
-          <span class="ic">${ICONS.chevDown}</span>
-        </button>
-        <div class="class-menu" id="classMenu">
+        <select class="class-select" id="classSelect" aria-label="Select class or track">
           ${state.schoolConnected ? `
-            <button class="class-opt ${cls === 'ela' ? 'on' : ''}" data-cls="ela"><span>${escapeHtml(getActiveBook().subject)}</span><small>${escapeHtml(getActiveBook().title.split(' ').slice(0, 2).join(' '))}</small></button>
-            <button class="class-opt ${cls === 'bio' ? 'on' : ''}" data-cls="bio"><span>AP Biology</span><small>Unit 2</small></button>
+            <option value="ela" ${cls === 'ela' ? 'selected' : ''}>${escapeHtml(getActiveBook().subject)}</option>
+            <option value="bio" ${cls === 'bio' ? 'selected' : ''}>AP Biology</option>
           ` : ''}
-          <button class="class-opt ${cls === 'ind' ? 'on' : ''}" data-cls="ind"><span>Independent</span><small>${escapeHtml(getIndependentTrack().label.split(' ')[0])}</small></button>
-        </div>
+          <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
+        </select>
+        <span class="ic class-chev">${ICONS.chevDown}</span>
       </div>
     </div>
 
@@ -1343,17 +1413,15 @@ function renderHomePane() {
     </div>
   `
 
-  const classBtn = pane.querySelector('#classBtn')
-  const classMenu = pane.querySelector('#classMenu')
-  classBtn.onclick = e => { e.stopPropagation(); classMenu.classList.toggle('open') }
-  pane.querySelectorAll('.class-opt').forEach(opt => {
-    opt.onclick = () => {
-      state.activeClass = opt.dataset.cls
+  const classSel = pane.querySelector('#classSelect')
+  if (classSel) {
+    classSel.onchange = e => {
+      state.activeClass = e.target.value
       homeIndex = 0
       saveState()
       renderHomePane()
     }
-  })
+  }
   pane.querySelectorAll('[data-dot]').forEach(dot => {
     dot.onclick = () => { homeIndex = Number(dot.dataset.dot); renderHomePane() }
   })
@@ -1455,7 +1523,7 @@ function renderProfilePane() {
 
     <div class="profile-hero">
       <button class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" id="avatarUploadBtn" aria-label="Upload profile photo">
-        ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : ''}
+        ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : `<span class="ic" style="height:34px;opacity:.55">${ICONS.prof}</span>`}
         <span class="avatar-badge">+</span>
       </button>
       <div class="serif" style="font-size:22px;line-height:1.15">${escapeHtml(state.profile.name || 'Your Name')}</div>
@@ -1740,9 +1808,9 @@ function initGestures() {
   viewport.addEventListener('pointerup', finishPager)
   viewport.addEventListener('pointercancel', finishPager)
 
-  // 2. Draggable Liquid Glass Dock Pill (slide finger across dock, snaps to closest button!)
+  // 2. Draggable Liquid Glass Dock Pill (enlarges while sliding, animates page only on release!)
   const dock = document.getElementById('appDock')
-  let dActive = false, dMoved = false, dTargetIdx = 0
+  let dActive = false, dTargetIdx = 0
 
   const updateDockDrag = clientX => {
     const rect = dock.getBoundingClientRect()
@@ -1750,25 +1818,20 @@ function initGestures() {
     const slotW = innerW / 4
     const relX = Math.max(0, Math.min(innerW - slotW, clientX - rect.left - 5 - slotW / 2))
     const frac = relX / slotW // 0..3
-    pill.style.transform = `translateX(${frac * 100}%)`
+    pill.style.transform = `translateX(${frac * 100}%) scale(1.12, 1.14)`
     dTargetIdx = Math.max(0, Math.min(3, Math.round(frac)))
     document.querySelectorAll('#appDock .dock-btn').forEach((b, i) => b.classList.toggle('on', i === dTargetIdx))
-    // Live-slide the pager along with the dock pill too!
-    track.style.transform = `translateX(${-frac * 25}%)`
   }
 
   dock.addEventListener('pointerdown', e => {
     dActive = true
-    dMoved = false
     dTargetIdx = getTabIndex()
     dock.setPointerCapture?.(e.pointerId)
     pill.classList.add('dragging')
-    track.classList.add('dragging')
     updateDockDrag(e.clientX)
   })
   dock.addEventListener('pointermove', e => {
     if (!dActive) return
-    dMoved = true
     updateDockDrag(e.clientX)
   })
   const finishDock = () => {
