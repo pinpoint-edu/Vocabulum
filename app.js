@@ -39,6 +39,8 @@ function loadState() {
 let state = loadState()
 let savedSearch = ''
 let homeIndex = 0
+let currClass = 'ela'
+let lastOnboardStep = -1
 let feedShift = 0
 let ptrRefreshing = false
 let savedWordSort = 'recent'   // 'recent' | 'az' | 'review'
@@ -637,6 +639,37 @@ function extractWordsFromPassage(text) {
   return picked
 }
 
+function getScheduledSlotLabel(slotIndex) {
+  const times = state.reminders.filter(r => r.enabled).map(r => r.time)
+  const slots = times.length ? times : ['8:00 AM', '4:00 PM', '7:30 PM']
+  const now = new Date()
+  const perDay = slots.length
+  const dayOffset = Math.floor(slotIndex / perDay)
+  const timeStr = slots[slotIndex % perDay]
+
+  if (dayOffset === 0) return `Today · ${timeStr}`
+  if (dayOffset === 1) return `Tomorrow · ${timeStr}`
+  const d = new Date(now)
+  d.setDate(now.getDate() + dayOffset)
+  const dayLabel = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  return `${dayLabel} · ${timeStr}`
+}
+
+function getCurriculumClasses() {
+  return {
+    ela: {
+      id: 'ela',
+      label: 'ELA 9',
+      bookIds: ['gatsby', 'mice', 'mockingbird', 'nineteeneightyfour']
+    },
+    bio: {
+      id: 'bio',
+      label: 'AP Biology',
+      bookIds: ['apbio']
+    }
+  }
+}
+
 function formatTime(h, m, ap) {
   return `${h}:${String(m).padStart(2, '0')} ${ap}`
 }
@@ -708,9 +741,13 @@ function renderOverlay() {
     const cover = getCoverForWord(w)
     const wm = getWordMeta(w.id)
     const enabledCount = state.reminders.filter(r => r.enabled).length
+    const schedLabel = activeOverlay.schedLabel || getScheduledSlotLabel(Math.max(0, idx))
 
     el.innerHTML = `
-      <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
+      <div class="app-head">
+        <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
+        <div class="app-pill">${escapeHtml(schedLabel)}</div>
+      </div>
       <div class="app-card detail-anim">
         <div class="src-row">
           ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
@@ -1041,23 +1078,52 @@ function openNotificationWordSheet(wordId) {
   }
 }
 
-function parseTypedTime(raw) {
+function formatLiveTimeInput(raw) {
   const digits = String(raw || '').replace(/[^0-9]/g, '')
-  let h = remHour, m = remMin
-  if (digits.length === 1 || digits.length === 2) {
-    h = parseInt(digits, 10)
-    m = 0
-  } else if (digits.length === 3) {
-    h = parseInt(digits[0], 10)
-    m = parseInt(digits.slice(1), 10)
-  } else if (digits.length >= 4) {
-    h = parseInt(digits.slice(0, 2), 10)
-    m = parseInt(digits.slice(2, 4), 10)
+  if (!digits) return ''
+  let out = ''
+  for (let i = 0; i < digits.length; i++) {
+    const ch = digits[i]
+    const n = parseInt(ch, 10)
+    if (out.length === 0) {
+      if (n === 0) continue // no leading zero hour
+      out += ch
+    } else if (out.length === 1) {
+      const first = parseInt(out[0], 10)
+      if (first === 1 && n <= 2) {
+        out += ch // 10, 11, 12
+      } else if (n <= 5) {
+        out += ':' + ch // e.g. 5 + 3 -> 5:3
+      }
+      // else ignore invalid minute tens (6-9) like 5:9!
+    } else if (!out.includes(':')) {
+      // out is 10, 11, or 12 -> next digit must be 0..5
+      if (n <= 5) out += ':' + ch
+    } else {
+      const afterColon = out.split(':')[1]
+      if (afterColon.length === 0) {
+        if (n <= 5) out += ch
+      } else if (afterColon.length === 1) {
+        out += ch
+      }
+    }
   }
-  if (!isNaN(h) && h >= 1 && h <= 12) remHour = h
-  else if (!isNaN(h) && h === 0) remHour = 12
-  else if (!isNaN(h) && h > 12 && h <= 23) { remHour = h - 12; remAmpm = 'PM' }
-  if (!isNaN(m) && m >= 0 && m <= 59) remMin = m
+  return out
+}
+
+function parseTypedTime(raw) {
+  const formatted = formatLiveTimeInput(raw)
+  if (!formatted) return
+  if (formatted.includes(':')) {
+    const [hs, ms] = formatted.split(':')
+    const h = parseInt(hs, 10)
+    const m = parseInt((ms || '0').padEnd(2, '0').slice(0, 2), 10)
+    if (h >= 1 && h <= 12) remHour = h
+    if (m >= 0 && m <= 59) remMin = m
+  } else {
+    const h = parseInt(formatted, 10)
+    if (h >= 1 && h <= 12) { remHour = h; remMin = 0 }
+  }
 }
 
 function attachReminderSwipe(wrap, remId) {
@@ -1223,6 +1289,10 @@ function openRemindersModal() {
     if (inp) {
       inp.focus()
       inp.select()
+      inp.oninput = () => {
+        const clean = formatLiveTimeInput(inp.value)
+        if (inp.value !== clean) inp.value = clean
+      }
       inp.onkeydown = e => {
         if (e.key === 'Enter') {
           parseTypedTime(inp.value)
@@ -1257,7 +1327,10 @@ function openRemindersModal() {
           remTopics = [...next, id]
         }
       }
-      openRemindersModal()
+      // Update chip active states in place without rebuilding/resetting horizontal scroll!
+      content.querySelectorAll('[data-rtopic]').forEach(b => {
+        b.classList.toggle('on', remTopics.includes(b.dataset.rtopic))
+      })
     }
   })
 
@@ -1830,11 +1903,14 @@ function renderOnboarding() {
     `
   }
 
+  const stepChanged = onboardStep !== lastOnboardStep
+  lastOnboardStep = onboardStep
+
   el.innerHTML = `
     <div class="onboard-dots">
       ${Array.from({ length: totalSteps }, (_, i) => `<span class="onboard-dot ${i === onboardStep ? 'on' : ''}"></span>`).join('')}
     </div>
-    <div class="onboard-body ${onboardStep === 0 || onboardStep === 2 ? 'top-aligned' : ''}">${bodyHtml}</div>
+    <div class="onboard-body ${onboardStep === 0 || onboardStep === 2 ? 'top-aligned' : ''} ${stepChanged ? 'slide-swap' : ''}">${bodyHtml}</div>
     <div class="onboard-nav">
       <button class="app-btn" id="obBack" style="${onboardStep === 0 ? 'visibility:hidden' : ''}">Back</button>
       <button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : 'Next'}</button>
@@ -1856,13 +1932,14 @@ function renderOnboarding() {
     btn.onclick = () => {
       state.profile.ageGroup = btn.dataset.obstage
       saveState()
-      renderOnboarding()
+      el.querySelectorAll('[data-obstage]').forEach(b => b.classList.toggle('on', b.dataset.obstage === state.profile.ageGroup))
     }
   })
   el.querySelectorAll('[data-obint]').forEach(btn => {
     btn.onclick = () => {
       toggleInterest(btn.dataset.obint)
-      renderOnboarding()
+      const activeSet = new Set(state.profile.interests || [])
+      el.querySelectorAll('[data-obint]').forEach(b => b.classList.toggle('on', activeSet.has(b.dataset.obint)))
     }
   })
 
@@ -1983,15 +2060,23 @@ function renderHomePane() {
 
     <div class="app-eyebrow" style="color:var(--mute)">${cls === 'ela' || cls === 'bio' ? 'Next 48 Hours' : 'Up Next'}</div>
     <div class="app-list">
-      ${upNext.map(w => `
-        <div class="app-item" data-action="open-word" data-id="${w.id}" style="${cls === 'all' ? 'padding:9px 13px' : ''}">
-          <div>
-            <div class="w" style="${cls === 'all' ? 'font-size:16px' : ''}">${escapeHtml(w.word)}</div>
-            <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? ' · ' + escapeHtml(w.loc) : ''}</div>
+      ${upNext.map((w, i) => {
+        const slot = getScheduledSlotLabel(i + 1)
+        return cls === 'all' ? `
+          <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(slot)}" style="padding:10px 14px">
+            <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
+            <span class="tag">${escapeHtml(slot)}</span>
           </div>
-          <span class="tag">${cls === 'all' ? escapeHtml(w.source.split('·')[0].trim().slice(0, 14).toUpperCase()) : escapeHtml(w.schedule || '48H')}</span>
-        </div>
-      `).join('')}
+        ` : `
+          <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(slot)}">
+            <div>
+              <div class="w">${escapeHtml(w.word)}</div>
+              <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? ' · ' + escapeHtml(w.loc) : ''}</div>
+            </div>
+            <span class="tag">${escapeHtml(slot)}</span>
+          </div>
+        `
+      }).join('')}
     </div>
   `
 
@@ -2184,13 +2269,41 @@ function renderSavedPane() {
 
 function renderCurriculumPane() {
   const pane = document.getElementById('pane-curriculum')
-  const book = getActiveBook()
+  const classes = getCurriculumClasses()
+  const activeCls = classes[currClass] || classes.ela
+  if (!activeCls.bookIds.includes(state.activeBookId)) {
+    state.activeBookId = activeCls.bookIds[0]
+  }
+  const book = BOOK_LIBRARY[state.activeBookId] || BOOK_LIBRARY[activeCls.bookIds[0]]
   const delLabel = state.deliveryMode === 'random' ? 'Random per student' : state.deliveryMode === 'ordered' ? 'In order daily' : 'Scheduled'
+  const shortBook = title => title.replace(/^The\s+/i, '').split('·')[0].trim().slice(0, 14)
 
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Curriculum</div>
-      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.schoolConnected ? escapeHtml(schoolAbbrev(state.profile.school)) : 'OFF'}</div>
+      ${state.schoolConnected ? `
+        <div style="display:flex;align-items:center;gap:6px">
+          ${activeCls.bookIds.length > 1 ? `
+            <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12.5px">
+              <span>${escapeHtml(shortBook(book.title))}</span>
+              <span class="ic class-chev">${ICONS.chevDown}</span>
+              <select class="class-select-native" id="currBookSelect" aria-label="Select book">
+                ${activeCls.bookIds.map(bid => {
+                  const b = BOOK_LIBRARY[bid]
+                  return `<option value="${bid}" ${bid === book.id ? 'selected' : ''}>${escapeHtml(b.title)}</option>`
+                }).join('')}
+              </select>
+            </div>
+          ` : ''}
+          <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12.5px">
+            <span>${escapeHtml(activeCls.label)}</span>
+            <span class="ic class-chev">${ICONS.chevDown}</span>
+            <select class="class-select-native" id="currClassSelect" aria-label="Select class">
+              ${Object.values(classes).map(c => `<option value="${c.id}" ${c.id === activeCls.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      ` : `<div class="app-pill red">OFF</div>`}
     </div>
     ${state.schoolConnected ? `
       <div class="app-card curr-book">
@@ -2198,7 +2311,7 @@ function renderCurriculumPane() {
           ? `<img class="curr-cover" src="${book.cover}" alt="">`
           : `<div class="book-placeholder"><div class="mono" style="font-size:10px;opacity:.75">${escapeHtml(book.subject)}</div><div class="serif" style="font-size:14px;line-height:1.15">${escapeHtml(book.title)}</div></div>`}
         <div>
-          <div class="app-eyebrow">${escapeHtml(book.subject)}</div>
+          <div class="app-eyebrow">${escapeHtml(schoolAbbrev(state.profile.school))} · ${escapeHtml(activeCls.label)}</div>
           <div class="app-word" style="font-size:22px;margin:2px 0">${escapeHtml(book.title)}</div>
           <div class="app-pos" style="margin-bottom:4px">${escapeHtml(book.author)}</div>
           <div class="app-pos">${escapeHtml(book.chapters)} · ${delLabel}</div>
@@ -2207,7 +2320,7 @@ function renderCurriculumPane() {
       <div class="app-eyebrow" style="color:var(--mute)">Assigned (${book.words.length})</div>
       <div class="app-list">
         ${book.words.map((w, i) => `
-          <div class="app-item" data-action="open-word" data-id="${w.id}">
+          <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(getScheduledSlotLabel(i))}">
             <div>
               <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
               <div class="s">${escapeHtml(w.loc)} · ${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
@@ -2225,10 +2338,26 @@ function renderCurriculumPane() {
     `}
     <button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>
   `
+  const clsSel = pane.querySelector('#currClassSelect')
+  if (clsSel) clsSel.onchange = e => {
+    currClass = e.target.value
+    const nextCls = classes[currClass]
+    if (nextCls) state.activeBookId = nextCls.bookIds[0]
+    saveState()
+    renderCurriculumPane()
+    renderHomePane()
+  }
+  const bkSel = pane.querySelector('#currBookSelect')
+  if (bkSel) bkSel.onchange = e => {
+    state.activeBookId = e.target.value
+    saveState()
+    renderCurriculumPane()
+    renderHomePane()
+  }
   pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
     el.onclick = () => {
       if (Date.now() < suppressClickUntil) return
-      openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: book.words.map(x => x.id) })
+      openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: book.words.map(x => x.id), schedLabel: el.dataset.sched })
     }
   })
   bindCommonHandlers(pane, true)
@@ -2311,7 +2440,7 @@ function bindCommonHandlers(root, skipOpenWord = false) {
     root.querySelectorAll('[data-action="open-word"]').forEach(el => {
       el.onclick = () => {
         if (Date.now() < suppressClickUntil) return
-        openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: getFeedWords().map(x => x.id) })
+        openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: getFeedWords().map(x => x.id), schedLabel: el.dataset.sched })
       }
     })
   }

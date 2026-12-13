@@ -1175,19 +1175,20 @@ button, input, select, textarea { font-family: inherit; }
   border: 2px solid var(--red);
   opacity: 0;
   transform: scale(.75);
+  will-change: transform, opacity;
 }
 
-.na-s1 { animation: naHighlight 5.4s infinite 0s; }
-.na-s1 .na-ring { animation: naTap 5.4s infinite 0s; }
-.na-s2 { animation: naHighlight 5.4s infinite 1.8s; }
-.na-s2 .na-ring { animation: naTap 5.4s infinite 1.8s; }
-.na-s3 { animation: naHighlight 5.4s infinite 3.6s; }
-.na-s3 .na-ring { animation: naTap 5.4s infinite 3.6s; }
+.na-s1 { animation: naHighlight 4.8s ease-in-out infinite 0s; }
+.na-s1 .na-ring { animation: naTap 4.8s ease-out infinite 0s; }
+.na-s2 { animation: naHighlight 4.8s ease-in-out infinite 1.6s; }
+.na-s2 .na-ring { animation: naTap 4.8s ease-out infinite 1.6s; }
+.na-s3 { animation: naHighlight 4.8s ease-in-out infinite 3.2s; }
+.na-s3 .na-ring { animation: naTap 4.8s ease-out infinite 3.2s; }
 
 @keyframes naHighlight {
-  0%, 3% { border-color: transparent; background: var(--inset); transform: scale(1); }
-  8%, 28% { border-color: var(--red); background: #f3e6cc; transform: scale(1.015); }
-  34%, 100% { border-color: transparent; background: var(--inset); transform: scale(1); }
+  0%, 3% { border-color: transparent; background: var(--inset); }
+  8%, 28% { border-color: var(--red); background: #f3e6cc; }
+  34%, 100% { border-color: transparent; background: var(--inset); }
 }
 @keyframes naTap {
   0%, 5% { opacity: 0; transform: scale(.75); }
@@ -1486,8 +1487,8 @@ button, input, select, textarea { font-family: inherit; }
 .detail-anim {
   animation: detailSwap .26s cubic-bezier(.22, 1, .36, 1) both;
 }
-.onboard-body {
-  animation: fadeSlideUp .28s cubic-bezier(.22, 1, .36, 1);
+.onboard-body.slide-swap {
+  animation: fadeSlideUp .22s cubic-bezier(.22, 1, .36, 1);
 }
 .app-item {
   transition: transform .12s ease, background .15s ease;
