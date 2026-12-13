@@ -20,22 +20,43 @@
 <body>
 
 <div class="app-shell" id="appShell">
-  <main class="app-body" id="appBody"></main>
+  <!-- 4-Page Horizontal Pager -->
+  <div class="pager-viewport" id="pagerViewport">
+    <div class="pager-track" id="pagerTrack">
+      <section class="pager-pane" id="pane-home"></section>
+      <section class="pager-pane" id="pane-saved"></section>
+      <section class="pager-pane" id="pane-curriculum"></section>
+      <section class="pager-pane" id="pane-profile"></section>
+    </div>
+  </div>
 
+  <!-- Slide-Over View (Word Detail / Teacher Studio / School Finder) -->
+  <div class="overlay-view" id="overlayView"></div>
+
+  <!-- Floating Liquid Glass Dock with Draggable Active Pill -->
   <nav class="dock" id="appDock" aria-label="Navigation">
-    <button class="dock-btn on" data-tab="home" aria-label="Home"><span class="ic" id="ic-home"></span></button>
-    <button class="dock-btn" data-tab="saved" aria-label="Saved"><span class="ic" id="ic-saved"></span></button>
-    <button class="dock-btn" data-tab="curriculum" aria-label="Curriculum"><span class="ic" id="ic-curr"></span></button>
-    <button class="dock-btn" data-tab="profile" aria-label="Profile"><span class="ic" id="ic-prof"></span></button>
+    <div class="dock-pill" id="dockPill" aria-hidden="true"></div>
+    <button class="dock-btn on" data-tab="home" data-idx="0" aria-label="Home"><span class="ic" id="ic-home"></span></button>
+    <button class="dock-btn" data-tab="saved" data-idx="1" aria-label="Saved"><span class="ic" id="ic-saved"></span></button>
+    <button class="dock-btn" data-tab="curriculum" data-idx="2" aria-label="Curriculum"><span class="ic" id="ic-curr"></span></button>
+    <button class="dock-btn" data-tab="profile" data-idx="3" aria-label="Profile"><span class="ic" id="ic-prof"></span></button>
   </nav>
 
-  <!-- Native-style Bottom Sheet (Reminders / Recall Quiz) -->
+  <!-- Centered Taller Custom Reminders Modal -->
+  <div class="center-modal-backdrop" id="remModalBackdrop">
+    <div class="center-modal" id="remModal"></div>
+  </div>
+
+  <!-- Bottom Sheet (Recall Quiz / Review Deck) -->
   <div class="sheet-backdrop" id="sheetBackdrop">
     <div class="sheet" id="sheet">
       <div class="sheet-grabber" id="sheetGrabber"><span></span></div>
       <div class="sheet-content" id="sheetContent"></div>
     </div>
   </div>
+
+  <!-- Introduction / Onboarding Screen -->
+  <div class="onboard-overlay" id="onboardOverlay"></div>
 
   <!-- Subtle In-App Toast -->
   <div class="toast" id="toast"></div>

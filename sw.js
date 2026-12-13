@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v1'
+const CACHE_NAME = 'vocabulum-pwa-v2'
 const ASSETS = [
   './',
   './index.html',
@@ -46,7 +46,7 @@ self.addEventListener('fetch', event => {
 })
 
 function showWordNotification(payload) {
-  const title = payload.title || 'Vocabulum'
+  const title = payload.title || 'Word Reminder'
   const options = {
     body: payload.body || '',
     icon: './assets/icon-192.png',

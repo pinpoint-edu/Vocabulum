@@ -1,18 +1,22 @@
 ;(() => {
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META } = window.VOCABULUM_DATA
 
-const STORAGE_KEY = 'vocabulum_pwa_v1'
+const STORAGE_KEY = 'vocabulum_pwa_v2'
+const TABS = ['home', 'saved', 'curriculum', 'profile']
+const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Working Adult']
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return structuredClone(DEFAULT_STATE)
     const parsed = JSON.parse(raw)
-    return {
+    const merged = {
       ...structuredClone(DEFAULT_STATE),
       ...parsed,
       profile: { ...DEFAULT_STATE.profile, ...(parsed.profile || {}) }
     }
+    if (!Array.isArray(merged.reminders)) merged.reminders = structuredClone(DEFAULT_STATE.reminders)
+    return merged
   } catch {
     return structuredClone(DEFAULT_STATE)
   }
@@ -26,11 +30,30 @@ let suppressClickUntil = 0
 let swReg = null
 let lastNotifSlot = ''
 
+// Overlay state: null | { type: 'detail', wordId } | { type: 'teacher' } | { type: 'school' }
+let activeOverlay = null
+
+// Onboarding state
+let onboardStep = 0
+let schoolQuery = ''
+let schoolResults = []
+let schoolLoading = false
+let schoolError = ''
+
+// Reminders builder state
+let remWheelOpen = false
+let remHour = 4
+let remMin = 0
+let remAmpm = 'PM'
+let remMode = 'saved_random' // 'saved_random' | 'specific' | 'saved_subset'
+let remSpecificId = 'supercilious'
+let remSubsetIds = ['supercilious', 'feigned']
+
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
 }
 
-/* ---------- Icons (SF Symbols via jsdelivr with inline SVG fallback) ---------- */
+/* ---------- Icons ---------- */
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V21h6.5v-6.5h5V21H21V10.5L12 3Z"/></svg>',
   saved: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></svg>',
@@ -66,16 +89,112 @@ async function loadSFSymbols() {
   }))
 }
 
-/* ---------- Service Worker & Real iOS PWA Notifications ---------- */
+/* ---------- Online U.S. School Database & Geolocation ---------- */
+function haversineMiles(lat1, lon1, lat2, lon2) {
+  const R = 3958.8
+  const dLat = (lat2 - lat1) * Math.PI / 180
+  const dLon = (lon2 - lon1) * Math.PI / 180
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+async function searchUSSchools(query) {
+  const q = query.trim()
+  if (q.length < 2) return
+  schoolLoading = true
+  schoolError = ''
+  renderSchoolUi()
+
+  try {
+    const searchTerm = /school|high|middle|elementary|academy|college|university/i.test(q) ? q : `${q} school`
+    const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&addressdetails=1&limit=14&q=${encodeURIComponent(searchTerm)}`
+    const resp = await fetch(url, { headers: { Accept: 'application/json' } })
+    const data = await resp.json()
+    const seen = new Set()
+    const list = []
+    for (const item of data) {
+      const name = item.name || (item.display_name || '').split(',')[0].trim()
+      if (!name || seen.has(name.toLowerCase())) continue
+      seen.add(name.toLowerCase())
+      const addr = item.address || {}
+      const city = addr.city || addr.town || addr.village || addr.county || ''
+      const st = addr.state || ''
+      list.push({ name, city: [city, st].filter(Boolean).join(', '), dist: null })
+    }
+    schoolResults = list
+    if (!list.length) schoolError = 'No U.S. schools found. Try another name.'
+  } catch {
+    schoolError = 'Could not reach U.S. school directory. Check connection.'
+  } finally {
+    schoolLoading = false
+    renderSchoolUi()
+  }
+}
+
+async function findNearbyUSSchools() {
+  if (!('geolocation' in navigator)) {
+    schoolError = 'Location not supported on this browser.'
+    renderSchoolUi()
+    return
+  }
+  schoolLoading = true
+  schoolError = ''
+  renderSchoolUi()
+
+  navigator.geolocation.getCurrentPosition(
+    async pos => {
+      try {
+        const { latitude: lat, longitude: lon } = pos.coords
+        const query = `[out:json][timeout:15];(nwr["amenity"~"^(school|college|university)$"]["name"](around:24000,${lat},${lon}););out center 30;`
+        const resp = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          body: 'data=' + encodeURIComponent(query)
+        })
+        const data = await resp.json()
+        const seen = new Set()
+        const list = []
+        for (const el of (data.elements || [])) {
+          const name = el.tags?.name
+          if (!name || seen.has(name.toLowerCase())) continue
+          seen.add(name.toLowerCase())
+          const elLat = el.lat ?? el.center?.lat
+          const elLon = el.lon ?? el.center?.lon
+          const dist = (elLat != null && elLon != null) ? haversineMiles(lat, lon, elLat, elLon) : null
+          const city = [el.tags?.['addr:city'], el.tags?.['addr:state']].filter(Boolean).join(', ')
+          list.push({ name, city, dist })
+        }
+        list.sort((a, b) => (a.dist ?? 999) - (b.dist ?? 999))
+        schoolResults = list.slice(0, 15)
+        if (!schoolResults.length) schoolError = 'No schools found within 15 miles.'
+      } catch {
+        schoolError = 'Could not load nearby schools. Try searching by name.'
+      } finally {
+        schoolLoading = false
+        renderSchoolUi()
+      }
+    },
+    () => {
+      schoolLoading = false
+      schoolError = 'Location permission denied. Search by school name instead.'
+      renderSchoolUi()
+    },
+    { enableHighAccuracy: false, timeout: 10000 }
+  )
+}
+
+function renderSchoolUi() {
+  if (!state.onboarded) renderOnboarding()
+  else if (activeOverlay?.type === 'school') renderOverlay()
+}
+
+/* ---------- Service Worker & Real iOS Notifications ---------- */
 function isStandalone() {
   return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
 }
 
 function getNotifState() {
-  if (!('Notification' in window)) {
-    return isStandalone() ? 'unsupported' : 'needs-install'
-  }
-  return Notification.permission // 'default' | 'granted' | 'denied'
+  if (!('Notification' in window)) return isStandalone() ? 'unsupported' : 'needs-install'
+  return Notification.permission
 }
 
 async function registerSW() {
@@ -84,10 +203,7 @@ async function registerSW() {
     swReg = await navigator.serviceWorker.register('./sw.js', { scope: './' })
     navigator.serviceWorker.addEventListener('message', event => {
       if (event.data?.type === 'OPEN_WORD' && event.data.wordId) {
-        state.role = 'student'
-        state.detailWordId = event.data.wordId
-        saveState()
-        render()
+        openOverlay({ type: 'detail', wordId: event.data.wordId })
       }
     })
   } catch {}
@@ -95,28 +211,39 @@ async function registerSW() {
 
 async function requestNotifPermission() {
   if (!('Notification' in window)) {
-    showToast('Add to Home Screen first for iOS alerts')
+    showToast('Add to Home Screen for iOS notifications')
     return false
   }
   try {
     const res = await Notification.requestPermission()
     if (res === 'granted') {
       showToast('Notifications enabled')
-      render()
+      renderAll()
       return true
     }
-    showToast(res === 'denied' ? 'Blocked in iOS Settings' : 'Permission dismissed')
-    render()
+    showToast(res === 'denied' ? 'Enable in iOS Settings' : 'Permission dismissed')
     return false
   } catch {
-    showToast('Could not request permission')
     return false
   }
 }
 
+function pickWordForReminder(rem) {
+  const all = getAllWords()
+  if (rem?.mode === 'specific' && rem.wordId) {
+    return all.find(w => w.id === rem.wordId) || getFeedWords()[0]
+  }
+  if (rem?.mode === 'saved_subset' && rem.subsetIds?.length) {
+    const sub = rem.subsetIds.map(id => all.find(w => w.id === id)).filter(Boolean)
+    if (sub.length) return sub[Math.floor(Math.random() * sub.length)]
+  }
+  const saved = state.savedIds.map(id => all.find(w => w.id === id)).filter(Boolean)
+  const pool = saved.length ? saved : getFeedWords()
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
 async function sendRealNotification(wordObj, delayMs = 0) {
-  const feed = getFeedWords()
-  const w = wordObj || feed[homeIndex] || feed[0]
+  const w = wordObj || pickWordForReminder(state.reminders.find(r => r.enabled)) || getFeedWords()[0]
   if (!w) return
 
   const perm = getNotifState()
@@ -128,7 +255,7 @@ async function sendRealNotification(wordObj, delayMs = 0) {
     const ok = await requestNotifPermission()
     if (!ok) return
   } else if (perm === 'denied') {
-    showToast('Enable notifications in iOS Settings → Vocabulum')
+    showToast('Enable notifications in iOS Settings')
     return
   }
 
@@ -136,7 +263,7 @@ async function sendRealNotification(wordObj, delayMs = 0) {
     title: `${w.word} (${w.pos})`,
     body: `${w.synonyms.slice(0, 3).join(', ')} — ${w.def}`,
     wordId: w.id,
-    tag: 'vocabulum-' + w.id
+    tag: 'vocab-' + w.id
   }
 
   try {
@@ -157,7 +284,6 @@ async function sendRealNotification(wordObj, delayMs = 0) {
       }
       return
     }
-
     await reg.showNotification(payload.title, {
       body: payload.body,
       icon: './assets/icon-192.png',
@@ -180,13 +306,10 @@ function checkScheduledReminders() {
   h = h % 12 || 12
   const slot = `${h}:${String(now.getMinutes()).padStart(2, '0')} ${ampm}`
   const daySlot = `${now.toDateString()}-${slot}`
-  if (state.reminders.includes(slot) && lastNotifSlot !== daySlot) {
+  const match = state.reminders.find(r => r.enabled && r.time === slot)
+  if (match && lastNotifSlot !== daySlot) {
     lastNotifSlot = daySlot
-    const pool = state.multiWordMode && state.savedIds.length
-      ? state.savedIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
-      : getFeedWords()
-    const pick = pool[Math.floor(Math.random() * pool.length)]
-    if (pick) sendRealNotification(pick, 0)
+    sendRealNotification(pickWordForReminder(match), 0)
   }
 }
 
@@ -196,7 +319,7 @@ function getActiveBook() {
 }
 
 function getIndependentTrack() {
-  if (state.profile.ageGroup === 'Elementary (1–5)') return INDEPENDENT_TRACKS.elementary
+  if (state.profile.ageGroup === 'Elementary') return INDEPENDENT_TRACKS.elementary
   return INDEPENDENT_TRACKS[state.profile.careerTrack] || INDEPENDENT_TRACKS.general
 }
 
@@ -233,7 +356,7 @@ function getFeedWords() {
 function getClassMeta(cls) {
   if (cls === 'ela') {
     const b = getActiveBook()
-    return { label: b.subject || 'ELA 9', cover: b.cover }
+    return { label: b.subject || 'ELA', cover: b.cover }
   }
   if (cls === 'bio') return { label: 'AP Biology', cover: null }
   return { label: 'Independent', cover: null }
@@ -256,7 +379,7 @@ function toggleSave(id) {
     showToast('Saved')
   }
   saveState()
-  render()
+  renderAll()
 }
 
 function escapeHtml(s) {
@@ -301,77 +424,429 @@ function extractWordsFromPassage(text) {
   return picked
 }
 
-/* ---------- Bottom Sheets (Reminders / Recall Quiz / Review Deck) ---------- */
+function formatTime(h, m, ap) {
+  return `${h}:${String(m).padStart(2, '0')} ${ap}`
+}
+
+function describeReminderRule(r) {
+  if (r.mode === 'specific') {
+    const w = getAllWords().find(x => x.id === r.wordId)
+    return w ? w.word : 'Specific word'
+  }
+  if (r.mode === 'saved_subset') {
+    const n = (r.subsetIds || []).length
+    return `Random · ${n} selected`
+  }
+  return 'Random · Saved'
+}
+
+/* ---------- Pager & Draggable Dock Sync ---------- */
+function getTabIndex() {
+  const i = TABS.indexOf(state.tab)
+  return i >= 0 ? i : 0
+}
+
+function setPagerPosition(idx, animate = true) {
+  const track = document.getElementById('pagerTrack')
+  const pill = document.getElementById('dockPill')
+  track.classList.toggle('dragging', !animate)
+  pill.classList.toggle('dragging', !animate)
+  track.style.transform = `translateX(${-idx * 25}%)`
+  pill.style.transform = `translateX(${idx * 100}%)`
+  document.querySelectorAll('#appDock .dock-btn').forEach((b, i) => {
+    b.classList.toggle('on', i === idx)
+  })
+}
+
+function switchTab(tabName) {
+  state.tab = tabName
+  saveState()
+  setPagerPosition(getTabIndex(), true)
+}
+
+/* ---------- Overlay (Word Detail / Teacher / School Finder) ---------- */
+function openOverlay(spec) {
+  activeOverlay = spec
+  renderOverlay()
+  const el = document.getElementById('overlayView')
+  el.style.transform = ''
+  requestAnimationFrame(() => el.classList.add('open'))
+}
+
+function closeOverlay() {
+  const el = document.getElementById('overlayView')
+  el.classList.remove('open', 'dragging')
+  el.style.transform = ''
+  activeOverlay = null
+}
+
+function renderOverlay() {
+  const el = document.getElementById('overlayView')
+  if (!activeOverlay) return
+
+  if (activeOverlay.type === 'detail') {
+    const w = getWordById(activeOverlay.wordId)
+    const feed = getFeedWords()
+    const idx = feed.findIndex(x => x.id === w.id)
+    const nextW = feed[(idx + 1) % feed.length] || feed[0]
+    const saved = isSaved(w.id)
+    const cover = w.track === 'ela' ? getActiveBook().cover : null
+    const wm = getWordMeta(w.id)
+    const enabledCount = state.reminders.filter(r => r.enabled).length
+
+    el.innerHTML = `
+      <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
+      <div class="app-card">
+        <div class="src-row">
+          ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
+          <div>
+            <div class="app-eyebrow">${escapeHtml(w.source)}</div>
+            <div class="app-pos">${escapeHtml(w.loc)}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
+            <div class="app-word">${escapeHtml(w.word)}</div>
+            <div class="app-pos">${escapeHtml(w.pos)}</div>
+          </div>
+          <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+        </div>
+        ${wm.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(wm.pron)}/</div>` : ''}
+        <div class="app-def">${escapeHtml(w.def)}</div>
+        ${w.quote ? `<div class="quote-box"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
+        <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
+        ${wm.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
+      </div>
+      <div class="app-item" data-action="open-reminders">
+        <div>
+          <div class="w" style="font-size:16px">Reminders</div>
+          <div class="s">${enabledCount} active</div>
+        </div>
+        <span class="tag">EDIT</span>
+      </div>
+      <div class="app-item" data-action="toggle-save" data-id="${w.id}">
+        <div>
+          <div class="w" style="font-size:16px">${saved ? 'Saved' : 'Save Word'}</div>
+          <div class="s">${state.recalledIds.includes(w.id) ? 'Recalled ✓' : escapeHtml(w.source)}</div>
+        </div>
+        <span class="tag">${saved ? 'SAVED' : 'SAVE'}</span>
+      </div>
+      <div class="app-btns" style="margin-top:2px">
+        <button class="app-btn p" data-action="quiz" data-id="${w.id}">Test Recall</button>
+        <button class="app-btn" data-action="open-word" data-id="${nextW.id}">Next Word</button>
+      </div>
+    `
+    bindCommonHandlers(el)
+  } else if (activeOverlay.type === 'teacher') {
+    const book = getActiveBook()
+    el.innerHTML = `
+      <div class="app-head">
+        <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
+        <div class="app-pill ${state.districtContract ? 'red' : ''}">${state.districtContract ? 'DISTRICT' : 'FREE'}</div>
+      </div>
+      <div class="app-brand" style="font-size:26px">Teacher Studio</div>
+      <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="app-eyebrow">Book Sync</div>
+          <button class="chip-btn ${state.districtContract ? 'on' : ''}" data-taction="toggle-tier">
+            ${state.districtContract ? 'District Sync ✓' : 'Manual ($0)'}
+          </button>
+        </div>
+        ${state.districtContract ? `
+          <select class="app-select" data-taction="pick-book">
+            ${Object.values(BOOK_LIBRARY).map(b => `<option value="${b.id}" ${b.id === state.activeBookId ? 'selected' : ''}>${escapeHtml(b.title)} (${escapeHtml(b.chapters)})</option>`).join('')}
+          </select>
+        ` : `<div class="app-pos">Book auto-sync requires District Sync. Add words manually below.</div>`}
+        <div>
+          <div class="app-pos" style="margin-bottom:5px">DELIVERY</div>
+          <div class="app-seg">
+            <button class="${state.deliveryMode === 'random' ? 'on' : ''}" data-taction="delivery" data-mode="random">Random</button>
+            <button class="${state.deliveryMode === 'ordered' ? 'on' : ''}" data-taction="delivery" data-mode="ordered">In Order</button>
+            <button class="${state.deliveryMode === 'scheduled' ? 'on' : ''}" data-taction="delivery" data-mode="scheduled">Scheduled</button>
+          </div>
+        </div>
+        <button class="app-btn p" data-taction="send-class" style="width:100%">Send to Class (${book.words.length})</button>
+        <details style="border-top:1px solid var(--line);padding-top:10px">
+          <summary class="app-pos" style="cursor:pointer;color:var(--ink)">Extract from passage ▾</summary>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+            <textarea class="app-textarea" id="tPassage" placeholder="Paste a paragraph..."></textarea>
+            <button class="app-btn" data-taction="extract-passage" style="width:100%">Extract Words</button>
+          </div>
+        </details>
+      </div>
+      <div class="app-eyebrow" style="color:var(--mute)">Add Word</div>
+      <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
+        <input class="app-input" id="tWord" placeholder="Word">
+        <input class="app-input" id="tDef" placeholder="Definition">
+        <input class="app-input" id="tSyn" placeholder="Simpler synonyms (comma separated)">
+        <button class="app-btn saved" data-taction="add-word" style="width:100%">Add to Class</button>
+      </div>
+    `
+    bindCommonHandlers(el)
+    bindTeacherHandlers(el)
+  } else if (activeOverlay.type === 'school') {
+    el.innerHTML = `
+      <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
+      <div class="app-brand" style="font-size:26px">Find School</div>
+      <div style="display:flex;gap:8px">
+        <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools..." value="${escapeHtml(schoolQuery)}">
+        <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
+      </div>
+      <button class="app-btn" id="schoolNearBtn" style="width:100%">Use My Location (Nearest Schools)</button>
+      ${schoolLoading ? `<div class="app-pos" style="text-align:center;padding:14px">Searching U.S. schools...</div>` : ''}
+      ${schoolError ? `<div class="app-pos" style="color:var(--red)">${escapeHtml(schoolError)}</div>` : ''}
+      <div class="school-results" style="max-height:none">
+        ${schoolResults.map((s, i) => `
+          <button class="school-row ${state.profile.school === s.name ? 'on' : ''}" data-sidx="${i}">
+            <div>
+              <b>${escapeHtml(s.name)}</b>
+              <small>${escapeHtml(s.city || 'United States')}</small>
+            </div>
+            ${s.dist != null ? `<span class="mono" style="font-size:12px;color:var(--red)">${s.dist.toFixed(1)} mi</span>` : ''}
+          </button>
+        `).join('')}
+      </div>
+      ${state.profile.school ? `<button class="app-btn" id="clearSchoolBtn" style="width:100%">Remove School (Independent)</button>` : ''}
+    `
+    bindCommonHandlers(el)
+    bindSchoolPickerHandlers(el, () => {
+      closeOverlay()
+      renderAll()
+    })
+    const clr = el.querySelector('#clearSchoolBtn')
+    if (clr) clr.onclick = () => {
+      state.profile.school = ''
+      state.profile.schoolCity = ''
+      state.schoolConnected = false
+      state.activeClass = 'ind'
+      saveState()
+      closeOverlay()
+      renderAll()
+    }
+  }
+}
+
+function bindSchoolPickerHandlers(root, onPick) {
+  const inp = root.querySelector('#schoolSearchInput')
+  const go = root.querySelector('#schoolSearchBtn')
+  const near = root.querySelector('#schoolNearBtn')
+  if (inp) {
+    inp.oninput = e => { schoolQuery = e.target.value }
+    inp.onkeydown = e => { if (e.key === 'Enter') searchUSSchools(inp.value) }
+  }
+  if (go) go.onclick = () => searchUSSchools(inp?.value || schoolQuery)
+  if (near) near.onclick = () => findNearbyUSSchools()
+  root.querySelectorAll('[data-sidx]').forEach(btn => {
+    btn.onclick = () => {
+      const s = schoolResults[Number(btn.dataset.sidx)]
+      if (!s) return
+      state.profile.school = s.name
+      state.profile.schoolCity = s.city || ''
+      state.schoolConnected = true
+      state.activeClass = 'ela'
+      saveState()
+      showToast(s.name)
+      onPick()
+    }
+  })
+}
+
+/* ---------- Centered Taller Custom Reminders Modal (with Apple Clock Wheel) ---------- */
+function closeRemModal() {
+  document.getElementById('remModalBackdrop').classList.remove('open')
+  remWheelOpen = false
+}
+
+function openRemindersModal() {
+  const modal = document.getElementById('remModal')
+  const perm = getNotifState()
+  const allWords = getAllWords()
+  const savedWords = state.savedIds.map(id => allWords.find(w => w.id === id)).filter(Boolean)
+  const hours = Array.from({ length: 12 }, (_, i) => i + 1)
+  const mins = Array.from({ length: 60 }, (_, i) => i)
+
+  modal.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="serif" style="font-size:22px">Reminders</div>
+      <button class="chip-btn" id="closeRemBtn">Done</button>
+    </div>
+
+    ${perm === 'needs-install' ? `<div class="notif-status"><b>iOS Alerts:</b> Share → <b>Add to Home Screen</b>, then open from your Home Screen.</div>` : ''}
+    ${perm === 'default' ? `<button class="app-btn p" id="enableNotifBtn" style="width:100%">Enable iOS Notifications</button>` : ''}
+
+    <!-- Center-Top Time Trigger / Scroll Wheel -->
+    ${!remWheelOpen ? `
+      <button class="time-display-btn" id="openWheelBtn">
+        <span class="tval">${formatTime(remHour, remMin, remAmpm)}</span>
+        <small>Tap to set time</small>
+      </button>
+    ` : `
+      <div class="wheel-picker" id="wheelPicker">
+        <div class="wheel-highlight"></div>
+        <div class="wheel-col" id="wheelH">
+          ${hours.map(h => `<div class="wheel-opt ${h === remHour ? 'on' : ''}" data-h="${h}">${h}</div>`).join('')}
+        </div>
+        <div class="wheel-colon">:</div>
+        <div class="wheel-col" id="wheelM">
+          ${mins.map(m => `<div class="wheel-opt ${m === remMin ? 'on' : ''}" data-m="${m}">${String(m).padStart(2, '0')}</div>`).join('')}
+        </div>
+        <div class="wheel-col" id="wheelAp">
+          ${['AM', 'PM'].map(ap => `<div class="wheel-opt ${ap === remAmpm ? 'on' : ''}" data-ap="${ap}">${ap}</div>`).join('')}
+        </div>
+      </div>
+    `}
+
+    <!-- Word Source Selector -->
+    <div>
+      <div class="app-pos" style="margin-bottom:6px">WORD SOURCE</div>
+      <div class="app-seg">
+        <button class="${remMode === 'saved_random' ? 'on' : ''}" data-rmode="saved_random">Random Saved</button>
+        <button class="${remMode === 'specific' ? 'on' : ''}" data-rmode="specific">Specific</button>
+        <button class="${remMode === 'saved_subset' ? 'on' : ''}" data-rmode="saved_subset">Selection</button>
+      </div>
+    </div>
+
+    ${remMode === 'specific' ? `
+      <select class="app-select" id="remWordSel">
+        ${allWords.map(w => `<option value="${w.id}" ${w.id === remSpecificId ? 'selected' : ''}>${escapeHtml(w.word)}</option>`).join('')}
+      </select>
+    ` : remMode === 'saved_subset' ? `
+      <div class="subset-chips">
+        ${savedWords.map(w => `
+          <button class="subset-chip ${remSubsetIds.includes(w.id) ? 'on' : ''}" data-subid="${w.id}">${escapeHtml(w.word)}</button>
+        `).join('')}
+      </div>
+    ` : ''}
+
+    <button class="app-btn p" id="addRemBtn" style="width:100%">+ Add Reminder (${formatTime(remHour, remMin, remAmpm)})</button>
+
+    <!-- Existing Reminders List -->
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px">
+      <div class="app-pos">YOUR REMINDERS (${state.reminders.length})</div>
+      ${state.reminders.length ? state.reminders.map(r => `
+        <div class="rem-row">
+          <div>
+            <div class="rtime">${escapeHtml(r.time)}</div>
+            <div class="rmeta">${escapeHtml(describeReminderRule(r))}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <input type="checkbox" data-toggle-rem="${r.id}" ${r.enabled ? 'checked' : ''} style="width:19px;height:19px;accent-color:var(--red)">
+            <button class="rem-del" data-del-rem="${r.id}" aria-label="Delete">×</button>
+          </div>
+        </div>
+      `).join('') : `<div class="app-pos" style="text-align:center;padding:8px">No reminders yet</div>`}
+    </div>
+
+    ${perm === 'granted' ? `
+      <div class="app-btns" style="margin-top:auto;padding-top:6px">
+        <button class="app-btn" id="testNowBtn">Send Now</button>
+        <button class="app-btn saved" id="test5sBtn">Send in 5s</button>
+      </div>
+    ` : ''}
+  `
+
+  document.getElementById('remModalBackdrop').classList.add('open')
+
+  modal.querySelector('#closeRemBtn').onclick = closeRemModal
+  const enBtn = modal.querySelector('#enableNotifBtn')
+  if (enBtn) enBtn.onclick = async () => { await requestNotifPermission(); openRemindersModal() }
+
+  const openWheelBtn = modal.querySelector('#openWheelBtn')
+  if (openWheelBtn) openWheelBtn.onclick = () => { remWheelOpen = true; openRemindersModal() }
+
+  if (remWheelOpen) {
+    const setupWheel = (id, values, current, onChange) => {
+      const col = modal.querySelector(id)
+      if (!col) return
+      const idx = Math.max(0, values.indexOf(current))
+      col.scrollTop = idx * 40
+      let t = null
+      col.addEventListener('scroll', () => {
+        clearTimeout(t)
+        t = setTimeout(() => {
+          const i = Math.max(0, Math.min(values.length - 1, Math.round(col.scrollTop / 40)))
+          onChange(values[i])
+          col.querySelectorAll('.wheel-opt').forEach((el, k) => el.classList.toggle('on', k === i))
+          const addBtn = modal.querySelector('#addRemBtn')
+          if (addBtn) addBtn.textContent = `+ Add Reminder (${formatTime(remHour, remMin, remAmpm)})`
+        }, 50)
+      })
+      col.querySelectorAll('.wheel-opt').forEach((el, i) => {
+        el.onclick = () => {
+          col.scrollTo({ top: i * 40, behavior: 'smooth' })
+        }
+      })
+    }
+    setupWheel('#wheelH', hours, remHour, v => { remHour = v })
+    setupWheel('#wheelM', mins, remMin, v => { remMin = v })
+    setupWheel('#wheelAp', ['AM', 'PM'], remAmpm, v => { remAmpm = v })
+  }
+
+  modal.querySelectorAll('[data-rmode]').forEach(btn => {
+    btn.onclick = () => { remMode = btn.dataset.rmode; openRemindersModal() }
+  })
+  const wordSel = modal.querySelector('#remWordSel')
+  if (wordSel) wordSel.onchange = e => { remSpecificId = e.target.value }
+  modal.querySelectorAll('[data-subid]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.subid
+      if (remSubsetIds.includes(id)) remSubsetIds = remSubsetIds.filter(x => x !== id)
+      else remSubsetIds = [...remSubsetIds, id]
+      openRemindersModal()
+    }
+  })
+
+  modal.querySelector('#addRemBtn').onclick = () => {
+    if (remMode === 'saved_subset' && !remSubsetIds.length) {
+      showToast('Select at least one saved word')
+      return
+    }
+    state.reminders = [
+      ...state.reminders,
+      {
+        id: 'r-' + Date.now(),
+        time: formatTime(remHour, remMin, remAmpm),
+        mode: remMode,
+        wordId: remMode === 'specific' ? remSpecificId : null,
+        subsetIds: remMode === 'saved_subset' ? [...remSubsetIds] : [],
+        enabled: true
+      }
+    ]
+    remWheelOpen = false
+    saveState()
+    renderAll()
+    openRemindersModal()
+  }
+
+  modal.querySelectorAll('[data-toggle-rem]').forEach(chk => {
+    chk.onchange = () => {
+      const r = state.reminders.find(x => x.id === chk.dataset.toggleRem)
+      if (r) r.enabled = chk.checked
+      saveState()
+      renderAll()
+    }
+  })
+  modal.querySelectorAll('[data-del-rem]').forEach(btn => {
+    btn.onclick = () => {
+      state.reminders = state.reminders.filter(x => x.id !== btn.dataset.delRem)
+      saveState()
+      renderAll()
+      openRemindersModal()
+    }
+  })
+
+  const nowBtn = modal.querySelector('#testNowBtn')
+  if (nowBtn) nowBtn.onclick = () => { closeRemModal(); sendRealNotification(null, 0) }
+  const s5Btn = modal.querySelector('#test5sBtn')
+  if (s5Btn) s5Btn.onclick = () => { closeRemModal(); sendRealNotification(null, 5000) }
+}
+
+/* ---------- Recall Quiz & Review Deck Bottom Sheet ---------- */
 function closeSheet() {
   document.getElementById('sheetBackdrop').classList.remove('open')
   const sheet = document.getElementById('sheet')
   sheet.classList.remove('dragging')
   sheet.style.transform = ''
-}
-
-function openRemindersSheet() {
-  const presets = ['7:30 AM', '8:00 AM', '12:30 PM', '3:30 PM', '4:00 PM', '7:30 PM', '9:00 PM']
-  const perm = getNotifState()
-  const content = document.getElementById('sheetContent')
-
-  let statusHtml = ''
-  if (perm === 'needs-install') {
-    statusHtml = `<div class="notif-status"><b>iOS Notifications:</b> Tap Share → <b>Add to Home Screen</b>, then open Vocabulum from your Home Screen to enable alerts.</div>`
-  } else if (perm === 'denied') {
-    statusHtml = `<div class="notif-status"><b>Notifications Blocked:</b> Enable in iOS Settings → Notifications → Vocabulum.</div>`
-  }
-
-  content.innerHTML = `
-    <div class="sheet-title">Reminders</div>
-    ${statusHtml}
-    <div class="app-pos">${state.reminders.length}X / DAY</div>
-    <div class="sheet-chips">
-      ${presets.map(t => `<button class="sheet-chip ${state.reminders.includes(t) ? 'on' : ''}" data-time="${t}">${t}</button>`).join('')}
-    </div>
-    <label class="sheet-toggle">
-      <b>Multiple words per day</b>
-      <input type="checkbox" id="multiWordToggle" ${state.multiWordMode ? 'checked' : ''}>
-    </label>
-    ${perm === 'granted' ? `
-      <div class="app-btns" style="margin-top:0">
-        <button class="app-btn" id="testNowBtn">Send Now</button>
-        <button class="app-btn p" id="test5sBtn">Send in 5s</button>
-      </div>
-    ` : perm === 'default' ? `
-      <button class="app-btn p" id="enableNotifBtn" style="width:100%">Enable iOS Notifications</button>
-    ` : `
-      <button class="app-btn saved" id="doneRemBtn" style="width:100%">Done</button>
-    `}
-  `
-
-  document.getElementById('sheet').style.transform = ''
-  document.getElementById('sheetBackdrop').classList.add('open')
-
-  content.querySelectorAll('[data-time]').forEach(btn => {
-    btn.onclick = () => {
-      const t = btn.dataset.time
-      if (state.reminders.includes(t)) {
-        if (state.reminders.length > 1) state.reminders = state.reminders.filter(x => x !== t)
-      } else {
-        state.reminders = [...state.reminders, t]
-      }
-      saveState()
-      openRemindersSheet()
-      render()
-    }
-  })
-  content.querySelector('#multiWordToggle').onchange = e => {
-    state.multiWordMode = e.target.checked
-    saveState()
-  }
-  const enBtn = content.querySelector('#enableNotifBtn')
-  if (enBtn) enBtn.onclick = async () => { await requestNotifPermission(); openRemindersSheet() }
-  const nowBtn = content.querySelector('#testNowBtn')
-  if (nowBtn) nowBtn.onclick = () => { closeSheet(); sendRealNotification(null, 0) }
-  const s5Btn = content.querySelector('#test5sBtn')
-  if (s5Btn) s5Btn.onclick = () => { closeSheet(); sendRealNotification(null, 5000) }
-  const doneBtn = content.querySelector('#doneRemBtn')
-  if (doneBtn) doneBtn.onclick = closeSheet
 }
 
 function openRecallQuiz(wordId) {
@@ -410,7 +885,7 @@ function openRecallQuiz(wordId) {
           saveState()
         }
         fb.innerHTML = `<b style="color:var(--green)">Correct.</b> ${escapeHtml(w.def)}`
-        render()
+        renderAll()
       } else {
         fb.innerHTML = `<b style="color:var(--red)">Try again.</b>`
       }
@@ -476,375 +951,390 @@ function openReviewDeck(wordIds, idx = 0, score = 0) {
   })
 }
 
-/* ---------- Render ---------- */
-function render() {
-  const body = document.getElementById('appBody')
-  const dock = document.getElementById('appDock')
-  dock.style.display = state.role === 'teacher' ? 'none' : 'grid'
-
-  document.querySelectorAll('#appDock .dock-btn').forEach(b => {
-    b.classList.toggle('on', b.dataset.tab === state.tab)
-  })
-
-  if (state.role === 'teacher') {
-    body.innerHTML = renderTeacher()
-    bindTeacherHandlers(body)
+/* ---------- Onboarding / Introduction Screen ---------- */
+function renderOnboarding() {
+  const el = document.getElementById('onboardOverlay')
+  if (state.onboarded) {
+    el.classList.remove('open')
     return
   }
+  el.classList.add('open')
 
-  if (state.detailWordId) {
-    const w = getWordById(state.detailWordId)
-    const feed = getFeedWords()
-    const idx = feed.findIndex(x => x.id === w.id)
-    const nextW = feed[(idx + 1) % feed.length] || feed[0]
-    const saved = isSaved(w.id)
-    const cover = w.track === 'ela' ? getActiveBook().cover : null
-    const wm = getWordMeta(w.id)
+  const totalSteps = 4
+  let bodyHtml = ''
 
-    body.innerHTML = `
-      <button class="detail-back" data-action="close-detail"><span class="ic">${ICONS.chevLeft}</span>Back</button>
-      <div class="app-card">
-        <div class="src-row">
-          ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
-          <div>
-            <div class="app-eyebrow">${escapeHtml(w.source)}</div>
-            <div class="app-pos">${escapeHtml(w.loc)}</div>
-          </div>
+  if (onboardStep === 0) {
+    bodyHtml = `
+      <img src="assets/icon-192.png" alt="Vocabulum" style="width:68px;height:68px;border-radius:16px;box-shadow:0 8px 20px rgba(42,32,24,.15)">
+      <div class="serif" style="font-size:36px;line-height:1.1">Vocabulum</div>
+      <div style="margin-top:8px">
+        <div class="app-pos" style="margin-bottom:6px">YOUR NAME</div>
+        <input class="app-input" id="obName" placeholder="Enter your name" value="${escapeHtml(state.profile.name)}">
+      </div>
+    `
+  } else if (onboardStep === 1) {
+    bodyHtml = `
+      <div class="serif" style="font-size:28px;line-height:1.15">Where are you at?</div>
+      <div class="stage-grid">
+        ${STAGES.map(st => `<button class="stage-opt ${state.profile.ageGroup === st ? 'on' : ''}" data-obstage="${st}">${st}</button>`).join('')}
+      </div>
+      <div style="margin-top:6px">
+        <div class="app-pos" style="margin-bottom:6px">INDEPENDENT FOCUS</div>
+        <select class="app-select" id="obCareer">
+          ${Object.values(INDEPENDENT_TRACKS).filter(t => t.id !== 'elementary').map(t =>
+            `<option value="${t.id}" ${state.profile.careerTrack === t.id ? 'selected' : ''}>${t.label}</option>`
+          ).join('')}
+        </select>
+      </div>
+    `
+  } else if (onboardStep === 2) {
+    bodyHtml = `
+      <div class="serif" style="font-size:28px;line-height:1.15">Find your school</div>
+      <div style="display:flex;gap:8px">
+        <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools..." value="${escapeHtml(schoolQuery)}">
+        <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
+      </div>
+      <button class="app-btn" id="schoolNearBtn" style="width:100%">Use My Location (Nearest)</button>
+      ${state.profile.school ? `<div class="app-pill red" style="align-self:flex-start">Selected: ${escapeHtml(state.profile.school)}</div>` : ''}
+      ${schoolLoading ? `<div class="app-pos">Searching U.S. schools...</div>` : ''}
+      ${schoolError ? `<div class="app-pos" style="color:var(--red)">${escapeHtml(schoolError)}</div>` : ''}
+      <div class="school-results">
+        ${schoolResults.map((s, i) => `
+          <button class="school-row ${state.profile.school === s.name ? 'on' : ''}" data-sidx="${i}">
+            <div>
+              <b>${escapeHtml(s.name)}</b>
+              <small>${escapeHtml(s.city || 'United States')}</small>
+            </div>
+            ${s.dist != null ? `<span class="mono" style="font-size:12px;color:var(--red)">${s.dist.toFixed(1)} mi</span>` : ''}
+          </button>
+        `).join('')}
+      </div>
+    `
+  } else {
+    const perm = getNotifState()
+    bodyHtml = `
+      <div class="serif" style="font-size:28px;line-height:1.15">Notifications</div>
+      ${perm === 'granted' ? `<div class="notif-status"><b>Enabled.</b> You're all set for daily word reminders.</div>` :
+        perm === 'needs-install' ? `<div class="notif-status"><b>Add to Home Screen</b> in Safari (Share → Add to Home Screen) to enable iOS alerts.</div>` :
+        `<button class="app-btn p" id="obNotifBtn" style="width:100%">Enable iOS Notifications</button>`}
+    `
+  }
+
+  el.innerHTML = `
+    <div class="onboard-dots">
+      ${Array.from({ length: totalSteps }, (_, i) => `<span class="onboard-dot ${i === onboardStep ? 'on' : ''}"></span>`).join('')}
+    </div>
+    <div class="onboard-body">${bodyHtml}</div>
+    <div class="onboard-nav">
+      <button class="app-btn" id="obBack" style="${onboardStep === 0 ? 'visibility:hidden' : ''}">Back</button>
+      <button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : 'Next'}</button>
+    </div>
+  `
+
+  const nameInp = el.querySelector('#obName')
+  if (nameInp) nameInp.oninput = e => { state.profile.name = e.target.value; saveState() }
+
+  el.querySelectorAll('[data-obstage]').forEach(btn => {
+    btn.onclick = () => {
+      state.profile.ageGroup = btn.dataset.obstage
+      saveState()
+      renderOnboarding()
+    }
+  })
+  const carSel = el.querySelector('#obCareer')
+  if (carSel) carSel.onchange = e => { state.profile.careerTrack = e.target.value; saveState() }
+
+  if (onboardStep === 2) {
+    bindSchoolPickerHandlers(el, () => renderOnboarding())
+  }
+  const nBtn = el.querySelector('#obNotifBtn')
+  if (nBtn) nBtn.onclick = async () => { await requestNotifPermission(); renderOnboarding() }
+
+  el.querySelector('#obBack').onclick = () => {
+    if (onboardStep > 0) { onboardStep--; renderOnboarding() }
+  }
+  el.querySelector('#obNext').onclick = () => {
+    if (onboardStep < totalSteps - 1) {
+      onboardStep++
+      renderOnboarding()
+    } else {
+      state.onboarded = true
+      saveState()
+      el.classList.remove('open')
+      renderAll()
+    }
+  }
+}
+
+/* ---------- Render All 4 Pager Panes ---------- */
+function renderHomePane() {
+  const pane = document.getElementById('pane-home')
+  const cls = getEffectiveClass()
+  const meta = getClassMeta(cls)
+  const feed = getFeedWords()
+  homeIndex = ((homeIndex % feed.length) + feed.length) % feed.length
+  const main = feed[homeIndex]
+  const upNext = feed.filter((_, i) => i !== homeIndex).slice(0, 4)
+  const saved = isSaved(main.id)
+  const wm = getWordMeta(main.id)
+  const activeRems = state.reminders.filter(r => r.enabled).length
+
+  pane.innerHTML = `
+    <div class="app-head">
+      <div class="app-brand">Vocabulum</div>
+      <div class="class-wrap">
+        <button class="class-btn" id="classBtn">
+          <span>${escapeHtml(meta.label)}</span>
+          <span class="ic">${ICONS.chevDown}</span>
+        </button>
+        <div class="class-menu" id="classMenu">
+          ${state.schoolConnected ? `
+            <button class="class-opt ${cls === 'ela' ? 'on' : ''}" data-cls="ela"><span>${escapeHtml(getActiveBook().subject)}</span><small>${escapeHtml(getActiveBook().title.split(' ').slice(0, 2).join(' '))}</small></button>
+            <button class="class-opt ${cls === 'bio' ? 'on' : ''}" data-cls="bio"><span>AP Biology</span><small>Unit 2</small></button>
+          ` : ''}
+          <button class="class-opt ${cls === 'ind' ? 'on' : ''}" data-cls="ind"><span>Independent</span><small>${escapeHtml(getIndependentTrack().label.split(' ')[0])}</small></button>
         </div>
+      </div>
+    </div>
+
+    <div class="app-card swipe-card" id="swipeCard">
+      <div class="src-row" data-action="open-word" data-id="${main.id}">
+        ${meta.cover ? `<img class="src-cover" src="${meta.cover}" alt="">` : ''}
+        <div>
+          <div class="app-eyebrow">${escapeHtml(main.source)}</div>
+          <div class="app-pos">${escapeHtml(main.loc)}</div>
+        </div>
+      </div>
+      <div data-action="open-word" data-id="${main.id}">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
-            <div class="app-word">${escapeHtml(w.word)}</div>
-            <div class="app-pos">${escapeHtml(w.pos)}</div>
+            <div class="app-word">${escapeHtml(main.word)}</div>
+            <div class="app-pos">${escapeHtml(main.pos)}</div>
           </div>
-          <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+          <button class="speak-btn" data-action="speak" data-word="${escapeHtml(main.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
         </div>
         ${wm.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(wm.pron)}/</div>` : ''}
-        <div class="app-def">${escapeHtml(w.def)}</div>
-        ${w.quote ? `<div class="quote-box"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
-        <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
-        ${wm.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
+        <div class="app-def">${escapeHtml(main.def)}</div>
+        <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(main.synonyms.join(', '))}</div>
+      </div>
+      <div class="app-btns">
+        <button class="app-btn ${saved ? 'saved' : 'p'}" data-action="toggle-save" data-id="${main.id}">
+          <span class="ic">${ICONS.saved}</span>${saved ? 'Saved' : 'Save'}
+        </button>
+        <button class="app-btn" data-action="open-reminders">
+          <span class="ic">${ICONS.bell}</span>${activeRems}x / day
+        </button>
+      </div>
+    </div>
+
+    <div class="swipe-dots">
+      ${feed.slice(0, 6).map((_, i) => `<span class="swipe-dot ${i === homeIndex ? 'on' : ''}" data-dot="${i}"></span>`).join('')}
+    </div>
+
+    <div class="app-eyebrow" style="color:var(--mute)">Up Next</div>
+    <div class="app-list">
+      ${upNext.map(w => `
+        <div class="app-item" data-action="open-word" data-id="${w.id}">
+          <div>
+            <div class="w">${escapeHtml(w.word)}</div>
+            <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))} · ${escapeHtml(w.loc)}</div>
+          </div>
+          <span class="tag">${escapeHtml(w.schedule || 'TODAY')}</span>
+        </div>
+      `).join('')}
+    </div>
+  `
+
+  const classBtn = pane.querySelector('#classBtn')
+  const classMenu = pane.querySelector('#classMenu')
+  classBtn.onclick = e => { e.stopPropagation(); classMenu.classList.toggle('open') }
+  pane.querySelectorAll('.class-opt').forEach(opt => {
+    opt.onclick = () => {
+      state.activeClass = opt.dataset.cls
+      homeIndex = 0
+      saveState()
+      renderHomePane()
+    }
+  })
+  pane.querySelectorAll('[data-dot]').forEach(dot => {
+    dot.onclick = () => { homeIndex = Number(dot.dataset.dot); renderHomePane() }
+  })
+  attachCardSwipe(pane.querySelector('#swipeCard'), feed.length)
+  bindCommonHandlers(pane)
+}
+
+function renderSavedPane() {
+  const pane = document.getElementById('pane-saved')
+  const savedWords = state.savedIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
+  const filtered = savedSearch
+    ? savedWords.filter(w => w.word.toLowerCase().includes(savedSearch.toLowerCase()) || w.synonyms.join(' ').toLowerCase().includes(savedSearch.toLowerCase()))
+    : savedWords
+
+  pane.innerHTML = `
+    <div class="app-head">
+      <div class="app-brand">Saved</div>
+      <div class="app-pill">${savedWords.length}</div>
+    </div>
+    <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
+    ${savedWords.length ? `<button class="app-btn p" data-action="review-deck" style="width:100%">Practice (${savedWords.length})</button>` : ''}
+    <div class="app-list">
+      ${filtered.length ? filtered.map(w => `
+        <div class="app-item" data-action="open-word" data-id="${w.id}">
+          <div>
+            <div class="w">${escapeHtml(w.word)}</div>
+            <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))} · ${escapeHtml(w.source)}</div>
+          </div>
+          <span class="tag">${state.recalledIds.includes(w.id) ? '✓' : 'SAVED'}</span>
+        </div>
+      `).join('') : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
+    </div>
+  `
+  const inp = pane.querySelector('#savedSearchInput')
+  inp.oninput = e => {
+    savedSearch = e.target.value
+    renderSavedPane()
+    const n = document.getElementById('savedSearchInput')
+    if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
+  }
+  bindCommonHandlers(pane)
+}
+
+function renderCurriculumPane() {
+  const pane = document.getElementById('pane-curriculum')
+  const book = getActiveBook()
+  const delLabel = state.deliveryMode === 'random' ? 'Random per student' : state.deliveryMode === 'ordered' ? 'In order daily' : 'Scheduled'
+
+  pane.innerHTML = `
+    <div class="app-head">
+      <div class="app-brand">Curriculum</div>
+      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.schoolConnected ? escapeHtml((state.profile.school || 'SCHOOL').slice(0, 14).toUpperCase()) : 'OFF'}</div>
+    </div>
+    ${state.schoolConnected ? `
+      <div class="app-card curr-book">
+        ${book.cover
+          ? `<img class="curr-cover" src="${book.cover}" alt="">`
+          : `<div class="book-placeholder"><div class="mono" style="font-size:10px;opacity:.75">${escapeHtml(book.subject)}</div><div class="serif" style="font-size:14px;line-height:1.15">${escapeHtml(book.title)}</div></div>`}
+        <div>
+          <div class="app-eyebrow">${escapeHtml(book.subject)}</div>
+          <div class="app-word" style="font-size:22px;margin:2px 0">${escapeHtml(book.title)}</div>
+          <div class="app-pos" style="margin-bottom:4px">${escapeHtml(book.author)}</div>
+          <div class="app-pos">${escapeHtml(book.chapters)} · ${delLabel}</div>
+        </div>
+      </div>
+      <div class="app-eyebrow" style="color:var(--mute)">Assigned (${book.words.length})</div>
+      <div class="app-list">
+        ${book.words.map((w, i) => `
+          <div class="app-item" data-action="open-word" data-id="${w.id}">
+            <div>
+              <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
+              <div class="s">${escapeHtml(w.loc)} · ${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
+            </div>
+            <span class="tag">${i === 0 ? 'TODAY' : w.chapter || 'NEXT'}</span>
+          </div>
+        `).join('')}
+      </div>
+    ` : `
+      <div class="app-card">
+        <div class="app-eyebrow">Independent</div>
+        <div class="app-word" style="font-size:24px;margin:4px 0 12px">${escapeHtml(getIndependentTrack().label)}</div>
+        <button class="app-btn p" data-action="find-school" style="width:100%">Find &amp; Connect School</button>
+      </div>
+    `}
+    <button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>
+  `
+  bindCommonHandlers(pane)
+}
+
+function renderProfilePane() {
+  const pane = document.getElementById('pane-profile')
+  const perm = getNotifState()
+  const notifLabel = perm === 'granted' ? 'ON' : perm === 'denied' ? 'BLOCKED' : perm === 'needs-install' ? 'INSTALL' : 'ENABLE'
+  const activeRems = state.reminders.filter(r => r.enabled).length
+
+  pane.innerHTML = `
+    <div class="app-head">
+      <div class="app-brand">Profile</div>
+      <button class="chip-btn" id="reopenIntroBtn">Intro</button>
+    </div>
+
+    <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">NAME</div>
+        <input class="app-input" id="profName" placeholder="Your name" value="${escapeHtml(state.profile.name)}">
+      </div>
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">LEVEL</div>
+        <select class="app-select" id="ageSel">
+          ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">INDEPENDENT FOCUS</div>
+        <select class="app-select" id="careerSel">
+          ${Object.values(INDEPENDENT_TRACKS).filter(t => t.id !== 'elementary').map(t =>
+            `<option value="${t.id}" ${state.profile.careerTrack === t.id ? 'selected' : ''}>${t.label}</option>`
+          ).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div class="app-list">
+      <div class="app-item" data-action="find-school">
+        <div>
+          <div class="w" style="font-size:16px">School</div>
+          <div class="s">${state.profile.school ? escapeHtml(state.profile.school) : 'Not connected'}</div>
+        </div>
+        <span class="tag">${state.profile.school ? 'CHANGE' : 'FIND'}</span>
       </div>
       <div class="app-item" data-action="open-reminders">
         <div>
           <div class="w" style="font-size:16px">Reminders</div>
-          <div class="s">${escapeHtml(state.reminders.slice(0, 3).join(' · '))}</div>
+          <div class="s">${activeRems} active</div>
         </div>
-        <span class="tag">${state.reminders.length}X / DAY</span>
+        <span class="tag">EDIT</span>
       </div>
-      <div class="app-item" data-action="toggle-save" data-id="${w.id}">
+      <div class="app-item" data-action="notif-action">
         <div>
-          <div class="w" style="font-size:16px">${saved ? 'Saved' : 'Save Word'}</div>
-          <div class="s">${state.recalledIds.includes(w.id) ? 'Recalled ✓' : escapeHtml(w.source)}</div>
+          <div class="w" style="font-size:16px">iOS Notifications</div>
+          <div class="s">${perm === 'granted' ? 'Tap to manage or test' : perm === 'needs-install' ? 'Add to Home Screen' : 'Tap to enable'}</div>
         </div>
-        <span class="tag">${saved ? 'SAVED' : 'SAVE'}</span>
+        <span class="tag">${notifLabel}</span>
       </div>
-      <div class="app-btns" style="margin-top:2px">
-        <button class="app-btn p" data-action="quiz" data-id="${w.id}">Test Recall</button>
-        <button class="app-btn" data-action="open-word" data-id="${nextW.id}">Next Word</button>
-      </div>
-    `
-    bindCommonHandlers(body)
-    return
-  }
-
-  if (state.tab === 'home') {
-    const cls = getEffectiveClass()
-    const meta = getClassMeta(cls)
-    const feed = getFeedWords()
-    homeIndex = ((homeIndex % feed.length) + feed.length) % feed.length
-    const main = feed[homeIndex]
-    const upNext = feed.filter((_, i) => i !== homeIndex).slice(0, 4)
-    const saved = isSaved(main.id)
-    const wm = getWordMeta(main.id)
-
-    body.innerHTML = `
-      <div class="app-head">
-        <div class="app-brand">Vocabulum</div>
-        <div class="class-wrap">
-          <button class="class-btn" id="classBtn">
-            <span>${escapeHtml(meta.label)}</span>
-            <span class="ic">${ICONS.chevDown}</span>
-          </button>
-          <div class="class-menu" id="classMenu">
-            ${state.schoolConnected ? `
-              <button class="class-opt ${cls === 'ela' ? 'on' : ''}" data-cls="ela"><span>${escapeHtml(getActiveBook().subject)}</span><small>${escapeHtml(getActiveBook().title.split(' ').slice(0, 2).join(' '))}</small></button>
-              <button class="class-opt ${cls === 'bio' ? 'on' : ''}" data-cls="bio"><span>AP Biology</span><small>Unit 2</small></button>
-            ` : ''}
-            <button class="class-opt ${cls === 'ind' ? 'on' : ''}" data-cls="ind"><span>Independent</span><small>${escapeHtml(getIndependentTrack().label.split(' ')[0])}</small></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="app-card swipe-card" id="swipeCard">
-        <div class="src-row" data-action="open-word" data-id="${main.id}">
-          ${meta.cover ? `<img class="src-cover" src="${meta.cover}" alt="">` : ''}
-          <div>
-            <div class="app-eyebrow">${escapeHtml(main.source)}</div>
-            <div class="app-pos">${escapeHtml(main.loc)}</div>
-          </div>
-        </div>
-        <div data-action="open-word" data-id="${main.id}">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-            <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
-              <div class="app-word">${escapeHtml(main.word)}</div>
-              <div class="app-pos">${escapeHtml(main.pos)}</div>
-            </div>
-            <button class="speak-btn" data-action="speak" data-word="${escapeHtml(main.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-          </div>
-          ${wm.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(wm.pron)}/</div>` : ''}
-          <div class="app-def">${escapeHtml(main.def)}</div>
-          <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(main.synonyms.join(', '))}</div>
-        </div>
-        <div class="app-btns">
-          <button class="app-btn ${saved ? 'saved' : 'p'}" data-action="toggle-save" data-id="${main.id}">
-            <span class="ic">${ICONS.saved}</span>${saved ? 'Saved' : 'Save'}
-          </button>
-          <button class="app-btn" data-action="open-reminders">
-            <span class="ic">${ICONS.bell}</span>${state.reminders.length}x / day
-          </button>
-        </div>
-      </div>
-
-      <div class="swipe-dots">
-        ${feed.slice(0, 6).map((_, i) => `<span class="swipe-dot ${i === homeIndex ? 'on' : ''}" data-dot="${i}"></span>`).join('')}
-      </div>
-
-      <div class="app-eyebrow" style="color:var(--mute)">Up Next</div>
-      <div class="app-list">
-        ${upNext.map(w => `
-          <div class="app-item" data-action="open-word" data-id="${w.id}">
-            <div>
-              <div class="w">${escapeHtml(w.word)}</div>
-              <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))} · ${escapeHtml(w.loc)}</div>
-            </div>
-            <span class="tag">${escapeHtml(w.schedule || 'TODAY')}</span>
-          </div>
-        `).join('')}
-      </div>
-    `
-
-    const classBtn = body.querySelector('#classBtn')
-    const classMenu = body.querySelector('#classMenu')
-    classBtn.onclick = e => { e.stopPropagation(); classMenu.classList.toggle('open') }
-    body.querySelectorAll('.class-opt').forEach(opt => {
-      opt.onclick = () => {
-        state.activeClass = opt.dataset.cls
-        homeIndex = 0
-        saveState()
-        render()
-      }
-    })
-    body.querySelectorAll('[data-dot]').forEach(dot => {
-      dot.onclick = () => { homeIndex = Number(dot.dataset.dot); render() }
-    })
-    attachCardSwipe(body.querySelector('#swipeCard'), feed.length)
-  } else if (state.tab === 'saved') {
-    const savedWords = state.savedIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
-    const filtered = savedSearch
-      ? savedWords.filter(w => w.word.toLowerCase().includes(savedSearch.toLowerCase()) || w.synonyms.join(' ').toLowerCase().includes(savedSearch.toLowerCase()))
-      : savedWords
-
-    body.innerHTML = `
-      <div class="app-head">
-        <div class="app-brand">Saved</div>
-        <div class="app-pill">${savedWords.length}</div>
-      </div>
-      <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
-      ${savedWords.length ? `<button class="app-btn p" data-action="review-deck" style="width:100%">Practice (${savedWords.length})</button>` : ''}
-      <div class="app-list">
-        ${filtered.length ? filtered.map(w => `
-          <div class="app-item" data-action="open-word" data-id="${w.id}">
-            <div>
-              <div class="w">${escapeHtml(w.word)}</div>
-              <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))} · ${escapeHtml(w.source)}</div>
-            </div>
-            <span class="tag">${state.recalledIds.includes(w.id) ? '✓' : 'SAVED'}</span>
-          </div>
-        `).join('') : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
-      </div>
-    `
-    const inp = body.querySelector('#savedSearchInput')
-    inp.oninput = e => {
-      savedSearch = e.target.value
-      render()
-      const n = document.getElementById('savedSearchInput')
-      if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
-    }
-  } else if (state.tab === 'curriculum') {
-    const book = getActiveBook()
-    const delLabel = state.deliveryMode === 'random' ? 'Random per student' : state.deliveryMode === 'ordered' ? 'In order daily' : 'Scheduled'
-
-    body.innerHTML = `
-      <div class="app-head">
-        <div class="app-brand">Curriculum</div>
-        <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.schoolConnected ? 'MINERVA HS' : 'OFF'}</div>
-      </div>
-      ${state.schoolConnected ? `
-        <div class="app-card curr-book">
-          ${book.cover
-            ? `<img class="curr-cover" src="${book.cover}" alt="">`
-            : `<div class="book-placeholder"><div class="mono" style="font-size:10px;opacity:.75">${escapeHtml(book.subject)}</div><div class="serif" style="font-size:14px;line-height:1.15">${escapeHtml(book.title)}</div></div>`}
-          <div>
-            <div class="app-eyebrow">${escapeHtml(book.subject)}</div>
-            <div class="app-word" style="font-size:22px;margin:2px 0">${escapeHtml(book.title)}</div>
-            <div class="app-pos" style="margin-bottom:4px">${escapeHtml(book.author)}</div>
-            <div class="app-pos">${escapeHtml(book.chapters)} · ${delLabel}</div>
-          </div>
-        </div>
-        <div class="app-eyebrow" style="color:var(--mute)">Assigned (${book.words.length})</div>
-        <div class="app-list">
-          ${book.words.map((w, i) => `
-            <div class="app-item" data-action="open-word" data-id="${w.id}">
-              <div>
-                <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
-                <div class="s">${escapeHtml(w.loc)} · ${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
-              </div>
-              <span class="tag">${i === 0 ? 'TODAY' : w.chapter || 'NEXT'}</span>
-            </div>
-          `).join('')}
-        </div>
-      ` : `
-        <div class="app-card">
-          <div class="app-eyebrow">Independent Mode</div>
-          <div class="app-word" style="font-size:24px;margin:4px 0 12px">${escapeHtml(getIndependentTrack().label)}</div>
-          <button class="app-btn p" data-action="toggle-school" style="width:100%">Connect School</button>
-        </div>
-      `}
-      <button class="app-btn" data-action="open-teacher" style="width:100%">Teacher Studio →</button>
-    `
-  } else if (state.tab === 'profile') {
-    const perm = getNotifState()
-    const notifLabel = perm === 'granted' ? 'ON' : perm === 'denied' ? 'BLOCKED' : perm === 'needs-install' ? 'INSTALL' : 'ENABLE'
-
-    body.innerHTML = `
-      <div class="app-head">
-        <div class="app-brand">Profile</div>
-      </div>
-      <div class="app-card">
-        <div class="app-word" style="font-size:26px;margin:0">${escapeHtml(state.profile.name)}</div>
-        <div class="app-pos" style="margin-top:4px">${escapeHtml(state.profile.ageGroup)}${state.schoolConnected ? ' · ' + escapeHtml(state.profile.school) : ''}</div>
-      </div>
-      <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-        <div>
-          <div class="app-pos" style="margin-bottom:5px">Grade / Level</div>
-          <select class="app-select" id="ageSel">
-            ${['Elementary (1–5)', 'Middle School (6–8)', 'High School (9–12)', 'College', 'Working Adult'].map(g =>
-              `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`
-            ).join('')}
-          </select>
-        </div>
-        <div>
-          <div class="app-pos" style="margin-bottom:5px">Independent Focus</div>
-          <select class="app-select" id="careerSel">
-            ${Object.values(INDEPENDENT_TRACKS).filter(t => t.id !== 'elementary').map(t =>
-              `<option value="${t.id}" ${state.profile.careerTrack === t.id ? 'selected' : ''}>${t.label}</option>`
-            ).join('')}
-          </select>
-        </div>
-      </div>
-      <div class="app-list">
-        <div class="app-item" data-action="notif-action">
-          <div>
-            <div class="w" style="font-size:16px">iOS Notifications</div>
-            <div class="s">${perm === 'granted' ? 'Tap to send a test alert' : perm === 'needs-install' ? 'Add to Home Screen to enable' : 'Tap to enable alerts'}</div>
-          </div>
-          <span class="tag">${notifLabel}</span>
-        </div>
-        <div class="app-item" data-action="open-reminders">
-          <div>
-            <div class="w" style="font-size:16px">Reminders</div>
-            <div class="s">${escapeHtml(state.reminders.join(' · '))}</div>
-          </div>
-          <span class="tag">${state.reminders.length}X / DAY</span>
-        </div>
-        <div class="app-item" data-action="toggle-school">
-          <div>
-            <div class="w" style="font-size:16px">School Sync</div>
-            <div class="s">${state.schoolConnected ? escapeHtml(state.profile.school) : 'Off'}</div>
-          </div>
-          <span class="tag">${state.schoolConnected ? 'ON' : 'OFF'}</span>
-        </div>
-      </div>
-    `
-    body.querySelector('#ageSel').onchange = e => { state.profile.ageGroup = e.target.value; saveState(); showToast('Updated'); render() }
-    body.querySelector('#careerSel').onchange = e => { state.profile.careerTrack = e.target.value; saveState(); showToast('Updated'); render() }
-  }
-
-  bindCommonHandlers(body)
-}
-
-function renderTeacher() {
-  const book = getActiveBook()
-  return `
-    <div class="app-head">
-      <button class="detail-back" data-taction="back-student"><span class="ic">${ICONS.chevLeft}</span>Student</button>
-      <div class="app-pill ${state.districtContract ? 'red' : ''}">${state.districtContract ? 'DISTRICT' : 'FREE'}</div>
-    </div>
-    <div class="app-brand" style="font-size:26px">Teacher Studio</div>
-    <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="app-eyebrow">Book Sync</div>
-        <button class="chip-btn ${state.districtContract ? 'on' : ''}" data-taction="toggle-tier">
-          ${state.districtContract ? 'District Sync ✓' : 'Manual ($0)'}
-        </button>
-      </div>
-      ${state.districtContract ? `
-        <select class="app-select" data-taction="pick-book">
-          ${Object.values(BOOK_LIBRARY).map(b => `<option value="${b.id}" ${b.id === state.activeBookId ? 'selected' : ''}>${escapeHtml(b.title)} (${escapeHtml(b.chapters)})</option>`).join('')}
-        </select>
-      ` : `<div class="app-pos">Book auto-sync requires District Sync. Add words manually below.</div>`}
-      <div>
-        <div class="app-pos" style="margin-bottom:5px">DELIVERY</div>
-        <div class="app-seg">
-          <button class="${state.deliveryMode === 'random' ? 'on' : ''}" data-taction="delivery" data-mode="random">Random</button>
-          <button class="${state.deliveryMode === 'ordered' ? 'on' : ''}" data-taction="delivery" data-mode="ordered">In Order</button>
-          <button class="${state.deliveryMode === 'scheduled' ? 'on' : ''}" data-taction="delivery" data-mode="scheduled">Scheduled</button>
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">
-        ${SAMPLE_STUDENTS.map((st, idx) => {
-          const assigned = state.deliveryMode === 'random' ? book.words[idx % book.words.length] : book.words[0]
-          return `<div style="background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;font-size:12.5px"><b>${st.name}</b><span class="mono" style="color:var(--red)">${escapeHtml(assigned.word)}</span></div>`
-        }).join('')}
-      </div>
-      <button class="app-btn p" data-taction="send-class" style="width:100%">Send to Class (${book.words.length})</button>
-      <details style="border-top:1px solid var(--line);padding-top:10px">
-        <summary class="app-pos" style="cursor:pointer;color:var(--ink)">Extract from passage ▾</summary>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-          <textarea class="app-textarea" id="tPassage" placeholder="Paste a paragraph..."></textarea>
-          <button class="app-btn" data-taction="extract-passage" style="width:100%">Extract Words</button>
-        </div>
-      </details>
-    </div>
-
-    <div class="app-eyebrow" style="color:var(--mute)">Add Word</div>
-    <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
-      <input class="app-input" id="tWord" placeholder="Word">
-      <input class="app-input" id="tDef" placeholder="Definition">
-      <input class="app-input" id="tSyn" placeholder="Simpler synonyms (comma separated)">
-      <button class="app-btn saved" data-taction="add-word" style="width:100%">Add to Class</button>
     </div>
   `
+
+  pane.querySelector('#profName').onchange = e => { state.profile.name = e.target.value.trim(); saveState(); showToast('Saved') }
+  pane.querySelector('#ageSel').onchange = e => { state.profile.ageGroup = e.target.value; saveState(); renderHomePane(); showToast('Updated') }
+  pane.querySelector('#careerSel').onchange = e => { state.profile.careerTrack = e.target.value; saveState(); renderHomePane(); showToast('Updated') }
+  pane.querySelector('#reopenIntroBtn').onclick = () => { onboardStep = 0; state.onboarded = false; renderOnboarding() }
+  bindCommonHandlers(pane)
 }
 
-/* ---------- Event Bindings ---------- */
+function renderAll() {
+  renderHomePane()
+  renderSavedPane()
+  renderCurriculumPane()
+  renderProfilePane()
+  setPagerPosition(getTabIndex(), false)
+  if (activeOverlay) renderOverlay()
+}
+
+/* ---------- Common & Teacher Handlers ---------- */
 function bindCommonHandlers(root) {
   root.querySelectorAll('[data-action="open-word"]').forEach(el => {
     el.onclick = () => {
       if (Date.now() < suppressClickUntil) return
-      state.detailWordId = el.dataset.id
-      saveState()
-      render()
+      openOverlay({ type: 'detail', wordId: el.dataset.id })
     }
   })
-  root.querySelectorAll('[data-action="close-detail"]').forEach(el => {
-    el.onclick = () => { state.detailWordId = null; saveState(); render() }
+  root.querySelectorAll('[data-action="close-overlay"]').forEach(el => {
+    el.onclick = () => closeOverlay()
   })
   root.querySelectorAll('[data-action="toggle-save"]').forEach(el => {
     el.onclick = e => { e.stopPropagation(); toggleSave(el.dataset.id) }
   })
   root.querySelectorAll('[data-action="open-reminders"]').forEach(el => {
-    el.onclick = e => { e.stopPropagation(); openRemindersSheet() }
+    el.onclick = e => { e.stopPropagation(); openRemindersModal() }
   })
   root.querySelectorAll('[data-action="quiz"]').forEach(el => {
     el.onclick = e => { e.stopPropagation(); openRecallQuiz(el.dataset.id) }
@@ -855,52 +1345,42 @@ function bindCommonHandlers(root) {
   root.querySelectorAll('[data-action="review-deck"]').forEach(el => {
     el.onclick = e => { e.stopPropagation(); openReviewDeck([...state.savedIds]) }
   })
-  root.querySelectorAll('[data-action="toggle-school"]').forEach(el => {
-    el.onclick = () => {
-      state.schoolConnected = !state.schoolConnected
-      if (!state.schoolConnected) state.activeClass = 'ind'
-      saveState()
-      render()
-    }
-  })
   root.querySelectorAll('[data-action="open-teacher"]').forEach(el => {
-    el.onclick = () => { state.role = 'teacher'; saveState(); render() }
+    el.onclick = () => openOverlay({ type: 'teacher' })
+  })
+  root.querySelectorAll('[data-action="find-school"]').forEach(el => {
+    el.onclick = () => openOverlay({ type: 'school' })
   })
   root.querySelectorAll('[data-action="notif-action"]').forEach(el => {
     el.onclick = async () => {
       const perm = getNotifState()
-      if (perm === 'granted') openRemindersSheet()
+      if (perm === 'granted') openRemindersModal()
       else await requestNotifPermission()
     }
   })
 }
 
 function bindTeacherHandlers(root) {
-  const back = root.querySelector('[data-taction="back-student"]')
-  if (back) back.onclick = () => { state.role = 'student'; saveState(); render() }
-
   const sel = root.querySelector('[data-taction="pick-book"]')
-  if (sel) sel.onchange = e => { state.activeBookId = e.target.value; saveState(); render() }
+  if (sel) sel.onchange = e => { state.activeBookId = e.target.value; saveState(); renderAll() }
 
   root.querySelectorAll('[data-taction="delivery"]').forEach(btn => {
-    btn.onclick = () => { state.deliveryMode = btn.dataset.mode; saveState(); render() }
+    btn.onclick = () => { state.deliveryMode = btn.dataset.mode; saveState(); renderAll() }
   })
   root.querySelectorAll('[data-taction="toggle-tier"]').forEach(btn => {
-    btn.onclick = () => { state.districtContract = !state.districtContract; saveState(); render() }
+    btn.onclick = () => { state.districtContract = !state.districtContract; saveState(); renderOverlay() }
   })
   const sendBtn = root.querySelector('[data-taction="send-class"]')
   if (sendBtn) {
     sendBtn.onclick = () => {
       state.schoolConnected = true
       state.activeClass = 'ela'
-      state.role = 'student'
-      state.tab = 'home'
-      state.detailWordId = null
       homeIndex = 0
       saveState()
-      render()
+      closeOverlay()
+      switchTab('home')
+      renderAll()
       showToast(`Sent ${getActiveBook().title}`)
-      if (getNotifState() === 'granted') sendRealNotification(getFeedWords()[0], 0)
     }
   }
   const extBtn = root.querySelector('[data-taction="extract-passage"]')
@@ -911,23 +1391,19 @@ function bindTeacherHandlers(root) {
       if (!words.length) { showToast('Paste a paragraph first'); return }
       const added = words.map((w, i) => ({
         id: 'ext-' + Date.now() + '-' + i,
-        word: w,
-        pos: 'vocab',
+        word: w, pos: 'vocab',
         def: 'Extracted from classroom reading passage.',
         synonyms: ['from passage'],
-        source: 'Reading Passage',
-        loc: 'Extracted',
-        chapter: 'Passage',
+        source: 'Reading Passage', loc: 'Extracted', chapter: 'Passage',
         quote: txt.slice(0, 110) + (txt.length > 110 ? '...' : ''),
-        schedule: i === 0 ? 'NOW' : 'NEXT',
-        track: 'ela'
+        schedule: i === 0 ? 'NOW' : 'NEXT', track: 'ela'
       }))
       state.customWords = [...added, ...state.customWords]
       state.schoolConnected = true
       state.activeClass = 'ela'
       saveState()
       showToast(`Extracted ${words.length} words`)
-      render()
+      renderAll()
     }
   }
   const addBtn = root.querySelector('[data-taction="add-word"]')
@@ -941,18 +1417,18 @@ function bindTeacherHandlers(root) {
       state.customWords = [{
         id: 'custom-' + Date.now(),
         word, pos: 'word', def, synonyms,
-        source: 'ELA 9', loc: 'Added Today', chapter: 'Custom', quote: '', schedule: 'NOW', track: 'ela'
+        source: 'Class List', loc: 'Added Today', chapter: 'Custom', quote: '', schedule: 'NOW', track: 'ela'
       }, ...state.customWords]
       state.schoolConnected = true
       state.activeClass = 'ela'
       saveState()
       showToast(`Added ${word}`)
-      render()
+      renderAll()
     }
   }
 }
 
-/* ---------- Native Touch Gestures ---------- */
+/* ---------- Gestures: Word Card, Live 4-Page Pager, Draggable Dock Pill, Overlay Back ---------- */
 function attachCardSwipe(card, total) {
   if (!card || total <= 1) return
   let startX = 0, startY = 0, dx = 0, active = false, locked = null
@@ -989,7 +1465,7 @@ function attachCardSwipe(card, total) {
       card.style.opacity = '0'
       setTimeout(() => {
         homeIndex = (homeIndex + dir + total) % total
-        render()
+        renderHomePane()
       }, 150)
     } else {
       card.style.transform = ''
@@ -1001,68 +1477,133 @@ function attachCardSwipe(card, total) {
 }
 
 function initGestures() {
-  const TABS = ['home', 'saved', 'curriculum', 'profile']
-  const body = document.getElementById('appBody')
-  let bStartX = 0, bStartY = 0, bDx = 0, bLocked = null, bActive = false
+  // 1. Live 4-Page Horizontal Pager (shows next page in real time + syncs dock pill!)
+  const viewport = document.getElementById('pagerViewport')
+  const track = document.getElementById('pagerTrack')
+  const pill = document.getElementById('dockPill')
+  let pStartX = 0, pStartY = 0, pDx = 0, pLocked = null, pActive = false, pStartIdx = 0
 
-  body.addEventListener('pointerdown', e => {
+  viewport.addEventListener('pointerdown', e => {
     if (e.target.closest('#swipeCard, input, select, textarea, button')) return
-    bStartX = e.clientX; bStartY = e.clientY; bDx = 0; bLocked = null; bActive = true
+    pStartX = e.clientX; pStartY = e.clientY; pDx = 0; pLocked = null; pActive = true
+    pStartIdx = getTabIndex()
   })
-  body.addEventListener('pointermove', e => {
-    if (!bActive || state.role !== 'student') return
-    const curDx = e.clientX - bStartX
-    const curDy = e.clientY - bStartY
-    if (bLocked === null && (Math.abs(curDx) > 10 || Math.abs(curDy) > 10)) {
-      bLocked = Math.abs(curDx) > Math.abs(curDy) * 1.25 ? 'h' : 'v'
-      if (bLocked === 'h') body.classList.add('dragging')
-    }
-    if (bLocked === 'h') {
-      bDx = curDx
-      let vis = bDx
-      if (state.detailWordId) vis = Math.max(0, bDx)
-      else {
-        const idx = TABS.indexOf(state.tab)
-        if ((idx === 0 && bDx > 0) || (idx === TABS.length - 1 && bDx < 0)) vis = bDx * 0.22
+  viewport.addEventListener('pointermove', e => {
+    if (!pActive) return
+    const curDx = e.clientX - pStartX
+    const curDy = e.clientY - pStartY
+    if (pLocked === null && (Math.abs(curDx) > 9 || Math.abs(curDy) > 9)) {
+      pLocked = Math.abs(curDx) > Math.abs(curDy) * 1.2 ? 'h' : 'v'
+      if (pLocked === 'h') {
+        track.classList.add('dragging')
+        pill.classList.add('dragging')
       }
-      body.style.transform = `translateX(${vis}px)`
+    }
+    if (pLocked === 'h') {
+      const w = viewport.offsetWidth || 390
+      let rawDx = curDx
+      if ((pStartIdx === 0 && rawDx > 0) || (pStartIdx === 3 && rawDx < 0)) rawDx *= 0.25
+      pDx = rawDx
+      const progress = pStartIdx - (pDx / w) // fractional page index 0..3
+      const clamped = Math.max(-0.25, Math.min(3.25, progress))
+      track.style.transform = `translateX(${-clamped * 25}%)`
+      pill.style.transform = `translateX(${Math.max(0, Math.min(3, clamped)) * 100}%)`
     }
   })
-  const finishBody = () => {
-    if (!bActive) return
-    bActive = false
-    body.classList.remove('dragging')
-    if (bLocked === 'h' && state.role === 'student') {
-      if (state.detailWordId && bDx > 60) {
-        suppressClickUntil = Date.now() + 250
-        body.style.transform = ''
-        state.detailWordId = null
-        saveState()
-        render()
-        bLocked = null
-        return
-      }
-      if (!state.detailWordId && Math.abs(bDx) > 58) {
-        const idx = TABS.indexOf(state.tab)
-        const nextIdx = bDx < 0 ? idx + 1 : idx - 1
-        if (nextIdx >= 0 && nextIdx < TABS.length) {
-          suppressClickUntil = Date.now() + 250
-          body.style.transform = ''
-          state.tab = TABS[nextIdx]
-          saveState()
-          render()
-          bLocked = null
-          return
-        }
-      }
+  const finishPager = () => {
+    if (!pActive) return
+    pActive = false
+    if (pLocked === 'h') {
+      const w = viewport.offsetWidth || 390
+      let target = pStartIdx
+      if (pDx < -w * 0.18 && pStartIdx < 3) target = pStartIdx + 1
+      else if (pDx > w * 0.18 && pStartIdx > 0) target = pStartIdx - 1
+      if (target !== pStartIdx) suppressClickUntil = Date.now() + 250
+      state.tab = TABS[target]
+      saveState()
+      setPagerPosition(target, true)
     }
-    body.style.transform = ''
-    bLocked = null
+    pLocked = null
   }
-  body.addEventListener('pointerup', finishBody)
-  body.addEventListener('pointercancel', finishBody)
+  viewport.addEventListener('pointerup', finishPager)
+  viewport.addEventListener('pointercancel', finishPager)
 
-  // Bottom Sheet swipe-down to dismiss
+  // 2. Draggable Liquid Glass Dock Pill (slide finger across dock, snaps to closest button!)
+  const dock = document.getElementById('appDock')
+  let dActive = false, dMoved = false, dTargetIdx = 0
+
+  const updateDockDrag = clientX => {
+    const rect = dock.getBoundingClientRect()
+    const innerW = rect.width - 10
+    const slotW = innerW / 4
+    const relX = Math.max(0, Math.min(innerW - slotW, clientX - rect.left - 5 - slotW / 2))
+    const frac = relX / slotW // 0..3
+    pill.style.transform = `translateX(${frac * 100}%)`
+    dTargetIdx = Math.max(0, Math.min(3, Math.round(frac)))
+    document.querySelectorAll('#appDock .dock-btn').forEach((b, i) => b.classList.toggle('on', i === dTargetIdx))
+    // Live-slide the pager along with the dock pill too!
+    track.style.transform = `translateX(${-frac * 25}%)`
+  }
+
+  dock.addEventListener('pointerdown', e => {
+    dActive = true
+    dMoved = false
+    dTargetIdx = getTabIndex()
+    dock.setPointerCapture?.(e.pointerId)
+    pill.classList.add('dragging')
+    track.classList.add('dragging')
+    updateDockDrag(e.clientX)
+  })
+  dock.addEventListener('pointermove', e => {
+    if (!dActive) return
+    dMoved = true
+    updateDockDrag(e.clientX)
+  })
+  const finishDock = () => {
+    if (!dActive) return
+    dActive = false
+    state.tab = TABS[dTargetIdx]
+    saveState()
+    setPagerPosition(dTargetIdx, true)
+  }
+  dock.addEventListener('pointerup', finishDock)
+  dock.addEventListener('pointercancel', finishDock)
+
+  // 3. Overlay View 1:1 Swipe-Right Back Gesture
+  const overlay = document.getElementById('overlayView')
+  let oStartX = 0, oStartY = 0, oDx = 0, oLocked = null, oActive = false
+  overlay.addEventListener('pointerdown', e => {
+    if (e.target.closest('input, select, textarea, button')) return
+    oStartX = e.clientX; oStartY = e.clientY; oDx = 0; oLocked = null; oActive = true
+  })
+  overlay.addEventListener('pointermove', e => {
+    if (!oActive) return
+    const curDx = e.clientX - oStartX
+    const curDy = e.clientY - oStartY
+    if (oLocked === null && (Math.abs(curDx) > 10 || Math.abs(curDy) > 10)) {
+      oLocked = (curDx > 0 && Math.abs(curDx) > Math.abs(curDy) * 1.2) ? 'h' : 'v'
+      if (oLocked === 'h') overlay.classList.add('dragging')
+    }
+    if (oLocked === 'h') {
+      oDx = Math.max(0, curDx)
+      overlay.style.transform = `translateX(${oDx}px)`
+    }
+  })
+  const finishOverlay = () => {
+    if (!oActive) return
+    oActive = false
+    overlay.classList.remove('dragging')
+    if (oLocked === 'h' && oDx > 80) {
+      closeOverlay()
+    } else if (oLocked === 'h') {
+      overlay.style.transform = ''
+    }
+    oLocked = null
+  }
+  overlay.addEventListener('pointerup', finishOverlay)
+  overlay.addEventListener('pointercancel', finishOverlay)
+
+  // 4. Recall Bottom Sheet swipe-down to dismiss
   const sheet = document.getElementById('sheet')
   const grabber = document.getElementById('sheetGrabber')
   let sStartY = 0, sDy = 0, sActive = false
@@ -1088,15 +1629,10 @@ function initGestures() {
   sheet.addEventListener('pointercancel', finishSheet)
 }
 
-/* ---------- Dock & Global Clicks ---------- */
-document.querySelectorAll('#appDock .dock-btn').forEach(btn => {
-  btn.onclick = () => {
-    state.tab = btn.dataset.tab
-    state.detailWordId = null
-    saveState()
-    render()
-  }
-})
+/* ---------- Modal Backdrops & Global Clicks ---------- */
+document.getElementById('remModalBackdrop').onclick = e => {
+  if (e.target.id === 'remModalBackdrop') closeRemModal()
+}
 document.getElementById('sheetBackdrop').onclick = e => {
   if (e.target.id === 'sheetBackdrop') closeSheet()
 }
@@ -1115,15 +1651,18 @@ async function init() {
   document.getElementById('ic-curr').innerHTML = ICONS.curr
   document.getElementById('ic-prof').innerHTML = ICONS.prof
 
+  initGestures()
+  renderAll()
+  renderOnboarding()
+
   const params = new URLSearchParams(location.search)
   const wParam = params.get('word')
   if (wParam) {
-    state.role = 'student'
-    state.detailWordId = wParam
+    state.onboarded = true
+    renderOnboarding()
+    openOverlay({ type: 'detail', wordId: wParam })
   }
 
-  initGestures()
-  render()
   setInterval(checkScheduledReminders, 30000)
 }
 

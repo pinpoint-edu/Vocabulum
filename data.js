@@ -553,8 +553,8 @@ const INDEPENDENT_TRACKS = {
   },
   elementary: {
     id: 'elementary',
-    label: 'Grades 1–5 Starter',
-    tagline: 'Friendly, confidence-building words for younger readers',
+    label: 'Elementary Starter',
+    tagline: 'Friendly, confidence-building words',
     words: [
       {
         id: 'curious',
@@ -604,28 +604,29 @@ const SAMPLE_STUDENTS = [
 ]
 
 const DEFAULT_STATE = {
-  viewport: 'ios',           // 'ios' | 'desktop'
-  role: 'student',           // 'student' | 'teacher'
-  tab: 'home',               // 'home' | 'saved' | 'curriculum' | 'profile'
-  detailWordId: null,        // null or word id
-  lockScreen: false,         // iOS lock screen Live Activity preview
-  activeClass: 'ela',        // 'ela' | 'bio' | 'ind'
-  schoolConnected: true,     // can toggle off for pure Independent mode
-  districtContract: true,    // teacher view demo toggle: District Tier vs Free Manual Tier
+  onboarded: false,
+  role: 'student',
+  tab: 'home',
+  detailWordId: null,
+  activeClass: 'ela',
+  schoolConnected: false,
+  districtContract: true,
   profile: {
-    name: 'Wyatt Belknap',
-    school: 'Minerva High School',
-    ageGroup: 'High School (9–12)',
-    inSchool: true,
-    careerTrack: 'business'
+    name: '',
+    school: '',
+    schoolCity: '',
+    ageGroup: 'High School',
+    careerTrack: 'general'
   },
-  reminders: ['8:00 AM', '12:30 PM', '4:00 PM', '7:30 PM'],
-  multiWordMode: true,
+  reminders: [
+    { id: 'r1', time: '8:00 AM', mode: 'saved_random', wordId: null, subsetIds: [], enabled: true },
+    { id: 'r2', time: '4:00 PM', mode: 'specific', wordId: 'supercilious', subsetIds: [], enabled: true }
+  ],
   savedIds: ['supercilious', 'feigned', 'epigram', 'incredulous', 'pragmatic'],
   recalledIds: ['supercilious', 'feigned'],
-  deliveryMode: 'random',    // 'random' | 'ordered' | 'scheduled'
+  deliveryMode: 'random',
   activeBookId: 'gatsby',
-  customWords: []            // teacher-added custom words
+  customWords: []
 }
 
 const WORD_META = {
