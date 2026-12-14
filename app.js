@@ -1,9 +1,12 @@
 ;(() => {
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
+const { CUSTOM_AUDIO_CACHE, loadCachedPiperIndex, getPiperSession, generateWordAudio, speakWord } = window.VOCABULUM_AUDIO
+const { searchSchools } = window.VOCABULUM_SCHOOLS
+const QUIZ = window.VOCABULUM_QUIZ
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.40'
-const APP_BUILD = 'vocabulum-pwa-v40'
+const APP_VERSION = '1.0.41'
+const APP_BUILD = 'vocabulum-pwa-v41'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -56,17 +59,9 @@ let swReg = null
 let lastNotifSlot = ''
 let updateStatus = ''
 let updateAvailable = false
-
-// Pure Generated Neural Audio (Piper VITS WASM + Web Audio API -> zero iOS Lock Screen media player)
-const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v2'
-const PIPER_VOICE_ID = 'en_US-lessac-medium'
-let audioCtx = null
-let activeSourceNode = null
-let activeSpeakBtn = null
-let audioBufferCache = new Map()
-let cachedPiperSlugs = new Set()
-let piperSession = null
-let piperLoading = null
+let devUnlocked = false
+let versionTapCount = 0
+let versionTapTimer = null
 
 // Overlay state: null | { type: 'detail', wordId } | { type: 'teacher' } | { type: 'school' }
 let activeOverlay = null
@@ -164,76 +159,18 @@ async function loadSFSymbols() {
   }))
 }
 
-/* ---------- U.S. School & College Directory (nicelion/schools-and-districts + dotJoel/all-colleges.txt) ---------- */
-let schoolIndex = null
-let schoolIndexLoading = null
-
-async function loadSchoolIndex() {
-  if (schoolIndex) return schoolIndex
-  if (schoolIndexLoading) return schoolIndexLoading
-  schoolIndexLoading = (async () => {
-    try {
-      const resp = await fetch('./assets/schools.txt')
-      if (!resp.ok) { schoolIndexLoading = null; return [] }
-      const txt = await resp.text()
-      const entries = []
-      for (const raw of txt.split('\n')) {
-        if (!raw) continue
-        const [name, st = '', dist = ''] = raw.split('|')
-        if (!name) continue
-        const loc = dist && dist !== name ? [dist, st].filter(Boolean).join(', ') : (st || 'United States')
-        entries.push({ name, lower: name.toLowerCase(), city: loc, st })
-      }
-      if (!entries.length) { schoolIndexLoading = null; return [] }
-      schoolIndex = entries
-      return entries
-    } catch {
-      schoolIndexLoading = null
-      return []
-    }
-  })()
-  return schoolIndexLoading
-}
-
+/* ---------- U.S. School & College Directory (delegated to schools.js) ---------- */
 async function searchUSSchools(query) {
   const q = query.trim()
   if (q.length < 2) return
   schoolLoading = true
   schoolError = ''
   renderSchoolUi()
-
-  try {
-    const idx = await loadSchoolIndex()
-    if (!idx.length) {
-      schoolError = 'Could not load U.S. school directory.'
-      schoolLoading = false
-      renderSchoolUi()
-      return
-    }
-    const tokens = q.toLowerCase().split(/\s+/).filter(Boolean)
-    const qLower = q.toLowerCase()
-    const matches = []
-    for (const s of idx) {
-      let ok = true
-      for (const t of tokens) {
-        if (!s.lower.includes(t) && !s.st.toLowerCase().includes(t)) { ok = false; break }
-      }
-      if (!ok) continue
-      const score = (s.lower.startsWith(qLower) ? 4 : 0) +
-        (s.lower === qLower ? 6 : 0) +
-        (/high school|university|college/i.test(s.name) ? 1 : 0)
-      matches.push({ name: s.name, city: s.city, score })
-      if (matches.length >= 250) break
-    }
-    matches.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-    schoolResults = matches.slice(0, 5)
-    if (!schoolResults.length) schoolError = 'No U.S. schools or colleges found. Try another name.'
-  } catch {
-    schoolError = 'Could not load U.S. school directory.'
-  } finally {
-    schoolLoading = false
-    renderSchoolUi()
-  }
+  const { results, error } = await searchSchools(q, 5)
+  schoolResults = results
+  schoolError = error
+  schoolLoading = false
+  renderSchoolUi()
 }
 
 function renderSchoolUi() {
@@ -592,264 +529,7 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 2400)
 }
 
-function pickBestVoice() {
-  if (!('speechSynthesis' in window)) return null
-  const voices = window.speechSynthesis.getVoices() || []
-  const en = voices.filter(v => /^en[-_]US/i.test(v.lang) || /^en/i.test(v.lang))
-  if (!en.length) return null
-  const preferred = ['ava', 'zoe', 'samantha', 'nicky', 'aaron', 'siri', 'enhanced', 'premium', 'natural']
-  for (const key of preferred) {
-    const found = en.find(v => v.name.toLowerCase().includes(key))
-    if (found) return found
-  }
-  return en.find(v => /^en[-_]US/i.test(v.lang)) || en[0]
-}
-
-function wordAudioSlug(word) {
-  return String(word || '').toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
-function getAudioCtx() {
-  try {
-    if ('audioSession' in navigator) {
-      navigator.audioSession.type = 'transient'
-    }
-  } catch {}
-  if (!audioCtx) {
-    const Ctx = window.AudioContext || window.webkitAudioContext
-    if (Ctx) audioCtx = new Ctx()
-  }
-  if (audioCtx && audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {})
-  }
-  return audioCtx
-}
-
-function clearMediaSession() {
-  try {
-    if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = null
-      navigator.mediaSession.playbackState = 'none'
-    }
-  } catch {}
-}
-
-function stopAllAudio() {
-  if (activeSourceNode) {
-    try { activeSourceNode.onended = null; activeSourceNode.stop(); activeSourceNode.disconnect() } catch {}
-    activeSourceNode = null
-  }
-  if (activeSpeakBtn) {
-    activeSpeakBtn.classList.remove('speaking')
-    activeSpeakBtn = null
-  }
-  if (audioCtx && audioCtx.state === 'running') {
-    audioCtx.suspend().catch(() => {})
-  }
-  clearMediaSession()
-}
-
-// Ensure iOS never keeps a Lock Screen media player when closing/backgrounding the app
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopAllAudio()
-})
-window.addEventListener('pagehide', stopAllAudio)
-
-async function playAudioBuffer(buffer, btn) {
-  const ctx = getAudioCtx()
-  if (!ctx || !buffer) return false
-  stopAllAudio()
-  if (ctx.state === 'suspended') {
-    try { await ctx.resume() } catch {}
-  }
-  return new Promise(resolve => {
-    const src = ctx.createBufferSource()
-    src.buffer = buffer
-    src.connect(ctx.destination)
-    activeSourceNode = src
-    activeSpeakBtn = btn || null
-    if (btn) btn.classList.add('speaking')
-    src.onended = () => {
-      if (activeSourceNode === src) activeSourceNode = null
-      if (btn) btn.classList.remove('speaking')
-      if (activeSpeakBtn === btn) activeSpeakBtn = null
-      if (audioCtx && audioCtx.state === 'running') {
-        audioCtx.suspend().catch(() => {})
-      }
-      resolve(true)
-    }
-    try {
-      src.start(0)
-    } catch {
-      if (btn) btn.classList.remove('speaking')
-      resolve(false)
-    }
-  })
-}
-
-async function decodeWavBlob(blob) {
-  const ctx = getAudioCtx()
-  if (!ctx || !blob) return null
-  try {
-    const arr = await blob.arrayBuffer()
-    return await ctx.decodeAudioData(arr.slice(0))
-  } catch {
-    return null
-  }
-}
-
-async function getPiperSession(showProgress = false) {
-  if (piperSession) return piperSession
-  if (piperLoading) return piperLoading
-  piperLoading = (async () => {
-    try {
-      const tts = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.5')
-      let lastPct = -1
-      const session = await tts.TtsSession.create({
-        voiceId: PIPER_VOICE_ID,
-        progress: p => {
-          if (!showProgress || !p || !p.total) return
-          const pct = Math.min(99, Math.round((p.loaded / p.total) * 100))
-          if (pct - lastPct >= 15) {
-            lastPct = pct
-            showToast(`Loading voice… ${pct}%`)
-          }
-        }
-      })
-      piperSession = session
-      return session
-    } catch {
-      piperLoading = null
-      return null
-    }
-  })()
-  return piperLoading
-}
-
-async function getCachedPiperBuffer(slug) {
-  if (audioBufferCache.has(slug)) return audioBufferCache.get(slug)
-  if (!('caches' in window)) return null
-  try {
-    const cache = await caches.open(CUSTOM_AUDIO_CACHE)
-    const match = await cache.match(`./piper-audio/${slug}.wav`)
-    if (!match) return null
-    const blob = await match.blob()
-    const buf = await decodeWavBlob(blob)
-    if (buf) audioBufferCache.set(slug, buf)
-    return buf
-  } catch {
-    return null
-  }
-}
-
-async function loadCachedPiperIndex() {
-  if (!('caches' in window)) return
-  try {
-    const cache = await caches.open(CUSTOM_AUDIO_CACHE)
-    const keys = await cache.keys()
-    for (const req of keys) {
-      const m = req.url.match(/\/piper-audio\/([a-z0-9]+)\.wav$/i)
-      if (m) cachedPiperSlugs.add(m[1])
-    }
-  } catch {}
-}
-
-async function savePiperAudio(slug, wavBlob) {
-  if (!wavBlob) return null
-  if ('caches' in window) {
-    try {
-      const cache = await caches.open(CUSTOM_AUDIO_CACHE)
-      await cache.put(`./piper-audio/${slug}.wav`, new Response(wavBlob, { headers: { 'Content-Type': 'audio/wav' } }))
-      cachedPiperSlugs.add(slug)
-    } catch {}
-  }
-  const buf = await decodeWavBlob(wavBlob)
-  if (buf) audioBufferCache.set(slug, buf)
-  return buf
-}
-
-async function generateWordAudio(word, { playNow = false, btn = null, showProgress = false } = {}) {
-  const clean = String(word || '').trim()
-  const slug = wordAudioSlug(clean)
-  if (!slug) return null
-  if (playNow) getAudioCtx()
-
-  // 1. Already cached Piper AudioBuffer? (0ms instant, Web Audio API -> no iOS media player!)
-  const cached = await getCachedPiperBuffer(slug)
-  if (cached) {
-    if (playNow) await playAudioBuffer(cached, btn)
-    return cached
-  }
-
-  // 2. Generate with Piper Neural TTS (fast, natural, free, runs locally in WASM)
-  const session = await getPiperSession(showProgress)
-  if (session) {
-    try {
-      const wavBlob = await session.predict(clean)
-      const buf = await savePiperAudio(slug, wavBlob)
-      if (buf) {
-        if (playNow) await playAudioBuffer(buf, btn)
-        return buf
-      }
-    } catch {}
-  }
-
-  return null
-}
-
-function speakSystem(word, btn) {
-  if (!('speechSynthesis' in window)) return
-  try {
-    window.speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(word)
-    const best = pickBestVoice()
-    if (best) u.voice = best
-    u.lang = best?.lang || 'en-US'
-    u.rate = 0.92
-    if (btn) {
-      btn.classList.add('speaking')
-      u.onend = u.onerror = () => btn.classList.remove('speaking')
-    }
-    window.speechSynthesis.speak(u)
-  } catch {}
-}
-
-async function speakWord(word, btn) {
-  const slug = wordAudioSlug(word)
-  if (!slug) return
-  getAudioCtx()
-  if (btn) btn.classList.add('speaking')
-
-  // 1. In-memory decoded AudioBuffer -> 0ms instant, Web Audio API (NO lock screen player!)
-  if (audioBufferCache.has(slug)) {
-    await playAudioBuffer(audioBufferCache.get(slug), btn)
-    return
-  }
-
-  // 2. Cache API Piper WAV -> ~2ms, Web Audio API (NO lock screen player!)
-  if (cachedPiperSlugs.has(slug)) {
-    const cached = await getCachedPiperBuffer(slug)
-    if (cached) {
-      await playAudioBuffer(cached, btn)
-      return
-    }
-  }
-
-  // 3. If Piper is already warm, synthesize (~150-250ms), cache, and play via Web Audio API
-  if (piperSession) {
-    const generated = await generateWordAudio(word, { playNow: true, btn })
-    if (generated) return
-  } else {
-    // Warm up Piper in background & cache this word for next time
-    getPiperSession(false).then(s => {
-      if (s) s.predict(String(word || '').trim()).then(b => savePiperAudio(slug, b)).catch(() => {})
-    })
-  }
-
-  // 4. Instant system voice fallback (never triggers iOS Lock Screen media player)
-  if (btn) btn.classList.remove('speaking')
-  speakSystem(word, btn)
-}
+// Audio engine extracted to audio.js
 
 function extractWordsFromPassage(text) {
   const stop = new Set(['the','and','that','with','from','this','have','were','they','their','there','about','which','would','could','should','where','when','what','into','through','before','after','because','while','being','those','these','under','over','between','without','within','against','during','people','really','little','around','always','never','something','nothing','everything','another','still','every'])
@@ -1699,6 +1379,85 @@ async function applyAppUpdate() {
   setTimeout(() => location.reload(), 250)
 }
 
+function openEditProfileSheet() {
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+
+  sheet.classList.remove('fullscreen', 'lock-scroll', 'fixed-scroll')
+  sheet.classList.add('tall')
+  bd.classList.remove('fullscreen-mode')
+
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="serif" style="font-size:22px">Edit Profile</div>
+      <button class="sheet-icon-btn confirm" id="closeEditProfBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
+    </div>
+
+    <div>
+      <div class="app-pos set-label" style="margin-bottom:5px">${ms('alternate_email', 'ms-xs')} USERNAME</div>
+      <div class="at-input-wrap">
+        <span>@</span>
+        <input id="epUsername" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+      </div>
+    </div>
+
+    <div class="name-row">
+      <div>
+        <div class="app-pos set-label" style="margin-bottom:5px">${ms('badge', 'ms-xs')} FIRST NAME</div>
+        <input class="app-input" id="epFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
+      </div>
+      <div>
+        <div class="app-pos set-label" style="margin-bottom:5px">LAST NAME</div>
+        <input class="app-input" id="epLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
+      </div>
+    </div>
+
+    <div>
+      <div class="app-pos set-label" style="margin-bottom:5px">${ms('school', 'ms-xs')} GRADE / LEVEL</div>
+      <select class="app-select" id="epStageSel">
+        ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="app-btns" style="margin-top:0">
+      <button class="app-btn" id="epPhotoBtn">${ms('photo_camera', 'ms-sm')} ${state.profile.avatar ? 'Change Photo' : 'Upload Photo'}</button>
+      <button class="app-btn" id="epSchoolBtn">${ms('account_balance', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
+    </div>
+    ${state.profile.avatar ? `<button class="app-btn" id="epRmPhotoBtn" style="width:100%">${ms('delete', 'ms-sm')} Remove Photo</button>` : ''}
+  `
+
+  sheet.style.transform = ''
+  bd.classList.add('open')
+
+  content.querySelector('#closeEditProfBtn').onclick = closeSheet
+  content.querySelector('#epUsername').oninput = e => {
+    state.profile.username = cleanUsername(e.target.value)
+    e.target.value = state.profile.username
+    saveState()
+    renderProfilePane()
+  }
+  content.querySelector('#epFirst').oninput = e => { state.profile.firstName = e.target.value; saveState(); renderProfilePane() }
+  content.querySelector('#epLast').oninput = e => { state.profile.lastName = e.target.value; saveState(); renderProfilePane() }
+  content.querySelector('#epStageSel').onchange = e => {
+    state.profile.ageGroup = e.target.value
+    saveState()
+    renderHomePane()
+    renderProfilePane()
+    showToast('Level updated')
+  }
+  content.querySelector('#epPhotoBtn').onclick = () => { closeSheet(); triggerAvatarUpload() }
+  content.querySelector('#epSchoolBtn').onclick = () => { closeSheet(); openOverlay({ type: 'school' }) }
+  const rmBtn = content.querySelector('#epRmPhotoBtn')
+  if (rmBtn) rmBtn.onclick = () => {
+    state.profile.avatar = ''
+    saveState()
+    syncDockAvatar()
+    renderProfilePane()
+    openEditProfileSheet()
+  }
+}
+
 function openSettingsSheet() {
   const sheet = document.getElementById('sheet')
   const bd = document.getElementById('sheetBackdrop')
@@ -1726,41 +1485,13 @@ function openSettingsSheet() {
     </div>
 
     <div>
-      <div class="app-pos set-label" style="margin-bottom:5px">${ms('alternate_email', 'ms-xs')} USERNAME</div>
-      <div class="at-input-wrap">
-        <span>@</span>
-        <input id="setUsername" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+      <div class="app-pos set-label" style="margin-bottom:6px">${ms('tune', 'ms-xs')} PREFERENCES</div>
+      <div class="app-btns" style="margin-top:0">
+        <button class="app-btn" id="setInterestsBtn">${ms('interests', 'ms-sm')} Interests</button>
+        <button class="app-btn" id="setRemindersBtn">${ms('notifications_active', 'ms-sm')} Reminders</button>
       </div>
+      <button class="app-btn" id="setSchoolBtn" style="width:100%;margin-top:8px">${ms('account_balance', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
     </div>
-
-    <div class="name-row">
-      <div>
-        <div class="app-pos set-label" style="margin-bottom:5px">${ms('badge', 'ms-xs')} FIRST NAME</div>
-        <input class="app-input" id="setFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
-      </div>
-      <div>
-        <div class="app-pos set-label" style="margin-bottom:5px">LAST NAME</div>
-        <input class="app-input" id="setLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
-      </div>
-    </div>
-
-    <div>
-      <div class="app-pos set-label" style="margin-bottom:5px">${ms('school', 'ms-xs')} GRADE / LEVEL</div>
-      <select class="app-select" id="setStageSel">
-        ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
-      </select>
-    </div>
-
-    <div class="app-btns" style="margin-top:0">
-      <button class="app-btn" id="setInterestsBtn">${ms('interests', 'ms-sm')} Interests</button>
-      <button class="app-btn" id="setRemindersBtn">${ms('notifications_active', 'ms-sm')} Reminders</button>
-    </div>
-
-    <div class="app-btns" style="margin-top:0">
-      <button class="app-btn" id="setPhotoBtn">${ms('photo_camera', 'ms-sm')} ${state.profile.avatar ? 'Change Photo' : 'Upload Photo'}</button>
-      <button class="app-btn" id="setSchoolBtn">${ms('account_balance', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
-    </div>
-    ${state.profile.avatar ? `<button class="app-btn" id="rmPhotoBtn" style="width:100%">${ms('delete', 'ms-sm')} Remove Photo</button>` : ''}
 
     <div class="dev-section">
       <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} About</div>
@@ -1772,7 +1503,7 @@ function openSettingsSheet() {
             <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
           </div>
         </div>
-        <div class="about-row"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
+        <div class="about-row" id="aboutVersionRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
         <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
         <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>Piper Neural (On-Device)</span></div>
         <div class="about-row"><span>${ms('lock', 'ms-sm ms-mute')} Storage</span><span>100% Local &amp; Private</span></div>
@@ -1784,23 +1515,28 @@ function openSettingsSheet() {
       </div>
     </div>
 
-    <div class="dev-section">
-      <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev</div>
-      <button class="app-btn" id="devIntroBtn" style="width:100%">${ms('replay', 'ms-sm')} Redo Intro</button>
-      ${perm === 'granted' ? `
-        <div class="app-btns" style="margin-top:0">
-          <button class="app-btn" id="devNotifNow">${ms('notifications', 'ms-sm')} Test Now</button>
-          <button class="app-btn p" id="devNotif5s">${ms('timer', 'ms-sm')} Test in 5s</button>
+    ${devUnlocked ? `
+      <div class="dev-section">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev Tools</div>
+          <button class="chip-btn" id="hideDevBtn">Hide</button>
         </div>
-      ` : `
-        <button class="app-btn p" id="devEnableNotif" style="width:100%">${ms('notifications_active', 'ms-sm')} Enable iOS Notifications</button>
-      `}
-      <div class="app-btns" style="margin-top:0">
-        <button class="app-btn" id="devNotifSheet">${ms('preview', 'ms-sm')} Preview Alert</button>
-        <button class="app-btn" id="devWelcomeBtn">${ms('waving_hand', 'ms-sm')} Test Welcome</button>
+        <button class="app-btn" id="devIntroBtn" style="width:100%">${ms('replay', 'ms-sm')} Redo Intro</button>
+        ${perm === 'granted' ? `
+          <div class="app-btns" style="margin-top:0">
+            <button class="app-btn" id="devNotifNow">${ms('notifications', 'ms-sm')} Test Now</button>
+            <button class="app-btn p" id="devNotif5s">${ms('timer', 'ms-sm')} Test in 5s</button>
+          </div>
+        ` : `
+          <button class="app-btn p" id="devEnableNotif" style="width:100%">${ms('notifications_active', 'ms-sm')} Enable iOS Notifications</button>
+        `}
+        <div class="app-btns" style="margin-top:0">
+          <button class="app-btn" id="devNotifSheet">${ms('preview', 'ms-sm')} Preview Alert</button>
+          <button class="app-btn" id="devWelcomeBtn">${ms('waving_hand', 'ms-sm')} Test Welcome</button>
+        </div>
+        <button class="app-btn" id="devResetBtn" style="width:100%;color:var(--red)">${ms('delete_forever', 'ms-sm')} Reset Local Data</button>
       </div>
-      <button class="app-btn" id="devResetBtn" style="width:100%;color:var(--red)">${ms('delete_forever', 'ms-sm')} Reset Local Data</button>
-    </div>
+    ` : ''}
   `
 
   sheet.style.transform = ''
@@ -1816,76 +1552,60 @@ function openSettingsSheet() {
       openSettingsSheet()
     }
   })
+  content.querySelector('#setInterestsBtn').onclick = () => { closeSheet(); setTimeout(openInterestsSheet, 180) }
+  content.querySelector('#setRemindersBtn').onclick = () => { closeSheet(); setTimeout(openRemindersModal, 180) }
+  content.querySelector('#setSchoolBtn').onclick = () => { closeSheet(); openOverlay({ type: 'school' }) }
   content.querySelector('#checkUpdateBtn').onclick = checkForAppUpdate
   const appUpd = content.querySelector('#applyUpdateBtn')
   if (appUpd) appUpd.onclick = applyAppUpdate
-  content.querySelector('#setUsername').oninput = e => {
-    state.profile.username = cleanUsername(e.target.value)
-    e.target.value = state.profile.username
-    saveState()
-    renderProfilePane()
-  }
-  content.querySelector('#setFirst').oninput = e => {
-    state.profile.firstName = e.target.value
-    saveState()
-    renderProfilePane()
-  }
-  content.querySelector('#setLast').oninput = e => {
-    state.profile.lastName = e.target.value
-    saveState()
-    renderProfilePane()
-  }
-  content.querySelector('#setStageSel').onchange = e => {
-    state.profile.ageGroup = e.target.value
-    saveState()
-    renderHomePane()
-    renderProfilePane()
-    showToast('Level updated')
-  }
-  content.querySelector('#setInterestsBtn').onclick = () => { closeSheet(); setTimeout(openInterestsSheet, 180) }
-  content.querySelector('#setRemindersBtn').onclick = () => { closeSheet(); setTimeout(openRemindersModal, 180) }
-  content.querySelector('#setPhotoBtn').onclick = () => { closeSheet(); triggerAvatarUpload() }
-  content.querySelector('#setSchoolBtn').onclick = () => { closeSheet(); openOverlay({ type: 'school' }) }
-  const rmBtn = content.querySelector('#rmPhotoBtn')
-  if (rmBtn) rmBtn.onclick = () => {
-    state.profile.avatar = ''
-    saveState()
-    syncDockAvatar()
-    renderProfilePane()
-    openSettingsSheet()
+
+  // Secret 5-tap on Version row unlocks Dev Tools
+  content.querySelector('#aboutVersionRow').onclick = () => {
+    if (devUnlocked) return
+    versionTapCount += 1
+    clearTimeout(versionTapTimer)
+    versionTapTimer = setTimeout(() => { versionTapCount = 0 }, 2200)
+    if (versionTapCount >= 5) {
+      versionTapCount = 0
+      devUnlocked = true
+      showToast('Dev tools unlocked')
+      openSettingsSheet()
+    }
   }
 
-  content.querySelector('#devIntroBtn').onclick = () => {
-    closeSheet()
-    onboardStep = 0
-    state.onboarded = false
-    renderOnboarding()
-  }
-  const dnNow = content.querySelector('#devNotifNow')
-  if (dnNow) dnNow.onclick = () => { closeSheet(); sendRealNotification(null, 0) }
-  const dn5s = content.querySelector('#devNotif5s')
-  if (dn5s) dn5s.onclick = () => { closeSheet(); sendRealNotification(null, 5000) }
-  const dnEn = content.querySelector('#devEnableNotif')
-  if (dnEn) dnEn.onclick = async () => { await requestNotifPermission(); openSettingsSheet() }
-  content.querySelector('#devNotifSheet').onclick = () => {
-    const w = pickWordForReminder(state.reminders[0]) || getFeedWords()[0]
-    if (w) openNotificationWordSheet(w.id)
-  }
-  content.querySelector('#devWelcomeBtn').onclick = () => {
-    closeSheet()
-    showToast(`Welcome back${state.profile.firstName ? ', ' + state.profile.firstName : ''}`)
-  }
-
-  content.querySelector('#devResetBtn').onclick = () => {
-    localStorage.removeItem(STORAGE_KEY)
-    state = structuredClone(DEFAULT_STATE)
-    saveState()
-    closeSheet()
-    syncDockAvatar()
-    onboardStep = 0
-    renderAll()
-    renderOnboarding()
-    showToast('Reset complete')
+  if (devUnlocked) {
+    content.querySelector('#hideDevBtn').onclick = () => { devUnlocked = false; openSettingsSheet() }
+    content.querySelector('#devIntroBtn').onclick = () => {
+      closeSheet()
+      onboardStep = 0
+      state.onboarded = false
+      renderOnboarding()
+    }
+    const dnNow = content.querySelector('#devNotifNow')
+    if (dnNow) dnNow.onclick = () => { closeSheet(); sendRealNotification(null, 0) }
+    const dn5s = content.querySelector('#devNotif5s')
+    if (dn5s) dn5s.onclick = () => { closeSheet(); sendRealNotification(null, 5000) }
+    const dnEn = content.querySelector('#devEnableNotif')
+    if (dnEn) dnEn.onclick = async () => { await requestNotifPermission(); openSettingsSheet() }
+    content.querySelector('#devNotifSheet').onclick = () => {
+      const w = pickWordForReminder(state.reminders[0]) || getFeedWords()[0]
+      if (w) openNotificationWordSheet(w.id)
+    }
+    content.querySelector('#devWelcomeBtn').onclick = () => {
+      closeSheet()
+      showToast(`Welcome back${state.profile.firstName ? ', ' + state.profile.firstName : ''}`)
+    }
+    content.querySelector('#devResetBtn').onclick = () => {
+      localStorage.removeItem(STORAGE_KEY)
+      state = structuredClone(DEFAULT_STATE)
+      saveState()
+      closeSheet()
+      syncDockAvatar()
+      onboardStep = 0
+      renderAll()
+      renderOnboarding()
+      showToast('Reset complete')
+    }
   }
 }
 
@@ -1899,412 +1619,10 @@ function closeSheet() {
   remWheelOpen = false
 }
 
-function getExampleSentence(w, maskWord = false) {
-  let text = (w.quote || '').trim()
-  if (!text) {
-    const word = String(w.word || '').trim()
-    const lower = word.toLowerCase()
-    const pos = String(w.pos || '').toLowerCase()
-    if (pos.startsWith('adj')) text = `Their ${lower} approach stood out right away.`
-    else if (pos.startsWith('v')) text = `We decided to ${lower} before making the final call.`
-    else if (pos.startsWith('adv')) text = `She handled the situation ${lower}.`
-    else text = `The ${lower} became the main focus of the discussion.`
-  }
-  if (maskWord && w.word) {
-    const esc = String(w.word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    text = text.replace(new RegExp(`\\b${esc}\\w*\\b`, 'gi'), '______')
-  }
-  return text
-}
-
-function openRecallQuiz(wordId) {
-  const w = getWordById(wordId)
-  const pool = getAllWords().filter(x => x.id !== w.id)
-  const distractors = pool.sort(() => Math.random() - 0.5).slice(0, 3)
-  const options = [w, ...distractors].sort(() => Math.random() - 0.5)
-  const sheet = document.getElementById('sheet')
-  const bd = document.getElementById('sheetBackdrop')
-  const content = document.getElementById('sheetContent')
-
-  sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
-  sheet.classList.add('fullscreen')
-  bd.classList.add('fullscreen-mode')
-
-  const letters = ['A', 'B', 'C', 'D']
-  content.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="app-eyebrow">Test Recall</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <button class="speak-btn" id="quizSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-        <button class="sheet-icon-btn" id="rqCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
-      </div>
-    </div>
-    <div class="prac-stage" style="gap:12px">
-      <div class="app-pos">PICK SIMPLER SYNONYMS</div>
-      <div class="sheet-title" style="font-size:34px;margin:0">${escapeHtml(w.word)}</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <div class="app-pos">${escapeHtml(w.pos)}</div>
-        <button class="example-btn" id="rqExampleBtn">${ms('format_quote', 'ms-sm')} Example</button>
-      </div>
-      <div id="rqExampleWrap"></div>
-      <div class="quiz-grid" style="margin-top:4px">
-        ${options.map((opt, i) => `
-          <button class="quiz-tile" data-oid="${opt.id}">
-            <span class="qt-letter">${letters[i]}</span>
-            <span>${escapeHtml(opt.synonyms.slice(0, 3).join(', '))}</span>
-          </button>
-        `).join('')}
-      </div>
-      <div id="quizFeedback" style="margin-top:6px;font-size:14px;min-height:22px;color:var(--mute);line-height:1.45"></div>
-    </div>
-  `
-  sheet.style.transform = ''
-  bd.classList.add('open')
-
-  content.querySelector('#rqCloseBtn').onclick = closeSheet
-  const sp = content.querySelector('#quizSpeakBtn')
-  sp.onclick = () => speakWord(w.word, sp)
-
-  const exBtn = content.querySelector('#rqExampleBtn')
-  const exWrap = content.querySelector('#rqExampleWrap')
-  exBtn.onclick = () => {
-    const showing = exBtn.classList.toggle('on')
-    exBtn.innerHTML = `${ms('format_quote', 'ms-sm')} ${showing ? 'Hide Example' : 'Example'}`
-    exWrap.innerHTML = showing ? `<div class="example-box">"${escapeHtml(getExampleSentence(w, false))}"</div>` : ''
-  }
-
-  content.querySelectorAll('.quiz-tile').forEach(btn => {
-    btn.onclick = () => {
-      const ok = btn.dataset.oid === w.id
-      btn.classList.add(ok ? 'correct' : 'wrong')
-      const fb = document.getElementById('quizFeedback')
-      if (ok) {
-        if (!state.recalledIds.includes(w.id)) {
-          state.recalledIds.push(w.id)
-          saveState()
-        }
-        fb.innerHTML = `<b style="color:var(--green)">Correct.</b> ${escapeHtml(w.def)}`
-        renderAll()
-      } else {
-        fb.innerHTML = `<b style="color:var(--red)">Try again.</b>`
-      }
-    }
-  })
-}
-
-function openPracticeMenu(wordIds, title = 'Saved Words') {
-  const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
-  if (!words.length) return
-  const sheet = document.getElementById('sheet')
-  const content = document.getElementById('sheetContent')
-  sheet.classList.remove('tall')
-
-  content.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div>
-        <div class="app-eyebrow">${escapeHtml(title)} · ${words.length}</div>
-        <div class="sheet-title" style="margin:2px 0 0">Practice</div>
-      </div>
-      <button class="sheet-icon-btn" id="pracCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
-    </div>
-    <div class="mode-grid">
-      <button class="mode-card" id="pickFlashcards">
-        <div class="app-eyebrow set-label">${ms('style', 'ms-xs')} FLIP CARDS</div>
-        <div class="mc-title">Flashcards</div>
-        <div class="mc-sub">Tap to flip for definition, synonyms &amp; quote</div>
-      </button>
-      <button class="mode-card" id="pickQuiz">
-        <div class="app-eyebrow set-label">${ms('quiz', 'ms-xs')} MULTIPLE CHOICE</div>
-        <div class="mc-title">Quiz</div>
-        <div class="mc-sub">Mix of meanings, synonyms &amp; reverse match</div>
-      </button>
-    </div>
-  `
-  sheet.style.transform = ''
-  document.getElementById('sheetBackdrop').classList.add('open')
-
-  content.querySelector('#pracCloseBtn').onclick = closeSheet
-  content.querySelector('#pickFlashcards').onclick = () => openFlashcards(words.map(w => w.id), title, 0, 0)
-  content.querySelector('#pickQuiz').onclick = () => openMixedQuiz(words.map(w => w.id), title, 0, 0)
-}
-
-function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
-  const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
-  if (!words.length) return
-  const sheet = document.getElementById('sheet')
-  const bd = document.getElementById('sheetBackdrop')
-  const content = document.getElementById('sheetContent')
-  sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
-  sheet.classList.add('fullscreen')
-  bd.classList.add('fullscreen-mode', 'open')
-  sheet.style.transform = ''
-
-  if (idx >= words.length) {
-    content.innerHTML = `
-      <div class="prac-stage" style="display:flex;flex-direction:column;gap:12px">
-        <div class="prac-bar"><i style="width:100%"></i></div>
-        <div class="app-eyebrow">${escapeHtml(title)} · Flashcards Done</div>
-        <div class="sheet-title" style="font-size:32px;margin:2px 0">${known} / ${words.length} mastered</div>
-        <div class="app-btns" style="margin-top:4px">
-          <button class="app-btn" id="fcAgainBtn">Again</button>
-          <button class="app-btn p" id="fcDoneBtn">Done</button>
-        </div>
-      </div>
-    `
-    content.querySelector('#fcAgainBtn').onclick = () => openFlashcards(wordIds, title, 0, 0)
-    content.querySelector('#fcDoneBtn').onclick = closeSheet
-    return
-  }
-
-  const w = words[idx]
-  const wm = getWordMeta(w.id)
-  const pct = Math.round((idx / words.length) * 100)
-
-  content.innerHTML = `
-    <div class="prac-bar"><i style="width:${pct}%"></i></div>
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="app-eyebrow">${escapeHtml(title)} · ${idx + 1} / ${words.length}</div>
-      <button class="sheet-icon-btn" id="fcExitBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
-    </div>
-    <div class="prac-stage">
-      <div class="fc-wrap" id="fcWrap">
-        <span class="fc-stamp got" id="fcStampGot">Got It ✓</span>
-        <span class="fc-stamp still" id="fcStampStill">Again</span>
-        <div class="fc-drag-shell" id="fcDragShell">
-          <div class="fc-scene" id="fcScene">
-            <div class="fc-card" id="fcCard">
-              <div class="fc-face fc-front">
-                <button class="speak-btn" id="fcSpeakBtn" aria-label="Listen" style="margin-bottom:4px"><span class="ic">${ICONS.speaker}</span></button>
-                <div class="serif" style="font-size:34px;line-height:1.1">${escapeHtml(w.word)}</div>
-                <div class="app-pos">${escapeHtml(w.pos)}${wm.pron ? ' · /' + escapeHtml(wm.pron) + '/' : ''}</div>
-                <div class="fc-hint">Tap to flip · Swipe left or right</div>
-              </div>
-              <div class="fc-face fc-back">
-                <div>
-                  <div class="app-eyebrow">${escapeHtml(w.word)} · ${escapeHtml(w.pos)}</div>
-                  <div class="app-def" style="margin:6px 0 8px;font-size:15px">${escapeHtml(w.def)}</div>
-                  ${w.quote ? `<div class="quote-box" style="margin:6px 0;font-size:13px"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
-                  ${wm.root ? `<div class="root-note" style="margin-top:6px;padding-top:6px;font-size:12px"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
-                </div>
-                <div class="app-syn" style="padding-top:8px"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="app-btns" style="margin-top:4px">
-      <button class="app-btn" id="fcStillBtn">Still Learning</button>
-      <button class="app-btn p" id="fcGotBtn">Got It ✓</button>
-    </div>
-  `
-
-  const wrap = content.querySelector('#fcWrap')
-  const dragShell = content.querySelector('#fcDragShell')
-  const card = content.querySelector('#fcCard')
-  const stampGot = content.querySelector('#fcStampGot')
-  const stampStill = content.querySelector('#fcStampStill')
-
-  content.querySelector('#fcExitBtn').onclick = closeSheet
-  const sp = content.querySelector('#fcSpeakBtn')
-  sp.onclick = e => { e.stopPropagation(); speakWord(w.word, sp) }
-
-  let advancing = false
-  const advance = (gotIt) => {
-    if (advancing) return
-    advancing = true
-    if (gotIt && !state.recalledIds.includes(w.id)) {
-      state.recalledIds.push(w.id)
-      saveState()
-      renderSavedPane()
-    }
-    dragShell.classList.remove('dragging')
-    dragShell.style.transform = `translateX(${gotIt ? 150 : -150}px) scale(.86)`
-    dragShell.style.opacity = '0'
-    setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0)), 210)
-  }
-
-  // Interactive tap-to-flip + 1:1 swipe left/right to rate (with touch/mouse dedupe so iOS Safari never double-flips!)
-  let sx = 0, sy = 0, dx = 0, active = false, moved = false, lastTouchTs = 0
-  const onStart = (x, y, target) => {
-    if (target?.closest('button')) return
-    sx = x; sy = y; dx = 0; active = true; moved = false
-    dragShell.classList.add('dragging')
-  }
-  const onMove = (x, y, e) => {
-    if (!active) return
-    const curDx = x - sx
-    const curDy = y - sy
-    if (Math.abs(curDx) > 10 || Math.abs(curDy) > 10) moved = true
-    if (moved && Math.abs(curDx) >= Math.abs(curDy) * 0.6) {
-      if (e && e.cancelable) e.preventDefault()
-      dx = curDx
-      const p = Math.min(1, Math.abs(dx) / 110)
-      dragShell.style.transform = `translateX(${dx * 0.85}px) scale(${1 - p * 0.08})`
-      stampGot.style.opacity = dx > 12 ? String(p) : '0'
-      stampStill.style.opacity = dx < -12 ? String(p) : '0'
-    }
-  }
-  const onEnd = () => {
-    if (!active) return
-    active = false
-    dragShell.classList.remove('dragging')
-    stampGot.style.opacity = '0'
-    stampStill.style.opacity = '0'
-    if (!moved) {
-      card.classList.toggle('flipped')
-      dragShell.style.transform = ''
-    } else if (dx > 72) {
-      advance(true)
-    } else if (dx < -72) {
-      advance(false)
-    } else {
-      dragShell.style.transform = ''
-    }
-  }
-
-  wrap.addEventListener('touchstart', e => {
-    lastTouchTs = Date.now()
-    if (e.touches.length === 1) { e.stopPropagation(); onStart(e.touches[0].clientX, e.touches[0].clientY, e.target) }
-  }, { passive: true })
-  wrap.addEventListener('touchmove', e => {
-    lastTouchTs = Date.now()
-    if (e.touches.length === 1) { e.stopPropagation(); onMove(e.touches[0].clientX, e.touches[0].clientY, e) }
-  }, { passive: false })
-  wrap.addEventListener('touchend', e => {
-    lastTouchTs = Date.now()
-    e.stopPropagation()
-    onEnd()
-  })
-  wrap.addEventListener('touchcancel', onEnd)
-  wrap.addEventListener('mousedown', e => {
-    if (Date.now() - lastTouchTs < 600) return
-    e.stopPropagation()
-    onStart(e.clientX, e.clientY, e.target)
-  })
-  const onWinMove = e => { if (active && e.buttons === 1) onMove(e.clientX, e.clientY, null) }
-  const onWinUp = () => { if (active) onEnd() }
-  window.addEventListener('mousemove', onWinMove)
-  window.addEventListener('mouseup', onWinUp)
-
-  content.querySelector('#fcStillBtn').onclick = () => advance(false)
-  content.querySelector('#fcGotBtn').onclick = () => advance(true)
-}
-
-function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
-  const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
-  if (!words.length) return
-  const sheet = document.getElementById('sheet')
-  const bd = document.getElementById('sheetBackdrop')
-  const content = document.getElementById('sheetContent')
-  sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
-  sheet.classList.add('fullscreen')
-  bd.classList.add('fullscreen-mode', 'open')
-  sheet.style.transform = ''
-
-  if (idx >= words.length) {
-    content.innerHTML = `
-      <div class="prac-stage" style="display:flex;flex-direction:column;gap:12px">
-        <div class="prac-bar"><i style="width:100%"></i></div>
-        <div class="app-eyebrow">${escapeHtml(title)} · Quiz Complete</div>
-        <div class="sheet-title" style="font-size:34px;margin:2px 0">${score} / ${words.length}</div>
-        <div class="app-btns" style="margin-top:4px">
-          <button class="app-btn" id="qzAgainBtn">Try Again</button>
-          <button class="app-btn p" id="qzDoneBtn">Done</button>
-        </div>
-      </div>
-    `
-    content.querySelector('#qzAgainBtn').onclick = () => openMixedQuiz(wordIds, title, 0, 0)
-    content.querySelector('#qzDoneBtn').onclick = closeSheet
-    return
-  }
-
-  const w = words[idx]
-  const pool = getAllWords().filter(x => x.id !== w.id)
-  const distractors = pool.sort(() => Math.random() - 0.5).slice(0, 3)
-  const options = [w, ...distractors].sort(() => Math.random() - 0.5)
-  const qTypes = ['syn', 'def', 'rev']
-  const qType = qTypes[idx % qTypes.length]
-  const pct = Math.round((idx / words.length) * 100)
-
-  let promptLabel = 'PICK SIMPLER SYNONYMS'
-  let headline = escapeHtml(w.word)
-  let sub = escapeHtml(w.pos)
-  let optLabel = opt => escapeHtml(opt.synonyms.slice(0, 3).join(', '))
-
-  const letters = ['A', 'B', 'C', 'D']
-  const trimDef = s => s.length > 64 ? s.slice(0, 61).trim() + '…' : s
-  if (qType === 'def') {
-    promptLabel = 'WHAT DOES IT MEAN?'
-    optLabel = opt => escapeHtml(trimDef(opt.def))
-  } else if (qType === 'rev') {
-    promptLabel = 'WHICH WORD MATCHES?'
-    headline = escapeHtml(w.synonyms.slice(0, 3).join(', '))
-    sub = escapeHtml(w.def)
-    optLabel = opt => `<span class="serif" style="font-size:18px">${escapeHtml(opt.word)}</span><span class="mono" style="font-size:11px;color:var(--mute);margin-top:3px">${escapeHtml(opt.pos)}</span>`
-  }
-
-  content.innerHTML = `
-    <div class="prac-bar"><i style="width:${pct}%"></i></div>
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="app-eyebrow">${escapeHtml(title)} · ${idx + 1} / ${words.length}</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        ${qType !== 'rev' ? `<button class="speak-btn" id="deckSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>` : ''}
-        <button class="sheet-icon-btn" id="qzExitBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
-      </div>
-    </div>
-    <div class="prac-stage" style="display:flex;flex-direction:column;gap:10px">
-      <div class="app-pos">${promptLabel}</div>
-      <div class="sheet-title" style="font-size:${qType === 'rev' ? '22px' : '34px'};margin:0">${headline}</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <div class="app-pos" style="line-height:1.4">${sub}</div>
-        <button class="example-btn" id="qzExampleBtn" style="flex:none">${ms('format_quote', 'ms-sm')} Example</button>
-      </div>
-      <div id="qzExampleWrap"></div>
-      <div class="quiz-grid" style="margin-top:4px">
-        ${options.map((opt, i) => `
-          <button class="quiz-tile" data-oid="${opt.id}">
-            <span class="qt-letter">${letters[i]}</span>
-            ${optLabel(opt)}
-          </button>
-        `).join('')}
-      </div>
-    </div>
-  `
-  sheet.style.transform = ''
-  bd.classList.add('open')
-
-  content.querySelector('#qzExitBtn').onclick = closeSheet
-  const sp = content.querySelector('#deckSpeakBtn')
-  if (sp) sp.onclick = () => speakWord(w.word, sp)
-
-  const qzExBtn = content.querySelector('#qzExampleBtn')
-  const qzExWrap = content.querySelector('#qzExampleWrap')
-  qzExBtn.onclick = () => {
-    const showing = qzExBtn.classList.toggle('on')
-    qzExBtn.innerHTML = `${ms('format_quote', 'ms-sm')} ${showing ? 'Hide Example' : 'Example'}`
-    qzExWrap.innerHTML = showing ? `<div class="example-box">"${escapeHtml(getExampleSentence(w, qType === 'rev'))}"</div>` : ''
-  }
-
-  let answered = false
-  content.querySelectorAll('[data-oid]').forEach(btn => {
-    btn.onclick = () => {
-      if (answered) return
-      answered = true
-      const ok = btn.dataset.oid === w.id
-      btn.classList.add(ok ? 'correct' : 'wrong')
-      if (!ok) {
-        const right = content.querySelector(`[data-oid="${w.id}"]`)
-        if (right) right.classList.add('correct')
-      } else if (!state.recalledIds.includes(w.id)) {
-        state.recalledIds.push(w.id)
-        saveState()
-        renderSavedPane()
-      }
-      setTimeout(() => openMixedQuiz(wordIds, title, idx + 1, score + (ok ? 1 : 0)), 620)
-    }
-  })
-}
+function openRecallQuiz(wordId) { QUIZ.openRecallQuiz(wordId) }
+function openPracticeMenu(wordIds, title) { QUIZ.openPracticeMenu(wordIds, title) }
+function openFlashcards(wordIds, title, idx, known) { QUIZ.openFlashcards(wordIds, title, idx, known) }
+function openMixedQuiz(wordIds, title, idx, score) { QUIZ.openMixedQuiz(wordIds, title, idx, score) }
 
 function toggleInterest(id) {
   const cur = Array.isArray(state.profile.interests) ? [...state.profile.interests] : []
@@ -2931,7 +2249,10 @@ function renderProfilePane() {
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Profile</div>
-      <button class="gear-btn" id="openSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="gear-btn" id="editProfileBtn" aria-label="Edit Profile">${ms('edit', 'ms-sm')}</button>
+        <button class="gear-btn" id="openSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+      </div>
     </div>
 
     <div class="profile-hero">
@@ -2986,6 +2307,7 @@ function renderProfilePane() {
     ` : ''}
   `
 
+  pane.querySelector('#editProfileBtn').onclick = openEditProfileSheet
   pane.querySelector('#openSettingsBtn').onclick = openSettingsSheet
   pane.querySelector('#avatarUploadBtn').onclick = triggerAvatarUpload
   pane.querySelectorAll('[data-prof-book]').forEach(btn => {
@@ -3653,6 +2975,21 @@ document.getElementById('avatarFileInput').onchange = e => {
 
 /* ---------- Boot ---------- */
 async function init() {
+  window.VOCABULUM_AUDIO.configure({ showToast })
+  QUIZ.init({
+    getState: () => state,
+    saveState,
+    getAllWords,
+    getWordById,
+    getWordMeta,
+    renderAll,
+    renderSavedPane,
+    closeSheet,
+    speakWord,
+    ICONS,
+    ms,
+    escapeHtml
+  })
   registerSW()
 
   document.getElementById('ic-home').innerHTML = ICONS.home
