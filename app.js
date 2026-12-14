@@ -5,8 +5,8 @@ const { searchSchools } = window.VOCABULUM_SCHOOLS
 const QUIZ = window.VOCABULUM_QUIZ
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.41'
-const APP_BUILD = 'vocabulum-pwa-v41'
+const APP_VERSION = '1.0.42'
+const APP_BUILD = 'vocabulum-pwa-v42'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -62,6 +62,7 @@ let updateAvailable = false
 let devUnlocked = false
 let versionTapCount = 0
 let versionTapTimer = null
+let returnToSettings = false
 
 // Overlay state: null | { type: 'detail', wordId } | { type: 'teacher' } | { type: 'school' }
 let activeOverlay = null
@@ -1508,9 +1509,9 @@ function openSettingsSheet() {
         <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>Piper Neural (On-Device)</span></div>
         <div class="about-row"><span>${ms('lock', 'ms-sm ms-mute')} Storage</span><span>100% Local &amp; Private</span></div>
         ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
-        <div class="app-btns" style="margin-top:2px">
-          <button class="app-btn" id="checkUpdateBtn">${ms('refresh', 'ms-sm')} Check for Updates</button>
-          ${updateAvailable ? `<button class="app-btn p" id="applyUpdateBtn">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+          <button class="app-btn" id="checkUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('refresh', 'ms-sm')} Check for Updates</button>
+          ${updateAvailable ? `<button class="app-btn p" id="applyUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
         </div>
       </div>
     </div>
@@ -1543,7 +1544,7 @@ function openSettingsSheet() {
   bd.classList.add('open')
   if (wasOpen) sheet.scrollTop = prevScroll
 
-  content.querySelector('#closeSetBtn').onclick = closeSheet
+  content.querySelector('#closeSetBtn').onclick = () => { returnToSettings = false; closeSheet() }
   content.querySelectorAll('[data-theme-opt]').forEach(btn => {
     btn.onclick = () => {
       state.theme = btn.dataset.themeOpt
@@ -1552,8 +1553,8 @@ function openSettingsSheet() {
       openSettingsSheet()
     }
   })
-  content.querySelector('#setInterestsBtn').onclick = () => { closeSheet(); setTimeout(openInterestsSheet, 180) }
-  content.querySelector('#setRemindersBtn').onclick = () => { closeSheet(); setTimeout(openRemindersModal, 180) }
+  content.querySelector('#setInterestsBtn').onclick = () => { returnToSettings = true; openInterestsSheet() }
+  content.querySelector('#setRemindersBtn').onclick = () => { returnToSettings = true; openRemindersModal() }
   content.querySelector('#setSchoolBtn').onclick = () => { closeSheet(); openOverlay({ type: 'school' }) }
   content.querySelector('#checkUpdateBtn').onclick = checkForAppUpdate
   const appUpd = content.querySelector('#applyUpdateBtn')
@@ -1611,12 +1612,17 @@ function openSettingsSheet() {
 
 /* ---------- Recall Quiz & Review Deck (Full-Screen Practice) ---------- */
 function closeSheet() {
+  remWheelOpen = false
+  if (returnToSettings) {
+    returnToSettings = false
+    openSettingsSheet()
+    return
+  }
   const bd = document.getElementById('sheetBackdrop')
   bd.classList.remove('open', 'fullscreen-mode')
   const sheet = document.getElementById('sheet')
   sheet.classList.remove('dragging', 'tall', 'lock-scroll', 'fixed-scroll', 'fullscreen')
   sheet.style.transform = ''
-  remWheelOpen = false
 }
 
 function openRecallQuiz(wordId) { QUIZ.openRecallQuiz(wordId) }
