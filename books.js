@@ -123,6 +123,28 @@ async function loadBookChapters(bookId) {
   return chapters
 }
 
+function splitChapterParagraphs(chapterText) {
+  const raw = String(chapterText || '').split(/\n\s*\n+/).map(p => p.replace(/\s+/g, ' ').trim()).filter(p => p.length >= 40)
+  // Group very short consecutive dialogue paragraphs so each selectable block has rich vocabulary
+  const grouped = []
+  let buf = ''
+  for (const p of raw) {
+    if (!buf) {
+      buf = p
+    } else if (buf.length < 220) {
+      buf += ' ' + p
+    } else {
+      grouped.push(buf)
+      buf = p
+    }
+  }
+  if (buf) grouped.push(buf)
+  return grouped.map((text, idx) => {
+    const preview = text.length > 44 ? text.slice(0, 42).trim() + '…' : text
+    return { id: `p-${idx + 1}`, index: idx + 1, label: `¶ ${idx + 1} · ${preview}`, text }
+  })
+}
+
 function extractVocabCandidates(text, limit = 8) {
   const cleanText = String(text || '').replace(/\s+/g, ' ')
   const sentences = cleanText.match(/[^.!?]+[.!?]/g) || [cleanText]
@@ -222,6 +244,7 @@ window.VOCABULUM_BOOKS = {
   PUBLIC_DOMAIN_PACK,
   searchBooks,
   loadBookChapters,
+  splitChapterParagraphs,
   extractVocabCandidates,
   lookupWordDetails,
   generateVocabFromText

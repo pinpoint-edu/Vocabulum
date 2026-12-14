@@ -427,6 +427,7 @@ const DEFAULT_STATE = {
   deliveryMode: 'random',
   activeBookId: '',
   assignedBooks: [],
+  teacherClasses: [],
   customWords: []
 }
 

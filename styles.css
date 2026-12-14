@@ -2100,7 +2100,7 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 30px;
   padding: 5px;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   align-items: center;
   background: rgba(247, 240, 222, .78);
   box-shadow: 0 6px 20px rgba(42, 32, 24, .16), 0 -1px 0 inset rgba(255, 255, 255, .85);
