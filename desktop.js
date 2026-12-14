@@ -28,7 +28,14 @@ function isDesktopViewport() {
   return window.innerWidth >= 860 && !(window.navigator.standalone === true)
 }
 
+function isDesktopAuthed() {
+  return Boolean(deps?.DB?.isAuthenticated?.())
+}
+
 function getDesktopUrlForState(state, isTeacher, activeTab) {
+  if (!isDesktopAuthed()) {
+    return dEntryMode === 'login' ? '/login' : '/'
+  }
   if (!state.onboarded || dForceEntry) {
     if (dEntryMode === 'login') return '/login'
     if (dEntryMode === 'setup') return '/setup'
@@ -44,6 +51,11 @@ function syncRouteFromUrl() {
   if (!deps || !isDesktopViewport()) return
   const state = deps.getState()
   const p = (window.location.pathname || '/').replace(/\/+$/, '') || '/'
+  if (!isDesktopAuthed()) {
+    dEntryMode = p === '/login' ? 'login' : 'home'
+    dForceEntry = false
+    return
+  }
   if (p === '/login') {
     dEntryMode = 'login'
     dForceEntry = true
@@ -129,8 +141,8 @@ function render() {
   // Sync URL bar to current desktop route
   pushDesktopUrl(getDesktopUrlForState(state, isTeacher, activeTab), true)
 
-  // Dedicated Desktop Web Entry / Home + Login + Setup Pages
-  if (!state.onboarded || dForceEntry) {
+  // Block app access if not logged in; always show Home or Login until authenticated
+  if (!isDesktopAuthed() || !state.onboarded || dForceEntry) {
     renderDesktopEntry(shell)
     return
   }
@@ -958,8 +970,16 @@ function renderDesktopEntry(shell) {
   const state = getState()
   const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
 
+  const authed = isDesktopAuthed()
+
+  // Never allow Setup if not logged in
+  if (!authed && dEntryMode === 'setup') {
+    dEntryMode = 'login'
+    pushDesktopUrl('/login', true)
+  }
+
   // If already signed in (e.g. just returned from Google OAuth) and not yet onboarded, jump straight into Setup!
-  if (DB?.getUser?.() && !state.onboarded && !dForceEntry && (dEntryMode === 'home' || dEntryMode === 'login')) {
+  if (authed && !state.onboarded && !dForceEntry && (dEntryMode === 'home' || dEntryMode === 'login')) {
     dEntryMode = 'setup'
     dSetupStep = 0
     pushDesktopUrl('/setup', true)
@@ -981,7 +1001,7 @@ function renderDesktopEntry(shell) {
             <h1 class="dk-land-h1">Advanced English, defined in words you already know.</h1>
             <p class="dk-land-sub">Daily vocabulary tailored to your classes, books, and interests. Zero ads, zero student paywalls, and built for both iPhone and Desktop.</p>
             <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
-              <a href="/setup" class="app-btn p" id="dkHeroStart" style="flex:none;padding:12px 24px;text-decoration:none">${ms('rocket_launch', 'ms-sm')} Get Started Free</a>
+              <a href="/login" class="app-btn p" id="dkHeroStart" style="flex:none;padding:12px 24px;text-decoration:none">${ms('rocket_launch', 'ms-sm')} Get Started Free</a>
               <a href="/login" class="app-btn" id="dkHeroLogin" style="flex:none;padding:12px 22px;text-decoration:none">${ms('login', 'ms-sm')} Sign In</a>
             </div>
           </div>
@@ -1044,7 +1064,7 @@ function renderDesktopEntry(shell) {
             <button class="app-btn p" id="dkEntSignIn">${ms('login', 'ms-sm')} Sign In</button>
             <button class="app-btn" id="dkEntSignUp">${ms('person_add', 'ms-sm')} Create Account</button>
           </div>
-          <button class="dk-guest-link" id="dkEntGuest">${state.onboarded ? 'Return to Dashboard →' : 'Continue as Guest (No Account Needed) →'}</button>
+          <a href="/" class="dk-guest-link" id="dkEntGuest" style="text-decoration:none;text-align:center">← Back to Home</a>
         </div>
       </div>
     `
@@ -1165,7 +1185,6 @@ function renderDesktopEntry(shell) {
           <button class="app-btn" id="dkLandTheme" style="flex:none;padding:8px 12px">${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}</button>
           <a href="/" class="app-btn ${dEntryMode === 'home' ? 'p' : ''}" id="dkLandHomeTab" style="flex:none;padding:8px 15px;text-decoration:none">Home</a>
           <a href="/login" class="app-btn ${dEntryMode === 'login' ? 'p' : ''}" id="dkLandLoginTab" style="flex:none;padding:8px 15px;text-decoration:none">Sign In</a>
-          <a href="/setup" class="app-btn ${dEntryMode === 'setup' ? 'p' : ''}" id="dkLandStartTab" style="flex:none;padding:8px 15px;text-decoration:none">Get Started</a>
         </div>
       </header>
       ${bodyContent}
@@ -1188,9 +1207,8 @@ function renderDesktopEntry(shell) {
   shell.querySelector('#dkLandHomeLogo').onclick = goEntry('home', '/')
   shell.querySelector('#dkLandHomeTab').onclick = goEntry('home', '/')
   shell.querySelector('#dkLandLoginTab').onclick = goEntry('login', '/login')
-  shell.querySelector('#dkLandStartTab').onclick = goEntry('setup', '/setup')
   const heroStart = shell.querySelector('#dkHeroStart')
-  if (heroStart) heroStart.onclick = goEntry('setup', '/setup')
+  if (heroStart) heroStart.onclick = goEntry('login', '/login')
   const heroLogin = shell.querySelector('#dkHeroLogin')
   if (heroLogin) heroLogin.onclick = goEntry('login', '/login')
   const prevSp = shell.querySelector('#dkPrevSpeak')
@@ -1239,9 +1257,9 @@ function renderDesktopEntry(shell) {
         showToast('Account created. Finish setup')
       }
     }
-    shell.querySelector('#dkEntGuest').onclick = () => {
-      if (state.onboarded) { dForceEntry = false; pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app'); render(); return }
-      dEntryMode = 'setup'; dSetupStep = 0; pushDesktopUrl('/setup'); render()
+    shell.querySelector('#dkEntGuest').onclick = e => {
+      e.preventDefault()
+      dEntryMode = 'home'; dForceEntry = false; pushDesktopUrl('/'); render()
     }
   } else {
     shell.querySelectorAll('[data-dk-role]').forEach(b => {

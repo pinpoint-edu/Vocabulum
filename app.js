@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.57'
-const APP_BUILD = 'vocabulum-pwa-v57'
+const APP_VERSION = '1.0.58'
+const APP_BUILD = 'vocabulum-pwa-v58'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -1813,8 +1813,14 @@ function openSettingsSheet() {
   const sbOut = content.querySelector('#sbSignOutBtn')
   if (sbOut) sbOut.onclick = async () => {
     await DB.signOut()
+    returnToSettings = false
+    closeSheet()
+    closeOverlay()
+    onboardStep = -1
+    preEmailModalOpen = false
+    renderOnboarding()
+    window.VOCABULUM_DESKTOP?.openHome?.()
     showToast('Signed out')
-    openSettingsSheet()
   }
 
   // Secret 5-tap on Version row unlocks Dev Tools
@@ -1943,13 +1949,21 @@ function openInterestsSheet() {
 }
 
 /* ---------- Onboarding / Introduction Screen ---------- */
+function isLoggedIn() {
+  return Boolean(DB?.isAuthenticated?.())
+}
+
 function renderOnboarding() {
   const el = document.getElementById('onboardOverlay')
-  if (state.onboarded) {
+  const authed = isLoggedIn()
+  if (authed && state.onboarded) {
     el.classList.remove('open')
     return
   }
   el.classList.add('open')
+
+  // Require login before entering onboarding or the app
+  if (!authed) onboardStep = -1
 
   // Pre-Intro Phone Home Screen (no scroll, logo/title top, features middle, Google/Email auth bottom)
   if (onboardStep === -1) {
@@ -1991,7 +2005,6 @@ function renderOnboarding() {
             Continue with Google
           </button>
           <button class="app-btn p" id="preEmailBtn" style="width:100%;padding:13px 14px">${ms('mail', 'ms-sm')} Continue with Email</button>
-          <button class="pre-guest-btn" id="preGuestBtn">Continue as Guest →</button>
         </div>
 
         ${preEmailModalOpen ? `
@@ -2020,11 +2033,6 @@ function renderOnboarding() {
     }
     el.querySelector('#preEmailBtn').onclick = () => {
       preEmailModalOpen = true
-      renderOnboarding()
-    }
-    el.querySelector('#preGuestBtn').onclick = () => {
-      preEmailModalOpen = false
-      onboardStep = 0
       renderOnboarding()
     }
     if (preEmailModalOpen) {
@@ -4275,7 +4283,17 @@ async function init() {
   setTimeout(() => getPiperSession(false), 1500)
   startRealtimeClassSync()
   DB?.initAuth(async user => {
-    if (!user) return
+    if (!user) {
+      returnToSettings = false
+      closeSheet()
+      closeOverlay()
+      onboardStep = -1
+      renderOnboarding()
+      if (window.VOCABULUM_DESKTOP?.isDesktopViewport?.()) {
+        window.VOCABULUM_DESKTOP.render()
+      }
+      return
+    }
     // Clean OAuth hash/code params from address bar once session is established
     if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
       try { history.replaceState(null, '', window.location.pathname) } catch {}

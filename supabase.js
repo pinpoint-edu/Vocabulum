@@ -9,6 +9,7 @@ const SRS_STEPS = [1, 3, 7, 14]
 let client = null
 let clientPromise = null
 let currentUser = null
+let authReady = false
 let lastSyncAt = 0
 let syncTimer = null
 let onAuthChangeCb = null
@@ -29,13 +30,16 @@ async function getClient() {
       })
       const { data } = await client.auth.getSession()
       currentUser = data?.session?.user || null
+      authReady = true
       client.auth.onAuthStateChange((_event, session) => {
         currentUser = session?.user || null
+        authReady = true
         if (typeof onAuthChangeCb === 'function') onAuthChangeCb(currentUser)
       })
       return client
     } catch (err) {
       clientPromise = null
+      authReady = true
       console.warn('Supabase client load failed (offline):', err)
       return null
     }
@@ -47,16 +51,37 @@ function getUser() {
   return currentUser
 }
 
+function hasStoredSession() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+        const raw = localStorage.getItem(k)
+        if (raw && raw.includes('access_token')) return true
+      }
+    }
+  } catch {}
+  return false
+}
+
+function isAuthenticated() {
+  if (authReady) return Boolean(currentUser)
+  return hasStoredSession()
+}
+
 function getStatusLabel() {
   if (currentUser) return `Synced (${currentUser.email})`
-  return 'Connected (Guest Mode)'
+  return 'Not signed in'
 }
 
 async function initAuth(cb) {
   onAuthChangeCb = cb
   const sb = await getClient()
-  if (!sb) return null
-  if (currentUser && typeof cb === 'function') cb(currentUser)
+  if (!sb) {
+    if (typeof cb === 'function') cb(null)
+    return null
+  }
+  if (typeof cb === 'function') cb(currentUser)
   return currentUser
 }
 
@@ -97,6 +122,16 @@ async function signIn(email, password) {
 }
 
 async function signOut() {
+  currentUser = null
+  authReady = true
+  try {
+    const keys = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) keys.push(k)
+    }
+    keys.forEach(k => localStorage.removeItem(k))
+  } catch {}
   const sb = await getClient()
   if (!sb) return
   if (realtimeChannel) {
@@ -347,6 +382,7 @@ window.VOCABULUM_DB = {
   VAPID_PUBLIC_KEY,
   getClient,
   getUser,
+  isAuthenticated,
   getStatusLabel,
   initAuth,
   signInWithGoogle,
