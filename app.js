@@ -2,8 +2,8 @@
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.39'
-const APP_BUILD = 'vocabulum-pwa-v39'
+const APP_VERSION = '1.0.40'
+const APP_BUILD = 'vocabulum-pwa-v40'
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -93,9 +93,6 @@ function saveState() {
 const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
 function updateStatusBarColor(hex) {
   document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.remove())
-  document.documentElement.style.backgroundColor = hex
-  if (document.body) document.body.style.backgroundColor = hex
-
   requestAnimationFrame(() => {
     const meta = document.createElement('meta')
     meta.name = 'theme-color'
@@ -177,7 +174,7 @@ async function loadSchoolIndex() {
   schoolIndexLoading = (async () => {
     try {
       const resp = await fetch('./assets/schools.txt')
-      if (!resp.ok) return []
+      if (!resp.ok) { schoolIndexLoading = null; return [] }
       const txt = await resp.text()
       const entries = []
       for (const raw of txt.split('\n')) {
@@ -187,6 +184,7 @@ async function loadSchoolIndex() {
         const loc = dist && dist !== name ? [dist, st].filter(Boolean).join(', ') : (st || 'United States')
         entries.push({ name, lower: name.toLowerCase(), city: loc, st })
       }
+      if (!entries.length) { schoolIndexLoading = null; return [] }
       schoolIndex = entries
       return entries
     } catch {
@@ -1706,6 +1704,8 @@ function openSettingsSheet() {
   const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
   const perm = getNotifState()
+  const wasOpen = bd.classList.contains('open') && sheet.classList.contains('fullscreen')
+  const prevScroll = wasOpen ? sheet.scrollTop : 0
 
   sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
   sheet.classList.add('fullscreen')
@@ -1805,6 +1805,7 @@ function openSettingsSheet() {
 
   sheet.style.transform = ''
   bd.classList.add('open')
+  if (wasOpen) sheet.scrollTop = prevScroll
 
   content.querySelector('#closeSetBtn').onclick = closeSheet
   content.querySelectorAll('[data-theme-opt]').forEach(btn => {
@@ -3649,15 +3650,10 @@ document.getElementById('sheetBackdrop').onclick = e => {
 document.getElementById('avatarFileInput').onchange = e => {
   handleAvatarFile(e.target.files?.[0])
 }
-document.addEventListener('click', () => {
-  const m = document.getElementById('classMenu')
-  if (m) m.classList.remove('open')
-})
 
 /* ---------- Boot ---------- */
 async function init() {
-  await registerSW()
-  await loadSFSymbols()
+  registerSW()
 
   document.getElementById('ic-home').innerHTML = ICONS.home
   document.getElementById('ic-saved').innerHTML = ICONS.saved
@@ -3667,6 +3663,15 @@ async function init() {
   initGestures()
   renderAll()
   renderOnboarding()
+
+  // Load SF Symbols asynchronously in background so slow/offline Wi-Fi never stalls startup
+  loadSFSymbols().then(() => {
+    document.getElementById('ic-home').innerHTML = ICONS.home
+    document.getElementById('ic-saved').innerHTML = ICONS.saved
+    document.getElementById('ic-curr').innerHTML = ICONS.curr
+    syncDockAvatar()
+    renderAll()
+  })
 
   const params = new URLSearchParams(location.search)
   const wParam = params.get('word')
