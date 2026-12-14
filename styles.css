@@ -2027,6 +2027,177 @@ button, input, select, textarea { font-family: inherit; }
   color: #f7f0de;
 }
 
+/* ---------- Full-Screen Role Switch Reloading Animation ---------- */
+.role-reload {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .24s ease, visibility .24s ease;
+}
+.role-reload.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.role-reload img {
+  width: 68px;
+  height: 68px;
+  border-radius: 17px;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px rgba(42, 32, 24, .16);
+}
+.role-reload .rr-spin {
+  width: 26px;
+  height: 26px;
+  color: var(--red);
+  animation: ptrSpin .85s linear infinite;
+}
+.role-reload .rr-label {
+  font: 500 13px 'Geist Mono', monospace;
+  color: var(--mute);
+  letter-spacing: .04em;
+}
+
+/* ---------- Dedicated Full Teacher UI ---------- */
+.teacher-shell {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  background: var(--paper);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+.teacher-shell.active {
+  display: flex;
+}
+.teacher-body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: calc(var(--safe-top) + 14px) 18px calc(var(--safe-bottom) + 96px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.teacher-body::-webkit-scrollbar { display: none; }
+.teacher-dock {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: calc(var(--safe-bottom) + 12px);
+  height: 58px;
+  border-radius: 30px;
+  padding: 5px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  background: rgba(247, 240, 222, .78);
+  box-shadow: 0 6px 20px rgba(42, 32, 24, .16), 0 -1px 0 inset rgba(255, 255, 255, .85);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid rgba(200, 184, 150, .55);
+}
+:root[data-theme="dark"] .teacher-dock {
+  background: rgba(33, 28, 23, .84);
+  border-color: rgba(242, 234, 217, .12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45), 0 -1px 0 inset rgba(242, 234, 217, .08);
+}
+.t-dock-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+  border-radius: 24px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font: 600 10.5px 'Geist', sans-serif;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease;
+}
+.t-dock-btn.on {
+  background: rgba(42, 32, 24, .12);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .t-dock-btn.on {
+  background: rgba(242, 234, 217, .16);
+  color: var(--ink);
+}
+.book-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform .13s ease, border-color .18s ease;
+}
+.book-pick-row:active { transform: scale(.98); }
+.book-pick-row img {
+  width: 42px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.book-pick-ph {
+  width: 42px;
+  height: 60px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mute);
+  flex: none;
+}
+.gen-word-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.gen-word-chk {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--line);
+  background: var(--inset);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-top: 2px;
+  cursor: pointer;
+}
+.gen-word-chk.on {
+  background: var(--red);
+  border-color: var(--red);
+}
+
 /* ---------- Authentic Profile Page ---------- */
 .prof-stats {
   display: grid;

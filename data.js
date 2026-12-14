@@ -1,82 +1,5 @@
 ;(() => {
-const BOOK_LIBRARY = {
-  gatsby: {
-    id: 'gatsby',
-    title: 'The Great Gatsby',
-    author: 'F. Scott Fitzgerald',
-    grade: 'Grades 9–12',
-    subject: 'ELA 9',
-    chapters: 'Ch. 1 to 3',
-    cover: 'assets/gatsby.jpg',
-    words: [
-      { id: 'supercilious', word: 'Supercilious', pos: 'adj.', def: 'Behaving or looking as though one thinks one is superior to others.', synonyms: ['arrogant', 'snobby', 'stuck-up', 'patronizing'], source: 'The Great Gatsby', loc: 'Chapter 1 · Page 7', chapter: 'Ch. 1', quote: '...with a rather hard mouth and a supercilious manner.', schedule: '8:00 AM', track: 'ela' },
-      { id: 'feigned', word: 'Feigned', pos: 'adj.', def: 'Simulated or pretended; not sincere or genuine.', synonyms: ['fake', 'pretended', 'faked', 'acted'], source: 'The Great Gatsby', loc: 'Chapter 1 · Page 1', chapter: 'Ch. 1', quote: 'I have feigned sleep, preoccupation, or a hostile levity.', schedule: '4:00 PM', track: 'ela' },
-      { id: 'epigram', word: 'Epigram', pos: 'n.', def: 'A pithy, clever, or satirical saying expressing an idea concisely.', synonyms: ['witty saying', 'one-liner', 'quip', 'proverb'], source: 'The Great Gatsby', loc: 'Chapter 1 · Page 4', chapter: 'Ch. 1', quote: 'Life is much more successfully looked at from a single window, after all.', schedule: '7:30 PM', track: 'ela' },
-      { id: 'incredulous', word: 'Incredulous', pos: 'adj.', def: 'Unwilling or unable to believe something; showing disbelief.', synonyms: ['disbelieving', 'skeptical', 'doubtful', 'unconvinced'], source: 'The Great Gatsby', loc: 'Chapter 1 · Page 10', chapter: 'Ch. 1', quote: 'She looked at me with an incredulous smile across the table.', schedule: 'TOMORROW', track: 'ela' },
-      { id: 'fractious', word: 'Fractious', pos: 'adj.', def: 'Irritable, quarrelsome, and difficult to control.', synonyms: ['grumpy', 'unruly', 'cranky', 'irritable'], source: 'The Great Gatsby', loc: 'Chapter 1 · Page 7', chapter: 'Ch. 1', quote: 'Not even the effeminate swank of his riding clothes could hide a fractious temper.', schedule: 'NEXT', track: 'ela' },
-      { id: 'contiguous', word: 'Contiguous', pos: 'adj.', def: 'Sharing a common border; touching or right next to something.', synonyms: ['touching', 'adjacent', 'neighboring', 'side-by-side'], source: 'The Great Gatsby', loc: 'Chapter 2 · Page 24', chapter: 'Ch. 2', quote: 'The valley of ashes bounded one side of the contiguous road.', schedule: 'NEXT', track: 'ela' }
-    ]
-  },
-  mice: {
-    id: 'mice',
-    title: 'Of Mice and Men',
-    author: 'John Steinbeck',
-    grade: 'Grades 9–10',
-    subject: 'ELA 9',
-    chapters: 'Ch. 1 to 3',
-    cover: 'assets/mice.jpg',
-    words: [
-      { id: 'gaunt', word: 'Gaunt', pos: 'adj.', def: 'Lean and haggard, especially because of suffering, hunger, or age.', synonyms: ['thin', 'bony', 'worn-out', 'scrawny'], source: 'Of Mice and Men', loc: 'Chapter 1 · Page 3', chapter: 'Ch. 1', quote: 'A gaunt, sharp-featured man stepped out from the brush.', schedule: '8:00 AM', track: 'ela' },
-      { id: 'recoil', word: 'Recoil', pos: 'v.', def: 'To suddenly spring or flinch back in fear, horror, or disgust.', synonyms: ['flinch', 'pull back', 'shrink', 'wince'], source: 'Of Mice and Men', loc: 'Chapter 2 · Page 29', chapter: 'Ch. 2', quote: 'Lennie recoiled from the sudden shout in the bunkhouse.', schedule: '4:00 PM', track: 'ela' },
-      { id: 'solemn', word: 'Solemn', pos: 'adj.', def: 'Formal, dignified, and deeply serious in tone or manner.', synonyms: ['serious', 'grave', 'formal', 'sober'], source: 'Of Mice and Men', loc: 'Chapter 3 · Page 45', chapter: 'Ch. 3', quote: 'The room fell into a solemn quiet as everyone listened.', schedule: '7:30 PM', track: 'ela' },
-      { id: 'fretful', word: 'Fretful', pos: 'adj.', def: 'Feeling or expressing distress, irritation, or anxious restlessness.', synonyms: ['worried', 'uneasy', 'restless', 'tense'], source: 'Of Mice and Men', loc: 'Chapter 3 · Page 51', chapter: 'Ch. 3', quote: 'His fretful pacing told George something was wrong.', schedule: 'TOMORROW', track: 'ela' }
-    ]
-  },
-  mockingbird: {
-    id: 'mockingbird',
-    title: 'To Kill a Mockingbird',
-    author: 'Harper Lee',
-    grade: 'Grades 8–10',
-    subject: 'ELA 9',
-    chapters: 'Ch. 1 to 4',
-    cover: 'assets/mockingbird.jpg',
-    words: [
-      { id: 'assuage', word: 'Assuage', pos: 'v.', def: 'To make an unpleasant feeling less intense; to ease or soothe.', synonyms: ['ease', 'calm', 'relieve', 'soothe'], source: 'To Kill a Mockingbird', loc: 'Chapter 1 · Page 3', chapter: 'Ch. 1', quote: 'When it healed, Jem’s fears of never being able to play football were assuaged.', schedule: '8:00 AM', track: 'ela' },
-      { id: 'taciturn', word: 'Taciturn', pos: 'adj.', def: 'Reserved or uncommunicative in speech; saying very little.', synonyms: ['quiet', 'reserved', 'silent', 'tight-lipped'], source: 'To Kill a Mockingbird', loc: 'Chapter 1 · Page 5', chapter: 'Ch. 1', quote: 'Their father was a taciturn man who rarely spoke at supper.', schedule: '4:00 PM', track: 'ela' },
-      { id: 'benevolent', word: 'Benevolent', pos: 'adj.', def: 'Well-meaning, kind, and genuinely helpful toward others.', synonyms: ['kind', 'caring', 'generous', 'warmhearted'], source: 'To Kill a Mockingbird', loc: 'Chapter 4 · Page 43', chapter: 'Ch. 4', quote: 'Miss Maudie’s benevolence extended to every child on the block.', schedule: '7:30 PM', track: 'ela' },
-      { id: 'auspicious', word: 'Auspicious', pos: 'adj.', def: 'Suggesting a positive and successful future; favorable.', synonyms: ['promising', 'lucky', 'hopeful', 'favorable'], source: 'To Kill a Mockingbird', loc: 'Chapter 4 · Page 32', chapter: 'Ch. 4', quote: 'The remainder of my schooldays were no more auspicious than the first.', schedule: 'TOMORROW', track: 'ela' }
-    ]
-  },
-  apbio: {
-    id: 'apbio',
-    title: 'AP Biology · Cell Transport',
-    author: 'Campbell Biology',
-    grade: 'Grades 10–12',
-    subject: 'AP Biology',
-    chapters: 'Unit 2 · Ch. 7–8',
-    cover: 'assets/apbio.jpg',
-    words: [
-      { id: 'homeostasis', word: 'Homeostasis', pos: 'n.', def: 'The steady internal state a living cell or organism maintains despite outside changes.', synonyms: ['balance', 'stability', 'equilibrium', 'steady state'], source: 'AP Biology · Unit 2', loc: 'Chapter 7 · Section 2', chapter: 'Ch. 7', quote: 'Membrane transport proteins help cells maintain homeostasis in changing environments.', schedule: '8:00 AM', track: 'bio' },
-      { id: 'osmosis', word: 'Osmosis', pos: 'n.', def: 'The movement of water molecules across a selectively permeable membrane toward higher solute concentration.', synonyms: ['water diffusion', 'water balance', 'seeping'], source: 'AP Biology · Unit 2', loc: 'Chapter 7 · Section 3', chapter: 'Ch. 7', quote: 'Osmosis controls whether a plant cell stays firm or wilts.', schedule: '4:00 PM', track: 'bio' },
-      { id: 'catalyst', word: 'Catalyst', pos: 'n.', def: 'A substance that speeds up a chemical reaction without being consumed by it.', synonyms: ['accelerator', 'spark', 'booster', 'trigger'], source: 'AP Biology · Unit 2', loc: 'Chapter 8 · Section 4', chapter: 'Ch. 8', quote: 'Enzymes act as biological catalysts to lower activation energy.', schedule: '7:30 PM', track: 'bio' },
-      { id: 'mitosis', word: 'Mitosis', pos: 'n.', def: 'Cell division in which one nucleus divides into two genetically identical nuclei.', synonyms: ['cell splitting', 'exact copying', 'division'], source: 'AP Biology · Unit 2', loc: 'Chapter 12 · Section 1', chapter: 'Ch. 12', quote: 'Growth and tissue repair rely on accurate mitosis.', schedule: 'TOMORROW', track: 'bio' }
-    ]
-  },
-  nineteeneightyfour: {
-    id: 'nineteeneightyfour',
-    title: '1984',
-    author: 'George Orwell',
-    grade: 'Grades 11–12 / College',
-    subject: 'ELA 11',
-    chapters: 'Part 1 · Ch. 1–4',
-    cover: 'assets/1984.jpg',
-    words: [
-      { id: 'ubiquitous', word: 'Ubiquitous', pos: 'adj.', def: 'Present, appearing, or found everywhere at the same time.', synonyms: ['everywhere', 'all-around', 'nonstop', 'constant'], source: '1984', loc: 'Part 1 · Ch. 1', chapter: 'Ch. 1', quote: 'The telescreen was ubiquitous inside every flat and hallway.', schedule: '8:00 AM', track: 'ela' },
-      { id: 'orthodox', word: 'Orthodox', pos: 'adj.', def: 'Strictly following traditional, official, or generally accepted rules and beliefs.', synonyms: ['traditional', 'by-the-book', 'conventional', 'strict'], source: '1984', loc: 'Part 1 · Ch. 2', chapter: 'Ch. 2', quote: 'To stay safe, he practiced an outwardly orthodox expression.', schedule: '4:00 PM', track: 'ela' },
-      { id: 'mutable', word: 'Mutable', pos: 'adj.', def: 'Able or likely to change; not fixed permanently.', synonyms: ['changeable', 'shifting', 'flexible', 'unstable'], source: '1984', loc: 'Part 1 · Ch. 3', chapter: 'Ch. 3', quote: 'In the Ministry of Truth, even the past was treated as mutable.', schedule: '7:30 PM', track: 'ela' }
-    ]
-  }
-}
+const BOOK_LIBRARY = {}
 
 const INTEREST_OPTIONS = [
   { id: 'everyday', label: 'Everyday Life' },
@@ -499,10 +422,11 @@ const DEFAULT_STATE = {
   ],
   remHistory: [],
   wordViews: {},
-  savedIds: ['supercilious', 'feigned', 'epigram', 'incredulous', 'everyday-pragmatic'],
-  recalledIds: ['supercilious', 'feigned'],
+  savedIds: ['everyday-pragmatic'],
+  recalledIds: [],
   deliveryMode: 'random',
-  activeBookId: 'gatsby',
+  activeBookId: '',
+  assignedBooks: [],
   customWords: []
 }
 

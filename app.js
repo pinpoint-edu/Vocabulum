@@ -3,10 +3,11 @@ const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_
 const { CUSTOM_AUDIO_CACHE, PIPER_MODEL_CACHE, getVoiceStatus, loadCachedPiperIndex, getPiperSession, generateWordAudio, speakWord } = window.VOCABULUM_AUDIO
 const { searchSchools } = window.VOCABULUM_SCHOOLS
 const QUIZ = window.VOCABULUM_QUIZ
+const BOOKS = window.VOCABULUM_BOOKS
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.44'
-const APP_BUILD = 'vocabulum-pwa-v44'
+const APP_VERSION = '1.0.45'
+const APP_BUILD = 'vocabulum-pwa-v45'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -28,6 +29,7 @@ function loadState() {
     }
     if (!Array.isArray(merged.reminders)) merged.reminders = structuredClone(DEFAULT_STATE.reminders)
     if (!Array.isArray(merged.remHistory)) merged.remHistory = []
+    if (!Array.isArray(merged.assignedBooks)) merged.assignedBooks = []
     if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
     if (!merged.customAudioUrls || typeof merged.customAudioUrls !== 'object') merged.customAudioUrls = {}
     if (merged.profile.ageGroup === 'Working Adult') merged.profile.ageGroup = 'Adult'
@@ -69,6 +71,19 @@ let devUnlocked = false
 let versionTapCount = 0
 let versionTapTimer = null
 let returnToSettings = false
+
+// Teacher UI state
+let teacherTab = 'books' // 'books' | 'add' | 'words'
+let tBookQuery = ''
+let tBookResults = null
+let tBookSearching = false
+let tSelectedBook = null
+let tBookChapters = []
+let tSelectedChapterIdx = 0
+let tBookSubject = 'ELA 11'
+let tGeneratedWords = []
+let tSelectedWordIds = new Set()
+let tGenerating = false
 
 // Overlay state: null | { type: 'detail', wordId } | { type: 'teacher' } | { type: 'school' }
 let activeOverlay = null
@@ -253,11 +268,14 @@ function getWordsForTopics(topics) {
 
   if (list.includes('all')) {
     add(getIndependentWords())
-    if (state.schoolConnected) add(getActiveBook().words)
+    if (state.schoolConnected) {
+      for (const b of getAssignedBooks()) add(b.words)
+    }
   } else {
     for (const t of list) {
-      if (t === 'school') add(getActiveBook().words)
-      else if (INDEPENDENT_TRACKS[t]) add(INDEPENDENT_TRACKS[t].words)
+      if (t === 'school') {
+        for (const b of getAssignedBooks()) add(b.words)
+      } else if (INDEPENDENT_TRACKS[t]) add(INDEPENDENT_TRACKS[t].words)
     }
   }
   return pool.length ? pool : getFeedWords()
@@ -362,8 +380,14 @@ function checkScheduledReminders() {
 }
 
 /* ---------- Data Helpers ---------- */
+function getAssignedBooks() {
+  return Array.isArray(state.assignedBooks) ? state.assignedBooks : []
+}
+
 function getActiveBook() {
-  return BOOK_LIBRARY[state.activeBookId] || BOOK_LIBRARY.gatsby
+  const books = getAssignedBooks()
+  if (!books.length) return null
+  return books.find(b => b.id === state.activeBookId) || books[0]
 }
 
 function getIndependentWords() {
@@ -412,7 +436,7 @@ function getIndependentLabel() {
 
 function getAllWords() {
   const all = [...state.customWords]
-  for (const b of Object.values(BOOK_LIBRARY)) all.push(...b.words)
+  for (const b of getAssignedBooks()) all.push(...(b.words || []))
   for (const tr of Object.values(INDEPENDENT_TRACKS)) all.push(...tr.words)
   if (LEVEL_WORDS) {
     for (const arr of Object.values(LEVEL_WORDS)) all.push(...arr)
@@ -430,22 +454,24 @@ function getWordById(id) {
 }
 
 function getEffectiveClass() {
-  if (!state.schoolConnected) return state.activeClass === 'all' ? 'all' : 'ind'
-  return state.activeClass || 'all'
+  const books = getAssignedBooks()
+  if (!state.schoolConnected || !books.length) return state.activeClass === 'all' ? 'all' : 'ind'
+  if (state.activeClass === 'all' || state.activeClass === 'ind') return state.activeClass
+  const classes = getCurriculumClasses()
+  return classes[state.activeClass] ? state.activeClass : 'all'
 }
 
 function getFeedWords() {
   const cls = getEffectiveClass()
+  const books = getAssignedBooks()
   let base
   if (cls === 'all') {
     const buckets = [getIndependentWords()]
-    if (state.schoolConnected) {
-      buckets.unshift(getActiveBook().words)
-      buckets.push(BOOK_LIBRARY.apbio.words)
-      // Include words from other ELA books too so All genuinely spans all classes
-      for (const b of Object.values(BOOK_LIBRARY)) {
-        if (b.id !== state.activeBookId && b.id !== 'apbio') buckets.push(b.words)
+    if (state.schoolConnected && books.length) {
+      for (const b of books) {
+        if (b.words?.length) buckets.unshift(b.words)
       }
+      if (state.customWords.length) buckets.unshift(state.customWords)
     }
     const out = []
     const seen = new Set()
@@ -457,13 +483,20 @@ function getFeedWords() {
       }
     }
     base = out
-  } else if (cls === 'ela') {
-    // Individual class: show only next 48 hours (max 4 words)
-    base = [...state.customWords.filter(w => w.track === 'ela'), ...getActiveBook().words].slice(0, 4)
-  } else if (cls === 'bio') {
-    base = [...state.customWords.filter(w => w.track === 'bio'), ...BOOK_LIBRARY.apbio.words].slice(0, 4)
-  } else {
+  } else if (cls === 'ind') {
     base = getIndependentWords()
+  } else {
+    const classes = getCurriculumClasses()
+    const cObj = classes[cls]
+    const cWords = []
+    if (cObj) {
+      for (const bid of cObj.bookIds) {
+        const b = books.find(x => x.id === bid)
+        if (b?.words?.length) cWords.push(...b.words)
+      }
+    }
+    base = [...state.customWords, ...cWords].slice(0, 4)
+    if (!base.length) base = getIndependentWords()
   }
 
   if (!base.length || feedShift === 0) return base
@@ -473,19 +506,21 @@ function getFeedWords() {
 
 function getClassMeta(cls) {
   if (cls === 'all') return { label: 'All', cover: null }
-  if (cls === 'ela') {
-    const b = getActiveBook()
-    return { label: b.subject || 'ELA', cover: b.cover }
+  if (cls === 'ind') return { label: 'Independent', cover: null }
+  const classes = getCurriculumClasses()
+  const cObj = classes[cls]
+  if (cObj) {
+    const b = getAssignedBooks().find(x => x.id === cObj.bookIds[0])
+    return { label: cObj.label, cover: b?.cover || null }
   }
-  if (cls === 'bio') return { label: 'AP Biology', cover: BOOK_LIBRARY.apbio.cover }
   return { label: 'Independent', cover: null }
 }
 
 function getCoverForWord(w) {
   if (!w) return null
-  for (const b of Object.values(BOOK_LIBRARY)) {
-    if (b.words.some(x => x.id === w.id) || (w.source && w.source.toLowerCase().includes(b.title.toLowerCase().split('·')[0].trim()))) {
-      return b.cover
+  for (const b of getAssignedBooks()) {
+    if ((b.words || []).some(x => x.id === w.id) || (w.source && w.source.toLowerCase().includes(b.title.toLowerCase()))) {
+      return b.cover || null
     }
   }
   return null
@@ -493,8 +528,8 @@ function getCoverForWord(w) {
 
 function getCollectionName(w) {
   if (!w) return 'Saved'
-  for (const b of Object.values(BOOK_LIBRARY)) {
-    if (b.words.some(x => x.id === w.id)) return b.title
+  for (const b of getAssignedBooks()) {
+    if ((b.words || []).some(x => x.id === w.id)) return b.title
   }
   for (const tr of Object.values(INDEPENDENT_TRACKS)) {
     if (tr.words.some(x => x.id === w.id)) return tr.label
@@ -600,18 +635,14 @@ function getScheduledSlotLabel(slotIndex) {
 }
 
 function getCurriculumClasses() {
-  return {
-    ela: {
-      id: 'ela',
-      label: 'ELA 9',
-      bookIds: ['gatsby', 'mice', 'mockingbird', 'nineteeneightyfour']
-    },
-    bio: {
-      id: 'bio',
-      label: 'AP Biology',
-      bookIds: ['apbio']
-    }
+  const map = {}
+  for (const b of getAssignedBooks()) {
+    const label = (b.subject || 'Class').trim()
+    const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'class'
+    if (!map[id]) map[id] = { id, label, bookIds: [] }
+    map[id].bookIds.push(b.id)
   }
+  return map
 }
 
 function formatTime(h, m, ap) {
@@ -622,7 +653,7 @@ function describeReminderRule(r) {
   const topics = Array.isArray(r.topics) ? r.topics : ['all']
   if (topics.includes('all')) return 'All your topics'
   const labels = topics.map(t => {
-    if (t === 'school') return getActiveBook().title
+    if (t === 'school') return getActiveBook()?.title || 'Class Books'
     return (INTEREST_OPTIONS.find(o => o.id === t) || {}).label || t
   })
   if (labels.length <= 2) return labels.join(', ')
@@ -770,7 +801,7 @@ function renderOverlay() {
         </div>
         ${state.districtContract ? `
           <select class="app-select" data-taction="pick-book">
-            ${Object.values(BOOK_LIBRARY).map(b => `<option value="${b.id}" ${b.id === state.activeBookId ? 'selected' : ''}>${escapeHtml(b.title)} (${escapeHtml(b.chapters)})</option>`).join('')}
+            ${getAssignedBooks().map(b => `<option value="${b.id}" ${b.id === state.activeBookId ? 'selected' : ''}>${escapeHtml(b.title)} (${escapeHtml(b.chapters || 'Class')})</option>`).join('')}
           </select>
         ` : `<div class="app-pos">Book auto-sync requires District Sync. Add words manually below.</div>`}
         <div>
@@ -781,7 +812,7 @@ function renderOverlay() {
             <button class="${state.deliveryMode === 'scheduled' ? 'on' : ''}" data-taction="delivery" data-mode="scheduled">Scheduled</button>
           </div>
         </div>
-        <button class="app-btn p" data-taction="send-class" style="width:100%">Send to Class (${book.words.length})</button>
+        <button class="app-btn p" data-taction="send-class" style="width:100%">Send to Class (${(book?.words || []).length})</button>
         <details style="border-top:1px solid var(--line);padding-top:10px">
           <summary class="app-pos" style="cursor:pointer;color:var(--ink)">Extract from passage ▾</summary>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
@@ -1184,7 +1215,7 @@ function openRemindersModal() {
 
   const topicChoices = [
     { id: 'all', label: 'All Topics' },
-    ...(state.schoolConnected ? [{ id: 'school', label: getActiveBook().title }] : []),
+    ...(state.schoolConnected && getActiveBook() ? [{ id: 'school', label: getActiveBook().title }] : []),
     ...INTEREST_OPTIONS
   ]
 
@@ -1553,6 +1584,7 @@ function openSettingsSheet() {
           <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev Tools</div>
           <button class="chip-btn" id="hideDevBtn">Hide</button>
         </div>
+        <button class="app-btn p" id="devSwitchRoleBtn" style="width:100%">${ms(state.role === 'teacher' ? 'school' : 'co_present', 'ms-sm')} Switch to ${state.role === 'teacher' ? 'Student' : 'Teacher'} UI</button>
         <button class="app-btn" id="devIntroBtn" style="width:100%">${ms('replay', 'ms-sm')} Redo Intro</button>
         ${perm === 'granted' ? `
           <div class="app-btns" style="margin-top:0">
@@ -1616,6 +1648,9 @@ function openSettingsSheet() {
 
   if (devUnlocked) {
     content.querySelector('#hideDevBtn').onclick = () => { devUnlocked = false; openSettingsSheet() }
+    content.querySelector('#devSwitchRoleBtn').onclick = () => {
+      switchRoleWithReload(state.role === 'teacher' ? 'student' : 'teacher')
+    }
     content.querySelector('#devIntroBtn').onclick = () => {
       closeSheet()
       onboardStep = 0
@@ -1948,10 +1983,7 @@ function renderHomePane() {
         <span class="ic class-chev">${ICONS.chevDown}</span>
         <select class="class-select-native" id="classSelect" aria-label="Select class or track">
           <option value="all" ${cls === 'all' ? 'selected' : ''}>All</option>
-          ${state.schoolConnected ? `
-            <option value="ela" ${cls === 'ela' ? 'selected' : ''}>${escapeHtml(getActiveBook().subject)}</option>
-            <option value="bio" ${cls === 'bio' ? 'selected' : ''}>AP Biology</option>
-          ` : ''}
+          ${state.schoolConnected ? Object.values(getCurriculumClasses()).map(c => `<option value="${c.id}" ${cls === c.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('') : ''}
           <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
         </select>
       </div>
@@ -2191,42 +2223,43 @@ function renderSavedPane() {
 
 function renderCurriculumPane() {
   const pane = document.getElementById('pane-curriculum')
+  const books = getAssignedBooks()
   const classes = getCurriculumClasses()
-  const activeCls = classes[currClass] || classes.ela
-  if (!activeCls.bookIds.includes(state.activeBookId)) {
+  const classList = Object.values(classes)
+  const activeCls = classes[currClass] || classList[0] || null
+  if (activeCls && !activeCls.bookIds.includes(state.activeBookId)) {
     state.activeBookId = activeCls.bookIds[0]
   }
-  const book = BOOK_LIBRARY[state.activeBookId] || BOOK_LIBRARY[activeCls.bookIds[0]]
-  const delLabel = state.deliveryMode === 'random' ? 'Random per student' : state.deliveryMode === 'ordered' ? 'In order daily' : 'Scheduled'
+  const book = activeCls ? (books.find(b => b.id === state.activeBookId) || books.find(b => b.id === activeCls.bookIds[0])) : null
 
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Curriculum</div>
-      ${state.schoolConnected ? `
+      ${state.schoolConnected && activeCls ? `
         <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
           <span>${escapeHtml(activeCls.label)}</span>
           <span class="ic class-chev">${ICONS.chevDown}</span>
           <select class="class-select-native" id="currClassSelect" aria-label="Select class">
-            ${Object.values(classes).map(c => `<option value="${c.id}" ${c.id === activeCls.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+            ${classList.map(c => `<option value="${c.id}" ${c.id === activeCls.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
           </select>
         </div>
-      ` : `<div class="app-pill red">OFF</div>`}
+      ` : `<div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.schoolConnected ? 'SYNCED' : 'OFF'}</div>`}
     </div>
-    ${state.schoolConnected && activeCls.bookIds.length > 1 ? `
+    ${state.schoolConnected && activeCls && activeCls.bookIds.length > 1 && book ? `
       <div class="curr-book-row">
         <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
           <span>${escapeHtml(book.title)}</span>
           <span class="ic class-chev">${ICONS.chevDown}</span>
           <select class="class-select-native" id="currBookSelect" aria-label="Select book">
             ${activeCls.bookIds.map(bid => {
-              const b = BOOK_LIBRARY[bid]
-              return `<option value="${bid}" ${bid === book.id ? 'selected' : ''}>${escapeHtml(b.title)}</option>`
+              const b = books.find(x => x.id === bid)
+              return b ? `<option value="${bid}" ${bid === book.id ? 'selected' : ''}>${escapeHtml(b.title)}</option>` : ''
             }).join('')}
           </select>
         </div>
       </div>
     ` : ''}
-    ${state.schoolConnected ? `
+    ${state.schoolConnected && book ? `
       <div class="app-card curr-book">
         ${book.cover
           ? `<img class="curr-cover" src="${book.cover}" alt="">`
@@ -2235,20 +2268,26 @@ function renderCurriculumPane() {
           <div class="app-eyebrow">${escapeHtml(schoolAbbrev(state.profile.school))} · ${escapeHtml(activeCls.label)}</div>
           <div class="app-word" style="font-size:22px;margin:2px 0">${escapeHtml(book.title)}</div>
           <div class="app-pos" style="margin-bottom:4px">${escapeHtml(book.author)}</div>
-          <div class="app-pos">${escapeHtml(book.chapters)}</div>
+          <div class="app-pos">${escapeHtml(book.chapters || 'Assigned Reading')}</div>
         </div>
       </div>
-      <div class="app-eyebrow" style="color:var(--mute)">Assigned (${book.words.length})</div>
+      <div class="app-eyebrow" style="color:var(--mute)">Assigned (${(book.words || []).length})</div>
       <div class="app-list">
-        ${book.words.map((w, i) => `
+        ${(book.words || []).map((w, i) => `
           <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(getScheduledSlotLabel(i))}">
             <div>
               <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
-              <div class="s">${escapeHtml(w.loc)} · ${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
+              <div class="s">${escapeHtml(w.loc || '')}${w.loc ? ' · ' : ''}${escapeHtml((w.synonyms || []).slice(0, 2).join(', '))}</div>
             </div>
             <span class="tag">${i === 0 ? 'TODAY' : w.chapter || 'NEXT'}</span>
           </div>
         `).join('')}
+      </div>
+    ` : state.schoolConnected ? `
+      <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+        <div class="app-eyebrow">${escapeHtml(state.profile.school || 'School Connected')}</div>
+        <div class="serif" style="font-size:22px;line-height:1.2">No class books yet</div>
+        <div class="app-pos" style="line-height:1.45">When a teacher assigns a book or vocabulary list, it appears here automatically.</div>
       </div>
     ` : `
       <div class="app-card">
@@ -2257,7 +2296,6 @@ function renderCurriculumPane() {
         <button class="app-btn p" data-action="find-school" style="width:100%">Find &amp; Connect School</button>
       </div>
     `}
-    ${state.schoolConnected && state.profile.school ? `<button class="app-btn" data-action="open-teacher" style="width:100%">${ms('co_present', 'ms-sm')} Teacher Studio</button>` : ''}
   `
   const clsSel = pane.querySelector('#currClassSelect')
   if (clsSel) clsSel.onchange = e => {
@@ -2277,8 +2315,8 @@ function renderCurriculumPane() {
   }
   pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
     el.onclick = () => {
-      if (Date.now() < suppressClickUntil) return
-      openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: book.words.map(x => x.id), schedLabel: el.dataset.sched })
+      if (Date.now() < suppressClickUntil || !book) return
+      openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: (book.words || []).map(x => x.id), schedLabel: el.dataset.sched })
     }
   })
   bindCommonHandlers(pane, true)
@@ -2290,7 +2328,7 @@ function renderProfilePane() {
   const chosenInterests = (Array.isArray(state.profile.interests) ? state.profile.interests : [])
     .map(id => (INTEREST_OPTIONS.find(o => o.id === id) || {}).label)
     .filter(Boolean)
-  const classBooks = state.schoolConnected ? Object.values(BOOK_LIBRARY) : []
+  const classBooks = state.schoolConnected ? getAssignedBooks() : []
 
   pane.innerHTML = `
     <div class="app-head">
@@ -2372,11 +2410,384 @@ function renderProfilePane() {
   bindCommonHandlers(pane)
 }
 
+function switchRoleWithReload(nextRole) {
+  returnToSettings = false
+  closeSheet()
+  closeOverlay()
+  const overlay = document.getElementById('roleReloadOverlay')
+  const label = nextRole === 'teacher' ? 'Switching to Teacher UI…' : 'Switching to Student UI…'
+  overlay.innerHTML = `
+    <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+    <svg class="rr-spin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="12" cy="3.5" r="2.1" opacity="1"/>
+      <circle cx="18" cy="6" r="2" opacity="0.86"/>
+      <circle cx="20.5" cy="12" r="1.9" opacity="0.72"/>
+      <circle cx="18" cy="18" r="1.8" opacity="0.58"/>
+      <circle cx="12" cy="20.5" r="1.7" opacity="0.44"/>
+      <circle cx="6" cy="18" r="1.6" opacity="0.32"/>
+      <circle cx="3.5" cy="12" r="1.5" opacity="0.22"/>
+      <circle cx="6" cy="6" r="1.4" opacity="0.14"/>
+    </svg>
+    <div class="rr-label">${label}</div>
+  `
+  overlay.classList.add('open')
+  setTimeout(() => {
+    state.role = nextRole
+    if (nextRole === 'teacher') teacherTab = 'books'
+    saveState()
+    renderAll()
+    setTimeout(() => overlay.classList.remove('open'), 260)
+  }, 560)
+}
+
+function renderTeacherShell() {
+  const shell = document.getElementById('teacherShell')
+  if (!shell) return
+  const isTeacher = state.role === 'teacher'
+  shell.classList.toggle('active', isTeacher)
+  if (!isTeacher) return
+
+  const books = getAssignedBooks()
+  const allAssignedWords = [
+    ...state.customWords,
+    ...books.flatMap(b => b.words || [])
+  ]
+  const displayResults = tBookResults || BOOKS.PUBLIC_DOMAIN_PACK
+
+  let bodyHtml = ''
+  if (teacherTab === 'books') {
+    bodyHtml = `
+      <div class="app-head">
+        <div>
+          <div class="app-eyebrow">${escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'TEACHER')} · STUDIO</div>
+          <div class="app-brand" style="font-size:26px">Class Books</div>
+        </div>
+        <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+      </div>
+      <div class="prof-stats">
+        <div class="prof-stat">${ms('menu_book', 'ms-sm')}<b>${books.length}</b><small>Books</small></div>
+        <div class="prof-stat">${ms('spellcheck', 'ms-sm')}<b>${allAssignedWords.length}</b><small>Words</small></div>
+        <div class="prof-stat">${ms('groups', 'ms-sm')}<b>${Object.keys(getCurriculumClasses()).length}</b><small>Classes</small></div>
+      </div>
+      ${books.length ? `
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('auto_stories', 'ms-xs')} Assigned to Students (swipe to delete)</div>
+        <div class="app-list" id="tAssignedBooksList">
+          ${books.map(b => `
+            <div class="swipe-del-wrap" data-swipe-id="${b.id}">
+              <div class="swipe-del-bg" data-del-btn="${b.id}">Delete</div>
+              <div class="book-pick-row swipe-del-fg" style="cursor:default">
+                ${b.cover ? `<img src="${b.cover}" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
+                <div style="flex:1;min-width:0">
+                  <div class="app-eyebrow">${escapeHtml(b.subject || 'Class')} · ${(b.words || []).length} words</div>
+                  <div class="w" style="font-size:16px;font-weight:600;margin-top:1px">${escapeHtml(b.title)}</div>
+                  <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="app-card" style="display:flex;flex-direction:column;gap:10px;text-align:center;padding:24px 18px">
+          <div class="serif" style="font-size:22px">No books assigned yet</div>
+          <div class="app-pos" style="line-height:1.45">Search 70,000+ public-domain classics &amp; modern books to auto-generate chapter vocabulary for your class.</div>
+          <button class="app-btn p" id="tEmptyAddBtn" style="width:100%;margin-top:4px">${ms('add_circle', 'ms-sm')} Add a Book</button>
+        </div>
+      `}
+    `
+  } else if (teacherTab === 'add') {
+    bodyHtml = `
+      <div class="app-head">
+        <div>
+          <div class="app-eyebrow">PUBLIC DOMAIN &amp; OPEN LIBRARY</div>
+          <div class="app-brand" style="font-size:26px">Add Book</div>
+        </div>
+        <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+      </div>
+      ${tSelectedBook ? `
+        <button class="detail-back" id="tBackSearchBtn"><span class="ic">${ICONS.chevLeft}</span>All Books</button>
+        <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;gap:12px;align-items:center">
+            ${tSelectedBook.cover ? `<img src="${tSelectedBook.cover}" style="width:48px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
+            <div style="min-width:0">
+              <div class="app-eyebrow">${tSelectedBook.hasFullText ? 'FULL-TEXT CLASSIC' : escapeHtml(tSelectedBook.sourceType || 'BOOK')}</div>
+              <div class="serif" style="font-size:19px;line-height:1.2">${escapeHtml(tSelectedBook.title)}</div>
+              <div class="app-pos">${escapeHtml(tSelectedBook.author || '')}</div>
+            </div>
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">CLASS / SUBJECT</div>
+            <input class="app-input" id="tSubjectInp" value="${escapeHtml(tBookSubject)}" placeholder="e.g. ELA 11">
+          </div>
+          ${tSelectedBook.hasFullText ? `
+            <div>
+              <div class="app-pos" style="margin-bottom:5px">CHAPTER (${tBookChapters.length} detected)</div>
+              <select class="app-select" id="tChapterSel">
+                ${tBookChapters.map((c, idx) => `<option value="${idx}" ${idx === tSelectedChapterIdx ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+              </select>
+            </div>
+            <button class="app-btn p" id="tGenVocabBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Extracting & Looking Up…' : 'Auto-Generate Vocab'}</button>
+          ` : `
+            <div>
+              <div class="app-pos" style="margin-bottom:5px">PASTE PASSAGE OR CHAPTER EXCERPT</div>
+              <textarea class="app-textarea" id="tPassageInp" placeholder="Paste text from this book to extract vocabulary, quotes, and definitions..."></textarea>
+            </div>
+            <button class="app-btn p" id="tGenPassageBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Extracting & Looking Up…' : 'Extract Vocab from Passage'}</button>
+          `}
+        </div>
+        ${tGeneratedWords.length ? `
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="app-eyebrow" style="color:var(--mute)">Generated (${tSelectedWordIds.size}/${tGeneratedWords.length} selected)</div>
+          </div>
+          <div class="app-list">
+            ${tGeneratedWords.map(w => {
+              const on = tSelectedWordIds.has(w.id)
+              return `
+                <div class="gen-word-row">
+                  <button class="gen-word-chk ${on ? 'on' : ''}" data-gchk="${w.id}" aria-label="Toggle word">${on ? '✓' : ''}</button>
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;align-items:baseline;gap:6px">
+                      <span class="serif" style="font-size:17px">${escapeHtml(w.word)}</span>
+                      <span class="app-pos">${escapeHtml(w.pos)}</span>
+                    </div>
+                    <div style="font-size:12.5px;line-height:1.35;margin-top:2px">${escapeHtml(w.def)}</div>
+                    <div class="app-pos" style="margin-top:3px">Synonyms: ${escapeHtml((w.synonyms || []).join(', '))}</div>
+                    ${w.quote ? `<div class="app-pos" style="margin-top:3px;font-style:italic">"${escapeHtml(w.quote.slice(0, 120))}${w.quote.length > 120 ? '…' : ''}"</div>` : ''}
+                  </div>
+                  <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                </div>
+              `
+            }).join('')}
+          </div>
+          <button class="app-btn saved" id="tAssignBookBtn" style="width:100%">${ms('check_circle', 'ms-sm')} Assign Book (${tSelectedWordIds.size} words)</button>
+        ` : ''}
+      ` : `
+        <div style="display:flex;gap:8px">
+          <input class="app-input" id="tBookSearchInp" placeholder="Search classics or any book..." value="${escapeHtml(tBookQuery)}">
+          <button class="app-btn p" id="tBookSearchBtn" style="flex:none;padding:0 16px">Go</button>
+        </div>
+        ${tBookSearching ? `<div class="app-pos">Searching Gutendex &amp; Open Library…</div>` : ''}
+        <div class="app-eyebrow" style="color:var(--mute)">${tBookQuery ? 'Search Results' : 'Instant Full-Text Classics'}</div>
+        <div class="app-list">
+          ${displayResults.map((b, i) => `
+            <button class="book-pick-row" data-bpick="${i}">
+              ${b.cover ? `<img src="${b.cover}" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
+              <div style="flex:1;min-width:0">
+                <div class="app-eyebrow">${b.hasFullText ? 'FULL TEXT · AUTO-VOCAB' : escapeHtml(b.sourceType || 'BOOK')}</div>
+                <div class="w" style="font-size:16px;font-weight:600;margin-top:1px">${escapeHtml(b.title)}</div>
+                <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author || '')}${b.year ? ' · ' + b.year : ''}</div>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      `}
+    `
+  } else {
+    bodyHtml = `
+      <div class="app-head">
+        <div>
+          <div class="app-eyebrow">ASSIGNED VOCABULARY</div>
+          <div class="app-brand" style="font-size:26px">Words</div>
+        </div>
+        <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+      </div>
+      <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
+        <div class="app-eyebrow set-label">${ms('add_circle', 'ms-xs')} Add Custom Word</div>
+        <input class="app-input" id="tWordInp" placeholder="Word (auto-fills definition if left blank)">
+        <input class="app-input" id="tDefInp" placeholder="Definition (optional)">
+        <input class="app-input" id="tSynInp" placeholder="Simpler synonyms (optional)">
+        <button class="app-btn saved" id="tAddWordBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add to Class</button>
+      </div>
+      <div class="app-eyebrow" style="color:var(--mute)">Custom Words (${state.customWords.length})</div>
+      ${state.customWords.length ? `
+        <div class="app-list" id="tCustomWordsList">
+          ${state.customWords.map(w => `
+            <div class="swipe-del-wrap" data-swipe-id="${w.id}">
+              <div class="swipe-del-bg" data-del-btn="${w.id}">Delete</div>
+              <div class="app-item swipe-del-fg" style="cursor:default">
+                <div>
+                  <div class="w" style="font-size:16px">${escapeHtml(w.word)}</div>
+                  <div class="s">${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                </div>
+                <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `<div class="app-pos">No custom words added yet.</div>`}
+    `
+  }
+
+  shell.innerHTML = `
+    <div class="teacher-body">${bodyHtml}</div>
+    <nav class="teacher-dock" aria-label="Teacher Navigation">
+      <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books">${ms('menu_book', 'ms-sm')}<span>Books</span></button>
+      <button class="t-dock-btn ${teacherTab === 'add' ? 'on' : ''}" data-ttab="add">${ms('add_circle', 'ms-sm')}<span>Add Book</span></button>
+      <button class="t-dock-btn ${teacherTab === 'words' ? 'on' : ''}" data-ttab="words">${ms('spellcheck', 'ms-sm')}<span>Words</span></button>
+    </nav>
+  `
+
+  shell.querySelector('#tOpenSettingsBtn').onclick = openSettingsSheet
+  shell.querySelectorAll('[data-ttab]').forEach(btn => {
+    btn.onclick = () => { teacherTab = btn.dataset.ttab; renderTeacherShell() }
+  })
+  const emptyAdd = shell.querySelector('#tEmptyAddBtn')
+  if (emptyAdd) emptyAdd.onclick = () => { teacherTab = 'add'; renderTeacherShell() }
+
+  // Swipe-delete assigned books
+  attachSwipeToDelete(shell.querySelector('#tAssignedBooksList'), id => {
+    state.assignedBooks = getAssignedBooks().filter(b => b.id !== id)
+    if (state.activeBookId === id) state.activeBookId = state.assignedBooks[0]?.id || ''
+    saveState()
+    renderAll()
+    showToast('Removed book')
+  })
+
+  // Book search & selection
+  const bsInp = shell.querySelector('#tBookSearchInp')
+  const bsBtn = shell.querySelector('#tBookSearchBtn')
+  const runBookSearch = async () => {
+    tBookQuery = (bsInp?.value || '').trim()
+    tBookSearching = true
+    renderTeacherShell()
+    tBookResults = await BOOKS.searchBooks(tBookQuery)
+    tBookSearching = false
+    renderTeacherShell()
+  }
+  if (bsInp) bsInp.onkeydown = e => { if (e.key === 'Enter') runBookSearch() }
+  if (bsBtn) bsBtn.onclick = runBookSearch
+
+  shell.querySelectorAll('[data-bpick]').forEach(btn => {
+    btn.onclick = async () => {
+      const picked = displayResults[Number(btn.dataset.bpick)]
+      if (!picked) return
+      tSelectedBook = picked
+      tBookSubject = picked.subject || 'ELA'
+      tGeneratedWords = []
+      tSelectedWordIds = new Set()
+      tSelectedChapterIdx = 0
+      tBookChapters = picked.hasFullText ? await BOOKS.loadBookChapters(picked.id) : []
+      renderTeacherShell()
+    }
+  })
+
+  const backSearch = shell.querySelector('#tBackSearchBtn')
+  if (backSearch) backSearch.onclick = () => { tSelectedBook = null; tGeneratedWords = []; renderTeacherShell() }
+  const subjInp = shell.querySelector('#tSubjectInp')
+  if (subjInp) subjInp.oninput = e => { tBookSubject = e.target.value }
+  const chSel = shell.querySelector('#tChapterSel')
+  if (chSel) chSel.onchange = e => { tSelectedChapterIdx = Number(e.target.value) }
+
+  const genBtn = shell.querySelector('#tGenVocabBtn')
+  if (genBtn) genBtn.onclick = async () => {
+    const ch = tBookChapters[tSelectedChapterIdx]
+    if (!ch) return
+    tGenerating = true
+    renderTeacherShell()
+    tGeneratedWords = await BOOKS.generateVocabFromText(ch.text, {
+      bookTitle: tSelectedBook.title,
+      chapterLabel: ch.label,
+      limit: 6
+    })
+    tSelectedWordIds = new Set(tGeneratedWords.map(w => w.id))
+    tGenerating = false
+    renderTeacherShell()
+  }
+
+  const genPassBtn = shell.querySelector('#tGenPassageBtn')
+  if (genPassBtn) genPassBtn.onclick = async () => {
+    const txt = (shell.querySelector('#tPassageInp')?.value || '').trim()
+    if (txt.length < 20) { showToast('Paste a paragraph first'); return }
+    tGenerating = true
+    renderTeacherShell()
+    tGeneratedWords = await BOOKS.generateVocabFromText(txt, {
+      bookTitle: tSelectedBook.title,
+      chapterLabel: 'Passage',
+      limit: 6
+    })
+    tSelectedWordIds = new Set(tGeneratedWords.map(w => w.id))
+    tGenerating = false
+    renderTeacherShell()
+  }
+
+  shell.querySelectorAll('[data-gchk]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.gchk
+      if (tSelectedWordIds.has(id)) tSelectedWordIds.delete(id)
+      else tSelectedWordIds.add(id)
+      renderTeacherShell()
+    }
+  })
+
+  const assignBtn = shell.querySelector('#tAssignBookBtn')
+  if (assignBtn) assignBtn.onclick = () => {
+    const chosen = tGeneratedWords.filter(w => tSelectedWordIds.has(w.id))
+    if (!chosen.length) { showToast('Select at least 1 word'); return }
+    const ch = tBookChapters[tSelectedChapterIdx]
+    const newBook = {
+      id: tSelectedBook.id + '-' + Date.now(),
+      title: tSelectedBook.title,
+      author: tSelectedBook.author || '',
+      subject: tBookSubject.trim() || 'ELA',
+      chapters: ch ? ch.label : 'Assigned Reading',
+      cover: tSelectedBook.cover || '',
+      words: chosen
+    }
+    state.assignedBooks = [newBook, ...getAssignedBooks()]
+    state.activeBookId = newBook.id
+    state.schoolConnected = true
+    saveState()
+    tSelectedBook = null
+    tGeneratedWords = []
+    teacherTab = 'books'
+    renderAll()
+    showToast(`Assigned ${newBook.title} (${chosen.length} words)`)
+  }
+
+  // Words tab: custom word with auto-lookup
+  const addWBtn = shell.querySelector('#tAddWordBtn')
+  if (addWBtn) addWBtn.onclick = async () => {
+    const word = (shell.querySelector('#tWordInp')?.value || '').trim()
+    let def = (shell.querySelector('#tDefInp')?.value || '').trim()
+    const synRaw = (shell.querySelector('#tSynInp')?.value || '').trim()
+    if (!word) { showToast('Enter a word'); return }
+    let synonyms = synRaw ? synRaw.split(',').map(s => s.trim()).filter(Boolean) : []
+    let pos = 'word'
+    if (!def || !synonyms.length) {
+      showToast(`Looking up "${word}"…`)
+      const info = await BOOKS.lookupWordDetails(word)
+      if (!def) def = info.def
+      if (!synonyms.length) synonyms = info.synonyms
+      pos = info.pos
+    }
+    state.customWords = [{
+      id: 'custom-' + Date.now(),
+      word: word[0].toUpperCase() + word.slice(1),
+      pos, def, synonyms,
+      source: 'Class List', loc: 'Added Today', chapter: 'Custom', quote: '', schedule: 'NOW', track: 'ela'
+    }, ...state.customWords]
+    state.schoolConnected = true
+    saveState()
+    renderAll()
+    generateWordAudio(word)
+    showToast(`Added ${word}`)
+  }
+
+  attachSwipeToDelete(shell.querySelector('#tCustomWordsList'), id => {
+    state.customWords = state.customWords.filter(w => w.id !== id)
+    saveState()
+    renderAll()
+    showToast('Deleted word')
+  })
+
+  bindCommonHandlers(shell, true)
+}
+
 function renderAll() {
   renderHomePane()
   renderSavedPane()
   renderCurriculumPane()
   renderProfilePane()
+  renderTeacherShell()
   setPagerPosition(getTabIndex(), false)
   if (activeOverlay) renderOverlay()
 }
@@ -2444,7 +2855,7 @@ function bindTeacherHandlers(root) {
       closeOverlay()
       switchTab('home')
       renderAll()
-      showToast(`Sent ${getActiveBook().title}`)
+      showToast(`Sent ${getActiveBook()?.title || 'Class Words'}`)
     }
   }
   const extBtn = root.querySelector('[data-taction="extract-passage"]')
