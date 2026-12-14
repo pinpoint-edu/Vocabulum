@@ -6,8 +6,8 @@ const QUIZ = window.VOCABULUM_QUIZ
 const BOOKS = window.VOCABULUM_BOOKS
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.48'
-const APP_BUILD = 'vocabulum-pwa-v48'
+const APP_VERSION = '1.0.49'
+const APP_BUILD = 'vocabulum-pwa-v49'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -3073,6 +3073,7 @@ function renderAll() {
   renderCurriculumPane()
   renderProfilePane()
   renderTeacherShell()
+  window.VOCABULUM_DESKTOP?.render()
   setPagerPosition(getTabIndex(), false)
   if (activeOverlay) renderOverlay()
 }
@@ -3731,6 +3732,50 @@ async function init() {
     ICONS,
     ms,
     escapeHtml
+  })
+  window.VOCABULUM_DESKTOP?.init({
+    getState: () => state,
+    saveState,
+    renderAll,
+    bumpFeedShift: () => { feedShift += 1 },
+    getAppIconUrl,
+    getDisplayName,
+    getEffectiveClass,
+    getClassMeta,
+    getFeedWords,
+    getAllWords,
+    getWordById,
+    getWordMeta,
+    getCoverForWord,
+    getCollectionName,
+    getAssignedBooks,
+    getCurriculumClasses,
+    getTeacherClasses,
+    getSyncedClasses,
+    getIndependentLabel,
+    getScheduledSlotLabel,
+    isSaved,
+    toggleSave,
+    schoolAbbrev,
+    openSettingsSheet,
+    openEditProfileSheet,
+    openRemindersModal,
+    openInterestsSheet,
+    openRecallQuiz,
+    openFlashcards,
+    openMixedQuiz,
+    openPracticeMenu,
+    openOverlay,
+    speakWord,
+    generateWordAudio,
+    switchRoleWithReload,
+    applyTheme,
+    INTEREST_OPTIONS,
+    ICONS,
+    ms,
+    escapeHtml,
+    showToast,
+    BOOKS
   })
   registerSW()
 
