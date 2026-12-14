@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.58'
-const APP_BUILD = 'vocabulum-pwa-v58'
+const APP_VERSION = '1.0.59'
+const APP_BUILD = 'vocabulum-pwa-v59'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -1698,6 +1698,10 @@ function openSettingsSheet() {
           <button class="app-btn" id="checkUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('refresh', 'ms-sm')} Check for Updates</button>
           ${updateAvailable ? `<button class="app-btn p" id="applyUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
         </div>
+        <div class="app-btns" style="margin-top:4px">
+          <button class="app-btn" id="openPrivacyBtn" style="padding:9px 10px;font-size:12.5px">${ms('shield', 'ms-xs')} Privacy Policy</button>
+          <button class="app-btn" id="openTermsBtn" style="padding:9px 10px;font-size:12.5px">${ms('gavel', 'ms-xs')} Terms of Service</button>
+        </div>
       </div>
     </div>
 
@@ -1757,6 +1761,8 @@ function openSettingsSheet() {
   content.querySelector('#checkUpdateBtn').onclick = checkForAppUpdate
   const appUpd = content.querySelector('#applyUpdateBtn')
   if (appUpd) appUpd.onclick = applyAppUpdate
+  content.querySelector('#openPrivacyBtn').onclick = () => openLegalSheet('privacy', true)
+  content.querySelector('#openTermsBtn').onclick = () => openLegalSheet('terms', true)
 
   // Supabase Auth & Sync handlers
   const sbG = content.querySelector('#sbGoogleBtn')
@@ -1948,6 +1954,42 @@ function openInterestsSheet() {
   })
 }
 
+/* ---------- Legal Sheet (Privacy Policy & Terms of Service) ---------- */
+function openLegalSheet(type = 'privacy', backToSettings = false) {
+  if (window.VOCABULUM_DESKTOP?.isDesktopViewport?.()) {
+    returnToSettings = false
+    closeSheet()
+    window.VOCABULUM_DESKTOP.openLegal(type)
+    return
+  }
+  const LEGAL = window.VOCABULUM_LEGAL
+  const html = type === 'terms'
+    ? (LEGAL?.getTermsOfServiceHtml?.() || '')
+    : (LEGAL?.getPrivacyPolicyHtml?.() || '')
+  const bd = document.getElementById('sheetBackdrop')
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  returnToSettings = Boolean(backToSettings)
+  sheet.classList.add('full')
+  sheet.classList.remove('tall', 'fixed-scroll', 'lock-scroll')
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--paper);padding:4px 0 10px;z-index:2;border-bottom:1px solid var(--line)">
+      <div style="display:flex;gap:6px">
+        <button class="chip-btn ${type === 'privacy' ? 'on' : ''}" id="legTabPriv">Privacy</button>
+        <button class="chip-btn ${type === 'terms' ? 'on' : ''}" id="legTabTerms">Terms</button>
+      </div>
+      <button class="sheet-icon-btn" id="legCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+    </div>
+    <div style="padding:8px 0 32px">${html}</div>
+  `
+  sheet.style.transform = ''
+  sheet.scrollTop = 0
+  bd.classList.add('open')
+  content.querySelector('#legCloseBtn').onclick = () => closeSheet()
+  content.querySelector('#legTabPriv').onclick = () => openLegalSheet('privacy', backToSettings)
+  content.querySelector('#legTabTerms').onclick = () => openLegalSheet('terms', backToSettings)
+}
+
 /* ---------- Onboarding / Introduction Screen ---------- */
 function isLoggedIn() {
   return Boolean(DB?.isAuthenticated?.())
@@ -2005,6 +2047,11 @@ function renderOnboarding() {
             Continue with Google
           </button>
           <button class="app-btn p" id="preEmailBtn" style="width:100%;padding:13px 14px">${ms('mail', 'ms-sm')} Continue with Email</button>
+          <div class="pre-legal-links">
+            <button type="button" id="prePrivacyBtn">Privacy Policy</button>
+            <span>·</span>
+            <button type="button" id="preTermsBtn">Terms of Service</button>
+          </div>
         </div>
 
         ${preEmailModalOpen ? `
@@ -2035,6 +2082,10 @@ function renderOnboarding() {
       preEmailModalOpen = true
       renderOnboarding()
     }
+    const prePriv = el.querySelector('#prePrivacyBtn')
+    if (prePriv) prePriv.onclick = () => openLegalSheet('privacy', false)
+    const preTerms = el.querySelector('#preTermsBtn')
+    if (preTerms) preTerms.onclick = () => openLegalSheet('terms', false)
     if (preEmailModalOpen) {
       el.querySelector('#preEmailClose').onclick = () => { preEmailModalOpen = false; renderOnboarding() }
       el.querySelector('#preEmailModalBd').onclick = e => {

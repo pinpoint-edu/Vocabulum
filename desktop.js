@@ -16,7 +16,7 @@ let dBusy = false
 let dTargetClassId = ''
 let dFilterClassId = 'all'
 let dSavedSearch = ''
-let dEntryMode = 'home'  // 'home' | 'login' | 'setup'
+let dEntryMode = 'home'  // 'home' | 'login' | 'setup' | 'terms' | 'privacy'
 let dSetupStep = 0       // 0 = Name/Role, 1 = Stage & Interests, 2 = School
 let dSchoolQ = ''
 let dSchoolRes = []
@@ -33,12 +33,18 @@ function isDesktopAuthed() {
 }
 
 function getDesktopUrlForState(state, isTeacher, activeTab) {
+  if (dEntryMode === 'terms' && dForceEntry) return '/terms'
+  if (dEntryMode === 'privacy' && dForceEntry) return '/privacy'
   if (!isDesktopAuthed()) {
+    if (dEntryMode === 'terms') return '/terms'
+    if (dEntryMode === 'privacy') return '/privacy'
     return dEntryMode === 'login' ? '/login' : '/'
   }
   if (!state.onboarded || dForceEntry) {
     if (dEntryMode === 'login') return '/login'
     if (dEntryMode === 'setup') return '/setup'
+    if (dEntryMode === 'terms') return '/terms'
+    if (dEntryMode === 'privacy') return '/privacy'
     return '/'
   }
   if (isTeacher) {
@@ -51,6 +57,16 @@ function syncRouteFromUrl() {
   if (!deps || !isDesktopViewport()) return
   const state = deps.getState()
   const p = (window.location.pathname || '/').replace(/\/+$/, '') || '/'
+  if (p === '/terms') {
+    dEntryMode = 'terms'
+    dForceEntry = true
+    return
+  }
+  if (p === '/privacy') {
+    dEntryMode = 'privacy'
+    dForceEntry = true
+    return
+  }
   if (!isDesktopAuthed()) {
     dEntryMode = p === '/login' ? 'login' : 'home'
     dForceEntry = false
@@ -387,21 +403,25 @@ function render() {
           <button class="app-btn" id="dkEditProfBtn" style="flex:none;padding:9px 15px">${ms('edit', 'ms-sm')} Edit Profile</button>
         </div>
         <div class="dk-prof-grid">
-          <div class="app-card" style="display:flex;flex-direction:column;gap:14px">
-            <div class="profile-hero" style="padding:0">
-              <div class="profile-hero-info">
-                <div class="serif" style="font-size:28px">${escapeHtml(getDisplayName())}</div>
-                ${state.profile.username ? `<div class="app-pos">@${escapeHtml(state.profile.username)}</div>` : ''}
+          <div class="dk-prof-banner">
+            <div class="dk-prof-ident">
+              <div class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" style="cursor:default;width:76px;height:76px;flex:none">
+                ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : `<span class="ic" style="height:34px;opacity:.55">${ICONS.prof}</span>`}
               </div>
-              <div class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" style="cursor:default">
-                ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : `<span class="ic" style="height:30px;opacity:.55">${ICONS.prof}</span>`}
+              <div style="min-width:0">
+                <div class="serif" style="font-size:34px;line-height:1.1">${escapeHtml(getDisplayName())}</div>
+                ${state.profile.username ? `<div class="app-pos" style="font-size:15px;margin-top:4px">@${escapeHtml(state.profile.username)}</div>` : ''}
               </div>
             </div>
-            <div class="prof-stats">
-              <div class="prof-stat">${ms('bookmark', 'ms-sm')}<b>${state.savedIds.length}</b><small>Saved</small></div>
-              <div class="prof-stat">${ms('verified', 'ms-sm')}<b>${state.recalledIds.length}</b><small>Mastered</small></div>
-              <div class="prof-stat">${ms('notifications', 'ms-sm')}<b>${state.reminders.filter(r => r.enabled).length}</b><small>Daily</small></div>
+            <div class="dk-prof-stats">
+              <div class="dk-prof-stat"><b>${state.savedIds.length}</b><small>Saved</small></div>
+              <div class="dk-prof-stat"><b>${state.recalledIds.length}</b><small>Mastered</small></div>
+              <div class="dk-prof-stat"><b>${state.reminders.filter(r => r.enabled).length}</b><small>Daily Reminders</small></div>
             </div>
+          </div>
+
+          <div class="app-card" style="display:flex;flex-direction:column;gap:12px;align-self:start">
+            <div class="app-eyebrow set-label">${ms('school', 'ms-xs')} Academic Info</div>
             <div class="prof-info-row"><span class="k">${ms('account_balance', 'ms-xs')} School</span><span class="v">${state.profile.school ? escapeHtml(state.profile.school) : 'Independent'}</span></div>
             <div class="prof-info-row"><span class="k">${ms('school', 'ms-xs')} Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span></div>
           </div>
@@ -992,7 +1012,24 @@ function renderDesktopEntry(shell) {
   }
 
   let bodyContent = ''
-  if (dEntryMode === 'home') {
+  if (dEntryMode === 'terms' || dEntryMode === 'privacy') {
+    const LEGAL = window.VOCABULUM_LEGAL
+    const docHtml = dEntryMode === 'privacy'
+      ? (LEGAL?.getPrivacyPolicyHtml?.() || '')
+      : (LEGAL?.getTermsOfServiceHtml?.() || '')
+    bodyContent = `
+      <div class="dk-legal-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <button class="app-btn" id="dkLegalBack" style="flex:none;padding:8px 16px">${ms('arrow_back', 'ms-sm')} ${authed && state.onboarded ? 'Back to App' : 'Back to Home'}</button>
+          <div style="display:flex;gap:8px">
+            <a href="/privacy" class="app-btn ${dEntryMode === 'privacy' ? 'p' : ''}" id="dkLegalPrivTab" style="flex:none;padding:8px 14px;text-decoration:none">Privacy Policy</a>
+            <a href="/terms" class="app-btn ${dEntryMode === 'terms' ? 'p' : ''}" id="dkLegalTermsTab" style="flex:none;padding:8px 14px;text-decoration:none">Terms of Service</a>
+          </div>
+        </div>
+        <div class="app-card" style="padding:34px 38px;border-radius:24px">${docHtml}</div>
+      </div>
+    `
+  } else if (dEntryMode === 'home') {
     bodyContent = `
       <div class="dk-home-page">
         <div class="dk-land-body">
@@ -1188,6 +1225,13 @@ function renderDesktopEntry(shell) {
         </div>
       </header>
       ${bodyContent}
+      <footer class="dk-land-footer">
+        <span>© 2026 Vocabulum · FERPA, COPPA &amp; 50-State Student Privacy Compliant</span>
+        <div style="display:flex;gap:16px">
+          <a href="/privacy" id="dkFootPrivacy">Privacy Policy</a>
+          <a href="/terms" id="dkFootTerms">Terms of Service</a>
+        </div>
+      </footer>
     </div>
   `
 
@@ -1213,8 +1257,28 @@ function renderDesktopEntry(shell) {
   if (heroLogin) heroLogin.onclick = goEntry('login', '/login')
   const prevSp = shell.querySelector('#dkPrevSpeak')
   if (prevSp) prevSp.onclick = e => speakWord('Supercilious', e.currentTarget)
+  const fPriv = shell.querySelector('#dkFootPrivacy')
+  if (fPriv) fPriv.onclick = goEntry('privacy', '/privacy')
+  const fTerms = shell.querySelector('#dkFootTerms')
+  if (fTerms) fTerms.onclick = goEntry('terms', '/terms')
 
-  if (dEntryMode === 'home') {
+  if (dEntryMode === 'terms' || dEntryMode === 'privacy') {
+    const lBack = shell.querySelector('#dkLegalBack')
+    if (lBack) lBack.onclick = () => {
+      if (authed && state.onboarded) {
+        dForceEntry = false
+        pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
+        render()
+      } else {
+        dEntryMode = 'home'; dForceEntry = false; pushDesktopUrl('/'); render()
+      }
+    }
+    const lPriv = shell.querySelector('#dkLegalPrivTab')
+    if (lPriv) lPriv.onclick = goEntry('privacy', '/privacy')
+    const lTerms = shell.querySelector('#dkLegalTermsTab')
+    if (lTerms) lTerms.onclick = goEntry('terms', '/terms')
+    return
+  } else if (dEntryMode === 'home') {
     return
   } else if (dEntryMode === 'login') {
     const gBtn = shell.querySelector('#dkEntGoogleBtn')
@@ -1338,5 +1402,12 @@ function openHome() {
   render()
 }
 
-window.VOCABULUM_DESKTOP = { init, render, isDesktopViewport, openHome }
+function openLegal(type) {
+  dEntryMode = type === 'terms' ? 'terms' : 'privacy'
+  dForceEntry = true
+  pushDesktopUrl(type === 'terms' ? '/terms' : '/privacy')
+  render()
+}
+
+window.VOCABULUM_DESKTOP = { init, render, isDesktopViewport, openHome, openLegal }
 })()
