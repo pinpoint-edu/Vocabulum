@@ -148,6 +148,16 @@ button, input, select, textarea { font-family: inherit; }
 .curr-book-row .class-wrap {
   white-space: nowrap;
 }
+.curr-book-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.curr-book-top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
 .app-pill {
   font: 500 11px 'Geist Mono', monospace;
   padding: 5px 10px;

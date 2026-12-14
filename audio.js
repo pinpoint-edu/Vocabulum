@@ -13,25 +13,12 @@ let piperLoading = null
 let piperStatus = 'Idle'
 let toastFn = () => {}
 
-// Intercept HuggingFace Piper model fetches and cache them in Cache API
-// (iOS Safari lacks OPFS FileSystemFileHandle.createWritable(), so without this it re-downloads 63MB every launch!)
-const origFetch = window.fetch.bind(window)
-window.fetch = async function patchedFetch(input, init) {
-  const url = typeof input === 'string' ? input : (input && input.url) || ''
-  const isPiperModel = url.includes('huggingface.co/diffusionstudio/piper-voices/') && (!init || !init.method || init.method === 'GET')
-  if (isPiperModel && 'caches' in window) {
-    try {
-      const cache = await caches.open(PIPER_MODEL_CACHE)
-      const hit = await cache.match(url)
-      if (hit) return hit.clone()
-      const resp = await origFetch(input, init)
-      if (resp && resp.ok) {
-        cache.put(url, resp.clone()).catch(() => {})
-      }
-      return resp
-    } catch {}
-  }
-  return origFetch(input, init)
+// Pre-warm iOS speechSynthesis voice list
+if ('speechSynthesis' in window) {
+  try {
+    window.speechSynthesis.getVoices()
+    window.speechSynthesis.onvoiceschanged = () => { try { window.speechSynthesis.getVoices() } catch {} }
+  } catch {}
 }
 
 function configure({ showToast } = {}) {
@@ -40,7 +27,7 @@ function configure({ showToast } = {}) {
 
 function getVoiceStatus() {
   if (piperSession) return 'Piper Neural (Ready)'
-  return `Piper Neural (${piperStatus})`
+  return `iOS Voice + Piper (${piperStatus})`
 }
 
 function pickBestVoice() {
@@ -48,7 +35,7 @@ function pickBestVoice() {
   const voices = window.speechSynthesis.getVoices() || []
   const en = voices.filter(v => /^en[-_]US/i.test(v.lang) || /^en/i.test(v.lang))
   if (!en.length) return null
-  const preferred = ['ava', 'zoe', 'samantha', 'nicky', 'aaron', 'siri', 'enhanced', 'premium', 'natural']
+  const preferred = ['ava', 'zoe', 'nicky', 'aaron', 'samantha', 'siri', 'enhanced', 'premium', 'natural']
   for (const key of preferred) {
     const found = en.find(v => v.name.toLowerCase().includes(key))
     if (found) return found
@@ -85,7 +72,7 @@ function clearMediaSession() {
   } catch {}
 }
 
-function stopAllAudio() {
+function stopCurrentSource() {
   if (activeSourceNode) {
     try { activeSourceNode.onended = null; activeSourceNode.stop(); activeSourceNode.disconnect() } catch {}
     activeSourceNode = null
@@ -93,6 +80,17 @@ function stopAllAudio() {
   if (activeSpeakBtn) {
     activeSpeakBtn.classList.remove('speaking')
     activeSpeakBtn = null
+  }
+}
+
+function stopAllAudio() {
+  stopCurrentSource()
+  if ('speechSynthesis' in window) {
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel()
+      }
+    } catch {}
   }
   if (audioCtx && audioCtx.state === 'running') {
     audioCtx.suspend().catch(() => {})
@@ -108,10 +106,12 @@ window.addEventListener('pagehide', stopAllAudio)
 async function playAudioBuffer(buffer, btn) {
   const ctx = getAudioCtx()
   if (!ctx || !buffer) return false
-  stopAllAudio()
+  // Stop any previous sound WITHOUT suspending audioCtx (suspending blocks playback on iOS Safari!)
+  stopCurrentSource()
   if (ctx.state === 'suspended') {
     try { await ctx.resume() } catch {}
   }
+  if (ctx.state !== 'running') return false
   return new Promise(resolve => {
     const src = ctx.createBufferSource()
     src.buffer = buffer
@@ -155,17 +155,12 @@ async function getPiperSession(showProgress = false) {
   piperLoading = (async () => {
     try {
       const tts = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.5')
-      let lastPct = -1
       const session = await tts.TtsSession.create({
         voiceId: PIPER_VOICE_ID,
         progress: p => {
           if (!p || !p.total) return
           const pct = Math.min(99, Math.round((p.loaded / p.total) * 100))
           piperStatus = `Loading ${pct}%`
-          if (showProgress && pct - lastPct >= 15) {
-            lastPct = pct
-            toastFn(`Loading neural voice… ${pct}%`)
-          }
         }
       })
       piperSession = session
@@ -173,8 +168,8 @@ async function getPiperSession(showProgress = false) {
       return session
     } catch (err) {
       piperLoading = null
-      piperStatus = 'Offline Fallback'
-      console.warn('Piper init failed:', err)
+      piperStatus = 'iOS Native'
+      console.warn('Piper unavailable:', err)
       return null
     }
   })()
@@ -231,8 +226,12 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
 
   const cached = await getCachedPiperBuffer(slug)
   if (cached) {
-    if (playNow) await playAudioBuffer(cached, btn)
-    return cached
+    if (playNow) {
+      const ok = await playAudioBuffer(cached, btn)
+      if (ok) return cached
+    } else {
+      return cached
+    }
   }
 
   const session = await getPiperSession(showProgress)
@@ -252,49 +251,68 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
 function speakSystem(word, btn) {
   if (!('speechSynthesis' in window)) return
   try {
-    window.speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(word)
+    const synth = window.speechSynthesis
+    if (synth.speaking || synth.pending) synth.cancel()
+    const u = new SpeechSynthesisUtterance(String(word || '').trim())
     const best = pickBestVoice()
     if (best) u.voice = best
     u.lang = best?.lang || 'en-US'
-    u.rate = 0.92
+    u.rate = 0.94
+    u.pitch = 1.0
     if (btn) {
       btn.classList.add('speaking')
-      u.onend = u.onerror = () => btn.classList.remove('speaking')
+      const done = () => btn.classList.remove('speaking')
+      u.onend = done
+      u.onerror = done
+      setTimeout(done, 3500)
     }
-    window.speechSynthesis.speak(u)
-  } catch {}
+    synth.speak(u)
+  } catch {
+    if (btn) btn.classList.remove('speaking')
+  }
 }
 
 async function speakWord(word, btn) {
-  const slug = wordAudioSlug(word)
+  const clean = String(word || '').trim()
+  const slug = wordAudioSlug(clean)
   if (!slug) return
-  // Unlock Web Audio API synchronously inside the tap gesture so playback works even after awaiting Piper
   getAudioCtx()
   if (btn) btn.classList.add('speaking')
 
-  // 1. In-memory decoded AudioBuffer -> 0ms instant
+  // 1. In-memory decoded Piper AudioBuffer -> 0ms instant via Web Audio API
   if (audioBufferCache.has(slug)) {
-    await playAudioBuffer(audioBufferCache.get(slug), btn)
-    return
+    const ok = await playAudioBuffer(audioBufferCache.get(slug), btn)
+    if (ok) return
   }
 
-  // 2. Cache API Piper WAV -> ~2ms instant
+  // 2. Cache API Piper WAV -> ~2ms instant via Web Audio API
   if (cachedPiperSlugs.has(slug)) {
     const cached = await getCachedPiperBuffer(slug)
     if (cached) {
-      await playAudioBuffer(cached, btn)
-      return
+      const ok = await playAudioBuffer(cached, btn)
+      if (ok) return
     }
   }
 
-  // 3. Always synthesize with Piper Neural TTS (awaits one-time model load with progress instead of falling back to robot voice!)
-  const generated = await generateWordAudio(word, { playNow: true, btn, showProgress: true })
-  if (generated) return
+  // 3. If Piper is already warm & ready, synthesize (~200ms) and play via Web Audio API
+  if (piperSession) {
+    try {
+      const wavBlob = await piperSession.predict(clean)
+      const buf = await savePiperAudio(slug, wavBlob)
+      if (buf) {
+        const ok = await playAudioBuffer(buf, btn)
+        if (ok) return
+      }
+    } catch {}
+  } else {
+    // Kick off Piper warm-up in background without blocking playback!
+    getPiperSession(false).then(s => {
+      if (s) s.predict(clean).then(b => savePiperAudio(slug, b)).catch(() => {})
+    })
+  }
 
-  // 4. Only if Piper actually failed (e.g. completely offline before first download)
-  if (btn) btn.classList.remove('speaking')
-  speakSystem(word, btn)
+  // 4. Instant iOS native voice (never hangs, never shows Lock Screen player!)
+  speakSystem(clean, btn)
 }
 
 window.VOCABULUM_AUDIO = {

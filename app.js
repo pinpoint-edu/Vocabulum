@@ -6,8 +6,8 @@ const QUIZ = window.VOCABULUM_QUIZ
 const BOOKS = window.VOCABULUM_BOOKS
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.47'
-const APP_BUILD = 'vocabulum-pwa-v47'
+const APP_VERSION = '1.0.48'
+const APP_BUILD = 'vocabulum-pwa-v48'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -2267,16 +2267,24 @@ function renderCurriculumPane() {
       </div>
     ` : ''}
     ${state.schoolConnected && book ? `
-      <div class="app-card curr-book">
-        ${book.cover
-          ? `<img class="curr-cover" src="${book.cover}" alt="">`
-          : `<div class="book-placeholder"><div class="mono" style="font-size:10px;opacity:.75">${escapeHtml(book.subject)}</div><div class="serif" style="font-size:14px;line-height:1.15">${escapeHtml(book.title)}</div></div>`}
-        <div>
-          <div class="app-eyebrow">${escapeHtml(schoolAbbrev(state.profile.school))} · ${escapeHtml(activeCls.label)}</div>
-          <div class="app-word" style="font-size:22px;margin:2px 0">${escapeHtml(book.title)}</div>
-          <div class="app-pos" style="margin-bottom:4px">${escapeHtml(book.author)}</div>
-          <div class="app-pos">${escapeHtml(book.chapters || 'Assigned Reading')}</div>
+      <div class="app-card curr-book-card">
+        <div class="curr-book-top">
+          ${book.cover
+            ? `<img class="curr-cover" src="${book.cover}" alt="">`
+            : `<div class="book-placeholder"><div class="mono" style="font-size:10px;opacity:.75">${escapeHtml(book.subject)}</div><div class="serif" style="font-size:14px;line-height:1.15">${escapeHtml(book.title)}</div></div>`}
+          <div style="min-width:0">
+            <div class="app-eyebrow">${escapeHtml(schoolAbbrev(state.profile.school))} · ${escapeHtml(activeCls.label)}</div>
+            <div class="app-word" style="font-size:22px;margin:2px 0">${escapeHtml(book.title)}</div>
+            <div class="app-pos" style="margin-bottom:4px">${escapeHtml(book.author)}</div>
+            <div class="app-pos">${escapeHtml(book.chapters || 'Assigned Reading')}</div>
+          </div>
         </div>
+        ${(book.words || []).length ? `
+          <div class="app-btns" style="margin-top:0">
+            <button class="app-btn" id="currFlashcardsBtn">${ms('style', 'ms-sm')} Flashcards</button>
+            <button class="app-btn p" id="currQuizBtn">${ms('quiz', 'ms-sm')} Quiz</button>
+          </div>
+        ` : ''}
       </div>
       <div class="app-eyebrow" style="color:var(--mute)">Assigned (${(book.words || []).length})</div>
       <div class="app-list">
@@ -2320,6 +2328,10 @@ function renderCurriculumPane() {
     renderCurriculumPane()
     renderHomePane()
   }
+  const currFc = pane.querySelector('#currFlashcardsBtn')
+  if (currFc && book) currFc.onclick = () => openFlashcards((book.words || []).map(x => x.id), book.title, 0, 0)
+  const currQz = pane.querySelector('#currQuizBtn')
+  if (currQz && book) currQz.onclick = () => openMixedQuiz((book.words || []).map(x => x.id), book.title, 0, 0)
   pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
     el.onclick = () => {
       if (Date.now() < suppressClickUntil || !book) return
