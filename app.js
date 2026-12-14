@@ -1,12 +1,12 @@
 ;(() => {
 const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
-const { CUSTOM_AUDIO_CACHE, loadCachedPiperIndex, getPiperSession, generateWordAudio, speakWord } = window.VOCABULUM_AUDIO
+const { CUSTOM_AUDIO_CACHE, PIPER_MODEL_CACHE, getVoiceStatus, loadCachedPiperIndex, getPiperSession, generateWordAudio, speakWord } = window.VOCABULUM_AUDIO
 const { searchSchools } = window.VOCABULUM_SCHOOLS
 const QUIZ = window.VOCABULUM_QUIZ
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.43'
-const APP_BUILD = 'vocabulum-pwa-v43'
+const APP_VERSION = '1.0.44'
+const APP_BUILD = 'vocabulum-pwa-v44'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -822,7 +822,7 @@ function renderOverlay() {
       <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
       <div class="app-brand" style="font-size:26px">Find School</div>
       <div style="display:flex;gap:8px">
-        <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools &amp; colleges..." value="${escapeHtml(schoolQuery)}">
+        <input class="app-input" id="schoolSearchInput" placeholder="Search school, district, or state..." value="${escapeHtml(schoolQuery)}">
         <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
       </div>
       ${schoolLoading ? `<div class="app-pos" style="text-align:center;padding:14px">Searching U.S. schools...</div>` : ''}
@@ -1391,7 +1391,7 @@ async function applyAppUpdate() {
     }
     if ('caches' in window) {
       const keys = await caches.keys()
-      await Promise.all(keys.filter(k => k !== CUSTOM_AUDIO_CACHE).map(k => caches.delete(k)))
+      await Promise.all(keys.filter(k => k !== CUSTOM_AUDIO_CACHE && k !== PIPER_MODEL_CACHE).map(k => caches.delete(k)))
     }
     if (swReg) await swReg.update().catch(() => {})
   } catch {}
@@ -1537,7 +1537,7 @@ function openSettingsSheet() {
         </div>
         <div class="about-row" id="aboutVersionRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
         <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
-        <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>Piper Neural (On-Device)</span></div>
+        <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>${escapeHtml(getVoiceStatus())}</span></div>
         <div class="about-row"><span>${ms('lock', 'ms-sm ms-mute')} Storage</span><span>100% Local &amp; Private</span></div>
         ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
@@ -1774,7 +1774,7 @@ function renderOnboarding() {
       <div class="serif" style="font-size:28px;line-height:1.15">Find your school</div>
       <p class="onboard-desc">Connect your school to sync vocabulary with your class books, or skip to use Vocabulum on your own.</p>
       <div style="display:flex;gap:8px">
-        <input class="app-input" id="schoolSearchInput" placeholder="Search U.S. schools &amp; colleges..." value="${escapeHtml(schoolQuery)}">
+        <input class="app-input" id="schoolSearchInput" placeholder="Search school, district, or state..." value="${escapeHtml(schoolQuery)}">
         <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
       </div>
       ${state.profile.school ? `<div class="app-pill red" style="align-self:flex-start">Selected: ${escapeHtml(state.profile.school)}</div>` : ''}

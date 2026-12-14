@@ -1,5 +1,6 @@
 ;(() => {
 const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v2'
+const PIPER_MODEL_CACHE = 'vocabulum-piper-model-v1'
 const PIPER_VOICE_ID = 'en_US-lessac-medium'
 
 let audioCtx = null
@@ -9,10 +10,37 @@ let audioBufferCache = new Map()
 let cachedPiperSlugs = new Set()
 let piperSession = null
 let piperLoading = null
+let piperStatus = 'Idle'
 let toastFn = () => {}
+
+// Intercept HuggingFace Piper model fetches and cache them in Cache API
+// (iOS Safari lacks OPFS FileSystemFileHandle.createWritable(), so without this it re-downloads 63MB every launch!)
+const origFetch = window.fetch.bind(window)
+window.fetch = async function patchedFetch(input, init) {
+  const url = typeof input === 'string' ? input : (input && input.url) || ''
+  const isPiperModel = url.includes('huggingface.co/diffusionstudio/piper-voices/') && (!init || !init.method || init.method === 'GET')
+  if (isPiperModel && 'caches' in window) {
+    try {
+      const cache = await caches.open(PIPER_MODEL_CACHE)
+      const hit = await cache.match(url)
+      if (hit) return hit.clone()
+      const resp = await origFetch(input, init)
+      if (resp && resp.ok) {
+        cache.put(url, resp.clone()).catch(() => {})
+      }
+      return resp
+    } catch {}
+  }
+  return origFetch(input, init)
+}
 
 function configure({ showToast } = {}) {
   if (typeof showToast === 'function') toastFn = showToast
+}
+
+function getVoiceStatus() {
+  if (piperSession) return 'Piper Neural (Ready)'
+  return `Piper Neural (${piperStatus})`
 }
 
 function pickBestVoice() {
@@ -123,6 +151,7 @@ async function decodeWavBlob(blob) {
 async function getPiperSession(showProgress = false) {
   if (piperSession) return piperSession
   if (piperLoading) return piperLoading
+  piperStatus = 'Loading…'
   piperLoading = (async () => {
     try {
       const tts = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.5')
@@ -130,18 +159,22 @@ async function getPiperSession(showProgress = false) {
       const session = await tts.TtsSession.create({
         voiceId: PIPER_VOICE_ID,
         progress: p => {
-          if (!showProgress || !p || !p.total) return
+          if (!p || !p.total) return
           const pct = Math.min(99, Math.round((p.loaded / p.total) * 100))
-          if (pct - lastPct >= 15) {
+          piperStatus = `Loading ${pct}%`
+          if (showProgress && pct - lastPct >= 15) {
             lastPct = pct
-            toastFn(`Loading voice… ${pct}%`)
+            toastFn(`Loading neural voice… ${pct}%`)
           }
         }
       })
       piperSession = session
+      piperStatus = 'Ready'
       return session
-    } catch {
+    } catch (err) {
       piperLoading = null
+      piperStatus = 'Offline Fallback'
+      console.warn('Piper init failed:', err)
       return null
     }
   })()
@@ -236,14 +269,17 @@ function speakSystem(word, btn) {
 async function speakWord(word, btn) {
   const slug = wordAudioSlug(word)
   if (!slug) return
+  // Unlock Web Audio API synchronously inside the tap gesture so playback works even after awaiting Piper
   getAudioCtx()
   if (btn) btn.classList.add('speaking')
 
+  // 1. In-memory decoded AudioBuffer -> 0ms instant
   if (audioBufferCache.has(slug)) {
     await playAudioBuffer(audioBufferCache.get(slug), btn)
     return
   }
 
+  // 2. Cache API Piper WAV -> ~2ms instant
   if (cachedPiperSlugs.has(slug)) {
     const cached = await getCachedPiperBuffer(slug)
     if (cached) {
@@ -252,22 +288,20 @@ async function speakWord(word, btn) {
     }
   }
 
-  if (piperSession) {
-    const generated = await generateWordAudio(word, { playNow: true, btn })
-    if (generated) return
-  } else {
-    getPiperSession(false).then(s => {
-      if (s) s.predict(String(word || '').trim()).then(b => savePiperAudio(slug, b)).catch(() => {})
-    })
-  }
+  // 3. Always synthesize with Piper Neural TTS (awaits one-time model load with progress instead of falling back to robot voice!)
+  const generated = await generateWordAudio(word, { playNow: true, btn, showProgress: true })
+  if (generated) return
 
+  // 4. Only if Piper actually failed (e.g. completely offline before first download)
   if (btn) btn.classList.remove('speaking')
   speakSystem(word, btn)
 }
 
 window.VOCABULUM_AUDIO = {
   CUSTOM_AUDIO_CACHE,
+  PIPER_MODEL_CACHE,
   configure,
+  getVoiceStatus,
   stopAllAudio,
   loadCachedPiperIndex,
   getPiperSession,

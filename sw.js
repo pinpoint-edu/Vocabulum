@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v43'
+const CACHE_NAME = 'vocabulum-pwa-v44'
 const ASSETS = [
   './',
   './index.html',
@@ -32,7 +32,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME && k !== 'vocabulum-piper-audio-v2').map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME && k !== 'vocabulum-piper-audio-v2' && k !== 'vocabulum-piper-model-v1').map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   )
 })
