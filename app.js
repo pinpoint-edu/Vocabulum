@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.54'
-const APP_BUILD = 'vocabulum-pwa-v54'
+const APP_VERSION = '1.0.55'
+const APP_BUILD = 'vocabulum-pwa-v55'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -4113,6 +4113,10 @@ async function init() {
   startRealtimeClassSync()
   DB?.initAuth(async user => {
     if (!user) return
+    // Clean OAuth hash/code params from address bar once session is established
+    if (window.location.hash.includes('access_token=') || window.location.search.includes('code=')) {
+      try { history.replaceState(null, '', window.location.pathname) } catch {}
+    }
     const remote = await DB.pullUserState()
     if (remote && remote.profile) {
       state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
@@ -4124,8 +4128,10 @@ async function init() {
       applyAppIcon()
       syncDockAvatar()
       startRealtimeClassSync()
-      renderAll()
     }
+    if (!state.onboarded && obStep === 0) obStep = 1
+    renderOnboarding()
+    renderAll()
     if (swReg && getNotifState() === 'granted') {
       DB.registerWebPush(swReg, state.reminders)
     }

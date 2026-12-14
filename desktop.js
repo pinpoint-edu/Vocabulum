@@ -882,6 +882,12 @@ function renderDesktopEntry(shell) {
   const state = getState()
   const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
 
+  // If already signed in (e.g. just returned from Google OAuth) and not yet onboarded, jump straight into Setup!
+  if (DB?.getUser?.() && !state.onboarded && !dForceEntry && dEntryMode === 'login') {
+    dEntryMode = 'setup'
+    dSetupStep = 0
+  }
+
   // Auto-populate username if name is already filled (e.g. from Google Sign-In)
   if (!state.profile.username && (state.profile.firstName || state.profile.lastName)) {
     state.profile.username = generateUsername(state.profile.firstName, state.profile.lastName)
