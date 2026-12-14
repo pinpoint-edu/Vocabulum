@@ -404,6 +404,7 @@ const DEFAULT_STATE = {
   activeClass: 'all',
   schoolConnected: false,
   districtContract: true,
+  districtPlan: false,
   profile: {
     firstName: '',
     lastName: '',

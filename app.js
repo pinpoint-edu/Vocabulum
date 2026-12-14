@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.56'
-const APP_BUILD = 'vocabulum-pwa-v56'
+const APP_VERSION = '1.0.57'
+const APP_BUILD = 'vocabulum-pwa-v57'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -59,7 +59,7 @@ let savedSearch = ''
 let homeIndex = 0
 let currClass = 'ela'
 let lastCurrMultiBooks = null
-let lastOnboardStep = -1
+let lastOnboardStep = -2
 let feedShift = 0
 let ptrRefreshing = false
 let savedWordSort = 'recent'   // 'recent' | 'az' | 'review'
@@ -101,7 +101,8 @@ let tMasteryLoading = false
 let activeOverlay = null
 
 // Onboarding state
-let onboardStep = 0
+let onboardStep = -1
+let preEmailModalOpen = false
 let usernameEditedManually = false
 let schoolQuery = ''
 let schoolResults = []
@@ -1273,7 +1274,8 @@ function openRemindersModal() {
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
   const perm = getNotifState()
-  const showHint = !state.seenRemSwipeHint && state.reminders.length > 0
+  const isDesk = document.body.classList.contains('desktop-mode')
+  const showHint = !isDesk && !state.seenRemSwipeHint && state.reminders.length > 0
 
   const topicChoices = [
     { id: 'all', label: 'All Topics' },
@@ -1322,7 +1324,18 @@ function openRemindersModal() {
 
     <div class="app-pos" style="flex:none">ACTIVE (${state.reminders.length})</div>
     <div class="rem-list-scroll" id="remListScroll">
-      ${state.reminders.length ? state.reminders.map((r, idx) => `
+      ${state.reminders.length ? state.reminders.map((r, idx) => isDesk ? `
+        <div class="rem-row" style="margin-bottom:8px">
+          <div>
+            <div class="rtime">${escapeHtml(r.time)}</div>
+            <div class="rmeta">${escapeHtml(describeReminderRule(r))}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-toggle-rem="${r.id}" aria-label="Toggle reminder"></button>
+            <button class="sq-del-btn" data-del-rem="${r.id}" aria-label="Delete reminder">${ms('delete', 'ms-xs')} Delete</button>
+          </div>
+        </div>
+      ` : `
         <div class="rem-swipe-wrap ${showHint && idx === 0 ? 'hint-demo' : ''}" data-remwrap="${r.id}">
           <div class="rem-delete-bg">Delete</div>
           <div class="rem-row">
@@ -1439,9 +1452,22 @@ function openRemindersModal() {
     }
   })
 
-  content.querySelectorAll('[data-remwrap]').forEach(wrap => {
-    attachReminderSwipe(wrap, wrap.dataset.remwrap)
-  })
+  if (isDesk) {
+    content.querySelectorAll('[data-del-rem]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation()
+        state.reminders = state.reminders.filter(r => r.id !== btn.dataset.delRem)
+        saveState()
+        renderAll()
+        openRemindersModal()
+        showToast('Reminder deleted')
+      }
+    })
+  } else {
+    content.querySelectorAll('[data-remwrap]').forEach(wrap => {
+      attachReminderSwipe(wrap, wrap.dataset.remwrap)
+    })
+  }
 }
 
 /* ---------- Settings Bottom Sheet (Account + Dev Section) ---------- */
@@ -1682,6 +1708,9 @@ function openSettingsSheet() {
           <button class="chip-btn" id="hideDevBtn">Hide</button>
         </div>
         <button class="app-btn p" id="devSwitchRoleBtn" style="width:100%">${ms(state.role === 'teacher' ? 'school' : 'co_present', 'ms-sm')} Switch to ${state.role === 'teacher' ? 'Student' : 'Teacher'} UI</button>
+        ${state.role === 'teacher' ? `
+          <button class="app-btn ${state.districtPlan ? 'saved' : ''}" id="devDistrictBtn" style="width:100%">${ms(state.districtPlan ? 'verified' : 'lock', 'ms-sm')} District Paid Plan: ${state.districtPlan ? 'ON (Book Sync Unlocked)' : 'OFF (Free Teacher Plan)'}</button>
+        ` : ''}
         <button class="app-btn" id="devIntroBtn" style="width:100%">${ms('replay', 'ms-sm')} Redo Intro</button>
         ${perm === 'granted' ? `
           <div class="app-btns" style="margin-top:0">
@@ -1807,11 +1836,21 @@ function openSettingsSheet() {
     content.querySelector('#devSwitchRoleBtn').onclick = () => {
       switchRoleWithReload(state.role === 'teacher' ? 'student' : 'teacher')
     }
+    const devDist = content.querySelector('#devDistrictBtn')
+    if (devDist) devDist.onclick = () => {
+      state.districtPlan = !state.districtPlan
+      saveState()
+      renderAll()
+      openSettingsSheet()
+      showToast(state.districtPlan ? 'District Paid Plan enabled' : 'Switched to Free Teacher Plan')
+    }
     content.querySelector('#devIntroBtn').onclick = () => {
       closeSheet()
-      onboardStep = 0
+      onboardStep = -1
       state.onboarded = false
+      saveState()
       renderOnboarding()
+      window.VOCABULUM_DESKTOP?.openHome?.()
     }
     const dnNow = content.querySelector('#devNotifNow')
     if (dnNow) dnNow.onclick = () => { closeSheet(); sendRealNotification(null, 0) }
@@ -1833,9 +1872,10 @@ function openSettingsSheet() {
       saveState()
       closeSheet()
       syncDockAvatar()
-      onboardStep = 0
+      onboardStep = -1
       renderAll()
       renderOnboarding()
+      window.VOCABULUM_DESKTOP?.openHome?.()
       showToast('Reset complete')
     }
   }
@@ -1910,6 +1950,127 @@ function renderOnboarding() {
     return
   }
   el.classList.add('open')
+
+  // Pre-Intro Phone Home Screen (no scroll, logo/title top, features middle, Google/Email auth bottom)
+  if (onboardStep === -1) {
+    el.innerHTML = `
+      <div class="pre-intro-wrap">
+        <div class="pre-intro-top">
+          <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+          <div class="serif" style="font-size:32px;line-height:1.1">Vocabulum</div>
+          <p class="pre-intro-sub">Advanced English, defined in words you already know.</p>
+        </div>
+
+        <div class="pre-intro-feats">
+          <div class="pre-feat-row">
+            <span class="pre-feat-ic">${ms('volunteer_activism', 'ms-sm')}</span>
+            <div>
+              <b>100% Free for Students &amp; Teachers</b>
+              <small>Daily words, class books, quizzes &amp; reminders with zero ads or paywalls.</small>
+            </div>
+          </div>
+          <div class="pre-feat-row">
+            <span class="pre-feat-ic">${ms('auto_stories', 'ms-sm')}</span>
+            <div>
+              <b>Tailored to Class &amp; Life</b>
+              <small>Learn from the books you read in school or the topics you care about.</small>
+            </div>
+          </div>
+          <div class="pre-feat-row">
+            <span class="pre-feat-ic">${ms('domain', 'ms-sm')}</span>
+            <div>
+              <b>District Plan for Schools</b>
+              <small>Districts can upgrade for multi-class book syncing &amp; advanced curriculum tools.</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="pre-intro-actions">
+          <button class="app-btn" id="preGoogleBtn" style="width:100%;padding:13px 14px;font-weight:600">
+            <svg viewBox="0 0 24 24" width="17" height="17" style="flex:none"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V6.8H1.1C.4 8.3 0 10.1 0 12s.4 3.7 1.1 5.2L5 14.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.8L5 9.9c1-3 3.8-5.1 7-5.1z"/></svg>
+            Continue with Google
+          </button>
+          <button class="app-btn p" id="preEmailBtn" style="width:100%;padding:13px 14px">${ms('mail', 'ms-sm')} Continue with Email</button>
+          <button class="pre-guest-btn" id="preGuestBtn">Continue as Guest →</button>
+        </div>
+
+        ${preEmailModalOpen ? `
+          <div class="pre-modal-bd" id="preEmailModalBd">
+            <div class="app-card pre-modal-card">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="serif" style="font-size:22px">Sign in with Email</div>
+                <button class="sheet-icon-btn" id="preEmailClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+              </div>
+              <input class="app-input" id="preEmailInp" type="email" placeholder="Email address" autocomplete="email">
+              <input class="app-input" id="prePassInp" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+              <div class="app-btns" style="margin-top:2px">
+                <button class="app-btn p" id="preEmailSignIn">${ms('login', 'ms-sm')} Sign In</button>
+                <button class="app-btn" id="preEmailSignUp">${ms('person_add', 'ms-sm')} Sign Up</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `
+
+    el.querySelector('#preGoogleBtn').onclick = async e => {
+      e.currentTarget.disabled = true
+      const res = await DB.signInWithGoogle()
+      if (res.error) { e.currentTarget.disabled = false; showToast(res.error) }
+    }
+    el.querySelector('#preEmailBtn').onclick = () => {
+      preEmailModalOpen = true
+      renderOnboarding()
+    }
+    el.querySelector('#preGuestBtn').onclick = () => {
+      preEmailModalOpen = false
+      onboardStep = 0
+      renderOnboarding()
+    }
+    if (preEmailModalOpen) {
+      el.querySelector('#preEmailClose').onclick = () => { preEmailModalOpen = false; renderOnboarding() }
+      el.querySelector('#preEmailModalBd').onclick = e => {
+        if (e.target.id === 'preEmailModalBd') { preEmailModalOpen = false; renderOnboarding() }
+      }
+      el.querySelector('#preEmailSignIn').onclick = async e => {
+        const email = (el.querySelector('#preEmailInp')?.value || '').trim()
+        const pass = el.querySelector('#prePassInp')?.value || ''
+        if (!email || pass.length < 6) { showToast('Enter email & 6+ char password'); return }
+        e.currentTarget.disabled = true
+        const res = await DB.signIn(email, pass)
+        e.currentTarget.disabled = false
+        if (res.error) { showToast(res.error); return }
+        const remote = await DB.pullUserState()
+        if (remote && remote.profile) {
+          state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+        } else {
+          await DB.pushUserState(state)
+        }
+        preEmailModalOpen = false
+        if (state.onboarded) { saveState(); renderOnboarding(); renderAll(); showToast('Signed in') }
+        else { onboardStep = 0; saveState(); renderOnboarding(); showToast('Signed in') }
+      }
+      el.querySelector('#preEmailSignUp').onclick = async e => {
+        const email = (el.querySelector('#preEmailInp')?.value || '').trim()
+        const pass = el.querySelector('#prePassInp')?.value || ''
+        if (!email || pass.length < 6) { showToast('Enter email & 6+ char password'); return }
+        e.currentTarget.disabled = true
+        const res = await DB.signUp(email, pass)
+        e.currentTarget.disabled = false
+        if (res.error) { showToast(res.error); return }
+        preEmailModalOpen = false
+        if (res.needsConfirm) {
+          renderOnboarding()
+          showToast('Check your email to confirm account')
+        } else {
+          onboardStep = 0
+          renderOnboarding()
+          showToast('Account created')
+        }
+      }
+    }
+    return
+  }
 
   const totalSteps = 5
   const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
@@ -2018,7 +2179,7 @@ function renderOnboarding() {
     </div>
     <div class="onboard-body ${onboardStep === 0 || onboardStep === 2 ? 'top-aligned' : ''} ${stepChanged ? 'slide-swap' : ''}">${bodyHtml}</div>
     <div class="onboard-nav">
-      <button class="app-btn" id="obBack" style="${onboardStep === 0 ? 'visibility:hidden' : ''}">Back</button>
+      <button class="app-btn" id="obBack">Back</button>
       <button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : (onboardStep === 3 && !state.profile.school ? 'Skip' : 'Next')}</button>
     </div>
   `
@@ -2072,7 +2233,7 @@ function renderOnboarding() {
   if (nBtn) nBtn.onclick = async () => { await requestNotifPermission(); renderOnboarding() }
 
   el.querySelector('#obBack').onclick = () => {
-    if (onboardStep > 0) { onboardStep--; renderOnboarding() }
+    if (onboardStep > -1) { onboardStep--; renderOnboarding() }
   }
   el.querySelector('#obNext').onclick = () => {
     if (onboardStep < totalSteps - 1) {
@@ -2704,7 +2865,7 @@ function getSyncedClasses(classId) {
   const list = getTeacherClasses()
   const base = list.find(c => c.id === classId) || list[0]
   if (!base) return []
-  if (!base.syncGroup) return [base]
+  if (!state.districtPlan || !base.syncGroup) return [base]
   return list.filter(c => c.syncGroup === base.syncGroup)
 }
 
@@ -2794,7 +2955,7 @@ function renderTeacherShell() {
           <button class="app-btn p" id="tAddClassBtn" style="flex:none;padding:0 16px">Add</button>
         </div>
       </div>
-      <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('sync', 'ms-xs')} Your Classes (same sync group mirrors edits)</div>
+      <div class="app-eyebrow set-label" style="color:var(--mute)">${ms(state.districtPlan ? 'sync' : 'groups', 'ms-xs')} ${state.districtPlan ? 'Your Classes (same sync group mirrors books)' : 'Your Classes (Book Sync is on District Plan)'}</div>
       <div class="app-list" id="tClassesList">
         ${tClasses.map(c => {
           const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name).length
@@ -2805,15 +2966,19 @@ function renderTeacherShell() {
               <div class="app-item swipe-del-fg" style="cursor:default;gap:10px">
                 <div style="flex:1;min-width:0">
                   <div class="w" style="font-size:16px">${escapeHtml(c.name)}</div>
-                  <div class="s">${cBooks} book${cBooks === 1 ? '' : 's'}${peers > 0 ? ` · Synced (${peers})` : ''} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
+                  <div class="s">${cBooks} book${cBooks === 1 ? '' : 's'}${state.districtPlan && peers > 0 ? ` · Synced (${peers})` : ''} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
                 </div>
-                <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12px">
-                  <span>${c.syncGroup || 'No Sync'}</span>
-                  <span class="ic class-chev">${ICONS.chevDown}</span>
-                  <select class="class-select-native" data-sync-cls="${c.id}" aria-label="Sync group">
-                    ${syncGroups.map(g => `<option value="${g}" ${(c.syncGroup || '') === g ? 'selected' : ''}>${g || 'No Sync'}</option>`).join('')}
-                  </select>
-                </div>
+                ${state.districtPlan ? `
+                  <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12px">
+                    <span>${c.syncGroup || 'No Sync'}</span>
+                    <span class="ic class-chev">${ICONS.chevDown}</span>
+                    <select class="class-select-native" data-sync-cls="${c.id}" aria-label="Sync group">
+                      ${syncGroups.map(g => `<option value="${g}" ${(c.syncGroup || '') === g ? 'selected' : ''}>${g || 'No Sync'}</option>`).join('')}
+                    </select>
+                  </div>
+                ` : `
+                  <span class="district-lock-pill">${ms('lock', 'ms-xs')} District</span>
+                `}
               </div>
             </div>
           `
@@ -2847,7 +3012,6 @@ function renderTeacherShell() {
               ${tClasses.map(c => `<option value="${c.id}" ${tFilterClassId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
             </select>
           </div>
-          <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
         </div>
       </div>
       ${visibleBooks.length ? `
@@ -2882,7 +3046,6 @@ function renderTeacherShell() {
           <div class="app-eyebrow">BOOK &amp; PARAGRAPH PICKER</div>
           <div class="app-brand" style="font-size:26px">Add Book</div>
         </div>
-        <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
       </div>
       ${tSelectedBook ? `
         <button class="detail-back" id="tBackSearchBtn"><span class="ic">${ICONS.chevLeft}</span>All Books</button>
@@ -2985,7 +3148,6 @@ function renderTeacherShell() {
           <div class="app-eyebrow">ASSIGNED VOCABULARY</div>
           <div class="app-brand" style="font-size:26px">Words</div>
         </div>
-        <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
       </div>
       <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
         <div class="app-eyebrow set-label">${ms('add_circle', 'ms-xs')} Add Custom Word</div>
@@ -3028,7 +3190,8 @@ function renderTeacherShell() {
     </nav>
   `
 
-  shell.querySelector('#tOpenSettingsBtn').onclick = openSettingsSheet
+  const tSetBtn = shell.querySelector('#tOpenSettingsBtn')
+  if (tSetBtn) tSetBtn.onclick = openSettingsSheet
   shell.querySelectorAll('[data-ttab]').forEach(btn => {
     btn.onclick = () => { teacherTab = btn.dataset.ttab; renderTeacherShell() }
   })
@@ -4129,7 +4292,7 @@ async function init() {
       syncDockAvatar()
       startRealtimeClassSync()
     }
-    if (!state.onboarded && onboardStep === 0) onboardStep = 1
+    if (!state.onboarded && onboardStep < 0) onboardStep = 0
     renderOnboarding()
     renderAll()
     if (swReg && getNotifState() === 'granted') {

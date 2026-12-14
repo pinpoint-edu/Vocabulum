@@ -2892,3 +2892,203 @@ body.desktop-mode .overlay-view {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ---------- Squircle Rectangle Delete Button (Desktop) ---------- */
+.sq-del-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(184, 74, 54, .35);
+  background: rgba(184, 74, 54, .09);
+  color: var(--red);
+  font: 600 12.5px 'Geist', sans-serif;
+  cursor: pointer;
+  flex: none;
+  transition: transform .12s ease, background .18s ease, border-color .18s ease;
+}
+.sq-del-btn:hover {
+  background: rgba(184, 74, 54, .18);
+  border-color: var(--red);
+}
+.sq-del-btn:active { transform: scale(.96); }
+
+/* ---------- District Plan Lock Badge ---------- */
+.district-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  background: var(--inset);
+  color: var(--mute);
+  font: 600 11.5px 'Geist', sans-serif;
+  align-self: flex-start;
+}
+
+/* ---------- Desktop Home Page & Dedicated Login Page ---------- */
+.dk-home-page {
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 36px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+.dk-home-page .dk-land-body {
+  padding: 12px 0 0;
+  margin: 0;
+  max-width: none;
+}
+.dk-plan-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.dk-plan-card {
+  padding: 26px 28px;
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dk-plan-card.district {
+  border-color: rgba(184, 74, 54, .38);
+}
+.dk-plan-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.dk-plan-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.dk-plan-list .ms { color: var(--red); }
+.dk-login-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 32px 60px;
+}
+
+/* ---------- Phone Pre-Intro Home Screen (Non-Scrolling) ---------- */
+.pre-intro-wrap {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 0 4px;
+  gap: 12px;
+}
+.pre-intro-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding-top: 6px;
+}
+.pre-intro-top img {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  box-shadow: 0 8px 22px rgba(42, 32, 24, .18);
+  -webkit-touch-callout: none;
+  user-select: none;
+  pointer-events: none;
+}
+.pre-intro-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--mute);
+  max-width: 290px;
+}
+.pre-intro-feats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pre-feat-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 11px 13px;
+}
+.pre-feat-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgba(184, 74, 54, .12);
+  color: var(--red);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.pre-feat-row b {
+  display: block;
+  font: 600 13.5px/1.25 'Geist', sans-serif;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.pre-feat-row small {
+  display: block;
+  font: 400 12px/1.35 'Geist', sans-serif;
+  color: var(--mute);
+}
+.pre-intro-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.pre-guest-btn {
+  background: none;
+  border: 0;
+  color: var(--mute);
+  font: 600 13px 'Geist', sans-serif;
+  padding: 6px;
+  cursor: pointer;
+  text-align: center;
+}
+.pre-modal-bd {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(20, 16, 12, .52);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeUp .18s ease;
+}
+.pre-modal-card {
+  width: 100%;
+  max-width: 360px;
+  padding: 20px;
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .28);
+}
