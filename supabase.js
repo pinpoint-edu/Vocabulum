@@ -60,10 +60,13 @@ async function initAuth(cb) {
   return currentUser
 }
 
+const PROD_ORIGIN = 'https://getvocabulum.vercel.app'
+
 async function signInWithGoogle() {
   const sb = await getClient()
-  if (!sb) return { error: 'Offline — cannot reach Supabase.' }
-  const redirectTo = window.location.origin + window.location.pathname
+  if (!sb) return { error: 'Offline (cannot reach Supabase).' }
+  const isVercelPreview = /^getvocabulum-.*\.vercel\.app$/i.test(window.location.hostname)
+  const redirectTo = isVercelPreview ? `${PROD_ORIGIN}/` : (window.location.origin + window.location.pathname)
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google',
     options: {

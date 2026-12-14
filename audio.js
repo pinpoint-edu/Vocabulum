@@ -154,9 +154,14 @@ async function getPiperSession(showProgress = false) {
   piperStatus = 'Loading…'
   piperLoading = (async () => {
     try {
-      const tts = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.5')
+      const tts = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.5?deps=onnxruntime-web@1.19.2')
       const session = await tts.TtsSession.create({
         voiceId: PIPER_VOICE_ID,
+        wasmPaths: {
+          onnxWasm: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/',
+          piperData: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data',
+          piperWasm: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm'
+        },
         progress: p => {
           if (!p || !p.total) return
           const pct = Math.min(99, Math.round((p.loaded / p.total) * 100))
