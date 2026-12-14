@@ -16,6 +16,12 @@ let dBusy = false
 let dTargetClassId = ''
 let dFilterClassId = 'all'
 let dSavedSearch = ''
+let dEntryMode = 'login' // 'login' | 'setup'
+let dSetupStep = 0       // 0 = Name/Role, 1 = Stage & Interests, 2 = School
+let dSchoolQ = ''
+let dSchoolRes = []
+let dSchoolErr = ''
+let dForceEntry = false
 
 function isDesktopViewport() {
   return window.innerWidth >= 860 && !(window.navigator.standalone === true)
@@ -65,6 +71,12 @@ function render() {
   // Sync website favicon with chosen app icon
   const fav = document.querySelector('link[rel="icon"]')
   if (fav) fav.href = getAppIconUrl(192)
+
+  // Dedicated Desktop Web Entry / Landing + Sign In Screen
+  if (!state.onboarded || dForceEntry) {
+    renderDesktopEntry(shell)
+    return
+  }
 
   // Sidebar nav items
   const navItems = isTeacher ? [
@@ -579,6 +591,12 @@ function render() {
       </nav>
 
       <div class="dk-side-foot">
+        ${!deps.DB?.getUser() ? `
+          <button class="dk-nav-btn" id="dkOpenLoginBtn">
+            ${ms('login', 'ms-sm')}
+            <span>Sign In</span>
+          </button>
+        ` : ''}
         <button class="dk-nav-btn" id="dkThemeCycleBtn">
           ${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}
           <span>Theme: ${(state.theme || 'system')[0].toUpperCase() + (state.theme || 'system').slice(1)}</span>
@@ -603,6 +621,8 @@ function render() {
       render()
     }
   })
+  const dkLogin = shell.querySelector('#dkOpenLoginBtn')
+  if (dkLogin) dkLogin.onclick = () => { dEntryMode = 'login'; dForceEntry = true; render() }
   shell.querySelector('#dkThemeCycleBtn').onclick = () => {
     const order = ['system', 'light', 'dark']
     const next = order[(order.indexOf(state.theme || 'system') + 1) % order.length]
@@ -850,6 +870,253 @@ function render() {
       saveState(); renderAll(); showToast('Deleted word')
     }
   })
+}
+
+function renderDesktopEntry(shell) {
+  const {
+    getState, saveState, renderAll, getAppIconUrl, applyTheme, cleanUsername,
+    toggleInterest, STAGES, INTEREST_OPTIONS, ICONS, ms, escapeHtml, showToast,
+    speakWord, DB, SCHOOLS
+  } = deps
+  const state = getState()
+  const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
+
+  let cardHtml = ''
+  if (dEntryMode === 'login') {
+    cardHtml = `
+      <div class="serif" style="font-size:26px;line-height:1.15">Welcome to Vocabulum</div>
+      <div class="app-pos" style="line-height:1.45">Sign in to sync your saved words, classes, and reminders across iPhone and Desktop.</div>
+      <button class="app-btn" id="dkEntGoogleBtn" style="width:100%;padding:12px 14px;font-weight:600">
+        <svg viewBox="0 0 24 24" width="17" height="17" style="flex:none"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V6.8H1.1C.4 8.3 0 10.1 0 12s.4 3.7 1.1 5.2L5 14.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.8L5 9.9c1-3 3.8-5.1 7-5.1z"/></svg>
+        Continue with Google
+      </button>
+      <div class="dk-divider"><span>or with email</span></div>
+      <input class="app-input" id="dkEntEmail" type="email" placeholder="Email address">
+      <input class="app-input" id="dkEntPass" type="password" placeholder="Password (6+ characters)">
+      <div class="app-btns" style="margin-top:2px">
+        <button class="app-btn p" id="dkEntSignIn">${ms('login', 'ms-sm')} Sign In</button>
+        <button class="app-btn" id="dkEntSignUp">${ms('person_add', 'ms-sm')} Create Account</button>
+      </div>
+      <button class="dk-guest-link" id="dkEntGuest">${state.onboarded ? 'Return to App →' : 'Continue as Guest (No Account Needed) →'}</button>
+    `
+  } else {
+    let stepBody = ''
+    if (dSetupStep === 0) {
+      stepBody = `
+        <div class="serif" style="font-size:24px">Set up your workspace</div>
+        <div>
+          <div class="app-pos" style="margin-bottom:6px">I AM A</div>
+          <div class="app-seg">
+            <button class="${state.role !== 'teacher' ? 'on' : ''}" data-dk-role="student">${ms('school', 'ms-xs')}Student</button>
+            <button class="${state.role === 'teacher' ? 'on' : ''}" data-dk-role="teacher">${ms('co_present', 'ms-xs')}Teacher</button>
+          </div>
+        </div>
+        <div class="name-row">
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">FIRST NAME</div>
+            <input class="app-input" id="dkObFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">LAST NAME</div>
+            <input class="app-input" id="dkObLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
+          </div>
+        </div>
+        <div>
+          <div class="app-pos" style="margin-bottom:5px">USERNAME</div>
+          <div class="at-input-wrap">
+            <span>@</span>
+            <input id="dkObUser" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+          </div>
+        </div>
+      `
+    } else if (dSetupStep === 1) {
+      stepBody = `
+        <div class="serif" style="font-size:24px">Your level &amp; interests</div>
+        <div class="stage-grid" style="grid-template-columns:repeat(3,1fr)">
+          ${STAGES.map(st => `<button class="stage-opt ${state.profile.ageGroup === st ? 'on' : ''}" data-dk-stage="${st}" style="padding:10px 6px;font-size:13px">${st}</button>`).join('')}
+        </div>
+        <div class="app-pos" style="margin-top:4px">INTERESTS</div>
+        <div class="interest-grid" style="max-height:175px;overflow-y:auto">
+          ${INTEREST_OPTIONS.map(opt => `<button class="interest-box ${chosen.includes(opt.id) ? 'on' : ''}" data-dk-int="${opt.id}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(opt.label)}</button>`).join('')}
+        </div>
+      `
+    } else {
+      stepBody = `
+        <div class="serif" style="font-size:24px">Find your school</div>
+        <div class="app-pos">Optional. Search 95,000+ U.S. schools &amp; colleges by name, district, or state.</div>
+        <div style="display:flex;gap:8px">
+          <input class="app-input" id="dkObSchInp" placeholder="Search school, district, or state..." value="${escapeHtml(dSchoolQ)}">
+          <button class="app-btn p" id="dkObSchBtn" style="flex:none;padding:0 16px">Go</button>
+        </div>
+        ${state.profile.school ? `<div class="app-pill red" style="align-self:flex-start">Selected: ${escapeHtml(state.profile.school)}</div>` : ''}
+        ${dSchoolErr ? `<div class="app-pos" style="color:var(--red)">${escapeHtml(dSchoolErr)}</div>` : ''}
+        <div class="school-results" style="max-height:185px">
+          ${dSchoolRes.map((s, i) => `
+            <button class="school-row ${state.profile.school === s.name ? 'on' : ''}" data-dk-sch="${i}">
+              <div><b>${escapeHtml(s.name)}</b><small>${escapeHtml(s.city)}</small></div>
+            </button>
+          `).join('')}
+        </div>
+      `
+    }
+    cardHtml = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="app-eyebrow">STEP ${dSetupStep + 1} OF 3</div>
+        <div style="display:flex;gap:5px">${[0, 1, 2].map(i => `<span class="onboard-dot ${i === dSetupStep ? 'on' : ''}"></span>`).join('')}</div>
+      </div>
+      ${stepBody}
+      <div class="app-btns" style="margin-top:6px">
+        <button class="app-btn" id="dkObBack">${dSetupStep === 0 ? 'Sign In' : 'Back'}</button>
+        <button class="app-btn p" id="dkObNext">${dSetupStep === 2 ? (state.profile.school ? 'Launch Vocabulum' : 'Skip & Launch') : 'Next'}</button>
+      </div>
+    `
+  }
+
+  shell.innerHTML = `
+    <div class="dk-landing">
+      <header class="dk-land-nav">
+        <div class="dk-land-brand">
+          <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+          <span class="serif" style="font-size:22px">Vocabulum</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="app-btn" id="dkLandTheme" style="flex:none;padding:8px 12px">${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}</button>
+          <button class="app-btn ${dEntryMode === 'login' ? 'p' : ''}" id="dkLandLoginTab" style="flex:none;padding:8px 15px">Sign In</button>
+          <button class="app-btn ${dEntryMode === 'setup' ? 'p' : ''}" id="dkLandStartTab" style="flex:none;padding:8px 15px">Get Started</button>
+        </div>
+      </header>
+
+      <div class="dk-land-body">
+        <div class="dk-land-hero">
+          <div class="app-eyebrow" style="color:var(--red)">FOR STUDENTS &amp; TEACHERS</div>
+          <h1 class="dk-land-h1">Advanced English, defined in words you already know.</h1>
+          <p class="dk-land-sub">Daily vocabulary tailored to your classes, books, and interests, with zero ads, zero paywalls, and live Teacher-to-Student sync.</p>
+
+          <div class="dk-preview-card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="app-eyebrow">THE GREAT GATSBY · CHAPTER 1</div>
+              <button class="speak-btn" id="dkPrevSpeak" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:8px;margin-top:4px">
+              <span class="serif" style="font-size:28px">Supercilious</span>
+              <span class="app-pos">adj. · /soo-per-SIL-ee-us/</span>
+            </div>
+            <div style="font-size:14px;line-height:1.45;margin:6px 0">Behaving or looking as though one thinks one is superior to others.</div>
+            <div class="app-syn" style="font-size:13.5px"><b>Simpler synonyms:</b> arrogant, snobby, stuck-up, patronizing</div>
+          </div>
+
+          <div class="dk-land-feats">
+            <div>${ms('auto_stories', 'ms-sm')} <b>24 Full-Text Classics</b><small>Highlight words straight from any chapter</small></div>
+            <div>${ms('sync', 'ms-sm')} <b>Live Class Sync</b><small>6-character join codes + real mastery analytics</small></div>
+            <div>${ms('notifications_active', 'ms-sm')} <b>Spaced Repetition</b><small>Missed words automatically resurface</small></div>
+          </div>
+        </div>
+
+        <div class="app-card dk-auth-card">${cardHtml}</div>
+      </div>
+    </div>
+  `
+
+  shell.querySelector('#dkLandTheme').onclick = () => {
+    const order = ['system', 'light', 'dark']
+    state.theme = order[(order.indexOf(state.theme || 'system') + 1) % order.length]
+    saveState(); applyTheme(); render()
+  }
+  shell.querySelector('#dkLandLoginTab').onclick = () => { dEntryMode = 'login'; render() }
+  shell.querySelector('#dkLandStartTab').onclick = () => { dEntryMode = 'setup'; dSetupStep = 0; render() }
+  shell.querySelector('#dkPrevSpeak').onclick = e => speakWord('Supercilious', e.currentTarget)
+
+  if (dEntryMode === 'login') {
+    const gBtn = shell.querySelector('#dkEntGoogleBtn')
+    gBtn.onclick = async () => {
+      gBtn.disabled = true
+      const res = await DB.signInWithGoogle()
+      if (res.error) { gBtn.disabled = false; showToast(res.error) }
+    }
+    shell.querySelector('#dkEntSignIn').onclick = async e => {
+      const email = (shell.querySelector('#dkEntEmail')?.value || '').trim()
+      const pass = shell.querySelector('#dkEntPass')?.value || ''
+      if (!email || pass.length < 6) return showToast('Enter email & 6+ char password')
+      e.currentTarget.disabled = true
+      const res = await DB.signIn(email, pass)
+      e.currentTarget.disabled = false
+      if (res.error) return showToast(res.error)
+      const remote = await DB.pullUserState()
+      if (remote && remote.profile) {
+        Object.assign(state, remote, { profile: { ...state.profile, ...(remote.profile || {}) } })
+      } else {
+        await DB.pushUserState(state)
+      }
+      state.onboarded = true
+      dForceEntry = false
+      saveState(); renderAll(); showToast('Signed in')
+    }
+    shell.querySelector('#dkEntSignUp').onclick = async e => {
+      const email = (shell.querySelector('#dkEntEmail')?.value || '').trim()
+      const pass = shell.querySelector('#dkEntPass')?.value || ''
+      if (!email || pass.length < 6) return showToast('Enter email & 6+ char password')
+      e.currentTarget.disabled = true
+      const res = await DB.signUp(email, pass)
+      e.currentTarget.disabled = false
+      if (res.error) return showToast(res.error)
+      if (res.needsConfirm) {
+        showToast('Check your email to confirm your account')
+      } else {
+        dEntryMode = 'setup'; dSetupStep = 0; render()
+        showToast('Account created. Finish setup')
+      }
+    }
+    shell.querySelector('#dkEntGuest').onclick = () => {
+      if (state.onboarded) { dForceEntry = false; render(); return }
+      dEntryMode = 'setup'; dSetupStep = 0; render()
+    }
+  } else {
+    shell.querySelectorAll('[data-dk-role]').forEach(b => {
+      b.onclick = () => { state.role = b.dataset.dkRole; saveState(); render() }
+    })
+    const fInp = shell.querySelector('#dkObFirst')
+    if (fInp) fInp.oninput = e => { state.profile.firstName = e.target.value; saveState() }
+    const lInp = shell.querySelector('#dkObLast')
+    if (lInp) lInp.oninput = e => { state.profile.lastName = e.target.value; saveState() }
+    const uInp = shell.querySelector('#dkObUser')
+    if (uInp) uInp.oninput = e => { state.profile.username = cleanUsername(e.target.value); e.target.value = state.profile.username; saveState() }
+
+    shell.querySelectorAll('[data-dk-stage]').forEach(b => {
+      b.onclick = () => { state.profile.ageGroup = b.dataset.dkStage; saveState(); render() }
+    })
+    shell.querySelectorAll('[data-dk-int]').forEach(b => {
+      b.onclick = () => { toggleInterest(b.dataset.dkInt); render() }
+    })
+    const schInp = shell.querySelector('#dkObSchInp')
+    const schBtn = shell.querySelector('#dkObSchBtn')
+    const runSch = async () => {
+      dSchoolQ = (schInp?.value || '').trim()
+      const { results, error } = await SCHOOLS.searchSchools(dSchoolQ, 5)
+      dSchoolRes = results; dSchoolErr = error; render()
+    }
+    if (schInp) schInp.onkeydown = e => { if (e.key === 'Enter') runSch() }
+    if (schBtn) schBtn.onclick = runSch
+    shell.querySelectorAll('[data-dk-sch]').forEach(b => {
+      b.onclick = () => {
+        const s = dSchoolRes[Number(b.dataset.dkSch)]
+        if (!s) return
+        state.profile.school = s.name; state.profile.schoolCity = s.city; state.schoolConnected = true
+        saveState(); render()
+      }
+    })
+    shell.querySelector('#dkObBack').onclick = () => {
+      if (dSetupStep === 0) { dEntryMode = 'login'; render() }
+      else { dSetupStep--; render() }
+    }
+    shell.querySelector('#dkObNext').onclick = () => {
+      if (dSetupStep < 2) { dSetupStep++; render() }
+      else {
+        state.onboarded = true; dForceEntry = false; saveState()
+        if (DB?.getUser()) DB.pushUserState(state)
+        renderAll()
+      }
+    }
+  }
 }
 
 window.VOCABULUM_DESKTOP = { init, render, isDesktopViewport }

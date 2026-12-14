@@ -2276,7 +2276,8 @@ body.desktop-mode .app-shell {
 }
 body.desktop-mode .pager-viewport,
 body.desktop-mode .dock,
-body.desktop-mode .teacher-shell {
+body.desktop-mode .teacher-shell,
+body.desktop-mode .onboard-overlay {
   display: none !important;
 }
 body.desktop-mode .desktop-shell.active {
@@ -2459,6 +2460,130 @@ body.desktop-mode .overlay-view {
   border-left: 1px solid var(--line);
   box-shadow: -12px 0 36px rgba(0, 0, 0, .18);
 }
+
+/* ---------- Desktop Web Entry / Landing + Auth Screen ---------- */
+.dk-landing {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.dk-land-nav {
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dk-land-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.dk-land-brand img {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+.dk-land-body {
+  flex: 1;
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 32px 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 440px);
+  gap: 48px;
+  align-items: center;
+}
+.dk-land-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dk-land-h1 {
+  margin: 0;
+  font: 500 46px/1.1 'Libre Baskerville', serif;
+  letter-spacing: -.02em;
+}
+.dk-land-sub {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: var(--mute);
+  max-width: 520px;
+}
+.dk-preview-card {
+  margin-top: 4px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 18px 20px;
+  max-width: 520px;
+  box-shadow: 0 8px 28px rgba(42, 32, 24, .08);
+}
+.dk-land-feats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 6px;
+  max-width: 560px;
+}
+.dk-land-feats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.dk-land-feats .ms {
+  color: var(--red);
+  align-self: flex-start;
+  margin-bottom: 2px;
+}
+.dk-land-feats small {
+  color: var(--mute);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.dk-auth-card {
+  padding: 26px;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 14px 40px rgba(42, 32, 24, .12);
+}
+.dk-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mute);
+  font: 500 11.5px 'Geist Mono', monospace;
+  text-transform: uppercase;
+  margin: 2px 0;
+}
+.dk-divider::before,
+.dk-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.dk-guest-link {
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font: 600 13px 'Geist', sans-serif;
+  padding: 6px 0 0;
+  cursor: pointer;
+  text-align: center;
+}
+.dk-guest-link:hover { color: var(--ink); }
 
 /* ---------- Authentic Profile Page ---------- */
 .prof-stats {

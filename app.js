@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.51'
-const APP_BUILD = 'vocabulum-pwa-v51'
+const APP_VERSION = '1.0.52'
+const APP_BUILD = 'vocabulum-pwa-v52'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -3982,12 +3982,17 @@ async function init() {
     generateWordAudio,
     switchRoleWithReload,
     applyTheme,
+    cleanUsername,
+    toggleInterest,
+    STAGES,
     INTEREST_OPTIONS,
     ICONS,
     ms,
     escapeHtml,
     showToast,
-    BOOKS
+    BOOKS,
+    DB,
+    SCHOOLS: window.VOCABULUM_SCHOOLS
   })
   registerSW()
 
