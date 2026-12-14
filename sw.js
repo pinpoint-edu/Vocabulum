@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v50'
+const CACHE_NAME = 'vocabulum-pwa-v51'
 const ASSETS = [
   './',
   './index.html',
@@ -83,6 +83,15 @@ self.addEventListener('message', event => {
       new Promise(resolve => setTimeout(resolve, delayMs)).then(() => showWordNotification(msg.payload || {}))
     )
   }
+})
+
+// Real Background Web Push (APNs / FCM via Supabase Edge Function)
+self.addEventListener('push', event => {
+  let payload = {}
+  try { payload = event.data ? event.data.json() : {} } catch {
+    payload = { title: 'Vocabulum', body: event.data?.text() || 'Time for your daily word.' }
+  }
+  event.waitUntil(showWordNotification(payload))
 })
 
 self.addEventListener('notificationclick', event => {

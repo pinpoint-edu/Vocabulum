@@ -85,6 +85,7 @@ function openRecallQuiz(wordId) {
     btn.onclick = () => {
       const ok = btn.dataset.oid === w.id
       btn.classList.add(ok ? 'correct' : 'wrong')
+      deps.onWordAttempt?.(w, ok)
       const fb = document.getElementById('quizFeedback')
       if (ok) {
         if (!state.recalledIds.includes(w.id)) {
@@ -225,6 +226,7 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
   const advance = gotIt => {
     if (advancing) return
     advancing = true
+    deps.onWordAttempt?.(w, gotIt)
     if (gotIt && !state.recalledIds.includes(w.id)) {
       state.recalledIds.push(w.id)
       saveState()
@@ -406,6 +408,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
       answered = true
       const ok = btn.dataset.oid === w.id
       btn.classList.add(ok ? 'correct' : 'wrong')
+      deps.onWordAttempt?.(w, ok)
       if (!ok) {
         const right = content.querySelector(`[data-oid="${w.id}"]`)
         if (right) right.classList.add('correct')

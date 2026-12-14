@@ -1,6 +1,10 @@
 ;(() => {
 const SUPABASE_URL = 'https://yfgrhoshcsmelzbhmxhp.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_UncWOD-QrcjlkILI0jMumQ_iQk_WLhg'
+// Paste your VAPID public key here once generated via `npx web-push generate-vapid-keys`
+const VAPID_PUBLIC_KEY = ''
+
+const SRS_STEPS = [1, 3, 7, 14]
 
 let client = null
 let clientPromise = null
@@ -8,6 +12,7 @@ let currentUser = null
 let lastSyncAt = 0
 let syncTimer = null
 let onAuthChangeCb = null
+let realtimeChannel = null
 
 async function getClient() {
   if (client) return client
@@ -44,7 +49,7 @@ function getUser() {
 
 function getStatusLabel() {
   if (currentUser) return `Synced (${currentUser.email})`
-  return 'Connected (Sign in to sync)'
+  return 'Connected (Guest Mode)'
 }
 
 async function initAuth(cb) {
@@ -53,6 +58,21 @@ async function initAuth(cb) {
   if (!sb) return null
   if (currentUser && typeof cb === 'function') cb(currentUser)
   return currentUser
+}
+
+async function signInWithGoogle() {
+  const sb = await getClient()
+  if (!sb) return { error: 'Offline — cannot reach Supabase.' }
+  const redirectTo = window.location.origin + window.location.pathname
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      queryParams: { access_type: 'offline', prompt: 'select_account' }
+    }
+  })
+  if (error) return { error: error.message }
+  return { ok: true }
 }
 
 async function signUp(email, password) {
@@ -76,6 +96,10 @@ async function signIn(email, password) {
 async function signOut() {
   const sb = await getClient()
   if (!sb) return
+  if (realtimeChannel) {
+    try { sb.removeChannel(realtimeChannel) } catch {}
+    realtimeChannel = null
+  }
   await sb.auth.signOut().catch(() => {})
   currentUser = null
 }
@@ -136,13 +160,19 @@ function makeJoinCode() {
   return out
 }
 
+function getRemoteClassId(localClassId) {
+  if (!currentUser) return localClassId
+  return `${currentUser.id.slice(0, 8)}-${localClassId}`
+}
+
 async function publishTeacherClass(cls, books, customWords, school = '') {
   const sb = await getClient()
   if (!sb || !currentUser || !cls) return { ok: false }
   try {
     const code = (cls.joinCode || makeJoinCode()).toUpperCase()
+    const remoteId = getRemoteClassId(cls.id)
     const payload = {
-      id: `${currentUser.id.slice(0, 8)}-${cls.id}`,
+      id: remoteId,
       join_code: code,
       teacher_id: currentUser.id,
       name: cls.name,
@@ -154,7 +184,7 @@ async function publishTeacherClass(cls, books, customWords, school = '') {
     }
     const { error } = await sb.from('classes').upsert(payload, { onConflict: 'id' })
     if (error) return { ok: false, error: error.message }
-    return { ok: true, joinCode: code }
+    return { ok: true, joinCode: code, remoteId }
   } catch (e) {
     return { ok: false, error: String(e?.message || e) }
   }
@@ -173,18 +203,150 @@ async function joinClassByCode(rawCode) {
       .maybeSingle()
     if (error) return { error: error.message }
     if (!data) return { error: `No class found for code "${code}".` }
+    if (currentUser) {
+      await sb.from('class_memberships')
+        .upsert({ class_id: data.id, student_id: currentUser.id }, { onConflict: 'class_id,student_id' })
+        .catch(() => {})
+    }
     return { cls: data }
   } catch (e) {
     return { error: String(e?.message || e) }
   }
 }
 
+/* ---------- Live Supabase Realtime: Teacher -> Student Live Push ---------- */
+async function subscribeToJoinedClasses(classIds, onClassUpdate) {
+  const sb = await getClient()
+  const ids = (classIds || []).filter(Boolean)
+  if (!sb) return
+  if (realtimeChannel) {
+    try { sb.removeChannel(realtimeChannel) } catch {}
+    realtimeChannel = null
+  }
+  if (!ids.length) return
+  const idSet = new Set(ids)
+  realtimeChannel = sb
+    .channel('vocabulum-live-classes')
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'classes' }, payload => {
+      const row = payload?.new
+      if (row && idSet.has(row.id) && typeof onClassUpdate === 'function') {
+        onClassUpdate(row)
+      }
+    })
+    .subscribe()
+}
+
+/* ---------- Real Spaced Repetition & Class Mastery Analytics ---------- */
+function computeNextSrs(prev, isCorrect) {
+  const attempts = (prev?.attempts || 0) + 1
+  const correctCount = (prev?.correctCount || 0) + (isCorrect ? 1 : 0)
+  let intervalDays = 1
+  if (isCorrect) {
+    const curIdx = SRS_STEPS.indexOf(prev?.intervalDays || 0)
+    intervalDays = SRS_STEPS[Math.min(SRS_STEPS.length - 1, curIdx + 1)]
+  }
+  const mastered = isCorrect && correctCount >= 2
+  const nextReviewAt = Date.now() + intervalDays * 24 * 60 * 60 * 1000
+  return { attempts, correctCount, mastered, intervalDays, nextReviewAt }
+}
+
+async function syncWordProgress(wordObj, srsRecord, remoteClassId = '') {
+  const sb = await getClient()
+  if (!sb || !currentUser || !wordObj) return
+  try {
+    await sb.from('word_progress').upsert({
+      user_id: currentUser.id,
+      word_id: wordObj.id,
+      word: wordObj.word,
+      class_id: remoteClassId || '',
+      attempts: srsRecord.attempts,
+      correct_count: srsRecord.correctCount,
+      mastered: srsRecord.mastered,
+      interval_days: srsRecord.intervalDays,
+      next_review_at: new Date(srsRecord.nextReviewAt).toISOString(),
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,word_id' })
+  } catch {}
+}
+
+async function fetchClassMastery(localClassIds) {
+  const sb = await getClient()
+  if (!sb || !currentUser) return []
+  const remoteIds = (localClassIds || []).map(getRemoteClassId)
+  if (!remoteIds.length) return []
+  try {
+    const { data, error } = await sb
+      .from('word_progress')
+      .select('word_id, word, attempts, correct_count, mastered, user_id')
+      .in('class_id', remoteIds)
+    if (error || !data?.length) return []
+    const byWord = new Map()
+    for (const r of data) {
+      const key = r.word.toLowerCase()
+      if (!byWord.has(key)) byWord.set(key, { word: r.word, students: 0, mastered: 0, attempts: 0, correct: 0 })
+      const agg = byWord.get(key)
+      agg.students += 1
+      if (r.mastered) agg.mastered += 1
+      agg.attempts += r.attempts || 0
+      agg.correct += r.correct_count || 0
+    }
+    return [...byWord.values()]
+      .map(a => ({
+        ...a,
+        masteryPct: a.students ? Math.round((a.mastered / a.students) * 100) : 0,
+        missPct: a.attempts ? Math.round(((a.attempts - a.correct) / a.attempts) * 100) : 0
+      }))
+      .sort((a, b) => a.masteryPct - b.masteryPct)
+  } catch {
+    return []
+  }
+}
+
+/* ---------- Real Background iOS Web Push Subscription (VAPID) ---------- */
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const raw = atob(base64)
+  const out = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
+  return out
+}
+
+async function registerWebPush(swReg, reminders) {
+  if (!swReg || !('PushManager' in window) || !currentUser || !VAPID_PUBLIC_KEY) return { ok: false }
+  const sb = await getClient()
+  if (!sb) return { ok: false }
+  try {
+    let sub = await swReg.pushManager.getSubscription()
+    if (!sub) {
+      sub = await swReg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      })
+    }
+    const subJson = sub.toJSON()
+    await sb.from('push_subscriptions').upsert({
+      user_id: currentUser.id,
+      endpoint: sub.endpoint,
+      subscription_json: subJson,
+      reminders_json: reminders || [],
+      timezone_offset_min: new Date().getTimezoneOffset(),
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,endpoint' })
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) }
+  }
+}
+
 window.VOCABULUM_DB = {
   SUPABASE_URL,
+  VAPID_PUBLIC_KEY,
   getClient,
   getUser,
   getStatusLabel,
   initAuth,
+  signInWithGoogle,
   signUp,
   signIn,
   signOut,
@@ -192,8 +354,14 @@ window.VOCABULUM_DB = {
   schedulePushState,
   pullUserState,
   makeJoinCode,
+  getRemoteClassId,
   publishTeacherClass,
   joinClassByCode,
+  subscribeToJoinedClasses,
+  computeNextSrs,
+  syncWordProgress,
+  fetchClassMastery,
+  registerWebPush,
   getLastSyncAt: () => lastSyncAt
 }
 })()

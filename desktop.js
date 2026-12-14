@@ -378,13 +378,25 @@ function render() {
                   <div class="serif" style="font-size:20px">${escapeHtml(c.name)}</div>
                   <button class="chip-btn" data-dk-delcls="${c.id}" style="color:var(--red)">Delete</button>
                 </div>
-                <div class="app-pos">${cBooks} book${cBooks === 1 ? '' : 's'}${peers > 0 ? ` · Synced with ${peers}` : ' · Standalone'}</div>
+                <div class="app-pos">${cBooks} book${cBooks === 1 ? '' : 's'}${peers > 0 ? ` · Synced (${peers})` : ''} · Join Code: <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
                 <select class="app-select" data-dk-sync="${c.id}">
                   ${syncGroups.map(g => `<option value="${g}" ${(c.syncGroup || '') === g ? 'selected' : ''}>${g || 'No Sync'}</option>`).join('')}
                 </select>
               </div>
             `
           }).join('')}
+        </div>
+        <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Live Class Mastery Analytics</div>
+            <button class="chip-btn" id="dkRefMasteryBtn">Refresh</button>
+          </div>
+          ${(deps.getMasteryRows?.() || []).length ? (deps.getMasteryRows() || []).slice(0, 8).map(r => `
+            <div class="about-row">
+              <span><b>${escapeHtml(r.word)}</b> <small style="color:var(--mute)">(${r.students} student${r.students === 1 ? '' : 's'} · ${r.attempts} tries)</small></span>
+              <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered · ${r.missPct}% missed</span>
+            </div>
+          `).join('') : `<div class="app-pos">Sign in via Settings &amp; click Refresh to view real student retention stats from Supabase.</div>`}
         </div>
       `
     } else if (activeTab === 'books') {
@@ -689,6 +701,8 @@ function render() {
       saveState(); render(); showToast(e.target.value ? `Synced in ${e.target.value}` : 'Unlinked')
     }
   })
+  const dkRM = shell.querySelector('#dkRefMasteryBtn')
+  if (dkRM) dkRM.onclick = () => deps.refreshTeacherMastery?.()
   const dkBF = shell.querySelector('#dkBookFilterSel')
   if (dkBF) dkBF.onchange = e => { dFilterClassId = e.target.value; render() }
   const dkGoAdd = shell.querySelector('#dkGoAddBook')
@@ -796,7 +810,7 @@ function render() {
     state.assignedBooks = [...created, ...getAssignedBooks()]
     state.activeBookId = created[0].id
     state.schoolConnected = true
-    saveState(); dSelectedBook = null; dGenWords = []; state._deskTeacherTab = 'books'
+    saveState(); deps.syncPublishedTeacherClasses?.(targets); dSelectedBook = null; dGenWords = []; state._deskTeacherTab = 'books'
     renderAll(); showToast(created.length > 1 ? `Assigned to ${created.length} synced classes` : `Assigned to ${created[0].subject}`)
   }
   const dkWC = shell.querySelector('#dkWClsSel')

@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.50'
-const APP_BUILD = 'vocabulum-pwa-v50'
+const APP_VERSION = '1.0.51'
+const APP_BUILD = 'vocabulum-pwa-v51'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -32,6 +32,8 @@ function loadState() {
     if (!Array.isArray(merged.remHistory)) merged.remHistory = []
     if (!Array.isArray(merged.assignedBooks)) merged.assignedBooks = []
     if (!Array.isArray(merged.teacherClasses)) merged.teacherClasses = []
+    if (!Array.isArray(merged.joinedClassIds)) merged.joinedClassIds = []
+    if (!merged.wordProgress || typeof merged.wordProgress !== 'object') merged.wordProgress = {}
     if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
     if (!merged.customAudioUrls || typeof merged.customAudioUrls !== 'object') merged.customAudioUrls = {}
     if (merged.profile.ageGroup === 'Working Adult') merged.profile.ageGroup = 'Adult'
@@ -92,6 +94,8 @@ let tReaderPicked = new Set()
 let tGeneratedWords = []
 let tSelectedWordIds = new Set()
 let tGenerating = false
+let tMasteryRows = []
+let tMasteryLoading = false
 
 // Overlay state: null | { type: 'detail', wordId } | { type: 'teacher' } | { type: 'school' }
 let activeOverlay = null
@@ -296,9 +300,17 @@ function pickWordForReminder(rem) {
 
   const recent = new Set((state.remHistory || []).slice(-10))
   let candidates = pool.filter(w => !recent.has(w.id))
-  if (!candidates.length) candidates = pool // only if pool has <= 10 words
+  if (!candidates.length) candidates = pool
 
-  // Least-seen algorithm: pick randomly among the words with the lowest view count
+  // Spaced Repetition priority: missed or due words resurface first in lock-screen pings
+  const now = Date.now()
+  const prog = state.wordProgress || {}
+  const due = candidates.filter(w => prog[w.id] && prog[w.id].nextReviewAt <= now)
+  if (due.length) {
+    return due[Math.floor(Math.random() * due.length)]
+  }
+
+  // Otherwise least-seen algorithm
   const views = state.wordViews || {}
   let minViews = Infinity
   for (const w of candidates) {
@@ -1575,7 +1587,11 @@ function openSettingsSheet() {
             <button class="app-btn" id="sbSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
           </div>
         ` : `
-          <div class="app-pos" style="line-height:1.4">Sign in to sync your words, classes, and profile across devices via Supabase.</div>
+          <div class="app-pos" style="line-height:1.4">Sign in to sync your words, classes, and progress across devices.</div>
+          <button class="app-btn" id="sbGoogleBtn" style="width:100%;font-weight:600">
+            <svg viewBox="0 0 24 24" width="16" height="16" style="flex:none"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V6.8H1.1C.4 8.3 0 10.1 0 12s.4 3.7 1.1 5.2L5 14.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.8L5 9.9c1-3 3.8-5.1 7-5.1z"/></svg>
+            Continue with Google
+          </button>
           <input class="app-input" id="sbEmailInp" type="email" placeholder="Email">
           <input class="app-input" id="sbPassInp" type="password" placeholder="Password (6+ chars)">
           <div class="app-btns" style="margin-top:2px">
@@ -1663,6 +1679,12 @@ function openSettingsSheet() {
   if (appUpd) appUpd.onclick = applyAppUpdate
 
   // Supabase Auth & Sync handlers
+  const sbG = content.querySelector('#sbGoogleBtn')
+  if (sbG) sbG.onclick = async () => {
+    sbG.disabled = true
+    const res = await DB.signInWithGoogle()
+    if (res.error) { sbG.disabled = false; showToast(res.error) }
+  }
   const sbIn = content.querySelector('#sbSignInBtn')
   if (sbIn) sbIn.onclick = async () => {
     const email = (content.querySelector('#sbEmailInp')?.value || '').trim()
@@ -2424,8 +2446,8 @@ function renderCurriculumPane() {
     const { cls, error } = await DB.joinClassByCode(code)
     joinBtn.disabled = false
     if (error || !cls) { showToast(error || 'Class not found'); return }
-    const incomingBooks = Array.isArray(cls.books_json) ? cls.books_json : []
-    const incomingWords = Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []
+    const incomingBooks = (Array.isArray(cls.books_json) ? cls.books_json : []).map(b => ({ ...b, remoteClassId: cls.id }))
+    const incomingWords = (Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []).map(w => ({ ...w, remoteClassId: cls.id }))
     const existingIds = new Set(getAssignedBooks().map(b => b.id))
     const merged = [...incomingBooks.filter(b => !existingIds.has(b.id)), ...getAssignedBooks()]
     state.assignedBooks = merged
@@ -2433,12 +2455,14 @@ function renderCurriculumPane() {
       const wIds = new Set(state.customWords.map(w => w.id))
       state.customWords = [...incomingWords.filter(w => !wIds.has(w.id)), ...state.customWords]
     }
+    if (!state.joinedClassIds.includes(cls.id)) state.joinedClassIds = [...state.joinedClassIds, cls.id]
     if (cls.school && !state.profile.school) state.profile.school = cls.school
     state.schoolConnected = true
     if (merged[0]) state.activeBookId = merged[0].id
     saveState()
+    startRealtimeClassSync()
     renderAll()
-    showToast(`Joined ${cls.name}`)
+    showToast(`Joined ${cls.name} (live sync on)`)
   }
   pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
     el.onclick = () => {
@@ -2551,6 +2575,49 @@ function getTeacherClasses() {
   }
   if (patched) saveState()
   return state.teacherClasses
+}
+
+function recordWordAttempt(w, isCorrect) {
+  if (!w) return
+  if (!state.wordProgress || typeof state.wordProgress !== 'object') state.wordProgress = {}
+  const next = DB.computeNextSrs(state.wordProgress[w.id], isCorrect)
+  state.wordProgress[w.id] = next
+  saveState()
+  // Find associated remoteClassId if word belongs to a joined class
+  let remoteClassId = w.remoteClassId || ''
+  if (!remoteClassId) {
+    const b = getAssignedBooks().find(bk => (bk.words || []).some(x => x.id === w.id))
+    if (b?.remoteClassId) remoteClassId = b.remoteClassId
+  }
+  DB?.syncWordProgress(w, next, remoteClassId)
+}
+
+function startRealtimeClassSync() {
+  if (!DB || !Array.isArray(state.joinedClassIds) || !state.joinedClassIds.length) return
+  DB.subscribeToJoinedClasses(state.joinedClassIds, row => {
+    const incomingBooks = (Array.isArray(row.books_json) ? row.books_json : []).map(b => ({ ...b, remoteClassId: row.id }))
+    const incomingWords = (Array.isArray(row.custom_words_json) ? row.custom_words_json : []).map(w => ({ ...w, remoteClassId: row.id }))
+    // Replace books from this remote class with latest live push
+    const others = getAssignedBooks().filter(b => b.remoteClassId !== row.id)
+    state.assignedBooks = [...incomingBooks, ...others]
+    const otherWords = state.customWords.filter(w => w.remoteClassId !== row.id)
+    state.customWords = [...incomingWords, ...otherWords]
+    if (incomingBooks[0] && !state.activeBookId) state.activeBookId = incomingBooks[0].id
+    saveState()
+    renderAll()
+    showToast(`Live update from ${row.name}`)
+  })
+}
+
+async function refreshTeacherMastery() {
+  if (!DB?.getUser()) return
+  tMasteryLoading = true
+  renderTeacherShell()
+  window.VOCABULUM_DESKTOP?.render()
+  tMasteryRows = await DB.fetchClassMastery(getTeacherClasses().map(c => c.id))
+  tMasteryLoading = false
+  renderTeacherShell()
+  window.VOCABULUM_DESKTOP?.render()
 }
 
 function syncPublishedTeacherClasses(classList) {
@@ -2681,6 +2748,20 @@ function renderTeacherShell() {
             </div>
           `
         }).join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('insights', 'ms-xs')} Class Mastery Analytics</div>
+        <button class="chip-btn" id="tRefreshMasteryBtn">${tMasteryLoading ? 'Loading…' : 'Refresh'}</button>
+      </div>
+      <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+        ${!DB?.getUser() ? `<div class="app-pos">Sign in via Settings to view live student mastery across your classes.</div>`
+          : tMasteryRows.length ? tMasteryRows.slice(0, 6).map(r => `
+            <div class="about-row">
+              <span><b>${escapeHtml(r.word)}</b> <small style="color:var(--mute)">(${r.attempts} tries)</small></span>
+              <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered</span>
+            </div>
+          `).join('')
+          : `<div class="app-pos">No student quiz attempts recorded yet. Tap Refresh once students practice.</div>`}
       </div>
     `
   } else if (teacherTab === 'books') {
@@ -2917,6 +2998,9 @@ function renderTeacherShell() {
     renderTeacherShell()
     showToast('Deleted class')
   })
+
+  const refMast = shell.querySelector('#tRefreshMasteryBtn')
+  if (refMast) refMast.onclick = refreshTeacherMastery
 
   // Books tab filter + synced delete
   const filterSel = shell.querySelector('#tFilterClassSel')
@@ -3853,6 +3937,7 @@ async function init() {
     renderSavedPane,
     closeSheet,
     speakWord,
+    onWordAttempt: recordWordAttempt,
     ICONS,
     ms,
     escapeHtml
@@ -3862,6 +3947,9 @@ async function init() {
     saveState,
     renderAll,
     bumpFeedShift: () => { feedShift += 1 },
+    syncPublishedTeacherClasses,
+    refreshTeacherMastery,
+    getMasteryRows: () => tMasteryRows,
     getAppIconUrl,
     getDisplayName,
     getEffectiveClass,
@@ -3943,9 +4031,10 @@ async function init() {
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
 
-  // Warm up Piper neural voice + cached slug index + Supabase auth session in background
+  // Warm up Piper neural voice + cached slug index + Supabase auth + Realtime + Web Push in background
   loadCachedPiperIndex()
   setTimeout(() => getPiperSession(false), 1500)
+  startRealtimeClassSync()
   DB?.initAuth(async user => {
     if (!user) return
     const remote = await DB.pullUserState()
@@ -3955,7 +4044,11 @@ async function init() {
       applyTheme()
       applyAppIcon()
       syncDockAvatar()
+      startRealtimeClassSync()
       renderAll()
+    }
+    if (swReg && getNotifState() === 'granted') {
+      DB.registerWebPush(swReg, state.reminders)
     }
   })
 }
