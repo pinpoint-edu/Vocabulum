@@ -2585,6 +2585,89 @@ body.desktop-mode .overlay-view {
 }
 .dk-guest-link:hover { color: var(--ink); }
 
+/* Desktop Full-Canvas Setup Stepper */
+.dk-ob-wrap {
+  flex: 1;
+  max-width: 820px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px 32px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  justify-content: center;
+}
+.dk-ob-steps {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+}
+.dk-ob-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 13.5px 'Geist', sans-serif;
+  color: var(--mute);
+}
+.dk-ob-step.on { color: var(--ink); }
+.dk-ob-step.done { color: var(--green); }
+.dk-ob-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  border: 1.5px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 12px 'Geist Mono', monospace;
+}
+.dk-ob-step.on .dk-ob-num {
+  background: var(--red);
+  border-color: var(--red);
+  color: #f7f0de;
+}
+.dk-ob-step.done .dk-ob-num {
+  background: var(--green);
+  border-color: var(--green);
+  color: #f7f0de;
+}
+.dk-ob-card {
+  padding: 32px 34px;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 14px 40px rgba(42, 32, 24, .1);
+}
+.dk-ob-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dk-ob-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: end;
+}
+.dk-stage-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.dk-int-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+}
+.dk-ob-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
 /* ---------- Authentic Profile Page ---------- */
 .prof-stats {
   display: grid;

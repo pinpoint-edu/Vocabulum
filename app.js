@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.52'
-const APP_BUILD = 'vocabulum-pwa-v52'
+const APP_VERSION = '1.0.53'
+const APP_BUILD = 'vocabulum-pwa-v53'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -102,6 +102,7 @@ let activeOverlay = null
 
 // Onboarding state
 let onboardStep = 0
+let usernameEditedManually = false
 let schoolQuery = ''
 let schoolResults = []
 let schoolLoading = false
@@ -934,7 +935,47 @@ function bindSchoolPickerHandlers(root, onPick) {
 
 /* ---------- Avatar Upload & Bottom Dock Profile Circle ---------- */
 function cleanUsername(v) {
-  return String(v || '').replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 24)
+  return String(v || '').replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14)
+}
+
+function generateUsername(first, last) {
+  const f = String(first || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const l = String(last || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  const num = String(Math.floor(10 + Math.random() * 90)) // 2-digit number (10..99)
+  let base = ''
+  if (f && l) base = f[0] + l
+  else if (l) base = l
+  else if (f) base = f
+  else {
+    const words = ['lexicon', 'scholar', 'reader', 'quill', 'folio', 'verbum', 'scribe']
+    base = words[Math.floor(Math.random() * words.length)]
+  }
+  const maxBase = Math.max(1, 14 - num.length)
+  return (base.slice(0, maxBase) + num).slice(0, 14)
+}
+
+function applyGoogleUserMeta(user) {
+  if (!user) return false
+  const meta = user.user_metadata || {}
+  let changed = false
+  let first = meta.given_name || ''
+  let last = meta.family_name || ''
+  if ((!first || !last) && (meta.full_name || meta.name)) {
+    const parts = String(meta.full_name || meta.name).trim().split(/\s+/)
+    if (!first && parts[0]) first = parts[0]
+    if (!last && parts.length > 1) last = parts.slice(1).join(' ')
+  }
+  if (first && !state.profile.firstName) { state.profile.firstName = first; changed = true }
+  if (last && !state.profile.lastName) { state.profile.lastName = last; changed = true }
+  if (!state.profile.username && (state.profile.firstName || state.profile.lastName)) {
+    state.profile.username = generateUsername(state.profile.firstName, state.profile.lastName)
+    changed = true
+  }
+  if ((meta.avatar_url || meta.picture) && !state.profile.avatar) {
+    state.profile.avatar = meta.avatar_url || meta.picture
+    changed = true
+  }
+  return changed
 }
 
 function syncDockAvatar() {
@@ -1466,10 +1507,13 @@ function openEditProfileSheet() {
     </div>
 
     <div>
-      <div class="app-pos set-label" style="margin-bottom:5px">${ms('alternate_email', 'ms-xs')} USERNAME</div>
-      <div class="at-input-wrap">
-        <span>@</span>
-        <input id="epUsername" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+      <div class="app-pos set-label" style="margin-bottom:5px">${ms('alternate_email', 'ms-xs')} USERNAME (MAX 14)</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="at-input-wrap" style="flex:1">
+          <span>@</span>
+          <input id="epUsername" maxlength="14" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+        </div>
+        <button class="app-btn" id="epRandUser" style="flex:none;padding:0 12px;height:42px" aria-label="Randomize username">${ms('casino', 'ms-sm')}</button>
       </div>
     </div>
 
@@ -1505,6 +1549,13 @@ function openEditProfileSheet() {
   content.querySelector('#epUsername').oninput = e => {
     state.profile.username = cleanUsername(e.target.value)
     e.target.value = state.profile.username
+    saveState()
+    renderProfilePane()
+  }
+  content.querySelector('#epRandUser').onclick = () => {
+    state.profile.username = generateUsername(state.profile.firstName, state.profile.lastName)
+    const inp = content.querySelector('#epUsername')
+    if (inp) inp.value = state.profile.username
     saveState()
     renderProfilePane()
   }
@@ -1727,7 +1778,7 @@ function openSettingsSheet() {
     sbSync.disabled = true
     const r = await DB.pushUserState(state)
     sbSync.disabled = false
-    showToast(r.ok ? 'Synced to Supabase' : (r.error || 'Sync failed — run schema.sql'))
+    showToast(r.ok ? 'Synced to Supabase' : (r.error || 'Sync failed (run schema.sql)'))
     openSettingsSheet()
   }
   const sbOut = content.querySelector('#sbSignOutBtn')
@@ -1883,10 +1934,13 @@ function renderOnboarding() {
           </div>
         </div>
         <div>
-          <div class="app-pos" style="margin-bottom:6px">USERNAME</div>
-          <div class="at-input-wrap">
-            <span>@</span>
-            <input id="obUsername" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+          <div class="app-pos" style="margin-bottom:6px">USERNAME (MAX 14)</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <div class="at-input-wrap" style="flex:1">
+              <span>@</span>
+              <input id="obUsername" maxlength="14" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+            </div>
+            <button class="app-btn" id="obRandUser" style="flex:none;padding:0 12px;height:42px" aria-label="Randomize username">${ms('casino', 'ms-sm')}</button>
           </div>
         </div>
       </div>
@@ -1969,14 +2023,30 @@ function renderOnboarding() {
     </div>
   `
 
+  const autoFillObUsername = () => {
+    if (usernameEditedManually) return
+    if (state.profile.firstName || state.profile.lastName) {
+      state.profile.username = generateUsername(state.profile.firstName, state.profile.lastName)
+      const u = el.querySelector('#obUsername')
+      if (u) u.value = state.profile.username
+    }
+  }
   const firstInp = el.querySelector('#obFirst')
-  if (firstInp) firstInp.oninput = e => { state.profile.firstName = e.target.value; saveState() }
+  if (firstInp) firstInp.oninput = e => { state.profile.firstName = e.target.value; autoFillObUsername(); saveState() }
   const lastInp = el.querySelector('#obLast')
-  if (lastInp) lastInp.oninput = e => { state.profile.lastName = e.target.value; saveState() }
+  if (lastInp) lastInp.oninput = e => { state.profile.lastName = e.target.value; autoFillObUsername(); saveState() }
   const userInp = el.querySelector('#obUsername')
   if (userInp) userInp.oninput = e => {
+    usernameEditedManually = true
     state.profile.username = cleanUsername(e.target.value)
     e.target.value = state.profile.username
+    saveState()
+  }
+  const randBtn = el.querySelector('#obRandUser')
+  if (randBtn) randBtn.onclick = () => {
+    usernameEditedManually = false
+    state.profile.username = generateUsername(state.profile.firstName, state.profile.lastName)
+    if (userInp) userInp.value = state.profile.username
     saveState()
   }
 
@@ -3024,7 +3094,7 @@ function renderTeacherShell() {
     renderAll()
   })
 
-  // Add Book tab handlers — instant live search (0ms!)
+  // Add Book tab handlers (instant live search, 0ms!)
   const bsInp = shell.querySelector('#tBookSearchInp')
   if (bsInp) {
     bsInp.oninput = e => {
@@ -3983,6 +4053,7 @@ async function init() {
     switchRoleWithReload,
     applyTheme,
     cleanUsername,
+    generateUsername,
     toggleInterest,
     STAGES,
     INTEREST_OPTIONS,
@@ -4045,6 +4116,9 @@ async function init() {
     const remote = await DB.pullUserState()
     if (remote && remote.profile) {
       state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+    }
+    const metaApplied = applyGoogleUserMeta(user)
+    if (remote?.profile || metaApplied) {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
       applyTheme()
       applyAppIcon()
