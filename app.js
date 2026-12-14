@@ -4,10 +4,11 @@ const { CUSTOM_AUDIO_CACHE, PIPER_MODEL_CACHE, getVoiceStatus, loadCachedPiperIn
 const { searchSchools } = window.VOCABULUM_SCHOOLS
 const QUIZ = window.VOCABULUM_QUIZ
 const BOOKS = window.VOCABULUM_BOOKS
+const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.49'
-const APP_BUILD = 'vocabulum-pwa-v49'
+const APP_VERSION = '1.0.50'
+const APP_BUILD = 'vocabulum-pwa-v50'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -111,6 +112,7 @@ let remTopics = ['all'] // ['all'] or array of interest IDs / 'school'
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
+  DB?.schedulePushState(state)
 }
 
 /* ---------- Theme (System Default / Light / Dark) ---------- */
@@ -1564,6 +1566,27 @@ function openSettingsSheet() {
     </div>
 
     <div class="dev-section">
+      <div class="app-eyebrow set-label">${ms('cloud', 'ms-xs')} Account &amp; Cloud Sync</div>
+      <div class="about-card">
+        ${DB?.getUser() ? `
+          <div class="about-row"><span>${ms('verified_user', 'ms-sm ms-mute')} Signed in</span><span style="font-size:12.5px">${escapeHtml(DB.getUser().email || '')}</span></div>
+          <div class="app-btns" style="margin-top:2px">
+            <button class="app-btn" id="sbSyncNowBtn">${ms('sync', 'ms-sm')} Sync Now</button>
+            <button class="app-btn" id="sbSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
+          </div>
+        ` : `
+          <div class="app-pos" style="line-height:1.4">Sign in to sync your words, classes, and profile across devices via Supabase.</div>
+          <input class="app-input" id="sbEmailInp" type="email" placeholder="Email">
+          <input class="app-input" id="sbPassInp" type="password" placeholder="Password (6+ chars)">
+          <div class="app-btns" style="margin-top:2px">
+            <button class="app-btn p" id="sbSignInBtn">${ms('login', 'ms-sm')} Sign In</button>
+            <button class="app-btn" id="sbSignUpBtn">${ms('person_add', 'ms-sm')} Sign Up</button>
+          </div>
+        `}
+      </div>
+    </div>
+
+    <div class="dev-section">
       <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} About</div>
       <div class="about-card">
         <div style="display:flex;align-items:center;gap:12px">
@@ -1576,7 +1599,7 @@ function openSettingsSheet() {
         <div class="about-row" id="aboutVersionRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
         <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
         <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>${escapeHtml(getVoiceStatus())}</span></div>
-        <div class="about-row"><span>${ms('lock', 'ms-sm ms-mute')} Storage</span><span>100% Local &amp; Private</span></div>
+        <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
         ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
           <button class="app-btn" id="checkUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('refresh', 'ms-sm')} Check for Updates</button>
@@ -1638,6 +1661,59 @@ function openSettingsSheet() {
   content.querySelector('#checkUpdateBtn').onclick = checkForAppUpdate
   const appUpd = content.querySelector('#applyUpdateBtn')
   if (appUpd) appUpd.onclick = applyAppUpdate
+
+  // Supabase Auth & Sync handlers
+  const sbIn = content.querySelector('#sbSignInBtn')
+  if (sbIn) sbIn.onclick = async () => {
+    const email = (content.querySelector('#sbEmailInp')?.value || '').trim()
+    const pass = (content.querySelector('#sbPassInp')?.value || '')
+    if (!email || pass.length < 6) { showToast('Enter email & 6+ char password'); return }
+    sbIn.disabled = true
+    const res = await DB.signIn(email, pass)
+    sbIn.disabled = false
+    if (res.error) { showToast(res.error); return }
+    const remote = await DB.pullUserState()
+    if (remote) {
+      state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+      saveState()
+    } else {
+      await DB.pushUserState(state)
+    }
+    showToast('Signed in & synced')
+    renderAll()
+    openSettingsSheet()
+  }
+  const sbUp = content.querySelector('#sbSignUpBtn')
+  if (sbUp) sbUp.onclick = async () => {
+    const email = (content.querySelector('#sbEmailInp')?.value || '').trim()
+    const pass = (content.querySelector('#sbPassInp')?.value || '')
+    if (!email || pass.length < 6) { showToast('Enter email & 6+ char password'); return }
+    sbUp.disabled = true
+    const res = await DB.signUp(email, pass)
+    sbUp.disabled = false
+    if (res.error) { showToast(res.error); return }
+    if (res.needsConfirm) {
+      showToast('Check your email to confirm account')
+    } else {
+      await DB.pushUserState(state)
+      showToast('Account created & synced')
+    }
+    openSettingsSheet()
+  }
+  const sbSync = content.querySelector('#sbSyncNowBtn')
+  if (sbSync) sbSync.onclick = async () => {
+    sbSync.disabled = true
+    const r = await DB.pushUserState(state)
+    sbSync.disabled = false
+    showToast(r.ok ? 'Synced to Supabase' : (r.error || 'Sync failed — run schema.sql'))
+    openSettingsSheet()
+  }
+  const sbOut = content.querySelector('#sbSignOutBtn')
+  if (sbOut) sbOut.onclick = async () => {
+    await DB.signOut()
+    showToast('Signed out')
+    openSettingsSheet()
+  }
 
   // Secret 5-tap on Version row unlocks Dev Tools
   content.querySelector('#aboutVersionRow').onclick = () => {
@@ -2299,16 +2375,24 @@ function renderCurriculumPane() {
         `).join('')}
       </div>
     ` : state.schoolConnected ? `
-      <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+      <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
         <div class="app-eyebrow">${escapeHtml(state.profile.school || 'School Connected')}</div>
-        <div class="serif" style="font-size:22px;line-height:1.2">No class books yet</div>
-        <div class="app-pos" style="line-height:1.45">When a teacher assigns a book or vocabulary list, it appears here automatically.</div>
+        <div class="serif" style="font-size:22px;line-height:1.2">Join a class</div>
+        <div class="app-pos" style="line-height:1.45">Enter your teacher's 6-character class code to sync assigned books &amp; words.</div>
+        <div style="display:flex;gap:8px">
+          <input class="app-input" id="joinClassCodeInp" placeholder="Class code (e.g. A7K9P2)" style="text-transform:uppercase">
+          <button class="app-btn p" id="joinClassCodeBtn" style="flex:none;padding:0 16px">Join</button>
+        </div>
       </div>
     ` : `
-      <div class="app-card">
+      <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
         <div class="app-eyebrow">Independent</div>
-        <div class="app-word" style="font-size:24px;margin:4px 0 12px">${escapeHtml(getIndependentLabel())}</div>
+        <div class="app-word" style="font-size:24px;margin:2px 0 4px">${escapeHtml(getIndependentLabel())}</div>
         <button class="app-btn p" data-action="find-school" style="width:100%">Find &amp; Connect School</button>
+        <div style="display:flex;gap:8px;margin-top:2px">
+          <input class="app-input" id="joinClassCodeInp" placeholder="Or enter teacher class code..." style="text-transform:uppercase">
+          <button class="app-btn" id="joinClassCodeBtn" style="flex:none;padding:0 14px">Join</button>
+        </div>
       </div>
     `}
   `
@@ -2332,6 +2416,30 @@ function renderCurriculumPane() {
   if (currFc && book) currFc.onclick = () => openFlashcards((book.words || []).map(x => x.id), book.title, 0, 0)
   const currQz = pane.querySelector('#currQuizBtn')
   if (currQz && book) currQz.onclick = () => openMixedQuiz((book.words || []).map(x => x.id), book.title, 0, 0)
+  const joinBtn = pane.querySelector('#joinClassCodeBtn')
+  if (joinBtn) joinBtn.onclick = async () => {
+    const code = (pane.querySelector('#joinClassCodeInp')?.value || '').trim()
+    if (!code) { showToast('Enter a class code'); return }
+    joinBtn.disabled = true
+    const { cls, error } = await DB.joinClassByCode(code)
+    joinBtn.disabled = false
+    if (error || !cls) { showToast(error || 'Class not found'); return }
+    const incomingBooks = Array.isArray(cls.books_json) ? cls.books_json : []
+    const incomingWords = Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []
+    const existingIds = new Set(getAssignedBooks().map(b => b.id))
+    const merged = [...incomingBooks.filter(b => !existingIds.has(b.id)), ...getAssignedBooks()]
+    state.assignedBooks = merged
+    if (incomingWords.length) {
+      const wIds = new Set(state.customWords.map(w => w.id))
+      state.customWords = [...incomingWords.filter(w => !wIds.has(w.id)), ...state.customWords]
+    }
+    if (cls.school && !state.profile.school) state.profile.school = cls.school
+    state.schoolConnected = true
+    if (merged[0]) state.activeBookId = merged[0].id
+    saveState()
+    renderAll()
+    showToast(`Joined ${cls.name}`)
+  }
   pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
     el.onclick = () => {
       if (Date.now() < suppressClickUntil || !book) return
@@ -2432,12 +2540,27 @@ function renderProfilePane() {
 function getTeacherClasses() {
   if (!Array.isArray(state.teacherClasses) || !state.teacherClasses.length) {
     state.teacherClasses = [
-      { id: 'cls-ela', name: 'ELA 11', syncGroup: 'Group 1' },
-      { id: 'cls-honors', name: 'Honors ELA 11', syncGroup: 'Group 1' }
+      { id: 'cls-ela', name: 'ELA 11', syncGroup: 'Group 1', joinCode: DB?.makeJoinCode() || 'ELA11A' },
+      { id: 'cls-honors', name: 'Honors ELA 11', syncGroup: 'Group 1', joinCode: DB?.makeJoinCode() || 'ELA11H' }
     ]
     saveState()
   }
+  let patched = false
+  for (const c of state.teacherClasses) {
+    if (!c.joinCode) { c.joinCode = DB?.makeJoinCode() || 'CLS101'; patched = true }
+  }
+  if (patched) saveState()
   return state.teacherClasses
+}
+
+function syncPublishedTeacherClasses(classList) {
+  if (!DB?.getUser()) return
+  const books = getAssignedBooks()
+  for (const cls of (classList || [])) {
+    const clsBooks = books.filter(b => b.classId === cls.id || b.subject === cls.name)
+    const clsWords = state.customWords.filter(w => w.classId === cls.id || w.source === cls.name)
+    DB.publishTeacherClass(cls, clsBooks, clsWords, state.profile.school || '')
+  }
 }
 
 function getSyncedClasses(classId) {
@@ -2545,7 +2668,7 @@ function renderTeacherShell() {
               <div class="app-item swipe-del-fg" style="cursor:default;gap:10px">
                 <div style="flex:1;min-width:0">
                   <div class="w" style="font-size:16px">${escapeHtml(c.name)}</div>
-                  <div class="s">${cBooks} book${cBooks === 1 ? '' : 's'}${peers > 0 ? ` · Synced with ${peers}` : ' · Standalone'}</div>
+                  <div class="s">${cBooks} book${cBooks === 1 ? '' : 's'}${peers > 0 ? ` · Synced (${peers})` : ''} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
                 </div>
                 <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12px">
                   <span>${c.syncGroup || 'No Sync'}</span>
@@ -3006,6 +3129,7 @@ function renderTeacherShell() {
     state.activeBookId = created[0].id
     state.schoolConnected = true
     saveState()
+    syncPublishedTeacherClasses(syncedTargets)
     tSelectedBook = null
     tGeneratedWords = []
     teacherTab = 'books'
@@ -3819,9 +3943,21 @@ async function init() {
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
 
-  // Warm up Piper neural voice + cached slug index in background
+  // Warm up Piper neural voice + cached slug index + Supabase auth session in background
   loadCachedPiperIndex()
   setTimeout(() => getPiperSession(false), 1500)
+  DB?.initAuth(async user => {
+    if (!user) return
+    const remote = await DB.pullUserState()
+    if (remote && remote.profile) {
+      state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
+      applyTheme()
+      applyAppIcon()
+      syncDockAvatar()
+      renderAll()
+    }
+  })
 }
 
 init()
