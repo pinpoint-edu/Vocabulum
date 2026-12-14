@@ -476,6 +476,7 @@ const DEFAULT_STATE = {
   role: 'student',
   tab: 'home',
   theme: 'system',
+  appIcon: 'terracotta',
   detailWordId: null,
   activeClass: 'all',
   schoolConnected: false,

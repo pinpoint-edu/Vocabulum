@@ -5,8 +5,14 @@ const { searchSchools } = window.VOCABULUM_SCHOOLS
 const QUIZ = window.VOCABULUM_QUIZ
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.42'
-const APP_BUILD = 'vocabulum-pwa-v42'
+const APP_VERSION = '1.0.43'
+const APP_BUILD = 'vocabulum-pwa-v43'
+const APP_ICONS = [
+  { id: 'terracotta', label: 'Terracotta' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'classic', label: 'Ink' },
+  { id: 'mesa', label: 'Mesa' }
+]
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
 
@@ -110,6 +116,18 @@ darkMediaQuery.addEventListener?.('change', () => {
   if ((state.theme || 'system') === 'system') applyTheme()
 })
 applyTheme()
+
+function getAppIconUrl(size = 192) {
+  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'terracotta'
+  return `assets/icon-${id}-${size}.png`
+}
+function applyAppIcon() {
+  const apple = document.querySelector('link[rel="apple-touch-icon"]')
+  if (apple) apple.href = getAppIconUrl(180)
+  const fav = document.querySelector('link[rel="icon"]')
+  if (fav) fav.href = getAppIconUrl(192)
+}
+applyAppIcon()
 
 /* ---------- Icons ---------- */
 function ms(name, cls = '') {
@@ -1486,6 +1504,19 @@ function openSettingsSheet() {
     </div>
 
     <div>
+      <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} APP ICON</div>
+      <div class="icon-picker-grid">
+        ${APP_ICONS.map(ic => `
+          <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
+            <img src="assets/icon-${ic.id}-192.png" alt="${ic.label}">
+            <span>${ic.label}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div class="app-pos" style="margin-top:6px;font-size:11.5px">Re-add to Home Screen to update the iOS launcher icon.</div>
+    </div>
+
+    <div>
       <div class="app-pos set-label" style="margin-bottom:6px">${ms('tune', 'ms-xs')} PREFERENCES</div>
       <div class="app-btns" style="margin-top:0">
         <button class="app-btn" id="setInterestsBtn">${ms('interests', 'ms-sm')} Interests</button>
@@ -1498,7 +1529,7 @@ function openSettingsSheet() {
       <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} About</div>
       <div class="about-card">
         <div style="display:flex;align-items:center;gap:12px">
-          <img src="assets/icon-192.png" alt="Vocabulum" style="width:42px;height:42px;border-radius:11px;border:1px solid var(--line)">
+          <img src="${getAppIconUrl(192)}" alt="Vocabulum" style="width:42px;height:42px;border-radius:11px;border:1px solid var(--line)">
           <div>
             <div class="serif" style="font-size:18px;line-height:1.15">Vocabulum</div>
             <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
@@ -1551,6 +1582,15 @@ function openSettingsSheet() {
       saveState()
       applyTheme()
       openSettingsSheet()
+    }
+  })
+  content.querySelectorAll('[data-icon-opt]').forEach(btn => {
+    btn.onclick = () => {
+      state.appIcon = btn.dataset.iconOpt
+      saveState()
+      applyAppIcon()
+      openSettingsSheet()
+      showToast(`${APP_ICONS.find(i => i.id === state.appIcon)?.label || 'App'} icon selected`)
     }
   })
   content.querySelector('#setInterestsBtn').onclick = () => { returnToSettings = true; openInterestsSheet() }
@@ -1687,7 +1727,7 @@ function renderOnboarding() {
   if (onboardStep === 0) {
     bodyHtml = `
       <div class="onboard-hero">
-        <img src="assets/icon-192.png" alt="Vocabulum">
+        <img src="${getAppIconUrl(192)}" alt="Vocabulum">
         <div class="serif" style="font-size:34px;line-height:1.1">Vocabulum</div>
         <p class="onboard-desc">Daily advanced English and class vocabulary, defined clearly with simpler synonyms you already know.</p>
       </div>

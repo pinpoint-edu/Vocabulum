@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <rect width="1024" height="1024" fill="#efe5cf"/>
-  <!-- Classic Baskerville-inspired serif V -->
-  <path fill="#2a2018" d="
+  <!-- Classic Baskerville-inspired serif V in Terracotta -->
+  <path fill="#c44d38" d="
     M 192 232 L 424 232 L 424 268
     C 372 272 356 286 368 320
     L 528 730
