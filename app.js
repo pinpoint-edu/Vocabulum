@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.55'
-const APP_BUILD = 'vocabulum-pwa-v55'
+const APP_VERSION = '1.0.56'
+const APP_BUILD = 'vocabulum-pwa-v56'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -4129,7 +4129,7 @@ async function init() {
       syncDockAvatar()
       startRealtimeClassSync()
     }
-    if (!state.onboarded && obStep === 0) obStep = 1
+    if (!state.onboarded && onboardStep === 0) onboardStep = 1
     renderOnboarding()
     renderAll()
     if (swReg && getNotifState() === 'granted') {
