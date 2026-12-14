@@ -6,8 +6,8 @@ const QUIZ = window.VOCABULUM_QUIZ
 const BOOKS = window.VOCABULUM_BOOKS
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.46'
-const APP_BUILD = 'vocabulum-pwa-v46'
+const APP_VERSION = '1.0.47'
+const APP_BUILD = 'vocabulum-pwa-v47'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -85,6 +85,9 @@ let tBookChapters = []
 let tSelectedChapterIdx = 0
 let tBookParagraphs = []
 let tSelectedParaIdx = -1 // -1 = All Chapter, 0..N = specific paragraph
+let tBookMode = 'paragraphs' // 'paragraphs' | 'reader'
+let tReaderRecSet = new Set()
+let tReaderPicked = new Set()
 let tGeneratedWords = []
 let tSelectedWordIds = new Set()
 let tGenerating = false
@@ -2482,8 +2485,25 @@ function renderTeacherShell() {
   const visibleBooks = tFilterClassId === 'all'
     ? books
     : books.filter(b => b.classId === tFilterClassId || b.subject === tClasses.find(c => c.id === tFilterClassId)?.name)
-  const displayResults = tBookResults || BOOKS.PUBLIC_DOMAIN_PACK
+  const displayResults = BOOKS.searchBooks(tBookQuery)
   const syncGroups = ['', 'Group 1', 'Group 2', 'Group 3']
+
+  const renderReaderHtml = () => {
+    const paras = tBookParagraphs.slice(0, 18)
+    if (!paras.length) return '<div class="app-pos">No paragraphs in this chapter.</div>'
+    return paras.map(p => {
+      const tokens = p.text.split(/(\b[A-Za-z]{4,}\b)/g)
+      const body = tokens.map(tok => {
+        if (!/^[A-Za-z]{4,}$/.test(tok)) return escapeHtml(tok)
+        const low = tok.toLowerCase()
+        const isPicked = tReaderPicked.has(low)
+        const isRec = tReaderRecSet.has(low)
+        const cls = isPicked ? 'rw-tok rw-picked' : (isRec ? 'rw-tok rw-rec' : 'rw-tok')
+        return `<span class="${cls}" data-rword="${low}">${escapeHtml(tok)}</span>`
+      }).join('')
+      return `<p class="cr-para"><span class="cr-pnum">¶${p.index}</span>${body}</p>`
+    }).join('')
+  }
 
   let bodyHtml = ''
   if (teacherTab === 'classes') {
@@ -2596,13 +2616,17 @@ function renderTeacherShell() {
             </select>
             ${syncedPeers.length ? `<div class="app-pos set-label" style="margin-top:5px;color:var(--red)">${ms('sync', 'ms-xs')} Also syncs to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
           </div>
-          ${tSelectedBook.hasFullText ? `
-            <div>
-              <div class="app-pos" style="margin-bottom:5px">CHAPTER (${tBookChapters.length} available)</div>
-              <select class="app-select" id="tChapterSel">
-                ${tBookChapters.map((c, idx) => `<option value="${idx}" ${idx === tSelectedChapterIdx ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
-              </select>
-            </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">CHAPTER (${tBookChapters.length} available)</div>
+            <select class="app-select" id="tChapterSel">
+              ${tBookChapters.map((c, idx) => `<option value="${idx}" ${idx === tSelectedChapterIdx ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="app-seg">
+            <button class="${tBookMode === 'paragraphs' ? 'on' : ''}" data-tbmode="paragraphs">${ms('format_list_numbered', 'ms-xs')}Paragraphs</button>
+            <button class="${tBookMode === 'reader' ? 'on' : ''}" data-tbmode="reader">${ms('auto_stories', 'ms-xs')}Read Chapter</button>
+          </div>
+          ${tBookMode === 'paragraphs' ? `
             <div>
               <div class="app-pos" style="margin-bottom:5px">PARAGRAPH (${tBookParagraphs.length} in chapter)</div>
               <select class="app-select" id="tParaSel">
@@ -2612,14 +2636,12 @@ function renderTeacherShell() {
             </div>
             <button class="app-btn p" id="tGenVocabBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Generating Vocab…' : 'Auto-Generate Vocab'}</button>
           ` : `
-            <div style="display:flex;gap:8px">
-              <input class="app-input" id="tManualChInp" placeholder="Chapter (e.g. Ch. 1)" value="Ch. 1">
-              <input class="app-input" id="tManualParaInp" placeholder="Paragraph (e.g. ¶ 3)">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div class="app-pos" style="font-size:11.5px">Highlighted = recommended · Tap any word</div>
+              ${tReaderPicked.size ? `<button class="chip-btn" id="tClearPickedBtn">Clear (${tReaderPicked.size})</button>` : ''}
             </div>
-            <div style="display:flex;gap:8px">
-              <input class="app-input" id="tQuickWordInp" placeholder="Add a word from this book...">
-              <button class="app-btn p" id="tQuickAddWordBtn" style="flex:none;padding:0 14px" ${tGenerating ? 'disabled' : ''}>Add</button>
-            </div>
+            <div class="chapter-reader" id="tChapterReader">${renderReaderHtml()}</div>
+            <button class="app-btn p" id="tUseReaderWordsBtn" style="width:100%" ${tGenerating || !tReaderPicked.size ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Looking Up Words…' : `Use Tapped Words (${tReaderPicked.size})`}</button>
           `}
           <details style="border-top:1px solid var(--line);padding-top:10px">
             <summary class="app-pos" style="cursor:pointer;color:var(--mute)">Paste passage manually ▾</summary>
@@ -2654,23 +2676,19 @@ function renderTeacherShell() {
           <button class="app-btn saved" id="tAssignBookBtn" style="width:100%">${ms('check_circle', 'ms-sm')} Assign to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')} (${tSelectedWordIds.size})</button>
         ` : ''}
       ` : `
-        <div style="display:flex;gap:8px">
-          <input class="app-input" id="tBookSearchInp" placeholder="Search classics or any book..." value="${escapeHtml(tBookQuery)}">
-          <button class="app-btn p" id="tBookSearchBtn" style="flex:none;padding:0 16px">Go</button>
-        </div>
-        ${tBookSearching ? `<div class="app-pos">Searching Gutendex &amp; Open Library…</div>` : ''}
-        <div class="app-eyebrow" style="color:var(--mute)">${tBookQuery ? 'Search Results' : 'Instant Full-Text Classics'}</div>
+        <input class="app-input" id="tBookSearchInp" placeholder="Filter 24 full-text public domain classics..." value="${escapeHtml(tBookQuery)}">
+        <div class="app-eyebrow" style="color:var(--mute)">Public Domain Classics (${displayResults.length})</div>
         <div class="app-list">
-          ${displayResults.map((b, i) => `
+          ${displayResults.length ? displayResults.map((b, i) => `
             <button class="book-pick-row" data-bpick="${i}">
               ${b.cover ? `<img src="${b.cover}" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
               <div style="flex:1;min-width:0">
-                <div class="app-eyebrow">${b.hasFullText ? 'CHAPTER & PARAGRAPH PICKER' : escapeHtml(b.sourceType || 'BOOK')}</div>
+                <div class="app-eyebrow">${escapeHtml(b.subject)} · FULL TEXT</div>
                 <div class="w" style="font-size:16px;font-weight:600;margin-top:1px">${escapeHtml(b.title)}</div>
-                <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author || '')}${b.year ? ' · ' + b.year : ''}</div>
+                <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author || '')}${b.year ? ' · ' + (b.year < 0 ? Math.abs(b.year) + ' BC' : b.year) : ''}</div>
               </div>
             </button>
-          `).join('')}
+          `).join('') : `<div class="app-pos">No matching classics found.</div>`}
         </div>
       `}
     `
@@ -2787,19 +2805,23 @@ function renderTeacherShell() {
     renderAll()
   })
 
-  // Add Book tab handlers
+  // Add Book tab handlers — instant live search (0ms!)
   const bsInp = shell.querySelector('#tBookSearchInp')
-  const bsBtn = shell.querySelector('#tBookSearchBtn')
-  const runBookSearch = async () => {
-    tBookQuery = (bsInp?.value || '').trim()
-    tBookSearching = true
-    renderTeacherShell()
-    tBookResults = await BOOKS.searchBooks(tBookQuery)
-    tBookSearching = false
-    renderTeacherShell()
+  if (bsInp) {
+    bsInp.oninput = e => {
+      tBookQuery = e.target.value
+      renderTeacherShell()
+      const n = document.getElementById('tBookSearchInp')
+      if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
+    }
   }
-  if (bsInp) bsInp.onkeydown = e => { if (e.key === 'Enter') runBookSearch() }
-  if (bsBtn) bsBtn.onclick = runBookSearch
+
+  const loadChapterData = chIdx => {
+    const ch = tBookChapters[chIdx]
+    tBookParagraphs = ch ? BOOKS.splitChapterParagraphs(ch.text) : []
+    tReaderRecSet = ch ? BOOKS.getRecommendedWordSet(ch.text, 32) : new Set()
+    tReaderPicked = new Set()
+  }
 
   shell.querySelectorAll('[data-bpick]').forEach(btn => {
     btn.onclick = async () => {
@@ -2810,27 +2832,77 @@ function renderTeacherShell() {
       tSelectedWordIds = new Set()
       tSelectedChapterIdx = 0
       tSelectedParaIdx = -1
-      tBookChapters = picked.hasFullText ? await BOOKS.loadBookChapters(picked.id) : []
-      tBookParagraphs = tBookChapters[0] ? BOOKS.splitChapterParagraphs(tBookChapters[0].text) : []
+      tBookMode = 'paragraphs'
+      tBookChapters = await BOOKS.loadBookChapters(picked.id)
+      loadChapterData(0)
       renderTeacherShell()
     }
   })
 
   const backSearch = shell.querySelector('#tBackSearchBtn')
-  if (backSearch) backSearch.onclick = () => { tSelectedBook = null; tGeneratedWords = []; renderTeacherShell() }
+  if (backSearch) backSearch.onclick = () => { tSelectedBook = null; tGeneratedWords = []; tReaderPicked = new Set(); renderTeacherShell() }
 
   const targetSel = shell.querySelector('#tTargetClassSel')
   if (targetSel) targetSel.onchange = e => { tTargetClassId = e.target.value; renderTeacherShell() }
+
+  shell.querySelectorAll('[data-tbmode]').forEach(btn => {
+    btn.onclick = () => { tBookMode = btn.dataset.tbmode; renderTeacherShell() }
+  })
 
   const chSel = shell.querySelector('#tChapterSel')
   if (chSel) chSel.onchange = e => {
     tSelectedChapterIdx = Number(e.target.value)
     tSelectedParaIdx = -1
-    tBookParagraphs = tBookChapters[tSelectedChapterIdx] ? BOOKS.splitChapterParagraphs(tBookChapters[tSelectedChapterIdx].text) : []
+    loadChapterData(tSelectedChapterIdx)
     renderTeacherShell()
   }
   const paraSel = shell.querySelector('#tParaSel')
   if (paraSel) paraSel.onchange = e => { tSelectedParaIdx = Number(e.target.value) }
+
+  // Interactive Chapter Reader: tap ANY word to toggle selection without losing scroll position!
+  const readerEl = shell.querySelector('#tChapterReader')
+  if (readerEl) {
+    readerEl.onclick = e => {
+      const tok = e.target.closest('[data-rword]')
+      if (!tok) return
+      const w = tok.dataset.rword
+      if (tReaderPicked.has(w)) tReaderPicked.delete(w)
+      else tReaderPicked.add(w)
+      const isPicked = tReaderPicked.has(w)
+      // Update all instances of this word in the reader in-place (zero scroll jump!)
+      readerEl.querySelectorAll(`[data-rword="${w}"]`).forEach(sp => {
+        sp.classList.toggle('rw-picked', isPicked)
+      })
+      const useBtn = shell.querySelector('#tUseReaderWordsBtn')
+      if (useBtn) {
+        useBtn.disabled = tReaderPicked.size === 0
+        useBtn.innerHTML = `${ms('auto_awesome', 'ms-sm')} Use Tapped Words (${tReaderPicked.size})`
+      }
+      const clrBtn = shell.querySelector('#tClearPickedBtn')
+      if (clrBtn) clrBtn.textContent = `Clear (${tReaderPicked.size})`
+    }
+  }
+  const clrPicked = shell.querySelector('#tClearPickedBtn')
+  if (clrPicked) clrPicked.onclick = () => { tReaderPicked = new Set(); renderTeacherShell() }
+
+  const useReaderBtn = shell.querySelector('#tUseReaderWordsBtn')
+  if (useReaderBtn) useReaderBtn.onclick = async () => {
+    const ch = tBookChapters[tSelectedChapterIdx]
+    if (!ch || !tReaderPicked.size) return
+    tGenerating = true
+    renderTeacherShell()
+    const pickedEntries = [...tReaderPicked].map(w => ({
+      word: w,
+      quote: BOOKS.findSentenceForWord(ch.text, w)
+    }))
+    tGeneratedWords = await BOOKS.enrichPickedWords(pickedEntries, {
+      bookTitle: tSelectedBook.title,
+      chapterLabel: ch.label
+    })
+    tSelectedWordIds = new Set(tGeneratedWords.map(w => w.id))
+    tGenerating = false
+    renderTeacherShell()
+  }
 
   const genBtn = shell.querySelector('#tGenVocabBtn')
   if (genBtn) genBtn.onclick = async () => {

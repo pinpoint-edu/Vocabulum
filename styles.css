@@ -2198,6 +2198,57 @@ button, input, select, textarea { font-family: inherit; }
   border-color: var(--red);
 }
 
+/* Interactive Chapter Reader (Teacher UI) */
+.chapter-reader {
+  max-height: 360px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 15px;
+  font: 400 14.5px/1.75 'Libre Baskerville', serif;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cr-para {
+  margin: 0;
+}
+.cr-pnum {
+  font: 600 10px 'Geist Mono', monospace;
+  color: var(--mute);
+  margin-right: 6px;
+  opacity: .8;
+  user-select: none;
+}
+.rw-tok {
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 1px 2px;
+  transition: background .14s ease, color .14s ease;
+}
+.rw-tok.rw-rec {
+  background: rgba(140, 47, 32, .16);
+  border-bottom: 1.5px solid rgba(140, 47, 32, .55);
+  padding: 1px 3px;
+}
+:root[data-theme="dark"] .rw-tok.rw-rec {
+  background: rgba(217, 107, 87, .24);
+  border-bottom-color: rgba(217, 107, 87, .72);
+}
+.rw-tok.rw-picked {
+  background: var(--red);
+  color: #f7f0de;
+  border-bottom-color: transparent;
+  padding: 1px 4px;
+}
+:root[data-theme="dark"] .rw-tok.rw-picked {
+  background: #b84a36;
+  color: #f7f0de;
+}
+
 /* ---------- Authentic Profile Page ---------- */
 .prof-stats {
   display: grid;
