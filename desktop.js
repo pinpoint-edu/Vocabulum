@@ -770,9 +770,9 @@ function render() {
               </div>
               <div style="display:flex;align-items:center;gap:8px">
                 ${state.districtPlan ? `
-                  <select class="app-select" data-dk-sync="${openCls.id}" style="width:auto;background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)">
-                    ${syncGroups.map(g => `<option value="${g}" style="color:#1b1511" ${(openCls.syncGroup || '') === g ? 'selected' : ''}>${g || 'No Sync'}</option>`).join('')}
-                  </select>
+                  <button class="dk-gc-back" data-dk-opensync="${openCls.id}" style="margin:0;padding:7px 13px;font-size:12.5px">
+                    ${ms('sync', 'ms-xs')} ${peers.length ? `Synced with ${peers.length} Class${peers.length === 1 ? '' : 'es'}` : 'Link / Sync Books'}
+                  </button>
                 ` : `<span class="dk-gc-plan-badge">${ms('lock', 'ms-xs')} Book Sync · District Plan</span>`}
               </div>
             </div>
@@ -888,18 +888,12 @@ function render() {
         `
       } else {
         mainHtml = `
-          <div class="dk-top" style="align-items:flex-end;flex-wrap:wrap;gap:12px">
+          <div class="dk-top">
             <div>
               <div class="app-eyebrow">TEACHER STUDIO · ${state.districtPlan ? 'DISTRICT PAID PLAN' : 'FREE TEACHER PLAN'}</div>
               <h1 class="dk-h1">Your Classrooms</h1>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <input class="app-input" id="dkNewClsInp" placeholder="Class name (e.g. Honors ELA 11)" style="width:200px">
-              <input class="app-input" id="dkNewClsPer" placeholder="Period" style="width:92px">
-              <input class="app-input" id="dkNewClsRoom" placeholder="Room" style="width:92px">
-              <input class="app-input" id="dkNewClsSubj" placeholder="Subject" style="width:125px">
-              <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:0 16px;height:40px">Add Class</button>
-            </div>
+            <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:10px 18px">${ms('add_circle', 'ms-sm')} Add Class</button>
           </div>
           <div class="dk-stats-bar">
             <div class="dk-stat-tile"><span class="dk-stat-ic">${ms('groups', 'ms-sm')}</span><div><b>${tClasses.length}</b><small>Active Classes</small></div></div>
@@ -926,7 +920,7 @@ function render() {
                           <span class="mono">${escapeHtml(c.joinCode || '')}</span>
                           ${ms('fullscreen', 'ms-xs')}
                         </button>
-                        ${state.districtPlan && peers > 0 ? `<span class="app-pill" style="font-size:11px">Synced (${peers})</span>` : ''}
+                        ${state.districtPlan ? `<button class="chip-btn ${peers > 0 ? 'on' : ''}" data-dk-opensync="${c.id}" style="font-size:11px">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>` : ''}
                       </div>
                       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
                         <button class="app-btn p" data-dk-opencls="${c.id}" style="padding:8px 14px;font-size:13px">Open Class →</button>
@@ -1020,7 +1014,7 @@ function render() {
           </div>
           <div style="display:flex;gap:8px;align-items:center">
             <select class="app-select" id="dkTargetClsSel" style="width:auto">
-              ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && c.syncGroup ? ' (' + c.syncGroup + ')' : ''}</option>`).join('')}
+              ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
             </select>
             ${state.districtPlan ? `
               <select class="app-select" id="dkChSel" style="width:auto">
@@ -1125,7 +1119,7 @@ function render() {
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
             <div class="app-eyebrow">Add Custom Word</div>
             <select class="app-select" id="dkWClsSel">
-              ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${c.syncGroup ? ' (' + c.syncGroup + ')' : ''}</option>`).join('')}
+              ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
             </select>
             ${syncedPeers.length ? `<div class="app-pos set-label" style="color:var(--red)">${ms('sync', 'ms-xs')} Mirrors to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
             <input class="app-input" id="dkWWord" placeholder="Word (auto-fills definition if blank)">
@@ -1438,30 +1432,18 @@ function render() {
 
   // Teacher specific bindings
   const dkAddCls = shell.querySelector('#dkAddClsBtn')
-  const dkNewCls = shell.querySelector('#dkNewClsInp')
-  if (dkAddCls) dkAddCls.onclick = () => {
-    const name = (dkNewCls?.value || '').trim()
-    if (!name) return
-    const period = (shell.querySelector('#dkNewClsPer')?.value || '').trim()
-    const room = (shell.querySelector('#dkNewClsRoom')?.value || '').trim()
-    const subject = (shell.querySelector('#dkNewClsSubj')?.value || '').trim()
-    state.teacherClasses = [...getTeacherClasses(), {
-      id: 'cls-' + Date.now(), name, period, room, subject,
-      teacherName: getDisplayName(), syncGroup: ''
-    }]
-    saveState(); render(); showToast(`Added ${name}`)
-  }
+  if (dkAddCls) dkAddCls.onclick = () => deps.openAddClassWizard?.()
+  shell.querySelectorAll('[data-dk-opensync]').forEach(btn => {
+    btn.onclick = e => { e.stopPropagation(); deps.openClassSyncSheet?.(btn.dataset.dkOpensync) }
+  })
   shell.querySelectorAll('[data-dk-delcls]').forEach(btn => {
     btn.onclick = () => {
       if (getTeacherClasses().length <= 1) return showToast('Keep at least 1 class')
-      state.teacherClasses = getTeacherClasses().filter(c => c.id !== btn.dataset.dkDelcls)
+      const delId = btn.dataset.dkDelcls
+      state.teacherClasses = getTeacherClasses()
+        .filter(c => c.id !== delId)
+        .map(c => ({ ...c, syncedWith: (c.syncedWith || []).filter(x => x !== delId) }))
       saveState(); render(); showToast('Deleted class')
-    }
-  })
-  shell.querySelectorAll('[data-dk-sync]').forEach(sel => {
-    sel.onchange = e => {
-      state.teacherClasses = getTeacherClasses().map(c => c.id === sel.dataset.dkSync ? { ...c, syncGroup: e.target.value } : c)
-      saveState(); render(); showToast(e.target.value ? `Synced in ${e.target.value}` : 'Unlinked')
     }
   })
   const dkRM = shell.querySelector('#dkRefMasteryBtn')

@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.67'
-const APP_BUILD = 'vocabulum-pwa-v67'
+const APP_VERSION = '1.0.68'
+const APP_BUILD = 'vocabulum-pwa-v68'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -3153,14 +3153,24 @@ function renderProfilePane() {
 function getTeacherClasses() {
   if (!Array.isArray(state.teacherClasses) || !state.teacherClasses.length) {
     state.teacherClasses = [
-      { id: 'cls-ela', name: 'ELA 11', syncGroup: 'Group 1', joinCode: DB?.makeJoinCode() || 'ELA11A' },
-      { id: 'cls-honors', name: 'Honors ELA 11', syncGroup: 'Group 1', joinCode: DB?.makeJoinCode() || 'ELA11H' }
+      { id: 'cls-ela', name: 'ELA 11', period: 'Per. 1', room: 'Rm 204', subject: 'English / ELA', syncedWith: ['cls-honors'], joinCode: DB?.makeJoinCode() || 'ELA11A' },
+      { id: 'cls-honors', name: 'Honors ELA 11', period: 'Per. 3', room: 'Rm 204', subject: 'English / ELA', syncedWith: ['cls-ela'], joinCode: DB?.makeJoinCode() || 'ELA11H' }
     ]
     saveState()
   }
   let patched = false
   for (const c of state.teacherClasses) {
     if (!c.joinCode) { c.joinCode = DB?.makeJoinCode() || 'CLS101'; patched = true }
+    if (!Array.isArray(c.syncedWith)) {
+      // Migrate any legacy syncGroup cleanly into direct syncedWith links
+      if (c.syncGroup) {
+        c.syncedWith = state.teacherClasses.filter(o => o.id !== c.id && o.syncGroup === c.syncGroup).map(o => o.id)
+      } else {
+        c.syncedWith = []
+      }
+      delete c.syncGroup
+      patched = true
+    }
   }
   if (patched) saveState()
   return state.teacherClasses
@@ -3224,8 +3234,224 @@ function getSyncedClasses(classId) {
   const list = getTeacherClasses()
   const base = list.find(c => c.id === classId) || list[0]
   if (!base) return []
-  if (!state.districtPlan || !base.syncGroup) return [base]
-  return list.filter(c => c.syncGroup === base.syncGroup)
+  if (!state.districtPlan) return [base]
+  const linked = new Set(Array.isArray(base.syncedWith) ? base.syncedWith : [])
+  return list.filter(c => c.id === base.id || linked.has(c.id) || (Array.isArray(c.syncedWith) && c.syncedWith.includes(base.id)))
+}
+
+function toggleClassSyncLink(idA, idB) {
+  if (!idA || !idB || idA === idB) return
+  const list = getTeacherClasses()
+  const a = list.find(c => c.id === idA)
+  const b = list.find(c => c.id === idB)
+  if (!a || !b) return
+  const aHas = Array.isArray(a.syncedWith) && a.syncedWith.includes(idB)
+  if (aHas) {
+    a.syncedWith = a.syncedWith.filter(x => x !== idB)
+    b.syncedWith = (b.syncedWith || []).filter(x => x !== idA)
+  } else {
+    a.syncedWith = [...new Set([...(a.syncedWith || []), idB])]
+    b.syncedWith = [...new Set([...(b.syncedWith || []), idA])]
+  }
+  saveState()
+}
+
+function openClassSyncSheet(classId) {
+  const list = getTeacherClasses()
+  const cls = list.find(c => c.id === classId)
+  if (!cls) return
+  const others = list.filter(c => c.id !== cls.id)
+  const bd = document.getElementById('sheetBackdrop')
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'fullscreen', 'fixed-scroll', 'lock-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  const renderSyncBody = () => {
+    const linked = new Set(cls.syncedWith || [])
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="app-eyebrow">${ms('sync', 'ms-xs')} DIRECT BOOK SYNC</div>
+          <div class="serif" style="font-size:22px;margin-top:2px">${escapeHtml(cls.name)}</div>
+        </div>
+        <button class="sheet-icon-btn confirm" id="closeSyncSheetBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
+      </div>
+      <div class="app-pos" style="line-height:1.45">Select any classes to keep directly synced with <b>${escapeHtml(cls.name)}</b>. Adding or removing a book mirrors across linked classes automatically.</div>
+      ${others.length ? `
+        <div class="app-list">
+          ${others.map(o => {
+            const on = linked.has(o.id)
+            return `
+              <button class="app-item" data-toggle-link="${o.id}" style="text-align:left;border:${on ? '1.5px solid var(--red)' : '1px solid var(--line)'}">
+                <div>
+                  <div class="w" style="font-size:16px">${escapeHtml(o.name)}</div>
+                  <div class="s">${escapeHtml([o.period, o.room, o.subject].filter(Boolean).join(' · ') || 'Class')}</div>
+                </div>
+                <span class="gen-word-chk ${on ? 'on' : ''}">${on ? '✓' : ''}</span>
+              </button>
+            `
+          }).join('')}
+        </div>
+      ` : `<div class="app-card" style="color:var(--mute)">Create another class first to link books between classes.</div>`}
+    `
+    content.querySelector('#closeSyncSheetBtn').onclick = () => { closeSheet(); renderAll() }
+    content.querySelectorAll('[data-toggle-link]').forEach(btn => {
+      btn.onclick = () => {
+        toggleClassSyncLink(cls.id, btn.dataset.toggleLink)
+        renderSyncBody()
+        renderAll()
+      }
+    })
+  }
+  renderSyncBody()
+  sheet.style.transform = ''
+  bd.classList.add('open')
+}
+
+function openAddClassWizard() {
+  const bd = document.getElementById('sheetBackdrop')
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'fullscreen', 'fixed-scroll', 'lock-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  let step = 0
+  const draft = { name: '', subject: (state.profile.subjects || [])[0] || 'English / ELA', period: '', room: '', linkedIds: [] }
+  const existing = getTeacherClasses()
+
+  const renderWiz = () => {
+    const total = 3
+    let panel = ''
+    if (step === 0) {
+      panel = `
+        <div class="serif" style="font-size:26px;line-height:1.15">What is this class called?</div>
+        <div class="app-pos">Give your classroom a clear name and subject students will recognize.</div>
+        <input class="app-input" id="wizClsName" placeholder="e.g. Honors ELA 11" value="${escapeHtml(draft.name)}" style="font-size:16px;padding:12px 14px">
+        <div>
+          <div class="app-pos" style="margin-bottom:6px">SUBJECT</div>
+          <div class="interest-grid" style="grid-template-columns:repeat(2,1fr)">
+            ${TEACHER_SUBJECTS.slice(0, 8).map(s => `
+              <button class="interest-box ${draft.subject === s ? 'on' : ''}" data-wiz-subj="${escapeHtml(s)}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(s)}</button>
+            `).join('')}
+          </div>
+        </div>
+      `
+    } else if (step === 1) {
+      panel = `
+        <div class="serif" style="font-size:26px;line-height:1.15">When &amp; where does it meet?</div>
+        <div class="app-pos">Optional details shown on your classroom banner for students.</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">PERIOD / SECTION</div>
+            <input class="app-input" id="wizClsPer" placeholder="e.g. Period 3" value="${escapeHtml(draft.period)}">
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">ROOM NUMBER</div>
+            <input class="app-input" id="wizClsRoom" placeholder="e.g. Room 204" value="${escapeHtml(draft.room || state.profile.room || '')}">
+          </div>
+        </div>
+      `
+    } else {
+      panel = `
+        <div class="serif" style="font-size:26px;line-height:1.15">Sync books with another class?</div>
+        ${state.districtPlan ? `
+          <div class="app-pos">Select any existing classes to directly share books &amp; assignments with <b>${escapeHtml(draft.name || 'this class')}</b>.</div>
+          ${existing.length ? `
+            <div class="app-list" style="max-height:220px;overflow-y:auto">
+              ${existing.map(c => {
+                const on = draft.linkedIds.includes(c.id)
+                return `
+                  <button class="app-item" data-wiz-link="${c.id}" style="text-align:left;border:${on ? '1.5px solid var(--red)' : '1px solid var(--line)'}">
+                    <div>
+                      <div class="w" style="font-size:15.5px">${escapeHtml(c.name)}</div>
+                      <div class="s">${escapeHtml([c.period, c.room, c.subject].filter(Boolean).join(' · ') || 'Class')}</div>
+                    </div>
+                    <span class="gen-word-chk ${on ? 'on' : ''}">${on ? '✓' : ''}</span>
+                  </button>
+                `
+              }).join('')}
+            </div>
+          ` : `<div class="app-pos">You can link classes anytime once you have more than one class.</div>`}
+        ` : `
+          <div class="district-lock-pill" style="margin:6px 0">${ms('lock', 'ms-xs')} Direct multi-class book syncing is part of the District Plan.</div>
+          <div class="app-pos">You're all set to create <b>${escapeHtml(draft.name || 'your class')}</b> on the Free Teacher Plan.</div>
+        `}
+      `
+    }
+
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;gap:6px;align-items:center">
+          ${Array.from({ length: total }, (_, i) => `<span class="onboard-dot ${i === step ? 'on' : ''}" style="width:${i === step ? '20px' : '7px'}"></span>`).join('')}
+        </div>
+        <button class="sheet-icon-btn" id="wizCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;padding:4px 0">${panel}</div>
+      <div class="app-btns" style="margin-top:4px">
+        <button class="app-btn" id="wizBackBtn" style="${step === 0 ? 'visibility:hidden' : ''}">Back</button>
+        <button class="app-btn p" id="wizNextBtn">${step === 2 ? 'Create Class' : (step === 1 && !draft.period && !draft.room ? 'Skip →' : 'Next →')}</button>
+      </div>
+    `
+
+    content.querySelector('#wizCloseBtn').onclick = closeSheet
+    const nInp = content.querySelector('#wizClsName')
+    if (nInp) {
+      nInp.focus()
+      nInp.oninput = e => { draft.name = e.target.value }
+      nInp.onkeydown = e => { if (e.key === 'Enter') content.querySelector('#wizNextBtn').click() }
+    }
+    content.querySelectorAll('[data-wiz-subj]').forEach(b => {
+      b.onclick = () => { draft.subject = b.dataset.wizSubj; renderWiz() }
+    })
+    const pInp = content.querySelector('#wizClsPer')
+    if (pInp) pInp.oninput = e => { draft.period = e.target.value }
+    const rInp = content.querySelector('#wizClsRoom')
+    if (rInp) rInp.oninput = e => { draft.room = e.target.value }
+    content.querySelectorAll('[data-wiz-link]').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.wizLink
+        draft.linkedIds = draft.linkedIds.includes(id) ? draft.linkedIds.filter(x => x !== id) : [...draft.linkedIds, id]
+        renderWiz()
+      }
+    })
+    content.querySelector('#wizBackBtn').onclick = () => { if (step > 0) { step--; renderWiz() } }
+    content.querySelector('#wizNextBtn').onclick = () => {
+      if (step === 0) {
+        if (!draft.name.trim()) { showToast('Enter a class name first'); return }
+        step = 1; renderWiz(); return
+      }
+      if (step === 1) { step = 2; renderWiz(); return }
+      const newId = 'cls-' + Date.now()
+      const newCls = {
+        id: newId,
+        name: draft.name.trim(),
+        period: draft.period.trim(),
+        room: (draft.room || state.profile.room || '').trim(),
+        subject: draft.subject,
+        teacherName: getDisplayName(),
+        joinCode: DB?.makeJoinCode() || 'CLS101',
+        syncedWith: state.districtPlan ? [...draft.linkedIds] : []
+      }
+      const nextList = [...getTeacherClasses(), newCls]
+      if (state.districtPlan && draft.linkedIds.length) {
+        for (const c of nextList) {
+          if (draft.linkedIds.includes(c.id)) {
+            c.syncedWith = [...new Set([...(c.syncedWith || []), newId])]
+          }
+        }
+      }
+      state.teacherClasses = nextList
+      saveState()
+      closeSheet()
+      renderAll()
+      showToast(`Created ${newCls.name}`)
+    }
+  }
+
+  renderWiz()
+  sheet.style.transform = ''
+  bd.classList.add('open')
 }
 
 function switchRoleWithReload(nextRole) {
@@ -3307,19 +3533,8 @@ function renderTeacherShell() {
         </div>
         <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
       </div>
-      <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
-        <div class="app-eyebrow set-label">${ms('add_circle', 'ms-xs')} New Class</div>
-        <input class="app-input" id="tNewClassInp" placeholder="Class name (e.g. Honors ELA 11)">
-        <div class="name-row">
-          <input class="app-input" id="tNewPeriodInp" placeholder="Period (e.g. Per. 3)">
-          <input class="app-input" id="tNewRoomInp" placeholder="Room (e.g. Rm 204)">
-        </div>
-        <div style="display:flex;gap:8px">
-          <input class="app-input" id="tNewSubjInp" placeholder="Subject (e.g. English / ELA)">
-          <button class="app-btn p" id="tAddClassBtn" style="flex:none;padding:0 16px">Add</button>
-        </div>
-      </div>
-      <div class="app-eyebrow set-label" style="color:var(--mute)">${ms(state.districtPlan ? 'sync' : 'groups', 'ms-xs')} ${state.districtPlan ? 'Your Classes (same sync group mirrors books)' : 'Your Classes (Book Sync is on District Plan)'}</div>
+      <button class="app-btn p" id="tOpenAddClassWiz" style="width:100%">${ms('add_circle', 'ms-sm')} Add Class</button>
+      <div class="app-eyebrow set-label" style="color:var(--mute)">${ms(state.districtPlan ? 'sync' : 'groups', 'ms-xs')} ${state.districtPlan ? 'Your Classes (tap Sync to link classes directly)' : 'Your Classes (Book Sync is on District Plan)'}</div>
       <div class="app-list" id="tClassesList">
         ${tClasses.map(c => {
           const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name).length
@@ -3330,16 +3545,10 @@ function renderTeacherShell() {
               <div class="app-item swipe-del-fg" style="cursor:default;gap:10px">
                 <div style="flex:1;min-width:0">
                   <div class="w" style="font-size:16px">${escapeHtml(c.name)}</div>
-                  <div class="s">${[c.period, c.room, `${cBooks} book${cBooks === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}${state.districtPlan && peers > 0 ? ` · Synced (${peers})` : ''} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
+                  <div class="s">${[c.period, c.room, `${cBooks} book${cBooks === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
                 </div>
                 ${state.districtPlan ? `
-                  <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12px">
-                    <span>${c.syncGroup || 'No Sync'}</span>
-                    <span class="ic class-chev">${ICONS.chevDown}</span>
-                    <select class="class-select-native" data-sync-cls="${c.id}" aria-label="Sync group">
-                      ${syncGroups.map(g => `<option value="${g}" ${(c.syncGroup || '') === g ? 'selected' : ''}>${g || 'No Sync'}</option>`).join('')}
-                    </select>
-                  </div>
+                  <button class="chip-btn ${peers > 0 ? 'on' : ''}" data-open-sync="${c.id}" style="flex:none">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>
                 ` : `
                   <span class="district-lock-pill">${ms('lock', 'ms-xs')} District</span>
                 `}
@@ -3428,7 +3637,7 @@ function renderTeacherShell() {
           <div>
             <div class="app-pos" style="margin-bottom:5px">ASSIGN TO CLASS</div>
             <select class="app-select" id="tTargetClassSel">
-              ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${c.syncGroup ? ' (' + c.syncGroup + ')' : ''}</option>`).join('')}
+              ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
             </select>
             ${syncedPeers.length ? `<div class="app-pos set-label" style="margin-top:5px;color:var(--red)">${ms('sync', 'ms-xs')} Also syncs to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
           </div>
@@ -3531,7 +3740,7 @@ function renderTeacherShell() {
       <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
         <div class="app-eyebrow set-label">${ms('add_circle', 'ms-xs')} Add Custom Word</div>
         <select class="app-select" id="tWordClassSel">
-          ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${c.syncGroup ? ' (' + c.syncGroup + ')' : ''}</option>`).join('')}
+          ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
         </select>
         ${syncedPeers.length ? `<div class="app-pos set-label" style="color:var(--red)">${ms('sync', 'ms-xs')} Mirrors to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
         <input class="app-input" id="tWordInp" placeholder="Word (auto-fills definition if left blank)">
@@ -3578,33 +3787,10 @@ function renderTeacherShell() {
   if (emptyAdd) emptyAdd.onclick = () => { teacherTab = 'add'; renderTeacherShell() }
 
   // Classes tab handlers
-  const addClsBtn = shell.querySelector('#tAddClassBtn')
-  const newClsInp = shell.querySelector('#tNewClassInp')
-  const createClass = () => {
-    const name = (newClsInp?.value || '').trim()
-    if (!name) { showToast('Enter a class name'); return }
-    const period = (shell.querySelector('#tNewPeriodInp')?.value || '').trim()
-    const room = (shell.querySelector('#tNewRoomInp')?.value || '').trim()
-    const subject = (shell.querySelector('#tNewSubjInp')?.value || '').trim()
-    state.teacherClasses = [...getTeacherClasses(), {
-      id: 'cls-' + Date.now(), name, period, room, subject,
-      teacherName: getDisplayName(), syncGroup: ''
-    }]
-    saveState()
-    renderTeacherShell()
-    showToast(`Added ${name}`)
-  }
-  if (addClsBtn) addClsBtn.onclick = createClass
-  if (newClsInp) newClsInp.onkeydown = e => { if (e.key === 'Enter') createClass() }
-
-  shell.querySelectorAll('[data-sync-cls]').forEach(sel => {
-    sel.onchange = e => {
-      const cid = sel.dataset.syncCls
-      state.teacherClasses = getTeacherClasses().map(c => c.id === cid ? { ...c, syncGroup: e.target.value } : c)
-      saveState()
-      renderTeacherShell()
-      showToast(e.target.value ? `Synced in ${e.target.value}` : 'Unlinked from sync')
-    }
+  const addWizBtn = shell.querySelector('#tOpenAddClassWiz')
+  if (addWizBtn) addWizBtn.onclick = openAddClassWizard
+  shell.querySelectorAll('[data-open-sync]').forEach(btn => {
+    btn.onclick = () => openClassSyncSheet(btn.dataset.openSync)
   })
 
   attachSwipeToDelete(shell.querySelector('#tClassesList'), id => {
@@ -4641,6 +4827,8 @@ async function init() {
     toggleTeacherSubject,
     getStudentClasses,
     formatDueDate,
+    openAddClassWizard,
+    openClassSyncSheet,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,
