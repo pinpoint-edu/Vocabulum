@@ -750,7 +750,7 @@ function render() {
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
               <div style="display:flex;flex-direction:column;gap:6px">
                 <button class="dk-gc-back" id="dkBackClasses">${ms('arrow_back', 'ms-xs')} All Classes</button>
-                <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${escapeHtml(state.profile.school || 'TEACHER CLASSROOM')} · ${clsBooks.length} BOOK${clsBooks.length === 1 ? '' : 'S'} · ${clsWords.length} WORD${clsWords.length === 1 ? '' : 'S'}</div>
+                <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${openCls.gcCourseId ? `GOOGLE CLASSROOM · ${(openCls.roster || []).length} STUDENT${(openCls.roster || []).length === 1 ? '' : 'S'}` : escapeHtml(state.profile.school || 'TEACHER CLASSROOM')} · ${clsBooks.length} BOOK${clsBooks.length === 1 ? '' : 'S'} · ${clsWords.length} WORD${clsWords.length === 1 ? '' : 'S'}</div>
                 <h1 class="serif" style="font-size:34px;line-height:1.1;margin:0;color:#fff">${escapeHtml(openCls.name)}</h1>
                 ${[openCls.teacherName || getDisplayName(), openCls.period, openCls.room, openCls.subject].filter(Boolean).length ? `<div style="font-size:13.5px;color:rgba(255,255,255,.88)">${escapeHtml([openCls.teacherName || getDisplayName(), openCls.period, openCls.room, openCls.subject].filter(Boolean).join(' · '))}</div>` : ''}
               </div>
@@ -768,7 +768,12 @@ function render() {
                 <button class="${dClassSubTab === 'words' ? 'on' : ''}" data-dk-clstab="words">${ms('spellcheck', 'ms-xs')} Class Vocabulary (${clsWords.length})</button>
                 <button class="${dClassSubTab === 'grades' ? 'on' : ''}" data-dk-clstab="grades">${ms('insights', 'ms-xs')} Mastery &amp; Grades</button>
               </div>
-              <div style="display:flex;align-items:center;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                ${openCls.gcCourseId ? `
+                  <button class="dk-gc-back" id="dkGcResyncBtn" style="margin:0;padding:7px 13px;font-size:12.5px">
+                    ${ms('group_add', 'ms-xs')} Sync Roster (${(openCls.roster || []).length})
+                  </button>
+                ` : ''}
                 ${state.districtPlan ? `
                   <button class="dk-gc-back" data-dk-opensync="${openCls.id}" style="margin:0;padding:7px 13px;font-size:12.5px">
                     ${ms('sync', 'ms-xs')} ${peers.length ? `Synced with ${peers.length} Class${peers.length === 1 ? '' : 'es'}` : 'Link / Sync Books'}
@@ -868,9 +873,10 @@ function render() {
             </div>
           ` : `
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
                 <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} ${escapeHtml(openCls.name)} · Live Mastery &amp; Grades</div>
-                <div style="display:flex;gap:8px">
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  ${openCls.gcCourseId && state.districtPlan ? `<button class="chip-btn on" id="dkGcPassbackBtn">${ms('publish', 'ms-xs')} Passback to Classroom</button>` : ''}
                   <button class="chip-btn" id="dkExportCsvBtn">${ms('download', 'ms-xs')} Export CSV</button>
                   <button class="chip-btn" id="dkRefMasteryBtn">${mLoading ? 'Loading…' : 'Refresh'}</button>
                 </div>
@@ -890,10 +896,13 @@ function render() {
         mainHtml = `
           <div class="dk-top">
             <div>
-              <div class="app-eyebrow">TEACHER STUDIO · ${state.districtPlan ? 'DISTRICT PAID PLAN' : 'FREE TEACHER PLAN'}</div>
+              <div class="app-eyebrow">TEACHER STUDIO · ${state.districtPlan ? 'DISTRICT PAID PLAN' : 'FREE TEACHER PLAN'}${state.gcTeacherVerified ? ' · VERIFIED TEACHER' : ''}</div>
               <h1 class="dk-h1">Your Classrooms</h1>
             </div>
-            <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:10px 18px">${ms('add_circle', 'ms-sm')} Add Class</button>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              ${state.districtPlan ? `<button class="app-btn" id="dkGcImportBtn" style="flex:none;padding:10px 16px">${ms('school', 'ms-sm')} ${deps.DB?.getGoogleToken?.() ? 'Import from Google Classroom' : 'Connect Google Classroom'}</button>` : ''}
+              <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:10px 18px">${ms('add_circle', 'ms-sm')} Add Class</button>
+            </div>
           </div>
           <div class="dk-stats-bar">
             <div class="dk-stat-tile"><span class="dk-stat-ic">${ms('groups', 'ms-sm')}</span><div><b>${tClasses.length}</b><small>Active Classes</small></div></div>
@@ -1087,6 +1096,12 @@ function render() {
                 <div class="app-pos" style="margin-bottom:4px">DUE DATE (OPTIONAL)</div>
                 <input class="app-input" id="dkDueDateInp" type="date">
               </div>
+              ${state.districtPlan && targetCls?.gcCourseId ? `
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;padding:4px 2px">
+                  <input type="checkbox" id="dkPostGcChk" checked style="width:16px;height:16px;accent-color:var(--red)">
+                  <span>Post assignment straight to Google Classroom Stream</span>
+                </label>
+              ` : ''}
               <button class="app-btn saved" id="dkAssignBtn" style="width:100%">${ms('check_circle', 'ms-sm')} Assign to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')}</button>
             ` : `<div class="app-pos" style="padding:20px 0">Tap words in the chapter or click Auto-Generate to review &amp; assign vocabulary.</div>`}
           </div>
@@ -1433,6 +1448,12 @@ function render() {
   // Teacher specific bindings
   const dkAddCls = shell.querySelector('#dkAddClsBtn')
   if (dkAddCls) dkAddCls.onclick = () => deps.openAddClassWizard?.()
+  const dkGcImp = shell.querySelector('#dkGcImportBtn')
+  if (dkGcImp) dkGcImp.onclick = () => deps.openGoogleClassroomImportModal?.()
+  const dkGcResync = shell.querySelector('#dkGcResyncBtn')
+  if (dkGcResync) dkGcResync.onclick = () => deps.resyncGoogleClassroomRoster?.(dOpenClassId)
+  const dkGcPass = shell.querySelector('#dkGcPassbackBtn')
+  if (dkGcPass) dkGcPass.onclick = () => deps.passbackClassGradesToGoogleClassroom?.(dOpenClassId)
   shell.querySelectorAll('[data-dk-opensync]').forEach(btn => {
     btn.onclick = e => { e.stopPropagation(); deps.openClassSyncSheet?.(btn.dataset.dkOpensync) }
   })
@@ -1615,12 +1636,13 @@ function render() {
     }
   })
   const dkAssign = shell.querySelector('#dkAssignBtn')
-  if (dkAssign) dkAssign.onclick = () => {
+  if (dkAssign) dkAssign.onclick = async () => {
     const chosen = dGenWords.filter(w => dSelWordIds.has(w.id))
     if (!chosen.length) return showToast('Select at least 1 word')
     const targets = getSyncedClasses(dTargetClassId)
     const ch = dChapters[dChapterIdx]
     const dueDate = (shell.querySelector('#dkDueDateInp')?.value || '').trim()
+    const postGc = Boolean(shell.querySelector('#dkPostGcChk')?.checked)
     const syncKey = targets.length > 1 ? ('sync-' + Date.now()) : ''
     const created = targets.map((cls, idx) => ({
       id: `${dSelectedBook.id}-${cls.id}-${Date.now()}-${idx}`,
@@ -1634,8 +1656,19 @@ function render() {
     state.assignedBooks = [...created, ...getAssignedBooks()]
     state.activeBookId = created[0].id
     state.schoolConnected = true
-    saveState(); deps.syncPublishedTeacherClasses?.(targets); dSelectedBook = null; dGenWords = []; state._deskTeacherTab = 'books'
-    renderAll(); showToast(created.length > 1 ? `Assigned to ${created.length} synced classes` : `Assigned to ${created[0].subject}`)
+    saveState(); deps.syncPublishedTeacherClasses?.(targets)
+    let postedGcCount = 0
+    if (postGc && state.districtPlan) {
+      for (let i = 0; i < targets.length; i++) {
+        if (targets[i]?.gcCourseId) {
+          const cw = await deps.postBookToGoogleClassroom?.(targets[i], created[i])
+          if (cw) postedGcCount++
+        }
+      }
+    }
+    dSelectedBook = null; dGenWords = []; state._deskTeacherTab = 'books'
+    renderAll()
+    showToast(postedGcCount ? `Assigned & posted to ${postedGcCount} Google Classroom Stream${postedGcCount === 1 ? '' : 's'}` : (created.length > 1 ? `Assigned to ${created.length} synced classes` : `Assigned to ${created[0].subject}`))
   }
   const dkWC = shell.querySelector('#dkWClsSel')
   if (dkWC) dkWC.onchange = e => { dTargetClassId = e.target.value; render() }

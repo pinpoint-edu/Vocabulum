@@ -10,6 +10,8 @@ let client = null
 let clientPromise = null
 let currentUser = null
 let authReady = false
+let gcToken = ''
+try { gcToken = sessionStorage.getItem('vocabulum_gc_token') || '' } catch {}
 let lastSyncAt = 0
 let syncTimer = null
 let onAuthChangeCb = null
@@ -30,9 +32,17 @@ async function getClient() {
       })
       const { data } = await client.auth.getSession()
       currentUser = data?.session?.user || null
+      if (data?.session?.provider_token) {
+        gcToken = data.session.provider_token
+        try { sessionStorage.setItem('vocabulum_gc_token', gcToken) } catch {}
+      }
       authReady = true
       client.auth.onAuthStateChange((_event, session) => {
         currentUser = session?.user || null
+        if (session?.provider_token) {
+          gcToken = session.provider_token
+          try { sessionStorage.setItem('vocabulum_gc_token', gcToken) } catch {}
+        }
         authReady = true
         if (typeof onAuthChangeCb === 'function') onAuthChangeCb(currentUser)
       })
@@ -103,6 +113,40 @@ async function signInWithGoogle() {
   return { ok: true }
 }
 
+const CLASSROOM_SCOPES = [
+  'https://www.googleapis.com/auth/classroom.courses.readonly',
+  'https://www.googleapis.com/auth/classroom.rosters.readonly',
+  'https://www.googleapis.com/auth/classroom.coursework.students',
+  'https://www.googleapis.com/auth/classroom.profile.emails'
+].join(' ')
+
+async function connectGoogleClassroom() {
+  const sb = await getClient()
+  if (!sb) return { error: 'Offline (cannot reach Supabase).' }
+  const isVercelPreview = /^getvocabulum-.*\.vercel\.app$/i.test(window.location.hostname)
+  const redirectTo = isVercelPreview ? `${PROD_ORIGIN}/teacher` : (window.location.origin + window.location.pathname)
+  try { sessionStorage.setItem('vocabulum_gc_pending', '1') } catch {}
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo,
+      scopes: CLASSROOM_SCOPES,
+      queryParams: { access_type: 'offline', prompt: 'consent' }
+    }
+  })
+  if (error) return { error: error.message }
+  return { ok: true }
+}
+
+function getGoogleToken() {
+  return gcToken
+}
+
+function clearGoogleToken() {
+  gcToken = ''
+  try { sessionStorage.removeItem('vocabulum_gc_token') } catch {}
+}
+
 async function signUp(email, password) {
   const sb = await getClient()
   if (!sb) return { error: 'Offline — cannot reach Supabase.' }
@@ -124,6 +168,7 @@ async function signIn(email, password) {
 async function signOut() {
   currentUser = null
   authReady = true
+  clearGoogleToken()
   try {
     const keys = []
     for (let i = 0; i < localStorage.length; i++) {
@@ -440,6 +485,9 @@ window.VOCABULUM_DB = {
   getStatusLabel,
   initAuth,
   signInWithGoogle,
+  connectGoogleClassroom,
+  getGoogleToken,
+  clearGoogleToken,
   signUp,
   signIn,
   signOut,
