@@ -85,7 +85,7 @@ async function initAuth(cb) {
   return currentUser
 }
 
-const PROD_ORIGIN = 'https://getvocabulum.vercel.app'
+const PROD_ORIGIN = 'https://v.demopendium.org'
 
 async function signInWithGoogle() {
   const sb = await getClient()

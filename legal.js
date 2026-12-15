@@ -54,7 +54,7 @@ function getPrivacyPolicyHtml() {
       <p>We use a limited set of vetted infrastructure providers solely to deliver Vocabulum: Supabase (authentication and encrypted database), Vercel (web hosting), and Google OAuth (optional sign-in). Audio pronunciation synthesis runs locally in your browser using WebAssembly or your device's built-in speech engine.</p>
 
       <h2>8. Contact &amp; Privacy Requests</h2>
-      <p>To exercise your FERPA, COPPA, or state privacy rights, request account deletion, or request a signed Student Data Privacy Agreement (NDPA) for your school or district, contact us at <b>privacy@getvocabulum.com</b>.</p>
+      <p>To exercise your FERPA, COPPA, or state privacy rights, request account deletion, or request a signed Student Data Privacy Agreement (NDPA) for your school or district, contact us at <b>privacy@demopendium.org</b>.</p>
     </div>
   `
 }
@@ -91,7 +91,7 @@ function getTermsOfServiceHtml() {
         <li><b>Vocabulum Content:</b> The Vocabulum brand, interface design, software code, and original curated word banks are owned by Vocabulum and protected by U.S. copyright and trademark law.</li>
         <li><b>Public Domain Literature:</b> Full-text literary classics included in Vocabulum's library are U.S. public-domain works (published prior to 1931).</li>
         <li><b>Teacher-Submitted Content:</b> Teachers retain ownership of custom vocabulary lists and passages they add. Teachers represent that any uploaded or pasted text complies with U.S. copyright law (including Fair Use under 17 U.S.C. § 107).</li>
-        <li><b>DMCA Compliance (17 U.S.C. § 512):</b> If you believe content on Vocabulum infringes your copyright, send a written DMCA notice to <b>legal@getvocabulum.com</b> with identification of the work, location on the Service, and your contact details. We promptly investigate and remove infringing material where required.</li>
+        <li><b>DMCA Compliance (17 U.S.C. § 512):</b> If you believe content on Vocabulum infringes your copyright, send a written DMCA notice to <b>legal@demopendium.org</b> with identification of the work, location on the Service, and your contact details. We promptly investigate and remove infringing material where required.</li>
       </ul>
 
       <h2>5. Privacy &amp; 50-State Regulatory Compliance</h2>
@@ -110,7 +110,7 @@ function getTermsOfServiceHtml() {
       <p>These Terms are governed by applicable U.S. federal law and the laws of the state in which you reside (or, for public school districts, the laws of the district's home state, without overriding any mandatory state student privacy or public-entity sovereign immunity statutes). We will provide advance notice of material changes to these Terms.</p>
 
       <h2>9. Contact</h2>
-      <p>Questions about these Terms or district agreements? Contact us at <b>legal@getvocabulum.com</b>.</p>
+      <p>Questions about these Terms or district agreements? Contact us at <b>legal@demopendium.org</b>.</p>
     </div>
   `
 }
