@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.73'
-const APP_BUILD = 'vocabulum-pwa-v73'
+const APP_VERSION = '1.0.74'
+const APP_BUILD = 'vocabulum-pwa-v74'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -3012,7 +3012,12 @@ function renderCurriculumPane() {
     pane.innerHTML = `
       <div class="app-head">
         <button class="detail-back" id="stuBackClasses" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>All Classes</button>
-        <button class="chip-btn" id="stuArchiveClsBtn" style="font-size:12px">${ms(isArch ? 'unarchive' : 'archive', 'ms-xs')} ${isArch ? 'Restore' : 'Archive'}</button>
+        <div class="cls-dots-wrap">
+          <button class="cls-dots-btn" data-cls-menu-btn="${escapeHtml(openCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+          <div class="cls-dots-menu" data-cls-menu="${escapeHtml(openCls.id)}">
+            <button type="button" class="danger" data-leave-scls="${escapeHtml(openCls.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
+          </div>
+        </div>
       </div>
 
       <div class="stu-cls-hero ${gcThemes[themeIdx]}">
@@ -3081,8 +3086,17 @@ function renderCurriculumPane() {
     `
 
     pane.querySelector('#stuBackClasses').onclick = () => { openStudentClassId = null; renderCurriculumPane() }
-    const archBtn = pane.querySelector('#stuArchiveClsBtn')
-    if (archBtn) archBtn.onclick = () => toggleArchiveStudentClass(openCls.id)
+    pane.querySelectorAll('[data-cls-menu-btn]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation()
+        const m = pane.querySelector(`[data-cls-menu="${btn.dataset.clsMenuBtn}"]`)
+        pane.querySelectorAll('.cls-dots-menu.open').forEach(x => { if (x !== m) x.classList.remove('open') })
+        if (m) m.classList.toggle('open')
+      }
+    })
+    pane.querySelectorAll('[data-leave-scls]').forEach(btn => {
+      btn.onclick = e => { e.stopPropagation(); leaveStudentClassById(btn.dataset.leaveScls) }
+    })
     const fcBtn = pane.querySelector('#currFlashcardsBtn')
     if (fcBtn) fcBtn.onclick = () => openFlashcards(clsWordIds, openCls.name, 0, 0)
     const qzBtn = pane.querySelector('#currQuizBtn')
@@ -3109,31 +3123,32 @@ function renderCurriculumPane() {
     return
   }
 
-  const archivedSet = new Set(state.archivedClassIds || [])
-  const activeStuClasses = studentClasses.filter(c => !archivedSet.has(c.id))
-  const archivedStuClasses = studentClasses.filter(c => archivedSet.has(c.id))
-
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Classes</div>
-      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.profile.school ? escapeHtml(schoolAbbrev(state.profile.school)) : (activeStuClasses.length ? `${activeStuClasses.length} ACTIVE` : 'JOIN')}</div>
+      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.profile.school ? escapeHtml(schoolAbbrev(state.profile.school)) : (studentClasses.length ? `${studentClasses.length} JOINED` : 'JOIN')}</div>
     </div>
 
-    ${activeStuClasses.length ? `
+    ${studentClasses.length ? `
       <div style="display:flex;flex-direction:column;gap:12px">
-        ${activeStuClasses.map((c, idx) => {
+        ${studentClasses.map((c, idx) => {
           const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
           return `
-            <div class="dk-gc-card" data-open-scls="${escapeHtml(c.id)}" style="cursor:pointer">
-              <div class="dk-gc-card-head ${gcThemes[idx % gcThemes.length]}" style="padding:14px 16px">
-                <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
-                <div class="serif" style="font-size:21px;line-height:1.15;color:#fff;margin-top:2px">${escapeHtml(c.name)}</div>
+            <div class="dk-gc-card" data-open-scls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
+              <div class="dk-gc-card-head ${gcThemes[idx % gcThemes.length]}" style="padding:14px 16px;border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                <div style="min-width:0">
+                  <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
+                  <div class="serif" style="font-size:21px;line-height:1.15;color:#fff;margin-top:2px">${escapeHtml(c.name)}</div>
+                </div>
+                <div class="cls-dots-wrap">
+                  <button class="cls-dots-btn on-dark" data-cls-menu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                  <div class="cls-dots-menu" data-cls-menu="${escapeHtml(c.id)}">
+                    <button type="button" class="danger" data-leave-scls="${escapeHtml(c.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
+                  </div>
+                </div>
               </div>
               <div class="dk-gc-card-body" style="padding:12px 14px">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                  <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} word${c.recentWords.length === 1 ? '' : 's'}</div>
-                  <button class="chip-btn" data-arch-scls="${escapeHtml(c.id)}" style="font-size:11px">Archive</button>
-                </div>
+                <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} word${c.recentWords.length === 1 ? '' : 's'}</div>
                 ${c.recentWords.length ? `
                   <div class="dk-syn-chips">
                     ${c.recentWords.slice(0, 4).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
@@ -3156,33 +3171,24 @@ function renderCurriculumPane() {
       </div>
       ${!state.schoolConnected ? `<button class="app-btn" data-action="find-school" style="width:100%">Find &amp; Connect School</button>` : ''}
     </div>
-
-    ${archivedStuClasses.length ? `
-      <details class="app-card" style="padding:12px 14px">
-        <summary class="app-eyebrow" style="cursor:pointer;color:var(--mute)">Archived Classes (${archivedStuClasses.length}) ▾</summary>
-        <div class="app-list" style="margin-top:10px">
-          ${archivedStuClasses.map(c => `
-            <div class="app-item" style="cursor:default">
-              <div style="min-width:0">
-                <div class="w" style="font-size:15px">${escapeHtml(c.name)}</div>
-                <div class="s">${escapeHtml([c.teacherName, c.period].filter(Boolean).join(' · ') || 'Archived')}</div>
-              </div>
-              <button class="chip-btn" data-arch-scls="${escapeHtml(c.id)}">Restore</button>
-            </div>
-          `).join('')}
-        </div>
-      </details>
-    ` : ''}
   `
   pane.querySelectorAll('[data-open-scls]').forEach(card => {
     card.onclick = e => {
-      if (e.target.closest('[data-arch-scls]')) return
+      if (e.target.closest('.cls-dots-wrap')) return
       openStudentClassId = card.dataset.openScls
       renderCurriculumPane()
     }
   })
-  pane.querySelectorAll('[data-arch-scls]').forEach(btn => {
-    btn.onclick = e => { e.stopPropagation(); toggleArchiveStudentClass(btn.dataset.archScls) }
+  pane.querySelectorAll('[data-cls-menu-btn]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const m = pane.querySelector(`[data-cls-menu="${btn.dataset.clsMenuBtn}"]`)
+      pane.querySelectorAll('.cls-dots-menu.open').forEach(x => { if (x !== m) x.classList.remove('open') })
+      if (m) m.classList.toggle('open')
+    }
+  })
+  pane.querySelectorAll('[data-leave-scls]').forEach(btn => {
+    btn.onclick = e => { e.stopPropagation(); leaveStudentClassById(btn.dataset.leaveScls) }
   })
   const joinBtn = pane.querySelector('#joinClassCodeBtn')
   if (joinBtn) joinBtn.onclick = async () => {
@@ -3340,15 +3346,19 @@ function deleteTeacherClassById(classId) {
   showToast(`Deleted ${cls.name} (removed for students)`)
 }
 
-function toggleArchiveStudentClass(classId) {
+function leaveStudentClassById(classId) {
   if (!classId) return
-  const cur = Array.isArray(state.archivedClassIds) ? state.archivedClassIds : []
-  const isArch = cur.includes(classId)
-  state.archivedClassIds = isArch ? cur.filter(x => x !== classId) : [...cur, classId]
-  if (!isArch && openStudentClassId === classId) openStudentClassId = null
+  const cls = getStudentClasses().find(c => c.id === classId)
+  const name = cls?.name || 'class'
+  state.joinedClassIds = (state.joinedClassIds || []).filter(id => id !== classId)
+  state.joinedClasses = (state.joinedClasses || []).filter(c => c.id !== classId)
+  state.assignedBooks = getAssignedBooks().filter(b => b.remoteClassId !== classId && b.classId !== classId && b.subject !== cls?.name)
+  state.customWords = state.customWords.filter(w => w.remoteClassId !== classId && w.classId !== classId && w.source !== cls?.name)
+  if (openStudentClassId === classId) openStudentClassId = null
   saveState()
+  DB?.leaveStudentClass?.(classId)
   renderAll()
-  showToast(isArch ? 'Class restored' : 'Class archived')
+  showToast(`Left ${name}`)
 }
 
 function addStudentToClassByEmail(classId, rawEmail, rawName = '') {
@@ -5423,7 +5433,7 @@ async function init() {
     getClassInviteUrl,
     copyClassInviteLink,
     deleteTeacherClassById,
-    toggleArchiveStudentClass,
+    leaveStudentClassById,
     addStudentToClassByEmail,
     removeStudentFromClass,
     STAGES,
@@ -5611,6 +5621,11 @@ function initCustomDropdowns() {
       }
     })
     openMenu = menu
+  })
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.cls-dots-wrap')) {
+      document.querySelectorAll('.cls-dots-menu.open').forEach(m => m.classList.remove('open'))
+    }
   })
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu() })
   window.addEventListener('resize', closeMenu)

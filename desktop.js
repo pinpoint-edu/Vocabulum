@@ -530,9 +530,12 @@ function render() {
                   <button class="app-btn" id="dkCurrFc" style="flex:none;padding:9px 15px;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.32);color:#fff">${ms('style', 'ms-sm')} Flashcards</button>
                   <button class="app-btn" id="dkCurrQz" style="flex:none;padding:9px 16px;background:#fff;border-color:#fff;color:#1e1814">${ms('quiz', 'ms-sm')} Quiz (${clsWordIds.length})</button>
                 ` : ''}
-                <button class="dk-gc-back" data-dk-archscls="${escapeHtml(openStuCls.id)}" style="margin:0;padding:8px 13px;font-size:12.5px">
-                  ${ms((state.archivedClassIds || []).includes(openStuCls.id) ? 'unarchive' : 'archive', 'ms-xs')} ${(state.archivedClassIds || []).includes(openStuCls.id) ? 'Restore' : 'Archive'}
-                </button>
+                <div class="cls-dots-wrap">
+                  <button class="cls-dots-btn on-dark" data-dk-clsmenu-btn="${escapeHtml(openStuCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                  <div class="cls-dots-menu" data-dk-clsmenu="${escapeHtml(openStuCls.id)}">
+                    <button type="button" class="danger" data-dk-leavescls="${escapeHtml(openStuCls.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -610,9 +613,6 @@ function render() {
           </div>
         `
       } else {
-        const archSet = new Set(state.archivedClassIds || [])
-        const activeStuClasses = studentClasses.filter(c => !archSet.has(c.id))
-        const archivedStuClasses = studentClasses.filter(c => archSet.has(c.id))
         mainHtml = `
           <div class="dk-top">
             <div>
@@ -622,15 +622,23 @@ function render() {
           </div>
           <div class="dk-home-grid">
             <div style="display:flex;flex-direction:column;gap:14px">
-              ${activeStuClasses.length ? `
+              ${studentClasses.length ? `
                 <div class="dk-word-grid">
-                  ${activeStuClasses.map((c, idx) => {
+                  ${studentClasses.map((c, idx) => {
                     const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
                     return `
-                      <div class="dk-gc-card" data-dk-openscls="${escapeHtml(c.id)}" style="cursor:pointer">
-                        <div class="dk-gc-card-head ${gcThemes[idx % gcThemes.length]}">
-                          <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
-                          <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
+                      <div class="dk-gc-card" data-dk-openscls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
+                        <div class="dk-gc-card-head ${gcThemes[idx % gcThemes.length]}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                          <div style="min-width:0">
+                            <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
+                            <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
+                          </div>
+                          <div class="cls-dots-wrap">
+                            <button class="cls-dots-btn on-dark" data-dk-clsmenu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                            <div class="cls-dots-menu" data-dk-clsmenu="${escapeHtml(c.id)}">
+                              <button type="button" class="danger" data-dk-leavescls="${escapeHtml(c.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
+                            </div>
+                          </div>
                         </div>
                         <div class="dk-gc-card-body">
                           <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} recent word${c.recentWords.length === 1 ? '' : 's'}</div>
@@ -639,10 +647,7 @@ function render() {
                               ${c.recentWords.slice(0, 4).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
                             </div>
                           ` : ''}
-                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
-                            <button class="app-btn p" style="padding:7px 14px;font-size:13px">Open Class →</button>
-                            <button class="chip-btn" data-dk-archscls="${escapeHtml(c.id)}" style="font-size:11.5px">${ms('archive', 'ms-xs')} Archive</button>
-                          </div>
+                          <button class="app-btn p" style="align-self:flex-start;padding:7px 14px;font-size:13px;margin-top:4px">Open Class →</button>
                         </div>
                       </div>
                     `
@@ -650,27 +655,11 @@ function render() {
                 </div>
               ` : `
                 <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:28px">
-                  <div class="app-eyebrow">${state.schoolConnected ? escapeHtml(state.profile.school || 'School Connected') : 'NO ACTIVE CLASSES'}</div>
-                  <div class="serif" style="font-size:24px">${activeStuClasses.length === 0 && archivedStuClasses.length ? 'All classes are archived' : (state.schoolConnected ? 'No classes joined yet' : escapeHtml(getIndependentLabel()))}</div>
+                  <div class="app-eyebrow">${state.schoolConnected ? escapeHtml(state.profile.school || 'School Connected') : 'NO CLASSES YET'}</div>
+                  <div class="serif" style="font-size:24px">${state.schoolConnected ? 'No classes joined yet' : escapeHtml(getIndependentLabel())}</div>
                   <div class="app-pos">Enter a teacher's class join code on the right, or open an invite link from your teacher.</div>
                 </div>
               `}
-              ${archivedStuClasses.length ? `
-                <details class="app-card" style="padding:14px 18px">
-                  <summary class="app-eyebrow" style="cursor:pointer;color:var(--mute)">Archived Classes (${archivedStuClasses.length}) ▾</summary>
-                  <div class="app-list" style="margin-top:10px">
-                    ${archivedStuClasses.map(c => `
-                      <div class="app-item" style="cursor:default">
-                        <div>
-                          <div class="w" style="font-size:15.5px">${escapeHtml(c.name)}</div>
-                          <div class="s">${escapeHtml([c.teacherName, c.period, `${c.books.length} books`].filter(Boolean).join(' · '))}</div>
-                        </div>
-                        <button class="chip-btn" data-dk-archscls="${escapeHtml(c.id)}">${ms('unarchive', 'ms-xs')} Restore</button>
-                      </div>
-                    `).join('')}
-                  </div>
-                </details>
-              ` : ''}
             </div>
             <div style="display:flex;flex-direction:column;gap:14px">
               <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
@@ -1476,17 +1465,25 @@ function render() {
   }
   shell.querySelectorAll('[data-dk-openscls]').forEach(el => {
     el.onclick = e => {
-      if (e.target.closest('[data-dk-archscls]')) return
+      if (e.target.closest('.cls-dots-wrap')) return
       dOpenStuClassId = el.dataset.dkOpenscls
       render()
     }
   })
-  shell.querySelectorAll('[data-dk-archscls]').forEach(btn => {
+  shell.querySelectorAll('[data-dk-clsmenu-btn]').forEach(btn => {
     btn.onclick = e => {
       e.stopPropagation()
-      const cid = btn.dataset.dkArchscls
-      if (dOpenStuClassId === cid && !(state.archivedClassIds || []).includes(cid)) dOpenStuClassId = null
-      deps.toggleArchiveStudentClass?.(cid)
+      const m = shell.querySelector(`[data-dk-clsmenu="${btn.dataset.dkClsmenuBtn}"]`)
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => { if (x !== m) x.classList.remove('open') })
+      if (m) m.classList.toggle('open')
+    }
+  })
+  shell.querySelectorAll('[data-dk-leavescls]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const cid = btn.dataset.dkLeavescls
+      if (dOpenStuClassId === cid) dOpenStuClassId = null
+      deps.leaveStudentClassById?.(cid)
     }
   })
   const dkStuBack = shell.querySelector('#dkStuBackClasses')

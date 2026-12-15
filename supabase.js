@@ -287,6 +287,17 @@ async function deleteTeacherClass(localClassId) {
   }
 }
 
+async function leaveStudentClass(remoteClassId) {
+  const sb = await getClient()
+  if (!sb || !currentUser || !remoteClassId) return { ok: false }
+  try {
+    await sb.from('class_memberships').delete().eq('class_id', remoteClassId).eq('student_id', currentUser.id)
+    return { ok: true }
+  } catch {
+    return { ok: false }
+  }
+}
+
 async function syncStudentRemoteClasses(joinedClassIds, studentEmail) {
   const sb = await getClient()
   if (!sb) return null
@@ -555,6 +566,7 @@ window.VOCABULUM_DB = {
   getRemoteClassId,
   publishTeacherClass,
   deleteTeacherClass,
+  leaveStudentClass,
   syncStudentRemoteClasses,
   joinClassByCode,
   subscribeToJoinedClasses,
