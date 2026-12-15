@@ -414,7 +414,10 @@ const DEFAULT_STATE = {
     schoolCity: '',
     ageGroup: 'High School',
     careerTrack: 'everyday',
-    interests: ['everyday', 'business']
+    interests: ['everyday', 'business'],
+    subjects: [],
+    room: '',
+    department: ''
   },
   lastActiveAt: 0,
   reminders: [
@@ -481,5 +484,11 @@ const WORD_META = {
   'history-anachronism': { pron: 'uh-NAK-ruh-niz-um', root: 'Greek ana- ("against") + chronos ("time")' }
 }
 
-window.VOCABULUM_DATA = { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS }
+const TEACHER_SUBJECTS = [
+  'English / ELA', 'AP Literature', 'History', 'Biology / Science',
+  'Psychology', 'Creative Writing', 'SAT / ACT Prep', 'ESL / ELL',
+  'Philosophy', 'Civics & Law', 'Humanities', 'Other'
+]
+
+window.VOCABULUM_DATA = { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS, TEACHER_SUBJECTS }
 })()

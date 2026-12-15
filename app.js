@@ -1,5 +1,5 @@
 ;(() => {
-const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS } = window.VOCABULUM_DATA
+const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS, TEACHER_SUBJECTS } = window.VOCABULUM_DATA
 const { CUSTOM_AUDIO_CACHE, PIPER_MODEL_CACHE, getVoiceStatus, loadCachedPiperIndex, getPiperSession, generateWordAudio, speakWord } = window.VOCABULUM_AUDIO
 const { searchSchools } = window.VOCABULUM_SCHOOLS
 const QUIZ = window.VOCABULUM_QUIZ
@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.65'
-const APP_BUILD = 'vocabulum-pwa-v65'
+const APP_VERSION = '1.0.66'
+const APP_BUILD = 'vocabulum-pwa-v66'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -58,6 +58,7 @@ let state = loadState()
 let savedSearch = ''
 let homeIndex = 0
 let currClass = 'ela'
+let openStudentClassId = null
 let lastCurrMultiBooks = null
 let lastOnboardStep = -2
 let feedShift = 0
@@ -542,6 +543,61 @@ async function lookupAndSavePersonalWord(rawWord) {
   saveState()
   generateWordAudio(wObj.word)
   return wObj
+}
+
+function toggleTeacherSubject(subj) {
+  const cur = Array.isArray(state.profile.subjects) ? state.profile.subjects : []
+  state.profile.subjects = cur.includes(subj) ? cur.filter(s => s !== subj) : [...cur, subj]
+  saveState()
+}
+
+function getStudentClasses() {
+  const books = getAssignedBooks()
+  const joined = Array.isArray(state.joinedClasses) ? state.joinedClasses : []
+  const map = new Map()
+
+  for (const jc of joined) {
+    const id = jc.id || jc.code || jc.name
+    map.set(id, {
+      id,
+      name: jc.name || jc.code || 'Class',
+      code: jc.code || '',
+      teacherName: jc.teacherName || 'Teacher',
+      period: jc.period || '',
+      room: jc.room || '',
+      subject: jc.subject || '',
+      books: [],
+      recentWords: []
+    })
+  }
+
+  for (const b of books) {
+    const key = b.classId || b.remoteClassId || (b.subject || 'Class').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    if (!map.has(key)) {
+      const tCls = getTeacherClasses().find(c => c.id === b.classId || c.name === b.subject)
+      map.set(key, {
+        id: key,
+        name: tCls?.name || b.subject || 'Class',
+        code: tCls?.joinCode || '',
+        teacherName: b.teacherName || tCls?.teacherName || (state.profile.school ? schoolAbbrev(state.profile.school) + ' Teacher' : 'Class Teacher'),
+        period: b.period || tCls?.period || '',
+        room: b.room || tCls?.room || '',
+        subject: b.classSubject || tCls?.subject || '',
+        books: [],
+        recentWords: []
+      })
+    }
+    const cls = map.get(key)
+    cls.books.push(b)
+    for (const w of (b.words || [])) cls.recentWords.push(w)
+  }
+
+  for (const w of (state.customWords || [])) {
+    const key = w.classId || w.remoteClassId || (w.source || 'Class').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    if (map.has(key)) map.get(key).recentWords.unshift(w)
+  }
+
+  return [...map.values()]
 }
 
 function exportMasteryCsv(rows, label = 'vocabulum-mastery') {
@@ -2238,29 +2294,38 @@ function renderOnboarding() {
   }
 
   const totalSteps = 5
+  const isTeacherRole = state.role === 'teacher'
   const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
+  const chosenSubjects = Array.isArray(state.profile.subjects) ? state.profile.subjects : []
+  const teacherStages = ['Elementary', 'Middle School', 'High School', 'College']
   let bodyHtml = ''
 
   if (onboardStep === 0) {
     bodyHtml = `
-      <div class="onboard-hero">
-        <img src="${getAppIconUrl(192)}" alt="Vocabulum">
-        <div class="serif" style="font-size:34px;line-height:1.1">Vocabulum</div>
-        <p class="onboard-desc">Daily advanced English and class vocabulary, defined clearly with simpler synonyms you already know.</p>
+      <div class="onboard-hero" style="margin-bottom:4px">
+        <img src="${getAppIconUrl(192)}" alt="Vocabulum" style="width:54px;height:54px">
+        <div class="serif" style="font-size:30px;line-height:1.1">Vocabulum</div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <div>
+          <div class="app-pos" style="margin-bottom:5px">I AM A</div>
+          <div class="app-seg">
+            <button class="${!isTeacherRole ? 'on' : ''}" data-obrole="student">${ms('school', 'ms-xs')}Student</button>
+            <button class="${isTeacherRole ? 'on' : ''}" data-obrole="teacher">${ms('co_present', 'ms-xs')}Teacher</button>
+          </div>
+        </div>
         <div class="name-row">
           <div>
-            <div class="app-pos" style="margin-bottom:6px">FIRST NAME</div>
+            <div class="app-pos" style="margin-bottom:5px">FIRST NAME</div>
             <input class="app-input" id="obFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
           </div>
           <div>
-            <div class="app-pos" style="margin-bottom:6px">LAST NAME</div>
+            <div class="app-pos" style="margin-bottom:5px">LAST NAME</div>
             <input class="app-input" id="obLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
           </div>
         </div>
         <div>
-          <div class="app-pos" style="margin-bottom:6px">USERNAME (MAX 14)</div>
+          <div class="app-pos" style="margin-bottom:5px">USERNAME (MAX 14)</div>
           <div style="display:flex;gap:8px;align-items:center">
             <div class="at-input-wrap" style="flex:1">
               <span>@</span>
@@ -2272,7 +2337,13 @@ function renderOnboarding() {
       </div>
     `
   } else if (onboardStep === 1) {
-    bodyHtml = `
+    bodyHtml = isTeacherRole ? `
+      <div class="serif" style="font-size:28px;line-height:1.15">What level do you teach?</div>
+      <p class="onboard-desc">Select the primary grade level for your classrooms.</p>
+      <div class="stage-grid">
+        ${teacherStages.map(st => `<button class="stage-opt ${state.profile.ageGroup === st ? 'on' : ''}" data-obstage="${st}">${st}</button>`).join('')}
+      </div>
+    ` : `
       <div class="serif" style="font-size:28px;line-height:1.15">Where are you at?</div>
       <p class="onboard-desc">Pick your stage so your words match your level.</p>
       <div class="stage-grid">
@@ -2280,7 +2351,15 @@ function renderOnboarding() {
       </div>
     `
   } else if (onboardStep === 2) {
-    bodyHtml = `
+    bodyHtml = isTeacherRole ? `
+      <div class="serif" style="font-size:28px;line-height:1.15">What subjects do you teach?</div>
+      <p class="onboard-desc">Select the subjects you teach so Vocabulum tailors your Teacher Studio.</p>
+      <div class="interest-grid">
+        ${TEACHER_SUBJECTS.map(subj => `
+          <button class="interest-box ${chosenSubjects.includes(subj) ? 'on' : ''}" data-obsubj="${escapeHtml(subj)}">${escapeHtml(subj)}</button>
+        `).join('')}
+      </div>
+    ` : `
       <div class="serif" style="font-size:28px;line-height:1.15">What are you into?</div>
       <p class="onboard-desc">Tap any interests you want your daily words tailored to.</p>
       <div class="interest-grid">
@@ -2291,12 +2370,15 @@ function renderOnboarding() {
     `
   } else if (onboardStep === 3) {
     bodyHtml = `
-      <div class="serif" style="font-size:28px;line-height:1.15">Find your school</div>
-      <p class="onboard-desc">Connect your school to sync vocabulary with your class books, or skip to use Vocabulum on your own.</p>
+      <div class="serif" style="font-size:28px;line-height:1.15">${isTeacherRole ? 'Where do you teach?' : 'Find your school'}</div>
+      <p class="onboard-desc">${isTeacherRole ? 'Connect your school so students can see your school & classroom details.' : 'Connect your school to sync vocabulary with your class books, or skip to use Vocabulum on your own.'}</p>
       <div style="display:flex;gap:8px">
         <input class="app-input" id="schoolSearchInput" placeholder="Search school, district, or state..." value="${escapeHtml(schoolQuery)}">
         <button class="app-btn p" id="schoolSearchBtn" style="flex:none;padding:0 16px">Go</button>
       </div>
+      ${isTeacherRole ? `
+        <input class="app-input" id="obTeacherRoom" placeholder="Optional: Room or Dept (e.g. Room 204 · English)" value="${escapeHtml(state.profile.room || '')}">
+      ` : ''}
       ${state.profile.school ? `<div class="app-pill red" style="align-self:flex-start">Selected: ${escapeHtml(state.profile.school)}</div>` : ''}
       ${schoolLoading ? `<div class="app-pos">Searching U.S. schools...</div>` : ''}
       ${schoolError ? `<div class="app-pos" style="color:var(--red)">${escapeHtml(schoolError)}</div>` : ''}
@@ -2375,6 +2457,23 @@ function renderOnboarding() {
     if (userInp) userInp.value = state.profile.username
     saveState()
   }
+
+  el.querySelectorAll('[data-obrole]').forEach(btn => {
+    btn.onclick = () => {
+      state.role = btn.dataset.obrole
+      saveState()
+      renderOnboarding()
+    }
+  })
+  el.querySelectorAll('[data-obsubj]').forEach(btn => {
+    btn.onclick = () => {
+      toggleTeacherSubject(btn.dataset.obsubj)
+      const activeSet = new Set(state.profile.subjects || [])
+      el.querySelectorAll('[data-obsubj]').forEach(b => b.classList.toggle('on', activeSet.has(b.dataset.obsubj)))
+    }
+  })
+  const roomInp = el.querySelector('#obTeacherRoom')
+  if (roomInp) roomInp.oninput = e => { state.profile.room = e.target.value; saveState() }
 
   el.querySelectorAll('[data-obstage]').forEach(btn => {
     btn.onclick = () => {
@@ -2761,119 +2860,149 @@ function renderSavedPane() {
 
 function renderCurriculumPane() {
   const pane = document.getElementById('pane-curriculum')
-  const books = getAssignedBooks()
-  const classes = getCurriculumClasses()
-  const classList = Object.values(classes)
-  const activeCls = classes[currClass] || classList[0] || null
-  if (activeCls && !activeCls.bookIds.includes(state.activeBookId)) {
-    state.activeBookId = activeCls.bookIds[0]
-  }
-  const book = activeCls ? (books.find(b => b.id === state.activeBookId) || books.find(b => b.id === activeCls.bookIds[0])) : null
+  const studentClasses = getStudentClasses()
+  const openCls = openStudentClassId ? studentClasses.find(c => c.id === openStudentClassId) : null
+  const gcThemes = ['terracotta', 'sage', 'slate', 'ochre']
 
-  pane.innerHTML = `
-    <div class="app-head">
-      <div class="app-brand">Curriculum</div>
-      ${state.schoolConnected && activeCls ? `
-        <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
-          <span>${escapeHtml(activeCls.label)}</span>
-          <span class="ic class-chev">${ICONS.chevDown}</span>
-          <select class="class-select-native" id="currClassSelect" aria-label="Select class">
-            ${classList.map(c => `<option value="${c.id}" ${c.id === activeCls.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
-          </select>
-        </div>
-      ` : `<div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.schoolConnected ? 'SYNCED' : 'OFF'}</div>`}
-    </div>
-    ${state.schoolConnected && activeCls && activeCls.bookIds.length > 1 && book ? `
-      <div class="curr-book-row">
-        <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:13px">
-          <span>${escapeHtml(book.title)}</span>
-          <span class="ic class-chev">${ICONS.chevDown}</span>
-          <select class="class-select-native" id="currBookSelect" aria-label="Select book">
-            ${activeCls.bookIds.map(bid => {
-              const b = books.find(x => x.id === bid)
-              return b ? `<option value="${bid}" ${bid === book.id ? 'selected' : ''}>${escapeHtml(b.title)}</option>` : ''
-            }).join('')}
-          </select>
-        </div>
+  if (openCls) {
+    const metaBits = [openCls.teacherName, openCls.period, openCls.room, openCls.subject].filter(Boolean).join(' · ')
+    const clsWordIds = openCls.recentWords.map(w => w.id)
+    const themeIdx = Math.max(0, studentClasses.findIndex(c => c.id === openCls.id)) % gcThemes.length
+
+    pane.innerHTML = `
+      <div class="app-head">
+        <button class="detail-back" id="stuBackClasses" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>All Classes</button>
+        ${openCls.code ? `<span class="app-pill mono" style="font-size:11px">${escapeHtml(openCls.code)}</span>` : ''}
       </div>
-    ` : ''}
-    ${state.schoolConnected && book ? `
-      <div class="app-card curr-book-card">
-        <div class="curr-book-top">
-          ${book.cover
-            ? `<img class="curr-cover" src="${book.cover}" alt="">`
-            : `<div class="book-placeholder"><div class="mono" style="font-size:10px;opacity:.75">${escapeHtml(book.subject)}</div><div class="serif" style="font-size:14px;line-height:1.15">${escapeHtml(book.title)}</div></div>`}
-          <div style="min-width:0">
-            <div class="app-eyebrow">${escapeHtml(schoolAbbrev(state.profile.school))} · ${escapeHtml(activeCls.label)}</div>
-            <div class="app-word" style="font-size:22px;margin:2px 0">${escapeHtml(book.title)}</div>
-            <div class="app-pos" style="margin-bottom:4px">${escapeHtml(book.author)}</div>
-            <div class="app-pos">${escapeHtml(book.chapters || 'Assigned Reading')}</div>
-          </div>
-        </div>
-        ${(book.words || []).length ? `
-          <div class="app-btns" style="margin-top:0">
-            <button class="app-btn" id="currFlashcardsBtn">${ms('style', 'ms-sm')} Flashcards</button>
-            <button class="app-btn p" id="currQuizBtn">${ms('quiz', 'ms-sm')} Quiz</button>
+
+      <div class="stu-cls-hero ${gcThemes[themeIdx]}">
+        <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASS')} · ${openCls.books.length} BOOK${openCls.books.length === 1 ? '' : 'S'}</div>
+        <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openCls.name)}</div>
+        ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
+        ${clsWordIds.length ? `
+          <div class="app-btns" style="margin-top:12px">
+            <button class="app-btn" id="currFlashcardsBtn" style="background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.32);color:#fff">${ms('style', 'ms-sm')} Flashcards</button>
+            <button class="app-btn" id="currQuizBtn" style="background:#fff;border-color:#fff;color:#1e1814">${ms('quiz', 'ms-sm')} Quiz (${clsWordIds.length})</button>
           </div>
         ` : ''}
       </div>
-      <div class="app-eyebrow" style="color:var(--mute)">Assigned (${(book.words || []).length})</div>
-      <div class="app-list">
-        ${(book.words || []).map((w, i) => `
-          <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(getScheduledSlotLabel(i))}">
-            <div>
-              <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
-              <div class="s">${escapeHtml(w.loc || '')}${w.loc ? ' · ' : ''}${escapeHtml((w.synonyms || []).slice(0, 2).join(', '))}</div>
+
+      ${openCls.recentWords.length ? `
+        <div class="app-eyebrow" style="color:var(--mute)">Most Recent Words (${openCls.recentWords.length})</div>
+        <div class="app-list">
+          ${openCls.recentWords.slice(0, 12).map((w, i) => `
+            <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(getScheduledSlotLabel(i))}">
+              <div>
+                <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
+                <div class="s">${escapeHtml(w.loc || w.source || '')}${(w.loc || w.source) ? ' · ' : ''}${escapeHtml((w.synonyms || []).slice(0, 2).join(', '))}</div>
+              </div>
+              <span class="tag">${i === 0 ? 'NEW' : escapeHtml(w.chapter || 'CLASS')}</span>
             </div>
-            <span class="tag">${i === 0 ? 'TODAY' : w.chapter || 'NEXT'}</span>
-          </div>
-        `).join('')}
-      </div>
-    ` : state.schoolConnected ? `
-      <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-        <div class="app-eyebrow">${escapeHtml(state.profile.school || 'School Connected')}</div>
-        <div class="serif" style="font-size:22px;line-height:1.2">Join a class</div>
-        <div class="app-pos" style="line-height:1.45">Enter your teacher's 6-character class code to sync assigned books &amp; words.</div>
-        <div style="display:flex;gap:8px">
-          <input class="app-input" id="joinClassCodeInp" placeholder="Class code (e.g. A7K9P2)" style="text-transform:uppercase">
-          <button class="app-btn p" id="joinClassCodeBtn" style="flex:none;padding:0 16px">Join</button>
+          `).join('')}
         </div>
-      </div>
-    ` : `
-      <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-        <div class="app-eyebrow">Independent</div>
-        <div class="app-word" style="font-size:24px;margin:2px 0 4px">${escapeHtml(getIndependentLabel())}</div>
-        <button class="app-btn p" data-action="find-school" style="width:100%">Find &amp; Connect School</button>
-        <div style="display:flex;gap:8px;margin-top:2px">
-          <input class="app-input" id="joinClassCodeInp" placeholder="Or enter teacher class code..." style="text-transform:uppercase">
-          <button class="app-btn" id="joinClassCodeBtn" style="flex:none;padding:0 14px">Join</button>
+      ` : `<div class="app-card"><div class="app-pos">No vocabulary words posted in this class yet.</div></div>`}
+
+      ${openCls.books.length ? `
+        <div class="app-eyebrow" style="color:var(--mute)">Books Read in ${escapeHtml(openCls.name)} (${openCls.books.length})</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${openCls.books.map(b => `
+            <div class="app-card curr-book-card">
+              <div class="curr-book-top">
+                ${b.cover
+                  ? `<img class="curr-cover" src="${b.cover}" alt="">`
+                  : `<div class="book-placeholder"><div class="serif" style="font-size:13px;line-height:1.15">${escapeHtml(b.title)}</div></div>`}
+                <div style="min-width:0;flex:1">
+                  <div class="app-eyebrow">${(b.words || []).length} WORDS${b.dueDate ? ` · DUE ${escapeHtml(b.dueDate)}` : ''}</div>
+                  <div class="app-word" style="font-size:20px;margin:2px 0">${escapeHtml(b.title)}</div>
+                  <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                </div>
+              </div>
+              ${(b.words || []).length ? `
+                <div class="app-btns" style="margin-top:0">
+                  <button class="app-btn" data-bk-fc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
+                  <button class="app-btn p" data-bk-qz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
+                </div>
+              ` : ''}
+            </div>
+          `).join('')}
         </div>
+      ` : ''}
+    `
+
+    pane.querySelector('#stuBackClasses').onclick = () => { openStudentClassId = null; renderCurriculumPane() }
+    const fcBtn = pane.querySelector('#currFlashcardsBtn')
+    if (fcBtn) fcBtn.onclick = () => openFlashcards(clsWordIds, openCls.name, 0, 0)
+    const qzBtn = pane.querySelector('#currQuizBtn')
+    if (qzBtn) qzBtn.onclick = () => openMixedQuiz(clsWordIds, openCls.name, 0, 0)
+    pane.querySelectorAll('[data-bk-fc]').forEach(btn => {
+      btn.onclick = () => {
+        const bk = openCls.books.find(x => x.id === btn.dataset.bkFc)
+        if (bk) openFlashcards((bk.words || []).map(x => x.id), bk.title, 0, 0)
+      }
+    })
+    pane.querySelectorAll('[data-bk-qz]').forEach(btn => {
+      btn.onclick = () => {
+        const bk = openCls.books.find(x => x.id === btn.dataset.bkQz)
+        if (bk) openMixedQuiz((bk.words || []).map(x => x.id), bk.title, 0, 0)
+      }
+    })
+    pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
+      el.onclick = () => {
+        if (Date.now() < suppressClickUntil) return
+        openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: clsWordIds, schedLabel: el.dataset.sched })
+      }
+    })
+    bindCommonHandlers(pane, true)
+    return
+  }
+
+  pane.innerHTML = `
+    <div class="app-head">
+      <div class="app-brand">Classes</div>
+      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.profile.school ? escapeHtml(schoolAbbrev(state.profile.school)) : (studentClasses.length ? `${studentClasses.length} JOINED` : 'JOIN')}</div>
+    </div>
+
+    ${studentClasses.length ? `
+      <div style="display:flex;flex-direction:column;gap:12px">
+        ${studentClasses.map((c, idx) => {
+          const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
+          return `
+            <div class="dk-gc-card" data-open-scls="${escapeHtml(c.id)}" style="cursor:pointer">
+              <div class="dk-gc-card-head ${gcThemes[idx % gcThemes.length]}" style="padding:14px 16px">
+                <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
+                <div class="serif" style="font-size:21px;line-height:1.15;color:#fff;margin-top:2px">${escapeHtml(c.name)}</div>
+              </div>
+              <div class="dk-gc-card-body" style="padding:12px 14px">
+                <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} recent word${c.recentWords.length === 1 ? '' : 's'}</div>
+                ${c.recentWords.length ? `
+                  <div class="dk-syn-chips">
+                    ${c.recentWords.slice(0, 4).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `
+        }).join('')}
       </div>
-    `}
+    ` : ''}
+
+    <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="app-eyebrow">${state.profile.school ? escapeHtml(state.profile.school) : 'JOIN A CLASS'}</div>
+      <div class="serif" style="font-size:20px;line-height:1.2">Enter class join code</div>
+      <div class="app-pos" style="line-height:1.45">Sync books, recent words, and assignments directly from your teacher.</div>
+      <div style="display:flex;gap:8px">
+        <input class="app-input" id="joinClassCodeInp" placeholder="Class code (e.g. A7K9P2)" style="text-transform:uppercase">
+        <button class="app-btn p" id="joinClassCodeBtn" style="flex:none;padding:0 16px">Join</button>
+      </div>
+      ${!state.schoolConnected ? `<button class="app-btn" data-action="find-school" style="width:100%">Find &amp; Connect School</button>` : ''}
+    </div>
   `
-  const clsSel = pane.querySelector('#currClassSelect')
-  if (clsSel) clsSel.onchange = e => {
-    currClass = e.target.value
-    const nextCls = classes[currClass]
-    if (nextCls) state.activeBookId = nextCls.bookIds[0]
-    saveState()
-    renderCurriculumPane()
-    renderHomePane()
-  }
-  const bkSel = pane.querySelector('#currBookSelect')
-  if (bkSel) bkSel.onchange = e => {
-    state.activeBookId = e.target.value
-    saveState()
-    renderCurriculumPane()
-    renderHomePane()
-  }
-  const currFc = pane.querySelector('#currFlashcardsBtn')
-  if (currFc && book) currFc.onclick = () => openFlashcards((book.words || []).map(x => x.id), book.title, 0, 0)
-  const currQz = pane.querySelector('#currQuizBtn')
-  if (currQz && book) currQz.onclick = () => openMixedQuiz((book.words || []).map(x => x.id), book.title, 0, 0)
+  pane.querySelectorAll('[data-open-scls]').forEach(card => {
+    card.onclick = () => { openStudentClassId = card.dataset.openScls; renderCurriculumPane() }
+  })
   const joinBtn = pane.querySelector('#joinClassCodeBtn')
   if (joinBtn) joinBtn.onclick = async () => {
-    const code = (pane.querySelector('#joinClassCodeInp')?.value || '').trim()
+    const code = (pane.querySelector('#joinClassCodeInp')?.value || '').trim().toUpperCase()
     if (!code) { showToast('Enter a class code'); return }
     joinBtn.disabled = true
     const { cls, error } = await DB.joinClassByCode(code)
@@ -2889,6 +3018,12 @@ function renderCurriculumPane() {
       state.customWords = [...incomingWords.filter(w => !wIds.has(w.id)), ...state.customWords]
     }
     if (!state.joinedClassIds.includes(cls.id)) state.joinedClassIds = [...state.joinedClassIds, cls.id]
+    state.joinedClasses = [...(state.joinedClasses || []).filter(x => x.id !== cls.id), {
+      id: cls.id, name: cls.name, code: cls.join_code || code,
+      teacherName: cls.teacher_name || incomingBooks[0]?.teacherName || 'Teacher',
+      period: cls.period || incomingBooks[0]?.period || '',
+      room: cls.room || incomingBooks[0]?.room || ''
+    }]
     if (cls.school && !state.profile.school) state.profile.school = cls.school
     state.schoolConnected = true
     if (merged[0]) state.activeBookId = merged[0].id
@@ -2897,12 +3032,6 @@ function renderCurriculumPane() {
     renderAll()
     showToast(`Joined ${cls.name} (live sync on)`)
   }
-  pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
-    el.onclick = () => {
-      if (Date.now() < suppressClickUntil || !book) return
-      openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: (book.words || []).map(x => x.id), schedLabel: el.dataset.sched })
-    }
-  })
   bindCommonHandlers(pane, true)
 }
 
@@ -3153,8 +3282,13 @@ function renderTeacherShell() {
       </div>
       <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
         <div class="app-eyebrow set-label">${ms('add_circle', 'ms-xs')} New Class</div>
+        <input class="app-input" id="tNewClassInp" placeholder="Class name (e.g. Honors ELA 11)">
+        <div class="name-row">
+          <input class="app-input" id="tNewPeriodInp" placeholder="Period (e.g. Per. 3)">
+          <input class="app-input" id="tNewRoomInp" placeholder="Room (e.g. Rm 204)">
+        </div>
         <div style="display:flex;gap:8px">
-          <input class="app-input" id="tNewClassInp" placeholder="e.g. Honors ELA 11, Per. 4">
+          <input class="app-input" id="tNewSubjInp" placeholder="Subject (e.g. English / ELA)">
           <button class="app-btn p" id="tAddClassBtn" style="flex:none;padding:0 16px">Add</button>
         </div>
       </div>
@@ -3169,7 +3303,7 @@ function renderTeacherShell() {
               <div class="app-item swipe-del-fg" style="cursor:default;gap:10px">
                 <div style="flex:1;min-width:0">
                   <div class="w" style="font-size:16px">${escapeHtml(c.name)}</div>
-                  <div class="s">${cBooks} book${cBooks === 1 ? '' : 's'}${state.districtPlan && peers > 0 ? ` · Synced (${peers})` : ''} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
+                  <div class="s">${[c.period, c.room, `${cBooks} book${cBooks === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}${state.districtPlan && peers > 0 ? ` · Synced (${peers})` : ''} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
                 </div>
                 ${state.districtPlan ? `
                   <div class="class-wrap" style="padding:5px 9px 5px 10px;font-size:12px">
@@ -3422,7 +3556,13 @@ function renderTeacherShell() {
   const createClass = () => {
     const name = (newClsInp?.value || '').trim()
     if (!name) { showToast('Enter a class name'); return }
-    state.teacherClasses = [...getTeacherClasses(), { id: 'cls-' + Date.now(), name, syncGroup: '' }]
+    const period = (shell.querySelector('#tNewPeriodInp')?.value || '').trim()
+    const room = (shell.querySelector('#tNewRoomInp')?.value || '').trim()
+    const subject = (shell.querySelector('#tNewSubjInp')?.value || '').trim()
+    state.teacherClasses = [...getTeacherClasses(), {
+      id: 'cls-' + Date.now(), name, period, room, subject,
+      teacherName: getDisplayName(), syncGroup: ''
+    }]
     saveState()
     renderTeacherShell()
     showToast(`Added ${name}`)
@@ -4470,6 +4610,9 @@ async function init() {
     getDueReviewIds,
     lookupAndSavePersonalWord,
     exportMasteryCsv,
+    TEACHER_SUBJECTS,
+    toggleTeacherSubject,
+    getStudentClasses,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,

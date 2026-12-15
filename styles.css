@@ -3554,3 +3554,15 @@ body.desktop-mode .overlay-view {
   font: 500 20px 'Geist', sans-serif;
   color: var(--mute);
 }
+
+/* ---------- Phone Student Mini Google Classroom Top Banner ---------- */
+.stu-cls-hero {
+  border-radius: 20px;
+  padding: 18px 18px 16px;
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(42, 32, 24, .14);
+}
+.stu-cls-hero.terracotta { background: linear-gradient(135deg, #a6412f, #c45743); }
+.stu-cls-hero.sage { background: linear-gradient(135deg, #3b634b, #538065); }
+.stu-cls-hero.slate { background: linear-gradient(135deg, #364e68, #4d6a89); }
+.stu-cls-hero.ochre { background: linear-gradient(135deg, #8c6228, #b07f3a); }
