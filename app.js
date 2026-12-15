@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.75'
-const APP_BUILD = 'vocabulum-pwa-v75'
+const APP_VERSION = '1.0.76'
+const APP_BUILD = 'vocabulum-pwa-v76'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -3627,74 +3627,132 @@ function deleteCustomSet(setId) {
 }
 
 function openCreateWordModal(defaultSetId = '') {
-  const modal = document.getElementById('centerModal')
-  const content = document.getElementById('centerModalContent')
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
   const editableSets = (state.customSets || []).filter(s => !s.remoteClassId)
-  modal.style.maxWidth = '500px'
+  sheet.classList.add('tall')
+  sheet.classList.remove('full')
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
         <div class="app-eyebrow">CREATE</div>
-        <div class="serif" style="font-size:24px;line-height:1.15">New Individual Word</div>
+        <div class="serif" style="font-size:24px;line-height:1.15">Add Word</div>
       </div>
       <button class="sheet-icon-btn" id="cwCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:9px;margin-top:4px">
-      <input class="app-input" id="cwWordInp" placeholder="Word (e.g. Perspicacious)" autofocus>
-      <input class="app-input" id="cwDefInp" placeholder="Definition (leave blank to auto-lookup)">
+    <div id="cwAlert" style="display:none;padding:10px 12px;border-radius:12px;background:rgba(184,74,54,.12);border:1px solid var(--red);color:var(--red);font-size:13px;line-height:1.4"></div>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div style="display:flex;gap:8px">
+        <input class="app-input" id="cwWordInp" placeholder="Word (e.g. Pragmatic)" style="flex:1">
+        <button class="app-btn" id="cwLookupBtn" type="button" style="flex:none;padding:0 14px">${ms('search', 'ms-sm')} Look Up</button>
+      </div>
+      <input class="app-input" id="cwDefInp" placeholder="Definition (auto-filled if in dictionary, required if not)">
       <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:8px">
-        <input class="app-input" id="cwPosInp" placeholder="Part of speech (adj., v., n.)">
+        <input class="app-input" id="cwPosInp" placeholder="Part of speech (n., v., adj.)">
         <input class="app-input" id="cwSynInp" placeholder="Synonyms (comma separated)">
       </div>
-      <input class="app-input" id="cwQuoteInp" placeholder="Example sentence or quote (optional)">
+      <input class="app-input" id="cwQuoteInp" placeholder="Example sentence (optional)">
       ${editableSets.length ? `
         <div>
           <div class="app-pos" style="margin-bottom:5px">ADD TO SET (OPTIONAL)</div>
           <select class="app-select" id="cwSetSel">
-            <option value="">Personal Words (No Set)</option>
+            <option value="">Personal Words</option>
             ${editableSets.map(s => `<option value="${escapeHtml(s.id)}" ${defaultSetId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
           </select>
         </div>
       ` : ''}
       <div class="app-btns" style="margin-top:4px">
-        <button class="app-btn" id="cwCancelBtn">Cancel</button>
-        <button class="app-btn p" id="cwSaveBtn">${ms('add_circle', 'ms-sm')} Save Word</button>
+        <button class="app-btn" id="cwCancelBtn" type="button">Cancel</button>
+        <button class="app-btn p" id="cwSaveBtn" type="button">${ms('add_circle', 'ms-sm')} Save Word</button>
       </div>
     </div>
   `
-  document.getElementById('centerModalBackdrop').classList.add('open')
-  const closeIt = () => { modal.style.maxWidth = ''; closeCenterModal() }
-  content.querySelector('#cwCloseBtn').onclick = closeIt
-  content.querySelector('#cwCancelBtn').onclick = closeIt
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
+
+  const alertEl = content.querySelector('#cwAlert')
+  const wordInp = content.querySelector('#cwWordInp')
+  const defInp = content.querySelector('#cwDefInp')
+  const posInp = content.querySelector('#cwPosInp')
+  const synInp = content.querySelector('#cwSynInp')
+  const quoteInp = content.querySelector('#cwQuoteInp')
+  const lookupBtn = content.querySelector('#cwLookupBtn')
   const saveBtn = content.querySelector('#cwSaveBtn')
+
+  const showWarn = msg => {
+    if (!alertEl) return
+    alertEl.style.display = msg ? 'block' : 'none'
+    alertEl.textContent = msg || ''
+  }
+
+  content.querySelector('#cwCloseBtn').onclick = closeSheet
+  content.querySelector('#cwCancelBtn').onclick = closeSheet
+
+  const runLookup = async () => {
+    const raw = (wordInp?.value || '').trim()
+    if (!raw) { showToast('Enter a word first'); return }
+    showWarn('')
+    lookupBtn.disabled = true
+    lookupBtn.textContent = 'Checking...'
+    const info = await BOOKS.lookupWordDetails(raw)
+    lookupBtn.disabled = false
+    lookupBtn.innerHTML = `${ms('search', 'ms-sm')} Look Up`
+    if (info.found && info.def) {
+      defInp.value = info.def
+      if (!posInp.value && info.pos) posInp.value = info.pos
+      if (!synInp.value && info.synonyms.length) synInp.value = info.synonyms.join(', ')
+      defInp.style.borderColor = ''
+      showToast(`Found "${raw}" in dictionary`)
+    } else {
+      defInp.style.borderColor = 'var(--red)'
+      showWarn(`"${raw}" was not found in the dictionary. Enter a definition manually to save it.`)
+      defInp.focus()
+    }
+  }
+  lookupBtn.onclick = runLookup
+
   const runSave = async () => {
-    const raw = (content.querySelector('#cwWordInp')?.value || '').trim()
+    const raw = (wordInp?.value || '').trim()
     if (!raw) { showToast('Enter a word'); return }
-    const defIn = (content.querySelector('#cwDefInp')?.value || '').trim()
-    const posIn = (content.querySelector('#cwPosInp')?.value || '').trim()
-    const synIn = (content.querySelector('#cwSynInp')?.value || '').trim()
-    const quoteIn = (content.querySelector('#cwQuoteInp')?.value || '').trim()
+    let defIn = (defInp?.value || '').trim()
+    let posIn = (posInp?.value || '').trim()
+    let synIn = (synInp?.value || '').trim()
+    const quoteIn = (quoteInp?.value || '').trim()
     const targetSetId = content.querySelector('#cwSetSel')?.value || ''
+    showWarn('')
     saveBtn.disabled = true
-    saveBtn.textContent = 'Saving...'
-    let info = { pos: posIn || 'word', def: defIn, synonyms: [], pron: '' }
+    saveBtn.textContent = 'Checking...'
+    let info = { found: Boolean(defIn), pos: posIn || 'word', def: defIn, synonyms: [], pron: '' }
     if (!defIn || !synIn) {
       try {
         const looked = await BOOKS.lookupWordDetails(raw)
-        if (!info.def) info.def = looked.def || `Vocabulary term: ${raw}.`
+        if (!defIn && looked.found && looked.def) {
+          info.def = looked.def
+          info.found = true
+        }
         if (!posIn && looked.pos) info.pos = looked.pos
         if (!synIn && Array.isArray(looked.synonyms)) info.synonyms = looked.synonyms
         if (looked.pron) info.pron = looked.pron
       } catch {}
     }
-    const parsedSyns = synIn ? synIn.split(',').map(x => x.trim()).filter(Boolean) : (info.synonyms.length ? info.synonyms : ['notable term'])
+    if (!info.def) {
+      saveBtn.disabled = false
+      saveBtn.innerHTML = `${ms('add_circle', 'ms-sm')} Save Word`
+      defInp.style.borderColor = 'var(--red)'
+      const msg = `"${raw}" is not in the dictionary. Add a definition manually before saving.`
+      showWarn(msg)
+      alert(msg)
+      defInp.focus()
+      return
+    }
+    const parsedSyns = synIn ? synIn.split(',').map(x => x.trim()).filter(Boolean) : (info.synonyms.length ? info.synonyms : [])
     const targetSet = targetSetId ? (state.customSets || []).find(s => s.id === targetSetId) : null
     const wObj = {
       id: 'cw-' + Date.now() + '-' + raw.toLowerCase().replace(/[^a-z0-9]/g, ''),
       word: raw[0].toUpperCase() + raw.slice(1),
       pos: info.pos || 'word',
       pron: info.pron || '',
-      def: info.def || `Vocabulary term: ${raw}.`,
+      def: info.def,
       synonyms: parsedSyns,
       source: targetSet ? targetSet.name : 'My Words',
       loc: targetSet ? targetSet.name : 'Personal Word',
@@ -3715,147 +3773,264 @@ function openCreateWordModal(defaultSetId = '') {
     if (!state.savedIds.includes(wObj.id)) state.savedIds = [wObj.id, ...state.savedIds]
     saveState()
     generateWordAudio(wObj.word)
-    closeIt()
+    closeSheet()
     renderAll()
     showToast(targetSet ? `Added "${wObj.word}" to ${targetSet.name}` : `Saved "${wObj.word}"`)
   }
   saveBtn.onclick = runSave
-  content.querySelector('#cwWordInp').onkeydown = e => { if (e.key === 'Enter') runSave() }
+  wordInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runLookup() } }
 }
 
 function openCreateSetModal(defaultClassId = '') {
-  const modal = document.getElementById('centerModal')
-  const content = document.getElementById('centerModalContent')
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
   const isTeacher = state.role === 'teacher'
   const tClasses = isTeacher ? getTeacherClasses() : []
-  modal.style.maxWidth = '540px'
-  content.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <div>
-        <div class="app-eyebrow">CREATE STUDY SET</div>
-        <div class="serif" style="font-size:24px;line-height:1.15">New Study Set</div>
-      </div>
-      <button class="sheet-icon-btn" id="csCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
-      <input class="app-input" id="csNameInp" placeholder="Set name (e.g. Gatsby Ch. 4, SAT Verbs)" autofocus>
-      <input class="app-input" id="csDescInp" placeholder="Short description (optional)">
-      <div>
-        <div class="app-pos" style="margin-bottom:5px">WORDS (ONE PER LINE, OR "WORD - DEFINITION")</div>
-        <textarea class="app-input" id="csWordsInp" rows="5" placeholder="Supercilious\nPerspicacious - having a ready insight into things\nEphemeral" style="resize:vertical;min-height:108px;font-family:inherit;line-height:1.45"></textarea>
-      </div>
-      ${isTeacher && tClasses.length ? `
+  sheet.classList.add('tall')
+  sheet.classList.remove('full')
+
+  let draftName = ''
+  let draftDesc = ''
+  let draftClassId = isTeacher ? defaultClassId : ''
+  let draftWords = [] // { word, pos, pron, def, synonyms, found }
+  let draftWarn = ''
+  let busyMsg = ''
+
+  const renderBuilder = () => {
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-pos" style="margin-bottom:5px">SHARE WITH CLASS (TEACHER ONLY)</div>
-          <select class="app-select" id="csClassSel">
-            <option value="">Private Set (Only Me)</option>
-            ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${defaultClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
-          </select>
+          <div class="app-eyebrow">CREATE STUDY SET</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">New Study Set</div>
         </div>
-      ` : `
-        <div class="app-pos" style="font-size:12px">Personal study set for your own flashcards and quizzes. Only teachers can share sets to classes.</div>
-      `}
-      <div class="app-btns" style="margin-top:4px">
-        <button class="app-btn" id="csCancelBtn">Cancel</button>
-        <button class="app-btn p" id="csSaveBtn">${ms('library_books', 'ms-sm')} Create Set</button>
+        <button class="sheet-icon-btn" id="csCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
-    </div>
-  `
-  document.getElementById('centerModalBackdrop').classList.add('open')
-  const closeIt = () => { modal.style.maxWidth = ''; closeCenterModal() }
-  content.querySelector('#csCloseBtn').onclick = closeIt
-  content.querySelector('#csCancelBtn').onclick = closeIt
-  const saveBtn = content.querySelector('#csSaveBtn')
-  saveBtn.onclick = async () => {
-    const name = (content.querySelector('#csNameInp')?.value || '').trim()
-    if (!name) { showToast('Enter a name for this set'); return }
-    const desc = (content.querySelector('#csDescInp')?.value || '').trim()
-    const rawLines = (content.querySelector('#csWordsInp')?.value || '').split('\n').map(l => l.trim()).filter(Boolean)
-    if (!rawLines.length) { showToast('Add at least one word to the set'); return }
-    const shareClassId = isTeacher ? (content.querySelector('#csClassSel')?.value || '') : ''
-    saveBtn.disabled = true
-    saveBtn.textContent = 'Building set...'
-    const builtWords = []
-    for (let i = 0; i < rawLines.length; i++) {
-      const line = rawLines[i]
-      const sepIdx = line.indexOf(' - ')
-      const rawW = (sepIdx > 0 ? line.slice(0, sepIdx) : line).trim()
-      const customDef = sepIdx > 0 ? line.slice(sepIdx + 3).trim() : ''
-      if (!rawW) continue
-      let info = { pos: 'word', def: customDef, synonyms: [], pron: '' }
-      if (!customDef) {
-        try {
-          const looked = await BOOKS.lookupWordDetails(rawW)
-          info.def = looked.def || `Vocabulary term: ${rawW}.`
-          if (looked.pos) info.pos = looked.pos
-          if (Array.isArray(looked.synonyms)) info.synonyms = looked.synonyms
-          if (looked.pron) info.pron = looked.pron
-        } catch {}
+
+      ${draftWarn ? `<div style="padding:10px 12px;border-radius:12px;background:rgba(184,74,54,.12);border:1px solid var(--red);color:var(--red);font-size:13px;line-height:1.4">${escapeHtml(draftWarn)}</div>` : ''}
+
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <div style="display:flex;gap:8px">
+          <input class="app-input" id="csNameInp" placeholder="Set topic or name (e.g. Biology, Finance, Ch. 4)" value="${escapeHtml(draftName)}" style="flex:1">
+          <button class="app-btn" id="csGenBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 13px">${ms('auto_awesome', 'ms-sm')} ${busyMsg === 'gen' ? 'Generating...' : 'Generate Words'}</button>
+        </div>
+        <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
+
+        <div style="display:flex;gap:8px">
+          <input class="app-input" id="csAddWordInp" placeholder="Add word(s), comma separated (checks dictionary)" style="flex:1">
+          <button class="app-btn" id="csAddWordBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} ${busyMsg === 'add' ? 'Checking...' : 'Add'}</button>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
+          <div class="app-pos">WORDS IN SET (${draftWords.length})</div>
+          ${draftWords.length ? `<button class="chip-btn" id="csClearWordsBtn" type="button">Clear</button>` : ''}
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;padding-right:2px">
+          ${draftWords.length ? draftWords.map((w, idx) => `
+            <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid ${!w.def ? 'var(--red)' : 'var(--line)'}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <div style="font-weight:600;font-size:15px">
+                  ${escapeHtml(w.word)}
+                  <span class="app-pos" style="font-weight:400;margin-left:4px">${escapeHtml(w.pos || 'word')}</span>
+                  ${!w.found ? `<span style="font-size:11px;color:var(--red);font-weight:600;margin-left:6px">Not in dictionary</span>` : ''}
+                </div>
+                <button class="sheet-icon-btn" type="button" data-cs-rm="${idx}" style="width:26px;height:26px" aria-label="Remove word"><span class="ic">${ICONS.close}</span></button>
+              </div>
+              <input class="app-input" data-cs-def="${idx}" value="${escapeHtml(w.def || '')}" placeholder="${!w.found ? 'Not in dictionary - enter definition (required)' : 'Definition'}" style="padding:7px 10px;font-size:13px;${!w.def ? 'border-color:var(--red)' : ''}">
+            </div>
+          `).join('') : `
+            <div class="app-pos" style="padding:14px;text-align:center;border:1px dashed var(--line);border-radius:12px">
+              Enter a set name and click <b>Generate Words</b>, or add words above.
+            </div>
+          `}
+        </div>
+
+        ${isTeacher && tClasses.length ? `
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">SHARE WITH CLASS (TEACHER ONLY)</div>
+            <select class="app-select" id="csClassSel">
+              <option value="" ${!draftClassId ? 'selected' : ''}>Private Set (Only Me)</option>
+              ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${draftClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+          </div>
+        ` : `
+          <div class="app-pos" style="font-size:12px">Private study set. Only teachers can share sets to classes.</div>
+        `}
+
+        <div class="app-btns" style="margin-top:4px">
+          <button class="app-btn" id="csCancelBtn" type="button">Cancel</button>
+          <button class="app-btn p" id="csSaveBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('library_books', 'ms-sm')} Create Set</button>
+        </div>
+      </div>
+    `
+
+    content.querySelector('#csCloseBtn').onclick = closeSheet
+    content.querySelector('#csCancelBtn').onclick = closeSheet
+
+    const nameInp = content.querySelector('#csNameInp')
+    const descInp = content.querySelector('#csDescInp')
+    const addInp = content.querySelector('#csAddWordInp')
+    const clsSel = content.querySelector('#csClassSel')
+
+    nameInp.oninput = e => { draftName = e.target.value }
+    descInp.oninput = e => { draftDesc = e.target.value }
+    if (clsSel) clsSel.onchange = e => { draftClassId = e.target.value }
+
+    content.querySelectorAll('[data-cs-def]').forEach(inp => {
+      inp.oninput = e => {
+        const i = Number(inp.dataset.csDef)
+        if (draftWords[i]) {
+          draftWords[i].def = e.target.value
+          if (e.target.value.trim()) inp.style.borderColor = ''
+        }
       }
-      const wObj = {
-        id: 'set-' + Date.now() + '-' + i + '-' + rawW.toLowerCase().replace(/[^a-z0-9]/g, ''),
-        word: rawW[0].toUpperCase() + rawW.slice(1),
-        pos: info.pos || 'word',
-        pron: info.pron || '',
-        def: info.def || `Vocabulary term: ${rawW}.`,
-        synonyms: info.synonyms.length ? info.synonyms : ['notable term'],
-        source: name,
-        loc: name,
-        chapter: 'Set',
-        quote: '',
-        schedule: 'SAVED',
-        track: 'everyday'
+    })
+    content.querySelectorAll('[data-cs-rm]').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.csRm)
+        draftWords.splice(i, 1)
+        draftWarn = ''
+        renderBuilder()
       }
-      builtWords.push(wObj)
-      generateWordAudio(wObj.word)
+    })
+    const clearBtn = content.querySelector('#csClearWordsBtn')
+    if (clearBtn) clearBtn.onclick = () => { draftWords = []; draftWarn = ''; renderBuilder() }
+
+    content.querySelector('#csGenBtn').onclick = async () => {
+      const topic = draftName.trim()
+      if (!topic) { showToast('Enter a set topic or name first'); nameInp.focus(); return }
+      busyMsg = 'gen'
+      draftWarn = ''
+      renderBuilder()
+      const generated = await BOOKS.generateTopicWords(topic, 8)
+      busyMsg = ''
+      if (!generated.length) {
+        draftWarn = `Could not auto-generate dictionary words for "${topic}". Add words manually below.`
+      } else {
+        const existing = new Set(draftWords.map(w => w.word.toLowerCase()))
+        const fresh = generated.filter(g => !existing.has(g.word.toLowerCase()))
+        draftWords = [...draftWords, ...fresh]
+        if (!draftDesc.trim()) draftDesc = `${draftWords.length} words for ${topic}`
+        showToast(`Added ${fresh.length} dictionary words`)
+      }
+      renderBuilder()
     }
-    if (!builtWords.length) {
-      saveBtn.disabled = false
-      saveBtn.textContent = 'Create Set'
-      showToast('No valid words found')
-      return
+
+    const runAddWords = async () => {
+      const rawText = (addInp?.value || '').trim()
+      if (!rawText) return
+      const parts = rawText.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
+      if (!parts.length) return
+      busyMsg = 'add'
+      draftWarn = ''
+      renderBuilder()
+      const notFound = []
+      const existing = new Set(draftWords.map(w => w.word.toLowerCase()))
+      for (const rawW of parts) {
+        if (existing.has(rawW.toLowerCase())) continue
+        existing.add(rawW.toLowerCase())
+        const info = await BOOKS.lookupWordDetails(rawW)
+        const cap = rawW[0].toUpperCase() + rawW.slice(1)
+        if (!info.found) notFound.push(cap)
+        draftWords.push({
+          word: cap,
+          pos: info.pos || 'word',
+          pron: info.pron || '',
+          def: info.found ? info.def : '',
+          synonyms: info.synonyms || [],
+          found: info.found
+        })
+      }
+      busyMsg = ''
+      if (notFound.length) {
+        draftWarn = `Not in dictionary: ${notFound.join(', ')}. Enter a definition manually for ${notFound.length === 1 ? 'this word' : 'these words'} before saving.`
+        alert(draftWarn)
+      }
+      renderBuilder()
     }
-    const now = Date.now()
-    if (isTeacher && shareClassId) {
-      const targets = getSyncedClasses(shareClassId)
-      const list = targets.length ? targets : getTeacherClasses().filter(c => c.id === shareClassId)
-      for (const cls of list) {
+    content.querySelector('#csAddWordBtn').onclick = runAddWords
+    addInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runAddWords() } }
+
+    content.querySelector('#csSaveBtn').onclick = () => {
+      const name = draftName.trim()
+      if (!name) { showToast('Enter a name for this set'); nameInp.focus(); return }
+      if (!draftWords.length) {
+        draftWarn = 'Add at least one word or click Generate Words.'
+        renderBuilder()
+        return
+      }
+      const missing = draftWords.filter(w => !String(w.def || '').trim())
+      if (missing.length) {
+        draftWarn = `Definition required for: ${missing.map(w => w.word).join(', ')}. Enter a definition manually before saving.`
+        alert(draftWarn)
+        renderBuilder()
+        return
+      }
+      const desc = draftDesc.trim()
+      const now = Date.now()
+      const builtWords = draftWords.map((w, i) => {
+        const obj = {
+          id: 'set-' + now + '-' + i + '-' + w.word.toLowerCase().replace(/[^a-z0-9]/g, ''),
+          word: w.word,
+          pos: w.pos || 'word',
+          pron: w.pron || '',
+          def: w.def.trim(),
+          synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
+          source: name,
+          loc: name,
+          chapter: 'Set',
+          quote: '',
+          schedule: 'SAVED',
+          track: 'everyday'
+        }
+        generateWordAudio(obj.word)
+        return obj
+      })
+      if (isTeacher && draftClassId) {
+        const targets = getSyncedClasses(draftClassId)
+        const list = targets.length ? targets : getTeacherClasses().filter(c => c.id === draftClassId)
+        for (const cls of list) {
+          const setObj = {
+            id: 'cset-' + now + '-' + Math.random().toString(36).slice(2, 6),
+            name,
+            description: desc,
+            words: builtWords.map(w => ({ ...w, classId: cls.id })),
+            classId: cls.id,
+            shared: true,
+            createdAt: now
+          }
+          state.customSets = [setObj, ...(state.customSets || [])]
+        }
+        saveState()
+        syncPublishedTeacherClasses(list)
+        closeSheet()
+        renderAll()
+        showToast(`Shared "${name}" (${builtWords.length} words) with ${list.map(c => c.name).join(', ')}`)
+      } else {
         const setObj = {
           id: 'cset-' + now + '-' + Math.random().toString(36).slice(2, 6),
           name,
           description: desc,
-          words: builtWords.map(w => ({ ...w, classId: cls.id })),
-          classId: cls.id,
-          shared: true,
+          words: builtWords,
+          classId: '',
+          shared: false,
           createdAt: now
         }
         state.customSets = [setObj, ...(state.customSets || [])]
+        for (const w of builtWords) {
+          if (!state.savedIds.includes(w.id)) state.savedIds = [w.id, ...state.savedIds]
+        }
+        saveState()
+        closeSheet()
+        renderAll()
+        showToast(`Created set "${name}" (${builtWords.length} words)`)
       }
-      saveState()
-      syncPublishedTeacherClasses(list)
-      closeIt()
-      renderAll()
-      showToast(`Shared "${name}" (${builtWords.length} words) with ${list.map(c => c.name).join(', ')}`)
-    } else {
-      const setObj = {
-        id: 'cset-' + now + '-' + Math.random().toString(36).slice(2, 6),
-        name,
-        description: desc,
-        words: builtWords,
-        classId: '',
-        shared: false,
-        createdAt: now
-      }
-      state.customSets = [setObj, ...(state.customSets || [])]
-      for (const w of builtWords) {
-        if (!state.savedIds.includes(w.id)) state.savedIds = [w.id, ...state.savedIds]
-      }
-      saveState()
-      closeIt()
-      renderAll()
-      showToast(`Created set "${name}" (${builtWords.length} words)`)
     }
   }
+
+  renderBuilder()
+  sheet.style.transform = ''
+  document.getElementById('sheetBackdrop').classList.add('open')
 }
 
 function getSyncedClasses(classId) {

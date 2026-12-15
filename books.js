@@ -143,12 +143,35 @@ function findSentenceForWord(text, word) {
   return ''
 }
 
+function pickSimpleDefinition(meanings) {
+  if (!Array.isArray(meanings)) return { pos: 'word', def: '', synonyms: [] }
+  const pMap = { noun: 'n.', verb: 'v.', adjective: 'adj.', adverb: 'adv.' }
+  let best = null
+  for (const m of meanings) {
+    const pos = pMap[m.partOfSpeech] || m.partOfSpeech || 'word'
+    const syns = Array.isArray(m.synonyms) ? m.synonyms.slice(0, 4) : []
+    for (const d of (m.definitions || [])) {
+      const raw = String(d?.definition || '').trim()
+      if (!raw) continue
+      // Prefer plain, concise definitions (avoid archaic/obsolete when possible)
+      const isArchaic = /\b(archaic|obsolete|dated|rare|slang)\b/i.test(raw)
+      const score = (isArchaic ? 200 : 0) + Math.abs(raw.length - 65)
+      if (!best || score < best.score) {
+        best = { pos, def: raw, synonyms: syns, score }
+      }
+    }
+  }
+  return best || { pos: 'word', def: '', synonyms: [] }
+}
+
 async function lookupWordDetails(word) {
   const clean = String(word || '').trim().toLowerCase()
+  if (!clean) return { found: false, pos: 'word', pron: '', def: '', synonyms: [] }
   let def = ''
   let pos = 'word'
   let pron = ''
   let synonyms = []
+  let found = false
 
   const [dictRes, dmRes] = await Promise.all([
     fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`).then(r => r.ok ? r.json() : null).catch(() => null),
@@ -158,14 +181,33 @@ async function lookupWordDetails(word) {
   if (Array.isArray(dictRes) && dictRes[0]) {
     const entry = dictRes[0]
     pron = (entry.phonetic || entry.phonetics?.find(p => p.text)?.text || '').replace(/\//g, '')
-    const meaning = entry.meanings?.[0]
-    if (meaning) {
-      const pMap = { noun: 'n.', verb: 'v.', adjective: 'adj.', adverb: 'adv.' }
-      pos = pMap[meaning.partOfSpeech] || meaning.partOfSpeech || 'word'
-      def = meaning.definitions?.[0]?.definition || ''
-      if (Array.isArray(meaning.synonyms)) synonyms.push(...meaning.synonyms.slice(0, 3))
+    const picked = pickSimpleDefinition(entry.meanings)
+    if (picked.def) {
+      found = true
+      pos = picked.pos
+      def = picked.def
+      synonyms.push(...picked.synonyms)
     }
   }
+
+  // Fallback to exact-match Datamuse dictionary definition (handles valid plurals/verb forms)
+  if (!found) {
+    try {
+      const exact = await fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(clean)}&md=dp&max=3`).then(r => r.ok ? r.json() : null)
+      const hit = Array.isArray(exact) ? exact.find(x => String(x.word || '').toLowerCase() === clean && Array.isArray(x.defs) && x.defs.length) : null
+      if (hit) {
+        const firstDef = String(hit.defs[0] || '')
+        const parts = firstDef.split('\t')
+        const pMap = { n: 'n.', v: 'v.', adj: 'adj.', adv: 'adv.' }
+        if (parts.length >= 2 && parts[1].trim()) {
+          found = true
+          pos = pMap[parts[0]] || parts[0] || 'word'
+          def = parts[1].trim()
+        }
+      }
+    } catch {}
+  }
+
   if (Array.isArray(dmRes)) {
     for (const item of dmRes) {
       if (item.word && !item.word.includes(' ') && item.word.toLowerCase() !== clean && !synonyms.includes(item.word)) {
@@ -176,11 +218,60 @@ async function lookupWordDetails(word) {
   }
 
   return {
+    found,
     pos,
     pron,
-    def: def || 'Vocabulary term from class reading.',
-    synonyms: synonyms.length ? synonyms.slice(0, 4) : ['term']
+    def: found ? def : '',
+    synonyms: synonyms.length ? synonyms.slice(0, 4) : []
   }
+}
+
+async function generateTopicWords(topic, limit = 8) {
+  const q = String(topic || '').trim()
+  if (!q) return []
+  const candidates = []
+  const seen = new Set()
+  const addCandidate = (w, rawDefs) => {
+    const clean = String(w || '').trim().toLowerCase()
+    if (!clean || clean.length < 4 || clean.includes(' ') || !/^[a-z]+$/.test(clean)) return
+    if (COMMON_WORDS.has(clean) || seen.has(clean)) return
+    if (clean === q.toLowerCase()) return
+    seen.add(clean)
+    let pos = 'word'
+    let def = ''
+    if (Array.isArray(rawDefs) && rawDefs.length) {
+      const parts = String(rawDefs[0]).split('\t')
+      const pMap = { n: 'n.', v: 'v.', adj: 'adj.', adv: 'adv.' }
+      if (parts.length >= 2 && parts[1].trim()) {
+        pos = pMap[parts[0]] || 'word'
+        def = parts[1].trim()
+      }
+    }
+    candidates.push({ word: clean[0].toUpperCase() + clean.slice(1), pos, def })
+  }
+
+  try {
+    const [byTopic, byMean] = await Promise.all([
+      fetch(`https://api.datamuse.com/words?topics=${encodeURIComponent(q)}&md=dp&max=30`).then(r => r.ok ? r.json() : []).catch(() => []),
+      fetch(`https://api.datamuse.com/words?ml=${encodeURIComponent(q)}&md=dp&max=30`).then(r => r.ok ? r.json() : []).catch(() => [])
+    ])
+    for (const item of [...(byTopic || []), ...(byMean || [])]) {
+      if (Array.isArray(item.defs) && item.defs.length) addCandidate(item.word, item.defs)
+    }
+  } catch {}
+
+  const picked = candidates.slice(0, limit)
+  const enriched = await Promise.all(picked.map(async c => {
+    const info = await lookupWordDetails(c.word)
+    if (info.found && info.def) {
+      return { word: c.word, pos: info.pos, pron: info.pron, def: info.def, synonyms: info.synonyms, found: true }
+    }
+    if (c.def) {
+      return { word: c.word, pos: c.pos, pron: '', def: c.def, synonyms: info.synonyms || [], found: true }
+    }
+    return null
+  }))
+  return enriched.filter(Boolean)
 }
 
 async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapterLabel = 'Ch. 1' } = {}) {
@@ -193,8 +284,8 @@ async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapter
       word: cap,
       pos: info.pos,
       pron: info.pron,
-      def: info.def,
-      synonyms: info.synonyms,
+      def: info.def || 'Vocabulary term from class reading.',
+      synonyms: info.synonyms.length ? info.synonyms : ['term'],
       source: bookTitle,
       loc: chapterLabel,
       chapter: chapterLabel.replace(/^Chapter\s+/i, 'Ch. '),
@@ -219,6 +310,7 @@ window.VOCABULUM_BOOKS = {
   getRecommendedWordSet,
   findSentenceForWord,
   lookupWordDetails,
+  generateTopicWords,
   enrichPickedWords,
   generateVocabFromText
 }
