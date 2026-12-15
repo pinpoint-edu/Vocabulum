@@ -3209,3 +3209,151 @@ body.desktop-mode .overlay-view {
   flex-direction: column;
   gap: 7px;
 }
+
+/* ---------- Collapsible Desktop Sidebar + Hover Logo Toggle + Tooltips ---------- */
+.dk-sidebar {
+  transition: width .22s cubic-bezier(.22, 1, .36, 1), padding .22s ease;
+  overflow: visible;
+  z-index: 10;
+}
+.dk-logo-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dk-logo-btn img {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: block;
+}
+.dk-logo-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: rgba(90, 86, 82, .78);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity .16s ease;
+}
+.dk-logo-btn:hover .dk-logo-overlay,
+.dk-logo-btn:focus-visible .dk-logo-overlay {
+  opacity: 1;
+}
+.dk-sidebar.collapsed {
+  width: 72px;
+  padding: 20px 12px 16px;
+}
+.dk-sidebar.collapsed .dk-brand {
+  justify-content: center;
+  padding: 2px 0 8px;
+}
+.dk-sidebar.collapsed .dk-brand-text,
+.dk-sidebar.collapsed .dk-nav-label,
+.dk-sidebar.collapsed .dk-badge {
+  display: none;
+}
+.dk-sidebar.collapsed .dk-nav-btn {
+  justify-content: center;
+  padding: 10px 0;
+}
+.dk-sidebar.collapsed [data-tip] {
+  position: relative;
+}
+.dk-sidebar.collapsed [data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 12px/1 'Geist', sans-serif;
+  padding: 7px 11px;
+  border-radius: 9px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .2);
+  transition: opacity .14s ease, transform .14s ease;
+  z-index: 40;
+}
+.dk-sidebar.collapsed [data-tip]:hover::after,
+.dk-sidebar.collapsed [data-tip]:focus-visible::after {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* ---------- Desktop Dashboard Stats Bar & Fixed Top-Right Word Actions ---------- */
+.dk-stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.dk-stat-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 13px 16px;
+}
+.dk-stat-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: rgba(184, 74, 54, .11);
+  color: var(--red);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.dk-stat-tile b {
+  display: block;
+  font: 600 18px/1.15 'Libre Baskerville', Georgia, serif;
+  color: var(--ink);
+}
+.dk-stat-tile small {
+  display: block;
+  font: 600 11px/1.2 'Geist', sans-serif;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  margin-top: 2px;
+}
+.dk-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.dk-hero-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.dk-syn-block {
+  margin-top: 2px;
+}
+.dk-syn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

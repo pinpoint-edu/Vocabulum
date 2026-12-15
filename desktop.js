@@ -190,11 +190,14 @@ function render() {
       const cover = meta.cover || getCoverForWord(mainW)
       const activeRems = state.reminders.filter(r => r.enabled).length
       const upNext = feed.filter(w => w.id !== mainW.id).slice(0, 14)
+      const isMastered = state.recalledIds.includes(mainW.id)
+      const curPos = Math.max(1, feed.findIndex(w => w.id === mainW.id) + 1)
+      const interestCount = (state.profile.interests || []).length
 
       mainHtml = `
         <div class="dk-top">
           <div>
-            <div class="app-eyebrow">${escapeHtml(meta.label)} · DAILY VOCABULARY</div>
+            <div class="app-eyebrow">${escapeHtml(meta.label)} · WORD ${curPos} OF ${feed.length}</div>
             <h1 class="dk-h1">Today's Words</h1>
           </div>
           <div style="display:flex;align-items:center;gap:10px">
@@ -211,32 +214,64 @@ function render() {
           </div>
         </div>
 
+        <div class="dk-stats-bar">
+          <div class="dk-stat-tile">
+            <span class="dk-stat-ic">${ms('bookmark', 'ms-sm')}</span>
+            <div><b>${state.savedIds.length}</b><small>Saved Words</small></div>
+          </div>
+          <div class="dk-stat-tile">
+            <span class="dk-stat-ic">${ms('verified', 'ms-sm')}</span>
+            <div><b>${state.recalledIds.length}</b><small>Mastered</small></div>
+          </div>
+          <div class="dk-stat-tile">
+            <span class="dk-stat-ic">${ms('notifications_active', 'ms-sm')}</span>
+            <div><b>${activeRems}x / day</b><small>Daily Alerts</small></div>
+          </div>
+          <div class="dk-stat-tile">
+            <span class="dk-stat-ic">${ms('school', 'ms-sm')}</span>
+            <div><b>${escapeHtml(state.profile.ageGroup || 'High School')}</b><small>${state.schoolConnected && state.profile.school ? escapeHtml(schoolAbbrev(state.profile.school)) : `${interestCount} interest${interestCount === 1 ? '' : 's'}`}</small></div>
+          </div>
+        </div>
+
         <div class="dk-home-grid">
           <div class="app-card dk-hero-card">
-            <div class="src-row">
-              ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
-              <div>
-                <div class="app-eyebrow">${escapeHtml(mainW.source)}</div>
-                ${mainW.loc && mainW.loc.toLowerCase() !== (mainW.source || '').toLowerCase() ? `<div class="app-pos">${escapeHtml(mainW.loc)}</div>` : ''}
+            <div class="dk-hero-top">
+              <div class="src-row" style="min-width:0;flex:1">
+                ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
+                <div style="min-width:0">
+                  <div class="app-eyebrow">${escapeHtml(mainW.source)}</div>
+                  ${mainW.loc && mainW.loc.toLowerCase() !== (mainW.source || '').toLowerCase() ? `<div class="app-pos">${escapeHtml(mainW.loc)}</div>` : ''}
+                </div>
+              </div>
+              <div class="dk-hero-top-actions">
+                <button class="app-btn ${saved ? 'saved' : 'p'}" data-dk-save="${mainW.id}" style="flex:none;padding:8px 14px">${ms(saved ? 'bookmark_added' : 'bookmark', 'ms-sm')} ${saved ? 'Saved' : 'Save Word'}</button>
+                <button class="app-btn" id="dkNextWordBtn" style="flex:none;padding:8px 14px">${ms('arrow_forward', 'ms-sm')} Next Word</button>
               </div>
             </div>
+
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-              <div style="display:flex;align-items:baseline;gap:10px">
+              <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
                 <div class="serif" style="font-size:40px;line-height:1.1">${escapeHtml(mainW.word)}</div>
                 <div class="app-pos" style="font-size:14px">${escapeHtml(mainW.pos)}</div>
+                <span class="app-pill ${isMastered ? '' : 'red'}" style="font-size:11px;padding:3px 9px">${isMastered ? 'Mastered' : 'Learning'}</span>
               </div>
               <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
             </div>
             ${wm.pron ? `<div class="app-pos">/${escapeHtml(wm.pron)}/</div>` : ''}
             <div class="app-def" style="font-size:17px;line-height:1.55">${escapeHtml(mainW.def)}</div>
             ${mainW.quote ? `<div class="quote-box"><i>"${escapeHtml(mainW.quote)}"</i></div>` : ''}
-            <div class="app-syn" style="font-size:15px"><b>Simpler synonyms:</b> ${escapeHtml(mainW.synonyms.join(', '))}</div>
+            <div class="dk-syn-block">
+              <div class="app-pos" style="margin-bottom:6px">SIMPLER SYNONYMS</div>
+              <div class="dk-syn-chips">
+                ${(mainW.synonyms || []).map(s => `<span class="prof-tag">${escapeHtml(s)}</span>`).join('')}
+              </div>
+            </div>
             ${wm.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
             <div class="app-btns" style="margin-top:8px">
-              <button class="app-btn ${saved ? 'saved' : 'p'}" data-dk-save="${mainW.id}">${ms(saved ? 'bookmark_added' : 'bookmark', 'ms-sm')} ${saved ? 'Saved' : 'Save Word'}</button>
               <button class="app-btn" data-dk-recall="${mainW.id}">${ms('quiz', 'ms-sm')} Test Recall</button>
+              <button class="app-btn" id="dkFeedFcBtn">${ms('style', 'ms-sm')} Flashcards</button>
+              <button class="app-btn" id="dkFeedQzBtn">${ms('fact_check', 'ms-sm')} Quick Quiz</button>
               <button class="app-btn" id="dkRemindersBtn">${ms('notifications_active', 'ms-sm')} ${activeRems}x / day</button>
-              <button class="app-btn" id="dkNextWordBtn">${ms('arrow_forward', 'ms-sm')} Next Word</button>
             </div>
           </div>
 
@@ -245,8 +280,8 @@ function render() {
             <div class="app-list dk-upnext-list">
               ${upNext.map((w, i) => `
                 <button class="app-item dk-pick-word" data-dk-word="${w.id}" style="text-align:left">
-                  <div>
-                    <div class="w" style="font-size:16px">${escapeHtml(w.word)}</div>
+                  <div style="min-width:0">
+                    <div class="w" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos" style="font-size:11.5px;font-weight:400">${escapeHtml(w.pos || '')}</span></div>
                     <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
                   </div>
                   <span class="tag">${escapeHtml(getScheduledSlotLabel(i + 1))}</span>
@@ -664,40 +699,40 @@ function render() {
     }
   }
 
+  const collapsed = Boolean(state.sidebarCollapsed)
+  const themeLabel = (state.theme || 'system')[0].toUpperCase() + (state.theme || 'system').slice(1)
+
   shell.innerHTML = `
-    <aside class="dk-sidebar">
+    <aside class="dk-sidebar ${collapsed ? 'collapsed' : ''}">
       <div class="dk-brand">
-        <img src="${getAppIconUrl(192)}" alt="Vocabulum">
-        <div>
+        <button class="dk-logo-btn" id="dkSidebarToggle" data-tip="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}" aria-label="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}">
+          <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+          <span class="dk-logo-overlay">${ms(collapsed ? 'left_panel_open' : 'left_panel_close', 'ms-sm')}</span>
+        </button>
+        <div class="dk-brand-text">
           <div class="serif" style="font-size:20px;line-height:1.1">Vocabulum</div>
-          <div class="app-pos" style="font-size:11px">${isTeacher ? 'Teacher Studio' : 'Desktop'}</div>
+          <div class="app-pos" style="font-size:11px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
         </div>
       </div>
 
       <nav class="dk-nav">
         ${navItems.map(n => `
-          <button class="dk-nav-btn ${activeTab === n.id ? 'on' : ''}" data-dk-nav="${n.id}">
+          <button class="dk-nav-btn ${activeTab === n.id ? 'on' : ''}" data-dk-nav="${n.id}" data-tip="${escapeHtml(n.label)}">
             ${ms(n.icon, 'ms-sm')}
-            <span style="flex:1;text-align:left">${n.label}</span>
+            <span class="dk-nav-label" style="flex:1;text-align:left">${n.label}</span>
             ${n.badge ? `<span class="dk-badge">${n.badge}</span>` : ''}
           </button>
         `).join('')}
       </nav>
 
       <div class="dk-side-foot">
-        ${!deps.DB?.getUser() ? `
-          <button class="dk-nav-btn" id="dkOpenLoginBtn">
-            ${ms('login', 'ms-sm')}
-            <span>Sign In</span>
-          </button>
-        ` : ''}
-        <button class="dk-nav-btn" id="dkThemeCycleBtn">
+        <button class="dk-nav-btn" id="dkThemeCycleBtn" data-tip="Theme: ${themeLabel}">
           ${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}
-          <span>Theme: ${(state.theme || 'system')[0].toUpperCase() + (state.theme || 'system').slice(1)}</span>
+          <span class="dk-nav-label">Theme: ${themeLabel}</span>
         </button>
-        <button class="dk-nav-btn" id="dkSettingsBtn">
+        <button class="dk-nav-btn" id="dkSettingsBtn" data-tip="Settings">
           ${ms('settings', 'ms-sm')}
-          <span>Settings</span>
+          <span class="dk-nav-label">Settings</span>
         </button>
       </div>
     </aside>
@@ -706,7 +741,13 @@ function render() {
     </main>
   `
 
-  // Sidebar bindings
+  // Sidebar collapse toggle + nav bindings
+  const sbToggle = shell.querySelector('#dkSidebarToggle')
+  if (sbToggle) sbToggle.onclick = () => {
+    state.sidebarCollapsed = !state.sidebarCollapsed
+    saveState()
+    render()
+  }
   shell.querySelectorAll('[data-dk-nav]').forEach(btn => {
     btn.onclick = () => {
       if (isTeacher) {
@@ -757,6 +798,16 @@ function render() {
   if (dkRef) dkRef.onclick = () => { deps.bumpFeedShift(); activeDetailId = null; renderAll(); showToast('Words refreshed') }
   const dkRem = shell.querySelector('#dkRemindersBtn')
   if (dkRem) dkRem.onclick = openRemindersModal
+  const dkFeedFc = shell.querySelector('#dkFeedFcBtn')
+  if (dkFeedFc) dkFeedFc.onclick = () => {
+    const ids = getFeedWords().slice(0, 12).map(w => w.id)
+    if (ids.length) openFlashcards(ids, "Today's Words", 0, 0)
+  }
+  const dkFeedQz = shell.querySelector('#dkFeedQzBtn')
+  if (dkFeedQz) dkFeedQz.onclick = () => {
+    const ids = getFeedWords().slice(0, 12).map(w => w.id)
+    if (ids.length) openMixedQuiz(ids, "Today's Words", 0, 0)
+  }
   const dkNext = shell.querySelector('#dkNextWordBtn')
   if (dkNext) dkNext.onclick = () => {
     const feed = getFeedWords()

@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.59'
-const APP_BUILD = 'vocabulum-pwa-v59'
+const APP_VERSION = '1.0.60'
+const APP_BUILD = 'vocabulum-pwa-v60'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -1293,7 +1293,7 @@ function openRemindersModal() {
     </div>
 
     ${perm === 'needs-install' ? `<div class="notif-status" style="flex:none"><b>iOS Alerts:</b> Share → <b>Add to Home Screen</b>, then open from your Home Screen.</div>` : ''}
-    ${perm === 'default' ? `<button class="app-btn p" id="enableNotifBtn" style="width:100%;flex:none">Enable iOS Notifications</button>` : ''}
+    ${perm === 'default' ? `<button class="app-btn p" id="enableNotifBtn" style="width:100%;flex:none">${isDesk ? 'Enable Browser Notifications' : 'Enable iOS Notifications'}</button>` : ''}
 
     <div class="rem-composer" style="flex:none">
       <div class="rem-composer-top">
@@ -1611,6 +1611,7 @@ function openSettingsSheet() {
   const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
   const perm = getNotifState()
+  const isDesk = document.body.classList.contains('desktop-mode')
   const wasOpen = bd.classList.contains('open') && sheet.classList.contains('fullscreen')
   const prevScroll = wasOpen ? sheet.scrollTop : 0
 
@@ -1633,7 +1634,7 @@ function openSettingsSheet() {
     </div>
 
     <div>
-      <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} APP ICON</div>
+      <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} ${isDesk ? 'WEBSITE ICON' : 'APP ICON'}</div>
       <div class="icon-picker-grid">
         ${APP_ICONS.map(ic => `
           <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
@@ -1642,7 +1643,7 @@ function openSettingsSheet() {
           </button>
         `).join('')}
       </div>
-      <div class="app-pos" style="margin-top:6px;font-size:11.5px">Re-add to Home Screen to update the iOS launcher icon.</div>
+      <div class="app-pos" style="margin-top:6px;font-size:11.5px">${isDesk ? 'Updates the browser tab favicon and sidebar logo immediately.' : 'Re-add to Home Screen to update the iOS launcher icon.'}</div>
     </div>
 
     <div>
@@ -1722,7 +1723,7 @@ function openSettingsSheet() {
             <button class="app-btn p" id="devNotif5s">${ms('timer', 'ms-sm')} Test in 5s</button>
           </div>
         ` : `
-          <button class="app-btn p" id="devEnableNotif" style="width:100%">${ms('notifications_active', 'ms-sm')} Enable iOS Notifications</button>
+          <button class="app-btn p" id="devEnableNotif" style="width:100%">${ms('notifications_active', 'ms-sm')} ${isDesk ? 'Enable Browser Notifications' : 'Enable iOS Notifications'}</button>
         `}
         <div class="app-btns" style="margin-top:0">
           <button class="app-btn" id="devNotifSheet">${ms('preview', 'ms-sm')} Preview Alert</button>
@@ -1752,7 +1753,7 @@ function openSettingsSheet() {
       saveState()
       applyAppIcon()
       openSettingsSheet()
-      showToast(`${APP_ICONS.find(i => i.id === state.appIcon)?.label || 'App'} icon selected`)
+      showToast(`${APP_ICONS.find(i => i.id === state.appIcon)?.label || 'App'} ${isDesk ? 'website ' : ''}icon selected`)
     }
   })
   content.querySelector('#setInterestsBtn').onclick = () => { returnToSettings = true; openInterestsSheet() }
