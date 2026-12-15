@@ -3357,3 +3357,200 @@ body.desktop-mode .overlay-view {
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* ---------- Due for Review Bar & Keyboard Shortcut Hint ---------- */
+.due-review-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 15px;
+  border-radius: 15px;
+  border: 1px solid rgba(184, 74, 54, .34);
+  background: rgba(184, 74, 54, .09);
+  color: var(--ink);
+  font: 500 13.5px 'Geist', sans-serif;
+  cursor: pointer;
+  transition: transform .12s ease, background .16s ease;
+}
+.due-review-bar:hover { background: rgba(184, 74, 54, .14); }
+.due-review-bar:active { transform: scale(.99); }
+.due-review-bar > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--red);
+}
+.due-review-bar b { color: var(--ink); font-weight: 600; }
+.dk-kbd-hint {
+  font: 500 11.5px 'Geist', sans-serif;
+  color: var(--mute);
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.dk-kbd-hint kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  font: 600 10.5px 'Geist Mono', monospace;
+  color: var(--ink);
+}
+
+/* ---------- Google Classroom-Style Desktop Teacher Cards & Banner ---------- */
+.dk-gc-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform .15s ease, box-shadow .18s ease;
+}
+.dk-gc-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(42, 32, 24, .12);
+}
+.dk-gc-card-head {
+  padding: 18px 18px 16px;
+  color: #fff;
+  cursor: pointer;
+}
+.dk-gc-card-head.terracotta, .dk-gc-banner.terracotta { background: linear-gradient(135deg, #a6412f, #c45743); }
+.dk-gc-card-head.sage, .dk-gc-banner.sage { background: linear-gradient(135deg, #3b634b, #538065); }
+.dk-gc-card-head.slate, .dk-gc-banner.slate { background: linear-gradient(135deg, #364e68, #4d6a89); }
+.dk-gc-card-head.ochre, .dk-gc-banner.ochre { background: linear-gradient(135deg, #8c6228, #b07f3a); }
+.dk-gc-card-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dk-code-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  cursor: pointer;
+}
+.dk-code-chip:hover { border-color: var(--red); color: var(--red); }
+
+.dk-gc-banner {
+  border-radius: 22px;
+  padding: 24px 28px 20px;
+  color: #fff;
+  box-shadow: 0 12px 32px rgba(42, 32, 24, .14);
+}
+.dk-gc-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, .3);
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  font: 600 12px 'Geist', sans-serif;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+.dk-gc-back:hover { background: rgba(255, 255, 255, .24); }
+.dk-gc-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .32);
+  background: rgba(0, 0, 0, .18);
+  color: #fff;
+  cursor: pointer;
+  transition: transform .12s ease, background .16s ease;
+}
+.dk-gc-code-pill:hover { background: rgba(0, 0, 0, .3); transform: scale(1.02); }
+.dk-gc-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dk-gc-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(255, 255, 255, .12);
+  color: rgba(255, 255, 255, .92);
+  font: 600 13px 'Geist', sans-serif;
+  cursor: pointer;
+}
+.dk-gc-tabs button.on {
+  background: #fff;
+  color: #1e1814;
+  border-color: #fff;
+}
+.dk-gc-plan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, .2);
+  color: rgba(255, 255, 255, .88);
+  font: 600 11.5px 'Geist', sans-serif;
+}
+
+/* ---------- Fullscreen Smartboard Join Code Overlay ---------- */
+.dk-code-fs {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--paper);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  padding: 28px 40px 44px;
+  animation: fadeUp .16s ease;
+}
+.dk-code-fs-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.dk-code-fs-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 24px;
+}
+.dk-code-fs-val {
+  font-size: clamp(76px, 14vw, 184px);
+  font-weight: 700;
+  letter-spacing: .12em;
+  line-height: 1;
+  color: var(--red);
+  padding: 24px 48px;
+  border-radius: 30px;
+  background: var(--card);
+  border: 2px solid var(--line);
+  box-shadow: 0 20px 60px rgba(42, 32, 24, .12);
+  user-select: all;
+}
+.dk-code-fs-sub {
+  font: 500 20px 'Geist', sans-serif;
+  color: var(--mute);
+}

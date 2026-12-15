@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.64'
-const APP_BUILD = 'vocabulum-pwa-v64'
+const APP_VERSION = '1.0.65'
+const APP_BUILD = 'vocabulum-pwa-v65'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -462,7 +462,7 @@ function getIndependentLabel() {
 }
 
 function getAllWords() {
-  const all = [...state.customWords]
+  const all = [...(state.personalWords || []), ...state.customWords]
   for (const b of getAssignedBooks()) all.push(...(b.words || []))
   for (const tr of Object.values(INDEPENDENT_TRACKS)) all.push(...tr.words)
   if (LEVEL_WORDS) {
@@ -474,6 +474,92 @@ function getAllWords() {
     seen.add(w.id)
     return true
   })
+}
+
+function getLocalDateKey(d = new Date()) {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function getStreakCount() {
+  const st = state.streak || { count: 0, lastDate: '' }
+  if (!st.lastDate || !st.count) return 0
+  const today = getLocalDateKey()
+  const yest = getLocalDateKey(new Date(Date.now() - 86400000))
+  if (st.lastDate === today || st.lastDate === yest) return st.count
+  return 0
+}
+
+function bumpStreak() {
+  const today = getLocalDateKey()
+  const yest = getLocalDateKey(new Date(Date.now() - 86400000))
+  const st = state.streak || { count: 0, lastDate: '' }
+  if (st.lastDate === today) return
+  const nextCount = st.lastDate === yest ? (st.count || 0) + 1 : 1
+  state.streak = { count: nextCount, lastDate: today }
+}
+
+function getDueReviewIds() {
+  const wp = state.wordProgress || {}
+  const now = Date.now()
+  const allIds = new Set(getAllWords().map(w => w.id))
+  return Object.entries(wp)
+    .filter(([id, rec]) => allIds.has(id) && rec && Number(rec.nextReviewAt) <= now)
+    .sort((a, b) => Number(a[1].nextReviewAt) - Number(b[1].nextReviewAt))
+    .map(([id]) => id)
+}
+
+async function lookupAndSavePersonalWord(rawWord) {
+  const clean = String(rawWord || '').trim()
+  if (!clean) return null
+  const existing = getAllWords().find(w => w.word.toLowerCase() === clean.toLowerCase())
+  if (existing) {
+    if (!state.savedIds.includes(existing.id)) {
+      state.savedIds = [existing.id, ...state.savedIds]
+      saveState()
+    }
+    return existing
+  }
+  const info = await BOOKS.lookupWordDetails(clean)
+  const wObj = {
+    id: 'my-' + Date.now() + '-' + clean.toLowerCase().replace(/[^a-z0-9]/g, ''),
+    word: clean[0].toUpperCase() + clean.slice(1),
+    pos: info.pos || 'word',
+    pron: info.pron || '',
+    def: info.def || `Looked up term: ${clean}.`,
+    synonyms: Array.isArray(info.synonyms) && info.synonyms.length ? info.synonyms : ['notable term'],
+    source: 'My Lookups',
+    loc: 'Dictionary Lookup',
+    chapter: 'Personal',
+    quote: '',
+    schedule: 'SAVED',
+    track: 'everyday'
+  }
+  state.personalWords = [wObj, ...(state.personalWords || [])]
+  if (!state.savedIds.includes(wObj.id)) state.savedIds = [wObj.id, ...state.savedIds]
+  saveState()
+  generateWordAudio(wObj.word)
+  return wObj
+}
+
+function exportMasteryCsv(rows, label = 'vocabulum-mastery') {
+  const list = Array.isArray(rows) ? rows : []
+  if (!list.length) { showToast('No mastery data to export yet'); return }
+  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const header = ['Word', 'Students', 'Attempts', 'Correct', 'Mastery %', 'Missed %'].join(',')
+  const body = list.map(r => [esc(r.word), r.students, r.attempts, r.correct, `${r.masteryPct}%`, `${r.missPct}%`].join(',')).join('\n')
+  const blob = new Blob([header + '\n' + body], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${getLocalDateKey()}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  showToast('Exported gradebook CSV')
 }
 
 function getWordById(id) {
@@ -2404,6 +2490,16 @@ function renderHomePane() {
       </div>
     </div>
 
+    ${(() => {
+      const due = getDueReviewIds()
+      return due.length ? `
+        <button class="due-review-bar" id="phoneDueReviewBtn">
+          <span>${ms('schedule', 'ms-sm')} <b>${due.length} word${due.length === 1 ? '' : 's'} due for review</b></span>
+          <span class="app-pos" style="color:var(--red);font-weight:600">Review →</span>
+        </button>
+      ` : ''
+    })()}
+
     <div class="swipe-deck" id="swipeDeck">
       <div class="app-card swipe-ghost" id="swipeGhostPrev">${buildWordCardHtml(prevW, meta, isSaved(prevW.id), activeRems)}</div>
       <div class="app-card swipe-ghost" id="swipeGhostNext">${buildWordCardHtml(nextW, meta, isSaved(nextW.id), activeRems)}</div>
@@ -2457,6 +2553,11 @@ function renderHomePane() {
       renderHomePane()
     }
   })
+  const dueBtn = pane.querySelector('#phoneDueReviewBtn')
+  if (dueBtn) dueBtn.onclick = () => {
+    const due = getDueReviewIds()
+    if (due.length) openMixedQuiz(due, 'Due for Review', 0, 0)
+  }
   attachCardSwipe(pane.querySelector('#swipeDeck'), feed.length)
   bindCommonHandlers(pane)
 }
@@ -2556,6 +2657,10 @@ function renderSavedPane() {
       <button class="chip-btn set-label" id="manageSavedBtn">${ms('tune', 'ms-xs')} Manage</button>
     </div>
     <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
+    <div style="display:flex;gap:8px">
+      <input class="app-input" id="phoneLookupInp" placeholder="Look up & save any English word...">
+      <button class="app-btn p" id="phoneLookupBtn" style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} Save</button>
+    </div>
     ${savedWords.length ? `<button class="app-btn p" data-action="practice-all" style="width:100%">Practice All (${savedWords.length})</button>` : ''}
     ${groupList.length ? groupList.map(g => {
       const isOpen = !collapsedColls.has(g.name)
@@ -2593,6 +2698,24 @@ function renderSavedPane() {
       `
     }).join('') : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
   `
+
+  const pLookBtn = pane.querySelector('#phoneLookupBtn')
+  const pLookInp = pane.querySelector('#phoneLookupInp')
+  const runPhoneLookup = async () => {
+    const raw = (pLookInp?.value || '').trim()
+    if (!raw) return
+    if (pLookBtn) pLookBtn.disabled = true
+    showToast(`Looking up "${raw}"…`)
+    const w = await lookupAndSavePersonalWord(raw)
+    if (pLookBtn) pLookBtn.disabled = false
+    if (w) {
+      if (pLookInp) pLookInp.value = ''
+      renderAll()
+      showToast(`Saved "${w.word}"`)
+    }
+  }
+  if (pLookBtn) pLookBtn.onclick = runPhoneLookup
+  if (pLookInp) pLookInp.onkeydown = e => { if (e.key === 'Enter') runPhoneLookup() }
 
   pane.querySelector('#manageSavedBtn').onclick = () => openManageCollectionsSheet(allCollNames)
   const inp = pane.querySelector('#savedSearchInput')
@@ -2814,7 +2937,7 @@ function renderProfilePane() {
     <div class="prof-stats">
       <div class="prof-stat">${ms('bookmark', 'ms-sm')}<b>${state.savedIds.length}</b><small>Saved</small></div>
       <div class="prof-stat">${ms('verified', 'ms-sm')}<b>${state.recalledIds.length}</b><small>Mastered</small></div>
-      <div class="prof-stat">${ms('notifications', 'ms-sm')}<b>${activeRems}</b><small>Daily</small></div>
+      <div class="prof-stat">${ms('local_fire_department', 'ms-sm')}<b>${getStreakCount()}d</b><small>Streak</small></div>
     </div>
 
     <div class="prof-info-card">
@@ -2892,6 +3015,7 @@ function recordWordAttempt(w, isCorrect) {
   if (!state.wordProgress || typeof state.wordProgress !== 'object') state.wordProgress = {}
   const next = DB.computeNextSrs(state.wordProgress[w.id], isCorrect)
   state.wordProgress[w.id] = next
+  bumpStreak()
   saveState()
   // Find associated remoteClassId if word belongs to a joined class
   let remoteClassId = w.remoteClassId || ''
@@ -3065,7 +3189,10 @@ function renderTeacherShell() {
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
         <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('insights', 'ms-xs')} Class Mastery Analytics</div>
-        <button class="chip-btn" id="tRefreshMasteryBtn">${tMasteryLoading ? 'Loading…' : 'Refresh'}</button>
+        <div style="display:flex;gap:6px">
+          ${tMasteryRows.length ? `<button class="chip-btn" id="tExportCsvBtn">CSV</button>` : ''}
+          <button class="chip-btn" id="tRefreshMasteryBtn">${tMasteryLoading ? 'Loading…' : 'Refresh'}</button>
+        </div>
       </div>
       <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
         ${!isLoggedIn() ? `<div class="app-pos">Sign in via Settings to view live student mastery across your classes.</div>`
@@ -3209,6 +3336,10 @@ function renderTeacherShell() {
               `
             }).join('')}
           </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:4px">DUE DATE (OPTIONAL)</div>
+            <input class="app-input" id="tDueDateInp" type="date">
+          </div>
           <button class="app-btn saved" id="tAssignBookBtn" style="width:100%">${ms('check_circle', 'ms-sm')} Assign to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')} (${tSelectedWordIds.size})</button>
         ` : ''}
       ` : `
@@ -3319,6 +3450,8 @@ function renderTeacherShell() {
     showToast('Deleted class')
   })
 
+  const expCsvBtn = shell.querySelector('#tExportCsvBtn')
+  if (expCsvBtn) expCsvBtn.onclick = () => exportMasteryCsv(tMasteryRows, 'vocabulum-class-mastery')
   const refMast = shell.querySelector('#tRefreshMasteryBtn')
   if (refMast) refMast.onclick = refreshTeacherMastery
 
@@ -3537,6 +3670,7 @@ function renderTeacherShell() {
     const ch = tBookChapters[tSelectedChapterIdx]
     const para = tSelectedParaIdx >= 0 ? tBookParagraphs[tSelectedParaIdx] : null
     const chLabel = para ? `${ch.label} · ¶ ${para.index}` : (ch ? ch.label : 'Assigned Reading')
+    const dueDate = (shell.querySelector('#tDueDateInp')?.value || '').trim()
     const syncKey = syncedTargets.length > 1 ? ('sync-' + Date.now()) : ''
 
     const created = syncedTargets.map((cls, idx) => ({
@@ -3547,6 +3681,7 @@ function renderTeacherShell() {
       author: tSelectedBook.author || '',
       subject: cls.name,
       chapters: chLabel,
+      dueDate,
       cover: tSelectedBook.cover || '',
       words: chosen.map(w => ({ ...w, id: `${w.id}-${cls.id}` }))
     }))
@@ -4331,6 +4466,10 @@ async function init() {
     isMasteryLoading: () => tMasteryLoading,
     refreshTeacherMastery,
     startRealtimeClassSync,
+    getStreakCount,
+    getDueReviewIds,
+    lookupAndSavePersonalWord,
+    exportMasteryCsv,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,

@@ -429,7 +429,9 @@ const DEFAULT_STATE = {
   activeBookId: '',
   assignedBooks: [],
   teacherClasses: [],
-  customWords: []
+  customWords: [],
+  personalWords: [],
+  streak: { count: 0, lastDate: '' }
 }
 
 const WORD_META = {
