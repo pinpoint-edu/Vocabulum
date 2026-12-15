@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.60'
-const APP_BUILD = 'vocabulum-pwa-v60'
+const APP_VERSION = '1.0.61'
+const APP_BUILD = 'vocabulum-pwa-v61'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -3049,14 +3049,14 @@ function renderTeacherShell() {
         <button class="chip-btn" id="tRefreshMasteryBtn">${tMasteryLoading ? 'Loading…' : 'Refresh'}</button>
       </div>
       <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-        ${!DB?.getUser() ? `<div class="app-pos">Sign in via Settings to view live student mastery across your classes.</div>`
+        ${!isLoggedIn() ? `<div class="app-pos">Sign in via Settings to view live student mastery across your classes.</div>`
           : tMasteryRows.length ? tMasteryRows.slice(0, 6).map(r => `
             <div class="about-row">
               <span><b>${escapeHtml(r.word)}</b> <small style="color:var(--mute)">(${r.attempts} tries)</small></span>
               <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered</span>
             </div>
           `).join('')
-          : `<div class="app-pos">No student quiz attempts recorded yet. Tap Refresh once students practice.</div>`}
+          : `<div class="app-pos">Signed in &amp; connected. No student quiz attempts recorded yet. Tap Refresh once students practice.</div>`}
       </div>
     `
   } else if (teacherTab === 'books') {
@@ -3125,40 +3125,48 @@ function renderTeacherShell() {
             </select>
             ${syncedPeers.length ? `<div class="app-pos set-label" style="margin-top:5px;color:var(--red)">${ms('sync', 'ms-xs')} Also syncs to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
           </div>
-          <div>
-            <div class="app-pos" style="margin-bottom:5px">CHAPTER (${tBookChapters.length} available)</div>
-            <select class="app-select" id="tChapterSel">
-              ${tBookChapters.map((c, idx) => `<option value="${idx}" ${idx === tSelectedChapterIdx ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="app-seg">
-            <button class="${tBookMode === 'paragraphs' ? 'on' : ''}" data-tbmode="paragraphs">${ms('format_list_numbered', 'ms-xs')}Paragraphs</button>
-            <button class="${tBookMode === 'reader' ? 'on' : ''}" data-tbmode="reader">${ms('auto_stories', 'ms-xs')}Read Chapter</button>
-          </div>
-          ${tBookMode === 'paragraphs' ? `
+          ${state.districtPlan ? `
             <div>
-              <div class="app-pos" style="margin-bottom:5px">PARAGRAPH (${tBookParagraphs.length} in chapter)</div>
-              <select class="app-select" id="tParaSel">
-                <option value="-1" ${tSelectedParaIdx === -1 ? 'selected' : ''}>All of ${escapeHtml(tBookChapters[tSelectedChapterIdx]?.label || 'Chapter')}</option>
-                ${tBookParagraphs.map((p, idx) => `<option value="${idx}" ${idx === tSelectedParaIdx ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('')}
+              <div class="app-pos" style="margin-bottom:5px">CHAPTER (${tBookChapters.length} available)</div>
+              <select class="app-select" id="tChapterSel">
+                ${tBookChapters.map((c, idx) => `<option value="${idx}" ${idx === tSelectedChapterIdx ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
               </select>
             </div>
-            <button class="app-btn p" id="tGenVocabBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Generating Vocab…' : 'Auto-Generate Vocab'}</button>
+            <div class="app-seg">
+              <button class="${tBookMode === 'paragraphs' ? 'on' : ''}" data-tbmode="paragraphs">${ms('format_list_numbered', 'ms-xs')}Paragraphs</button>
+              <button class="${tBookMode === 'reader' ? 'on' : ''}" data-tbmode="reader">${ms('auto_stories', 'ms-xs')}Read Chapter</button>
+            </div>
+            ${tBookMode === 'paragraphs' ? `
+              <div>
+                <div class="app-pos" style="margin-bottom:5px">PARAGRAPH (${tBookParagraphs.length} in chapter)</div>
+                <select class="app-select" id="tParaSel">
+                  <option value="-1" ${tSelectedParaIdx === -1 ? 'selected' : ''}>All of ${escapeHtml(tBookChapters[tSelectedChapterIdx]?.label || 'Chapter')}</option>
+                  ${tBookParagraphs.map((p, idx) => `<option value="${idx}" ${idx === tSelectedParaIdx ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('')}
+                </select>
+              </div>
+              <button class="app-btn p" id="tGenVocabBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Generating Vocab…' : 'Auto-Generate Vocab'}</button>
+            ` : `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <div class="app-pos" style="font-size:11.5px">Highlighted = recommended · Tap any word</div>
+                ${tReaderPicked.size ? `<button class="chip-btn" id="tClearPickedBtn">Clear (${tReaderPicked.size})</button>` : ''}
+              </div>
+              <div class="chapter-reader" id="tChapterReader">${renderReaderHtml()}</div>
+              <button class="app-btn p" id="tUseReaderWordsBtn" style="width:100%" ${tGenerating || !tReaderPicked.size ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Looking Up Words…' : `Use Tapped Words (${tReaderPicked.size})`}</button>
+            `}
+            <details style="border-top:1px solid var(--line);padding-top:10px">
+              <summary class="app-pos" style="cursor:pointer;color:var(--mute)">Paste passage manually ▾</summary>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+                <textarea class="app-textarea" id="tPassageInp" placeholder="Optional: paste a passage to extract words..."></textarea>
+                <button class="app-btn" id="tGenPassageBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} Extract from Passage</button>
+              </div>
+            </details>
           ` : `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div class="app-pos" style="font-size:11.5px">Highlighted = recommended · Tap any word</div>
-              ${tReaderPicked.size ? `<button class="chip-btn" id="tClearPickedBtn">Clear (${tReaderPicked.size})</button>` : ''}
-            </div>
-            <div class="chapter-reader" id="tChapterReader">${renderReaderHtml()}</div>
-            <button class="app-btn p" id="tUseReaderWordsBtn" style="width:100%" ${tGenerating || !tReaderPicked.size ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Looking Up Words…' : `Use Tapped Words (${tReaderPicked.size})`}</button>
+            <div class="district-lock-pill">${ms('lock', 'ms-xs')} Full-text chapters are on the District Plan. Add words &amp; quotes manually for free:</div>
+            <input class="app-input" id="tFreeWordInp" placeholder="Word (e.g. Supercilious)">
+            <input class="app-input" id="tFreeChInp" placeholder="Chapter / Page (e.g. Ch. 1 · p. 7)">
+            <textarea class="app-textarea" id="tFreeQuoteInp" placeholder="Book quote containing this word (optional)..." style="min-height:66px"></textarea>
+            <button class="app-btn p" id="tFreeAddWordBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('add_circle', 'ms-sm')} ${tGenerating ? 'Looking Up…' : 'Add Word & Quote to Book'}</button>
           `}
-          <details style="border-top:1px solid var(--line);padding-top:10px">
-            <summary class="app-pos" style="cursor:pointer;color:var(--mute)">Paste passage manually ▾</summary>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-              <textarea class="app-textarea" id="tPassageInp" placeholder="Optional: paste a passage to extract words..."></textarea>
-              <button class="app-btn" id="tGenPassageBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} Extract from Passage</button>
-            </div>
-          </details>
         </div>
         ${tGeneratedWords.length ? `
           <div class="app-eyebrow" style="color:var(--mute)">Words Ready (${tSelectedWordIds.size}/${tGeneratedWords.length} selected)</div>
@@ -3431,6 +3439,27 @@ function renderTeacherShell() {
       limit: 6
     })
     tSelectedWordIds = new Set(tGeneratedWords.map(w => w.id))
+    tGenerating = false
+    renderTeacherShell()
+  }
+
+  const freeAddBtn = shell.querySelector('#tFreeAddWordBtn')
+  if (freeAddBtn) freeAddBtn.onclick = async () => {
+    const raw = (shell.querySelector('#tFreeWordInp')?.value || '').trim()
+    if (!raw) { showToast('Enter a word first'); return }
+    const chTxt = (shell.querySelector('#tFreeChInp')?.value || 'Ch. 1').trim()
+    const qTxt = (shell.querySelector('#tFreeQuoteInp')?.value || '').trim()
+    tGenerating = true
+    renderTeacherShell()
+    const info = await BOOKS.lookupWordDetails(raw)
+    const wObj = {
+      id: 'bk-' + Date.now() + '-' + raw.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      word: raw[0].toUpperCase() + raw.slice(1),
+      pos: info.pos, pron: info.pron, def: info.def, synonyms: info.synonyms,
+      source: tSelectedBook.title, loc: chTxt, chapter: chTxt, quote: qTxt, schedule: 'NEXT', track: 'ela'
+    }
+    tGeneratedWords = [wObj, ...tGeneratedWords]
+    tSelectedWordIds.add(wObj.id)
     tGenerating = false
     renderTeacherShell()
   }
@@ -4278,6 +4307,11 @@ async function init() {
     cleanUsername,
     generateUsername,
     toggleInterest,
+    describeReminderRule,
+    getMasteryRows: () => tMasteryRows,
+    isMasteryLoading: () => tMasteryLoading,
+    refreshTeacherMastery,
+    startRealtimeClassSync,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,

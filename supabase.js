@@ -2,7 +2,7 @@
 const SUPABASE_URL = 'https://yfgrhoshcsmelzbhmxhp.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_UncWOD-QrcjlkILI0jMumQ_iQk_WLhg'
 // Paste your VAPID public key here once generated via `npx web-push generate-vapid-keys`
-const VAPID_PUBLIC_KEY = ''
+const VAPID_PUBLIC_KEY = 'BPLktDZwHAxhm4MFMv8JHn5JTyFih8BQxBjA5joX_23m2sU0TpZiQ7Ih88ru5RYq0XJXSlfQYirBTbj00BLWlUk'
 
 const SRS_STEPS = [1, 3, 7, 14]
 
