@@ -435,6 +435,7 @@ const DEFAULT_STATE = {
   archivedClassIds: [],
   customWords: [],
   personalWords: [],
+  customSets: [],
   streak: { count: 0, lastDate: '' }
 }
 

@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.74'
-const APP_BUILD = 'vocabulum-pwa-v74'
+const APP_VERSION = '1.0.75'
+const APP_BUILD = 'vocabulum-pwa-v75'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -40,6 +40,7 @@ function loadState() {
     if (!Array.isArray(merged.assignedBooks)) merged.assignedBooks = []
     if (!Array.isArray(merged.teacherClasses)) merged.teacherClasses = []
     if (!Array.isArray(merged.joinedClassIds)) merged.joinedClassIds = []
+    if (!Array.isArray(merged.customSets)) merged.customSets = []
     if (!merged.wordProgress || typeof merged.wordProgress !== 'object') merged.wordProgress = {}
     if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
     if (!merged.customAudioUrls || typeof merged.customAudioUrls !== 'object') merged.customAudioUrls = {}
@@ -63,6 +64,7 @@ function loadState() {
 
 let state = loadState()
 let savedSearch = ''
+let phoneStuClassTab = 'sets'
 let homeIndex = 0
 let currClass = 'ela'
 let openStudentClassId = null
@@ -488,6 +490,7 @@ function getIndependentLabel() {
 
 function getAllWords() {
   const all = [...(state.personalWords || []), ...state.customWords]
+  for (const s of (state.customSets || [])) all.push(...(s.words || []))
   for (const b of getAssignedBooks()) all.push(...(b.words || []))
   for (const tr of Object.values(INDEPENDENT_TRACKS)) all.push(...tr.words)
   if (LEVEL_WORDS) {
@@ -612,6 +615,8 @@ async function joinClassFromInviteCode(rawCode) {
   if (error || !cls) { showToast(error || `Class ${code} not found`); return false }
   const incomingBooks = (Array.isArray(cls.books_json) ? cls.books_json : []).map(b => ({ ...b, remoteClassId: cls.id }))
   const incomingWords = (Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []).map(w => ({ ...w, remoteClassId: cls.id }))
+  const incomingSets = (Array.isArray(cls.sets_json) ? cls.sets_json : []).map(s => ({ ...s, remoteClassId: cls.id, shared: true }))
+  const incomingRoster = (Array.isArray(cls.roster_json) ? cls.roster_json : []).filter(r => r && !r.removed)
   const existingIds = new Set(getAssignedBooks().map(b => b.id))
   const merged = [...incomingBooks.filter(b => !existingIds.has(b.id)), ...getAssignedBooks()]
   state.assignedBooks = merged
@@ -619,13 +624,18 @@ async function joinClassFromInviteCode(rawCode) {
     const wIds = new Set(state.customWords.map(w => w.id))
     state.customWords = [...incomingWords.filter(w => !wIds.has(w.id)), ...state.customWords]
   }
+  if (incomingSets.length) {
+    const otherSets = (state.customSets || []).filter(s => s.remoteClassId !== cls.id)
+    state.customSets = [...incomingSets, ...otherSets]
+  }
   if (!Array.isArray(state.joinedClassIds)) state.joinedClassIds = []
   if (!state.joinedClassIds.includes(cls.id)) state.joinedClassIds = [...state.joinedClassIds, cls.id]
   state.joinedClasses = [...(state.joinedClasses || []).filter(x => x.id !== cls.id), {
     id: cls.id, name: cls.name, code: cls.join_code || code,
     teacherName: cls.teacher_name || incomingBooks[0]?.teacherName || 'Teacher',
     period: cls.period || incomingBooks[0]?.period || '',
-    room: cls.room || incomingBooks[0]?.room || ''
+    room: cls.room || incomingBooks[0]?.room || '',
+    roster: incomingRoster
   }]
   if (cls.school && !state.profile.school) state.profile.school = cls.school
   state.schoolConnected = true
@@ -654,6 +664,8 @@ function getStudentClasses() {
       period: jc.period || '',
       room: jc.room || '',
       subject: jc.subject || '',
+      roster: Array.isArray(jc.roster) ? jc.roster.filter(r => r && !r.removed) : [],
+      sets: [],
       books: [],
       recentWords: []
     })
@@ -671,6 +683,8 @@ function getStudentClasses() {
         period: b.period || tCls?.period || '',
         room: b.room || tCls?.room || '',
         subject: b.classSubject || tCls?.subject || '',
+        roster: Array.isArray(tCls?.roster) ? tCls.roster.filter(r => r && !r.removed) : [],
+        sets: [],
         books: [],
         recentWords: []
       })
@@ -680,9 +694,29 @@ function getStudentClasses() {
     for (const w of (b.words || [])) cls.recentWords.push(w)
   }
 
+  for (const s of (state.customSets || [])) {
+    if (!s.shared) continue
+    const key = s.remoteClassId || s.classId
+    if (key && map.has(key)) {
+      const cls = map.get(key)
+      cls.sets.push(s)
+      for (const w of (s.words || [])) cls.recentWords.unshift(w)
+    }
+  }
+
   for (const w of (state.customWords || [])) {
     const key = w.classId || w.remoteClassId || (w.source || 'Class').toLowerCase().replace(/[^a-z0-9]+/g, '-')
     if (map.has(key)) map.get(key).recentWords.unshift(w)
+  }
+
+  for (const cls of map.values()) {
+    cls.sets.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    const seenW = new Set()
+    cls.recentWords = cls.recentWords.filter(w => {
+      if (!w || seenW.has(w.id)) return false
+      seenW.add(w.id)
+      return true
+    })
   }
 
   return [...map.values()]
@@ -785,6 +819,9 @@ function getCoverForWord(w) {
 
 function getCollectionName(w) {
   if (!w) return 'Saved'
+  for (const s of (state.customSets || [])) {
+    if ((s.words || []).some(x => x.id === w.id)) return s.name
+  }
   for (const b of getAssignedBooks()) {
     if ((b.words || []).some(x => x.id === w.id)) return b.title
   }
@@ -2666,14 +2703,23 @@ function renderHomePane() {
     </div>
     <div class="app-head">
       <div class="app-brand">Vocabulum</div>
-      <div class="class-wrap">
-        <span>${escapeHtml(meta.label)}</span>
-        <span class="ic class-chev">${ICONS.chevDown}</span>
-        <select class="class-select-native" id="classSelect" aria-label="Select class or track">
-          <option value="all" ${cls === 'all' ? 'selected' : ''}>All</option>
-          ${state.schoolConnected ? Object.values(getCurriculumClasses()).map(c => `<option value="${c.id}" ${cls === c.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('') : ''}
-          <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
-        </select>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="class-wrap">
+          <span>${escapeHtml(meta.label)}</span>
+          <span class="ic class-chev">${ICONS.chevDown}</span>
+          <select class="class-select-native" id="classSelect" aria-label="Select class or track">
+            <option value="all" ${cls === 'all' ? 'selected' : ''}>All</option>
+            ${state.schoolConnected ? Object.values(getCurriculumClasses()).map(c => `<option value="${c.id}" ${cls === c.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('') : ''}
+            <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
+          </select>
+        </div>
+        <div class="cls-dots-wrap">
+          <button class="cls-dots-btn" id="phoneCreateBtn" aria-label="Create word or set">${ms('add', 'ms-sm')}</button>
+          <div class="cls-dots-menu" id="phoneCreateMenu">
+            <button type="button" id="phoneCreateWordOpt">${ms('spellcheck', 'ms-xs')} Individual Word</button>
+            <button type="button" id="phoneCreateSetOpt">${ms('library_books', 'ms-xs')} Study Set</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2723,6 +2769,20 @@ function renderHomePane() {
     </div>
   `
 
+  const pCreateBtn = pane.querySelector('#phoneCreateBtn')
+  const pCreateMenu = pane.querySelector('#phoneCreateMenu')
+  if (pCreateBtn && pCreateMenu) {
+    pCreateBtn.onclick = e => {
+      e.stopPropagation()
+      document.querySelectorAll('.cls-dots-menu.open').forEach(x => { if (x !== pCreateMenu) x.classList.remove('open') })
+      pCreateMenu.classList.toggle('open')
+    }
+  }
+  const pCreateWord = pane.querySelector('#phoneCreateWordOpt')
+  if (pCreateWord) pCreateWord.onclick = e => { e.stopPropagation(); pCreateMenu?.classList.remove('open'); openCreateWordModal() }
+  const pCreateSet = pane.querySelector('#phoneCreateSetOpt')
+  if (pCreateSet) pCreateSet.onclick = e => { e.stopPropagation(); pCreateMenu?.classList.remove('open'); openCreateSetModal() }
+
   const classSel = pane.querySelector('#classSelect')
   if (classSel) {
     classSel.onchange = e => {
@@ -2756,7 +2816,7 @@ function openManageCollectionsSheet(allCollNames) {
 
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="serif" style="font-size:22px">Manage Saved</div>
+      <div class="serif" style="font-size:22px">Manage Sets</div>
       <button class="sheet-icon-btn confirm" id="mngDoneBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
@@ -2770,7 +2830,7 @@ function openManageCollectionsSheet(allCollNames) {
     </div>
 
     <div>
-      <div class="app-pos" style="margin-bottom:6px">SORT COLLECTIONS</div>
+      <div class="app-pos" style="margin-bottom:6px">SORT SETS</div>
       <div class="app-seg">
         <button class="${savedCollSort === 'default' ? 'on' : ''}" data-csort="default">Default</button>
         <button class="${savedCollSort === 'count' ? 'on' : ''}" data-csort="count">Most Words</button>
@@ -2849,7 +2909,7 @@ function renderSavedPane() {
         <div style="display:flex;align-items:center;gap:12px">
           ${openColl.cover ? `<img class="curr-cover" src="${openColl.cover}" style="width:46px;height:66px" alt="">` : ''}
           <div style="min-width:0">
-            <div class="app-eyebrow">COLLECTION</div>
+            <div class="app-eyebrow">SET</div>
             <div class="serif" style="font-size:24px;line-height:1.15;margin-top:2px">${escapeHtml(openColl.name)}</div>
           </div>
         </div>
@@ -2897,7 +2957,7 @@ function renderSavedPane() {
 
   pane.innerHTML = `
     <div class="app-head">
-      <div class="app-brand">Saved</div>
+      <div class="app-brand">Saved Sets</div>
       <button class="chip-btn set-label" id="manageSavedBtn">${ms('tune', 'ms-xs')} Manage</button>
     </div>
     <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
@@ -3021,7 +3081,7 @@ function renderCurriculumPane() {
       </div>
 
       <div class="stu-cls-hero ${gcThemes[themeIdx]}">
-        <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASS')} · ${openCls.books.length} BOOK${openCls.books.length === 1 ? '' : 'S'}</div>
+        <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASS')} · ${(openCls.sets || []).length} SET${(openCls.sets || []).length === 1 ? '' : 'S'} · ${openCls.books.length} BOOK${openCls.books.length === 1 ? '' : 'S'}</div>
         <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openCls.name)}</div>
         ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
         ${clsWordIds.length ? `
@@ -3030,62 +3090,125 @@ function renderCurriculumPane() {
             <button class="app-btn" id="currQuizBtn" style="background:#fff;border-color:#fff;color:#1e1814">${ms('quiz', 'ms-sm')} Quiz (${clsWordIds.length})</button>
           </div>
         ` : ''}
+        <div class="dk-gc-tabs" style="margin-top:12px">
+          <button class="${phoneStuClassTab === 'sets' ? 'on' : ''}" data-pcls-tab="sets">${ms('library_books', 'ms-xs')} Sets &amp; Books</button>
+          <button class="${phoneStuClassTab === 'words' ? 'on' : ''}" data-pcls-tab="words">${ms('spellcheck', 'ms-xs')} Words (${openCls.recentWords.length})</button>
+          <button class="${phoneStuClassTab === 'people' ? 'on' : ''}" data-pcls-tab="people">${ms('groups', 'ms-xs')} People (${(openCls.roster || []).length + 1})</button>
+        </div>
       </div>
 
-      ${openCls.books.length ? `
-        <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openCls.name)} (${openCls.books.length})</div>
-        <div class="cls-hscroll-row">
-          ${openCls.books.map(b => `
-            <div class="app-card cls-hbook-card">
-              <div class="curr-book-top">
-                ${b.cover
-                  ? `<img class="curr-cover" src="${b.cover}" alt="">`
-                  : `<div class="book-placeholder"><div class="serif" style="font-size:13px;line-height:1.15">${escapeHtml(b.title)}</div></div>`}
-                <div style="min-width:0;flex:1">
-                  <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
-                  <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
-                  <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
-                  ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(formatDueDate(b.dueDate))}</div>` : ''}
+      ${phoneStuClassTab === 'sets' ? `
+        ${(openCls.sets || []).length ? `
+          <div class="app-eyebrow" style="color:var(--mute)">Most Recent Sets (${openCls.sets.length})</div>
+          <div style="display:flex;flex-direction:column;gap:9px">
+            ${openCls.sets.map(s => `
+              <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:14px">
+                <div>
+                  <div class="app-eyebrow">TEACHER SET · ${(s.words || []).length} WORD${(s.words || []).length === 1 ? '' : 'S'}</div>
+                  <div class="serif" style="font-size:19px;margin-top:2px">${escapeHtml(s.name)}</div>
+                  ${s.description ? `<div class="app-pos" style="margin-top:2px">${escapeHtml(s.description)}</div>` : ''}
                 </div>
-              </div>
-              ${(b.words || []).length ? `
-                <div class="app-btns" style="margin-top:0">
-                  <button class="app-btn" data-bk-fc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
-                  <button class="app-btn p" data-bk-qz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
-                </div>
-              ` : ''}
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
-
-      ${openCls.recentWords.length ? `
-        <div class="app-eyebrow" style="color:var(--mute)">Class Words (${openCls.recentWords.length})</div>
-        <div class="cls-hscroll-row">
-          ${openCls.recentWords.map((w, i) => {
-            const wCover = getCoverForWord(w)
-            return `
-              <div class="app-card cls-hword-card" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(getScheduledSlotLabel(i))}">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                  <div style="min-width:0">
-                    <div class="serif" style="font-size:19px;line-height:1.15">${escapeHtml(w.word)}</div>
-                    <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
+                ${(s.words || []).length ? `
+                  <div class="dk-syn-chips">
+                    ${s.words.slice(0, 6).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
                   </div>
-                  <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-                </div>
-                <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
-                <div class="cls-hword-src">
-                  ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
-                  <span>${escapeHtml(w.source || openCls.name)}</span>
-                </div>
+                  <div class="app-btns" style="margin-top:0">
+                    <button class="app-btn" data-set-fc="${escapeHtml(s.id)}">${ms('style', 'ms-sm')} Flashcards</button>
+                    <button class="app-btn p" data-set-qz="${escapeHtml(s.id)}">${ms('quiz', 'ms-sm')} Quiz</button>
+                  </div>
+                ` : ''}
               </div>
-            `
-          }).join('')}
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${openCls.books.length ? `
+          <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openCls.name)} (${openCls.books.length})</div>
+          <div class="cls-hscroll-row">
+            ${openCls.books.map(b => `
+              <div class="app-card cls-hbook-card">
+                <div class="curr-book-top">
+                  ${b.cover
+                    ? `<img class="curr-cover" src="${b.cover}" alt="">`
+                    : `<div class="book-placeholder"><div class="serif" style="font-size:13px;line-height:1.15">${escapeHtml(b.title)}</div></div>`}
+                  <div style="min-width:0;flex:1">
+                    <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
+                    <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
+                    <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                    ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(formatDueDate(b.dueDate))}</div>` : ''}
+                  </div>
+                </div>
+                ${(b.words || []).length ? `
+                  <div class="app-btns" style="margin-top:0">
+                    <button class="app-btn" data-bk-fc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
+                    <button class="app-btn p" data-bk-qz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${!(openCls.sets || []).length && !openCls.books.length ? `<div class="app-card"><div class="app-pos">No sets or books posted in this class yet.</div></div>` : ''}
+      ` : phoneStuClassTab === 'words' ? `
+        ${openCls.recentWords.length ? `
+          <div class="app-list">
+            ${openCls.recentWords.map((w, i) => `
+              <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(getScheduledSlotLabel(i))}">
+                <div style="min-width:0">
+                  <div class="w">${escapeHtml(w.word)} <span class="app-pos" style="font-weight:400">${escapeHtml(w.pos || '')}</span></div>
+                  <div class="s">${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}${w.source ? ' · ' + escapeHtml(w.source) : ''}</div>
+                </div>
+                <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div class="app-card"><div class="app-pos">No vocabulary words posted in this class yet.</div></div>`}
+      ` : `
+        <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+          <div class="app-eyebrow">Teacher</div>
+          <div class="app-item" style="cursor:default">
+            <div style="min-width:0">
+              <div class="w" style="font-size:16px">${escapeHtml(openCls.teacherName || 'Teacher')}</div>
+              <div class="s">${escapeHtml(openCls.subject || openCls.name)}</div>
+            </div>
+            <span class="app-pill" style="font-size:11px">Teacher</span>
+          </div>
         </div>
-      ` : `<div class="app-card"><div class="app-pos">No vocabulary words posted in this class yet.</div></div>`}
+        <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+          <div class="app-eyebrow">Classmates (${(openCls.roster || []).length})</div>
+          ${(openCls.roster || []).length ? `
+            <div class="app-list">
+              ${openCls.roster.map(s => `
+                <div class="app-item" style="cursor:default">
+                  <div style="min-width:0">
+                    <div class="w" style="font-size:15.5px">${escapeHtml(s.name || s.email || 'Student')}</div>
+                    ${s.email ? `<div class="s">${escapeHtml(s.email)}</div>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="app-pos">No classmates listed on the roster yet.</div>`}
+        </div>
+      `}
     `
 
-    pane.querySelector('#stuBackClasses').onclick = () => { openStudentClassId = null; renderCurriculumPane() }
+    pane.querySelector('#stuBackClasses').onclick = () => { openStudentClassId = null; phoneStuClassTab = 'sets'; renderCurriculumPane() }
+    pane.querySelectorAll('[data-pcls-tab]').forEach(btn => {
+      btn.onclick = () => { phoneStuClassTab = btn.dataset.pclsTab; renderCurriculumPane() }
+    })
+    pane.querySelectorAll('[data-set-fc]').forEach(btn => {
+      btn.onclick = () => {
+        const s = (openCls.sets || []).find(x => x.id === btn.dataset.setFc)
+        if (s) openFlashcards((s.words || []).map(x => x.id), s.name, 0, 0)
+      }
+    })
+    pane.querySelectorAll('[data-set-qz]').forEach(btn => {
+      btn.onclick = () => {
+        const s = (openCls.sets || []).find(x => x.id === btn.dataset.setQz)
+        if (s) openMixedQuiz((s.words || []).map(x => x.id), s.name, 0, 0)
+      }
+    })
     pane.querySelectorAll('[data-cls-menu-btn]').forEach(btn => {
       btn.onclick = e => {
         e.stopPropagation()
@@ -3200,6 +3323,8 @@ function renderCurriculumPane() {
     if (error || !cls) { showToast(error || 'Class not found'); return }
     const incomingBooks = (Array.isArray(cls.books_json) ? cls.books_json : []).map(b => ({ ...b, remoteClassId: cls.id }))
     const incomingWords = (Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []).map(w => ({ ...w, remoteClassId: cls.id }))
+    const incomingSets = (Array.isArray(cls.sets_json) ? cls.sets_json : []).map(s => ({ ...s, remoteClassId: cls.id, shared: true }))
+    const incomingRoster = (Array.isArray(cls.roster_json) ? cls.roster_json : []).filter(r => r && !r.removed)
     const existingIds = new Set(getAssignedBooks().map(b => b.id))
     const merged = [...incomingBooks.filter(b => !existingIds.has(b.id)), ...getAssignedBooks()]
     state.assignedBooks = merged
@@ -3207,12 +3332,17 @@ function renderCurriculumPane() {
       const wIds = new Set(state.customWords.map(w => w.id))
       state.customWords = [...incomingWords.filter(w => !wIds.has(w.id)), ...state.customWords]
     }
+    if (incomingSets.length) {
+      const otherSets = (state.customSets || []).filter(s => s.remoteClassId !== cls.id)
+      state.customSets = [...incomingSets, ...otherSets]
+    }
     if (!state.joinedClassIds.includes(cls.id)) state.joinedClassIds = [...state.joinedClassIds, cls.id]
     state.joinedClasses = [...(state.joinedClasses || []).filter(x => x.id !== cls.id), {
       id: cls.id, name: cls.name, code: cls.join_code || code,
       teacherName: cls.teacher_name || incomingBooks[0]?.teacherName || 'Teacher',
       period: cls.period || incomingBooks[0]?.period || '',
-      room: cls.room || incomingBooks[0]?.room || ''
+      room: cls.room || incomingBooks[0]?.room || '',
+      roster: incomingRoster
     }]
     if (cls.school && !state.profile.school) state.profile.school = cls.school
     state.schoolConnected = true
@@ -3424,6 +3554,7 @@ function dropRemoteClassLocally(remoteClassId, toastMsg = '') {
   state.archivedClassIds = (state.archivedClassIds || []).filter(id => id !== remoteClassId)
   state.assignedBooks = getAssignedBooks().filter(b => b.remoteClassId !== remoteClassId)
   state.customWords = state.customWords.filter(w => w.remoteClassId !== remoteClassId)
+  state.customSets = (state.customSets || []).filter(s => s.remoteClassId !== remoteClassId)
   if (openStudentClassId === remoteClassId) openStudentClassId = null
   saveState()
   renderAll()
@@ -3441,10 +3572,14 @@ function startRealtimeClassSync() {
     }
     const incomingBooks = (Array.isArray(row.books_json) ? row.books_json : []).map(b => ({ ...b, remoteClassId: row.id }))
     const incomingWords = (Array.isArray(row.custom_words_json) ? row.custom_words_json : []).map(w => ({ ...w, remoteClassId: row.id }))
+    const incomingSets = (Array.isArray(row.sets_json) ? row.sets_json : []).map(s => ({ ...s, remoteClassId: row.id, shared: true }))
     const others = getAssignedBooks().filter(b => b.remoteClassId !== row.id)
     state.assignedBooks = [...incomingBooks, ...others]
     const otherWords = state.customWords.filter(w => w.remoteClassId !== row.id)
     state.customWords = [...incomingWords, ...otherWords]
+    const otherSets = (state.customSets || []).filter(s => s.remoteClassId !== row.id)
+    state.customSets = [...incomingSets, ...otherSets]
+    state.joinedClasses = (state.joinedClasses || []).map(jc => jc.id === row.id ? { ...jc, roster: roster.filter(r => r && !r.removed) } : jc)
     if (incomingBooks[0] && !state.activeBookId) state.activeBookId = incomingBooks[0].id
     saveState()
     renderAll()
@@ -3468,10 +3603,258 @@ async function refreshTeacherMastery() {
 function syncPublishedTeacherClasses(classList) {
   if (!DB?.getUser()) return
   const books = getAssignedBooks()
+  const sets = Array.isArray(state.customSets) ? state.customSets : []
   for (const cls of (classList || [])) {
     const clsBooks = books.filter(b => b.classId === cls.id || b.subject === cls.name)
     const clsWords = state.customWords.filter(w => w.classId === cls.id || w.source === cls.name)
-    DB.publishTeacherClass(cls, clsBooks, clsWords, state.profile.school || '')
+    const clsSets = sets.filter(s => s.shared && s.classId === cls.id)
+    DB.publishTeacherClass(cls, clsBooks, clsWords, state.profile.school || '', clsSets)
+  }
+}
+
+function deleteCustomSet(setId) {
+  const existing = (state.customSets || []).find(s => s.id === setId)
+  if (!existing) return
+  state.customSets = (state.customSets || []).filter(s => s.id !== setId)
+  if (openSavedCollName === existing.name) openSavedCollName = null
+  saveState()
+  if (existing.shared && existing.classId && state.role === 'teacher') {
+    const cls = getTeacherClasses().find(c => c.id === existing.classId)
+    if (cls) syncPublishedTeacherClasses([cls])
+  }
+  renderAll()
+  showToast(`Deleted set "${existing.name}"`)
+}
+
+function openCreateWordModal(defaultSetId = '') {
+  const modal = document.getElementById('centerModal')
+  const content = document.getElementById('centerModalContent')
+  const editableSets = (state.customSets || []).filter(s => !s.remoteClassId)
+  modal.style.maxWidth = '500px'
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <div class="app-eyebrow">CREATE</div>
+        <div class="serif" style="font-size:24px;line-height:1.15">New Individual Word</div>
+      </div>
+      <button class="sheet-icon-btn" id="cwCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:9px;margin-top:4px">
+      <input class="app-input" id="cwWordInp" placeholder="Word (e.g. Perspicacious)" autofocus>
+      <input class="app-input" id="cwDefInp" placeholder="Definition (leave blank to auto-lookup)">
+      <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:8px">
+        <input class="app-input" id="cwPosInp" placeholder="Part of speech (adj., v., n.)">
+        <input class="app-input" id="cwSynInp" placeholder="Synonyms (comma separated)">
+      </div>
+      <input class="app-input" id="cwQuoteInp" placeholder="Example sentence or quote (optional)">
+      ${editableSets.length ? `
+        <div>
+          <div class="app-pos" style="margin-bottom:5px">ADD TO SET (OPTIONAL)</div>
+          <select class="app-select" id="cwSetSel">
+            <option value="">Personal Words (No Set)</option>
+            ${editableSets.map(s => `<option value="${escapeHtml(s.id)}" ${defaultSetId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+          </select>
+        </div>
+      ` : ''}
+      <div class="app-btns" style="margin-top:4px">
+        <button class="app-btn" id="cwCancelBtn">Cancel</button>
+        <button class="app-btn p" id="cwSaveBtn">${ms('add_circle', 'ms-sm')} Save Word</button>
+      </div>
+    </div>
+  `
+  document.getElementById('centerModalBackdrop').classList.add('open')
+  const closeIt = () => { modal.style.maxWidth = ''; closeCenterModal() }
+  content.querySelector('#cwCloseBtn').onclick = closeIt
+  content.querySelector('#cwCancelBtn').onclick = closeIt
+  const saveBtn = content.querySelector('#cwSaveBtn')
+  const runSave = async () => {
+    const raw = (content.querySelector('#cwWordInp')?.value || '').trim()
+    if (!raw) { showToast('Enter a word'); return }
+    const defIn = (content.querySelector('#cwDefInp')?.value || '').trim()
+    const posIn = (content.querySelector('#cwPosInp')?.value || '').trim()
+    const synIn = (content.querySelector('#cwSynInp')?.value || '').trim()
+    const quoteIn = (content.querySelector('#cwQuoteInp')?.value || '').trim()
+    const targetSetId = content.querySelector('#cwSetSel')?.value || ''
+    saveBtn.disabled = true
+    saveBtn.textContent = 'Saving...'
+    let info = { pos: posIn || 'word', def: defIn, synonyms: [], pron: '' }
+    if (!defIn || !synIn) {
+      try {
+        const looked = await BOOKS.lookupWordDetails(raw)
+        if (!info.def) info.def = looked.def || `Vocabulary term: ${raw}.`
+        if (!posIn && looked.pos) info.pos = looked.pos
+        if (!synIn && Array.isArray(looked.synonyms)) info.synonyms = looked.synonyms
+        if (looked.pron) info.pron = looked.pron
+      } catch {}
+    }
+    const parsedSyns = synIn ? synIn.split(',').map(x => x.trim()).filter(Boolean) : (info.synonyms.length ? info.synonyms : ['notable term'])
+    const targetSet = targetSetId ? (state.customSets || []).find(s => s.id === targetSetId) : null
+    const wObj = {
+      id: 'cw-' + Date.now() + '-' + raw.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      word: raw[0].toUpperCase() + raw.slice(1),
+      pos: info.pos || 'word',
+      pron: info.pron || '',
+      def: info.def || `Vocabulary term: ${raw}.`,
+      synonyms: parsedSyns,
+      source: targetSet ? targetSet.name : 'My Words',
+      loc: targetSet ? targetSet.name : 'Personal Word',
+      chapter: 'Custom',
+      quote: quoteIn,
+      schedule: 'SAVED',
+      track: 'everyday'
+    }
+    if (targetSet) {
+      targetSet.words = [wObj, ...(targetSet.words || [])]
+      if (targetSet.shared && targetSet.classId && state.role === 'teacher') {
+        const cls = getTeacherClasses().find(c => c.id === targetSet.classId)
+        if (cls) syncPublishedTeacherClasses([cls])
+      }
+    } else {
+      state.personalWords = [wObj, ...(state.personalWords || [])]
+    }
+    if (!state.savedIds.includes(wObj.id)) state.savedIds = [wObj.id, ...state.savedIds]
+    saveState()
+    generateWordAudio(wObj.word)
+    closeIt()
+    renderAll()
+    showToast(targetSet ? `Added "${wObj.word}" to ${targetSet.name}` : `Saved "${wObj.word}"`)
+  }
+  saveBtn.onclick = runSave
+  content.querySelector('#cwWordInp').onkeydown = e => { if (e.key === 'Enter') runSave() }
+}
+
+function openCreateSetModal(defaultClassId = '') {
+  const modal = document.getElementById('centerModal')
+  const content = document.getElementById('centerModalContent')
+  const isTeacher = state.role === 'teacher'
+  const tClasses = isTeacher ? getTeacherClasses() : []
+  modal.style.maxWidth = '540px'
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <div class="app-eyebrow">CREATE STUDY SET</div>
+        <div class="serif" style="font-size:24px;line-height:1.15">New Study Set</div>
+      </div>
+      <button class="sheet-icon-btn" id="csCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+      <input class="app-input" id="csNameInp" placeholder="Set name (e.g. Gatsby Ch. 4, SAT Verbs)" autofocus>
+      <input class="app-input" id="csDescInp" placeholder="Short description (optional)">
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">WORDS (ONE PER LINE, OR "WORD - DEFINITION")</div>
+        <textarea class="app-input" id="csWordsInp" rows="5" placeholder="Supercilious\nPerspicacious - having a ready insight into things\nEphemeral" style="resize:vertical;min-height:108px;font-family:inherit;line-height:1.45"></textarea>
+      </div>
+      ${isTeacher && tClasses.length ? `
+        <div>
+          <div class="app-pos" style="margin-bottom:5px">SHARE WITH CLASS (TEACHER ONLY)</div>
+          <select class="app-select" id="csClassSel">
+            <option value="">Private Set (Only Me)</option>
+            ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${defaultClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
+          </select>
+        </div>
+      ` : `
+        <div class="app-pos" style="font-size:12px">Personal study set for your own flashcards and quizzes. Only teachers can share sets to classes.</div>
+      `}
+      <div class="app-btns" style="margin-top:4px">
+        <button class="app-btn" id="csCancelBtn">Cancel</button>
+        <button class="app-btn p" id="csSaveBtn">${ms('library_books', 'ms-sm')} Create Set</button>
+      </div>
+    </div>
+  `
+  document.getElementById('centerModalBackdrop').classList.add('open')
+  const closeIt = () => { modal.style.maxWidth = ''; closeCenterModal() }
+  content.querySelector('#csCloseBtn').onclick = closeIt
+  content.querySelector('#csCancelBtn').onclick = closeIt
+  const saveBtn = content.querySelector('#csSaveBtn')
+  saveBtn.onclick = async () => {
+    const name = (content.querySelector('#csNameInp')?.value || '').trim()
+    if (!name) { showToast('Enter a name for this set'); return }
+    const desc = (content.querySelector('#csDescInp')?.value || '').trim()
+    const rawLines = (content.querySelector('#csWordsInp')?.value || '').split('\n').map(l => l.trim()).filter(Boolean)
+    if (!rawLines.length) { showToast('Add at least one word to the set'); return }
+    const shareClassId = isTeacher ? (content.querySelector('#csClassSel')?.value || '') : ''
+    saveBtn.disabled = true
+    saveBtn.textContent = 'Building set...'
+    const builtWords = []
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i]
+      const sepIdx = line.indexOf(' - ')
+      const rawW = (sepIdx > 0 ? line.slice(0, sepIdx) : line).trim()
+      const customDef = sepIdx > 0 ? line.slice(sepIdx + 3).trim() : ''
+      if (!rawW) continue
+      let info = { pos: 'word', def: customDef, synonyms: [], pron: '' }
+      if (!customDef) {
+        try {
+          const looked = await BOOKS.lookupWordDetails(rawW)
+          info.def = looked.def || `Vocabulary term: ${rawW}.`
+          if (looked.pos) info.pos = looked.pos
+          if (Array.isArray(looked.synonyms)) info.synonyms = looked.synonyms
+          if (looked.pron) info.pron = looked.pron
+        } catch {}
+      }
+      const wObj = {
+        id: 'set-' + Date.now() + '-' + i + '-' + rawW.toLowerCase().replace(/[^a-z0-9]/g, ''),
+        word: rawW[0].toUpperCase() + rawW.slice(1),
+        pos: info.pos || 'word',
+        pron: info.pron || '',
+        def: info.def || `Vocabulary term: ${rawW}.`,
+        synonyms: info.synonyms.length ? info.synonyms : ['notable term'],
+        source: name,
+        loc: name,
+        chapter: 'Set',
+        quote: '',
+        schedule: 'SAVED',
+        track: 'everyday'
+      }
+      builtWords.push(wObj)
+      generateWordAudio(wObj.word)
+    }
+    if (!builtWords.length) {
+      saveBtn.disabled = false
+      saveBtn.textContent = 'Create Set'
+      showToast('No valid words found')
+      return
+    }
+    const now = Date.now()
+    if (isTeacher && shareClassId) {
+      const targets = getSyncedClasses(shareClassId)
+      const list = targets.length ? targets : getTeacherClasses().filter(c => c.id === shareClassId)
+      for (const cls of list) {
+        const setObj = {
+          id: 'cset-' + now + '-' + Math.random().toString(36).slice(2, 6),
+          name,
+          description: desc,
+          words: builtWords.map(w => ({ ...w, classId: cls.id })),
+          classId: cls.id,
+          shared: true,
+          createdAt: now
+        }
+        state.customSets = [setObj, ...(state.customSets || [])]
+      }
+      saveState()
+      syncPublishedTeacherClasses(list)
+      closeIt()
+      renderAll()
+      showToast(`Shared "${name}" (${builtWords.length} words) with ${list.map(c => c.name).join(', ')}`)
+    } else {
+      const setObj = {
+        id: 'cset-' + now + '-' + Math.random().toString(36).slice(2, 6),
+        name,
+        description: desc,
+        words: builtWords,
+        classId: '',
+        shared: false,
+        createdAt: now
+      }
+      state.customSets = [setObj, ...(state.customSets || [])]
+      for (const w of builtWords) {
+        if (!state.savedIds.includes(w.id)) state.savedIds = [w.id, ...state.savedIds]
+      }
+      saveState()
+      closeIt()
+      renderAll()
+      showToast(`Created set "${name}" (${builtWords.length} words)`)
+    }
   }
 }
 
@@ -5436,6 +5819,9 @@ async function init() {
     leaveStudentClassById,
     addStudentToClassByEmail,
     removeStudentFromClass,
+    openCreateWordModal,
+    openCreateSetModal,
+    deleteCustomSet,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,
@@ -5546,7 +5932,8 @@ async function init() {
             id: r.id, name: r.name, code: r.join_code || '',
             teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
             period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
-            room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || ''
+            room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
+            roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed)
           }))
           const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
           const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
@@ -5554,6 +5941,9 @@ async function init() {
           const localOnlyWords = state.customWords.filter(w => !w.remoteClassId)
           const remoteWords = syncedRows.flatMap(r => (Array.isArray(r.custom_words_json) ? r.custom_words_json : []).map(w => ({ ...w, remoteClassId: r.id })))
           state.customWords = [...remoteWords, ...localOnlyWords]
+          const localOnlySets = (state.customSets || []).filter(s => !s.remoteClassId)
+          const remoteSets = syncedRows.flatMap(r => (Array.isArray(r.sets_json) ? r.sets_json : []).map(s => ({ ...s, remoteClassId: r.id, shared: true })))
+          state.customSets = [...remoteSets, ...localOnlySets]
           if (syncedRows.length) state.schoolConnected = true
           saveState()
           startRealtimeClassSync()

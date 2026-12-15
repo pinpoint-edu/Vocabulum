@@ -41,6 +41,7 @@ create table if not exists public.classes (
   books_json jsonb not null default '[]'::jsonb,
   custom_words_json jsonb not null default '[]'::jsonb,
   roster_json jsonb not null default '[]'::jsonb,
+  sets_json jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
 

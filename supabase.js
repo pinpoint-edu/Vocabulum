@@ -149,7 +149,7 @@ function clearGoogleToken() {
 
 async function signUp(email, password) {
   const sb = await getClient()
-  if (!sb) return { error: 'Offline — cannot reach Supabase.' }
+  if (!sb) return { error: 'Offline - cannot reach Supabase.' }
   const { data, error } = await sb.auth.signUp({ email: email.trim(), password })
   if (error) return { error: error.message }
   currentUser = data?.user || null
@@ -158,7 +158,7 @@ async function signUp(email, password) {
 
 async function signIn(email, password) {
   const sb = await getClient()
-  if (!sb) return { error: 'Offline — cannot reach Supabase.' }
+  if (!sb) return { error: 'Offline - cannot reach Supabase.' }
   const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password })
   if (error) return { error: error.message }
   currentUser = data?.user || null
@@ -248,7 +248,7 @@ function getRemoteClassId(localClassId) {
   return `${currentUser.id.slice(0, 8)}-${localClassId}`
 }
 
-async function publishTeacherClass(cls, books, customWords, school = '') {
+async function publishTeacherClass(cls, books, customWords, school = '', sharedSets = []) {
   const sb = await getClient()
   if (!sb || !currentUser || !cls) return { ok: false }
   try {
@@ -264,6 +264,7 @@ async function publishTeacherClass(cls, books, customWords, school = '') {
       books_json: books || [],
       custom_words_json: customWords || [],
       roster_json: Array.isArray(cls.roster) ? cls.roster : [],
+      sets_json: Array.isArray(sharedSets) ? sharedSets : [],
       updated_at: new Date().toISOString()
     }
     const { error } = await sb.from('classes').upsert(payload, { onConflict: 'id' })
@@ -308,7 +309,7 @@ async function syncStudentRemoteClasses(joinedClassIds, studentEmail) {
     if (ids.length) {
       const { data } = await sb
         .from('classes')
-        .select('id, join_code, name, school, books_json, custom_words_json, roster_json')
+        .select('id, join_code, name, school, books_json, custom_words_json, roster_json, sets_json')
         .in('id', ids)
       for (const row of (data || [])) {
         // Check if teacher explicitly removed this student's email
@@ -320,7 +321,7 @@ async function syncStudentRemoteClasses(joinedClassIds, studentEmail) {
     if (email) {
       const { data: invited } = await sb
         .from('classes')
-        .select('id, join_code, name, school, books_json, custom_words_json, roster_json')
+        .select('id, join_code, name, school, books_json, custom_words_json, roster_json, sets_json')
         .contains('roster_json', [{ email }])
       for (const row of (invited || [])) {
         const roster = Array.isArray(row.roster_json) ? row.roster_json : []
@@ -338,11 +339,11 @@ async function joinClassByCode(rawCode) {
   const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
   if (code.length < 4) return { error: 'Enter a valid 6-character class code.' }
   const sb = await getClient()
-  if (!sb) return { error: 'Offline — cannot reach Supabase.' }
+  if (!sb) return { error: 'Offline - cannot reach Supabase.' }
   try {
     const { data, error } = await sb
       .from('classes')
-      .select('id, join_code, name, school, books_json, custom_words_json')
+      .select('id, join_code, name, school, books_json, custom_words_json, roster_json, sets_json')
       .eq('join_code', code)
       .maybeSingle()
     if (error) return { error: error.message }
