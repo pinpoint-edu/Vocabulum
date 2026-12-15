@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.63'
-const APP_BUILD = 'vocabulum-pwa-v63'
+const APP_VERSION = '1.0.64'
+const APP_BUILD = 'vocabulum-pwa-v64'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },

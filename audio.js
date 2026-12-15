@@ -4,6 +4,7 @@ const PIPER_MODEL_CACHE = 'vocabulum-piper-model-v1'
 const PIPER_VOICE_ID = 'en_US-lessac-medium'
 
 let audioCtx = null
+let audioUnlocked = false
 let activeSourceNode = null
 let activeSpeakBtn = null
 let audioBufferCache = new Map()
@@ -47,18 +48,34 @@ function wordAudioSlug(word) {
   return String(word || '').toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
-function getAudioCtx() {
+function setAudioSessionType(type) {
   try {
     if ('audioSession' in navigator) {
-      navigator.audioSession.type = 'transient'
+      navigator.audioSession.type = type
     }
   } catch {}
+}
+
+function getAudioCtx() {
+  // 'playback' ensures pronunciation is audible even when iPhone is on Silent/Vibrate
+  setAudioSessionType('playback')
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (Ctx) audioCtx = new Ctx()
   }
   if (audioCtx && audioCtx.state === 'suspended') {
     audioCtx.resume().catch(() => {})
+  }
+  // Synchronously unlock iOS Safari AudioContext with a 1-sample silent buffer on first tap
+  if (audioCtx && !audioUnlocked) {
+    try {
+      const silent = audioCtx.createBuffer(1, 1, 22050)
+      const s = audioCtx.createBufferSource()
+      s.buffer = silent
+      s.connect(audioCtx.destination)
+      s.start(0)
+      audioUnlocked = true
+    } catch {}
   }
   return audioCtx
 }
@@ -95,6 +112,7 @@ function stopAllAudio() {
   if (audioCtx && audioCtx.state === 'running') {
     audioCtx.suspend().catch(() => {})
   }
+  setAudioSessionType('ambient')
   clearMediaSession()
 }
 
@@ -123,9 +141,6 @@ async function playAudioBuffer(buffer, btn) {
       if (activeSourceNode === src) activeSourceNode = null
       if (btn) btn.classList.remove('speaking')
       if (activeSpeakBtn === btn) activeSpeakBtn = null
-      if (audioCtx && audioCtx.state === 'running') {
-        audioCtx.suspend().catch(() => {})
-      }
       resolve(true)
     }
     try {
@@ -256,12 +271,15 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
 function speakSystem(word, btn) {
   if (!('speechSynthesis' in window)) return
   try {
+    setAudioSessionType('playback')
     const synth = window.speechSynthesis
-    if (synth.speaking || synth.pending) synth.cancel()
+    // Only cancel if actively speaking (calling cancel() while idle can silently drop the next speak() on iOS Safari!)
+    if (synth.speaking) synth.cancel()
     const u = new SpeechSynthesisUtterance(String(word || '').trim())
     const best = pickBestVoice()
     if (best) u.voice = best
     u.lang = best?.lang || 'en-US'
+    u.volume = 1.0
     u.rate = 0.94
     u.pitch = 1.0
     if (btn) {
@@ -277,47 +295,52 @@ function speakSystem(word, btn) {
   }
 }
 
-async function speakWord(word, btn) {
+function speakWord(word, btn) {
   const clean = String(word || '').trim()
   const slug = wordAudioSlug(clean)
   if (!slug) return
+  // Unlock AudioContext synchronously inside the user tap gesture
   getAudioCtx()
   if (btn) btn.classList.add('speaking')
 
   // 1. In-memory decoded Piper AudioBuffer -> 0ms instant via Web Audio API
   if (audioBufferCache.has(slug)) {
-    const ok = await playAudioBuffer(audioBufferCache.get(slug), btn)
-    if (ok) return
+    playAudioBuffer(audioBufferCache.get(slug), btn).then(ok => {
+      if (!ok) speakSystem(clean, btn)
+    })
+    return
   }
 
-  // 2. Cache API Piper WAV -> ~2ms instant via Web Audio API
-  if (cachedPiperSlugs.has(slug)) {
-    const cached = await getCachedPiperBuffer(slug)
-    if (cached) {
-      const ok = await playAudioBuffer(cached, btn)
-      if (ok) return
-    }
-  }
-
-  // 3. If Piper is already warm & ready, synthesize (~200ms) and play via Web Audio API
-  if (piperSession) {
-    try {
-      const wavBlob = await piperSession.predict(clean)
-      const buf = await savePiperAudio(slug, wavBlob)
-      if (buf) {
-        const ok = await playAudioBuffer(buf, btn)
-        if (ok) return
-      }
-    } catch {}
-  } else {
-    // Kick off Piper warm-up in background without blocking playback!
+  // 2. If Piper isn't warm and not cached, speak SYNCHRONOUSLY with iOS native voice (keeps iOS gesture!) while warming Piper in background
+  if (!piperSession && !cachedPiperSlugs.has(slug)) {
+    speakSystem(clean, btn)
     getPiperSession(false).then(s => {
       if (s) s.predict(clean).then(b => savePiperAudio(slug, b)).catch(() => {})
     })
+    return
   }
 
-  // 4. Instant iOS native voice (never hangs, never shows Lock Screen player!)
-  speakSystem(clean, btn)
+  // 3. Cached Piper WAV or warm Piper session -> play via unlocked AudioContext
+  ;(async () => {
+    if (cachedPiperSlugs.has(slug)) {
+      const cached = await getCachedPiperBuffer(slug)
+      if (cached) {
+        const ok = await playAudioBuffer(cached, btn)
+        if (ok) return
+      }
+    }
+    if (piperSession) {
+      try {
+        const wavBlob = await piperSession.predict(clean)
+        const buf = await savePiperAudio(slug, wavBlob)
+        if (buf) {
+          const ok = await playAudioBuffer(buf, btn)
+          if (ok) return
+        }
+      } catch {}
+    }
+    speakSystem(clean, btn)
+  })()
 }
 
 window.VOCABULUM_AUDIO = {
