@@ -40,6 +40,7 @@ create table if not exists public.classes (
   sync_group text default '',
   books_json jsonb not null default '[]'::jsonb,
   custom_words_json jsonb not null default '[]'::jsonb,
+  roster_json jsonb not null default '[]'::jsonb,
   updated_at timestamptz not null default now()
 );
 

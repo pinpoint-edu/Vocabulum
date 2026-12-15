@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.72'
-const APP_BUILD = 'vocabulum-pwa-v72'
+const APP_VERSION = '1.0.73'
+const APP_BUILD = 'vocabulum-pwa-v73'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -3007,11 +3007,12 @@ function renderCurriculumPane() {
     const metaBits = [openCls.teacherName, openCls.period, openCls.room, openCls.subject].filter(Boolean).join(' · ')
     const clsWordIds = openCls.recentWords.map(w => w.id)
     const themeIdx = Math.max(0, studentClasses.findIndex(c => c.id === openCls.id)) % gcThemes.length
+    const isArch = (state.archivedClassIds || []).includes(openCls.id)
 
     pane.innerHTML = `
       <div class="app-head">
         <button class="detail-back" id="stuBackClasses" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>All Classes</button>
-        ${openCls.code ? `<span class="app-pill mono" style="font-size:11px">${escapeHtml(openCls.code)}</span>` : ''}
+        <button class="chip-btn" id="stuArchiveClsBtn" style="font-size:12px">${ms(isArch ? 'unarchive' : 'archive', 'ms-xs')} ${isArch ? 'Restore' : 'Archive'}</button>
       </div>
 
       <div class="stu-cls-hero ${gcThemes[themeIdx]}">
@@ -3080,6 +3081,8 @@ function renderCurriculumPane() {
     `
 
     pane.querySelector('#stuBackClasses').onclick = () => { openStudentClassId = null; renderCurriculumPane() }
+    const archBtn = pane.querySelector('#stuArchiveClsBtn')
+    if (archBtn) archBtn.onclick = () => toggleArchiveStudentClass(openCls.id)
     const fcBtn = pane.querySelector('#currFlashcardsBtn')
     if (fcBtn) fcBtn.onclick = () => openFlashcards(clsWordIds, openCls.name, 0, 0)
     const qzBtn = pane.querySelector('#currQuizBtn')
@@ -3106,15 +3109,19 @@ function renderCurriculumPane() {
     return
   }
 
+  const archivedSet = new Set(state.archivedClassIds || [])
+  const activeStuClasses = studentClasses.filter(c => !archivedSet.has(c.id))
+  const archivedStuClasses = studentClasses.filter(c => archivedSet.has(c.id))
+
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Classes</div>
-      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.profile.school ? escapeHtml(schoolAbbrev(state.profile.school)) : (studentClasses.length ? `${studentClasses.length} JOINED` : 'JOIN')}</div>
+      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.profile.school ? escapeHtml(schoolAbbrev(state.profile.school)) : (activeStuClasses.length ? `${activeStuClasses.length} ACTIVE` : 'JOIN')}</div>
     </div>
 
-    ${studentClasses.length ? `
+    ${activeStuClasses.length ? `
       <div style="display:flex;flex-direction:column;gap:12px">
-        ${studentClasses.map((c, idx) => {
+        ${activeStuClasses.map((c, idx) => {
           const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
           return `
             <div class="dk-gc-card" data-open-scls="${escapeHtml(c.id)}" style="cursor:pointer">
@@ -3123,7 +3130,10 @@ function renderCurriculumPane() {
                 <div class="serif" style="font-size:21px;line-height:1.15;color:#fff;margin-top:2px">${escapeHtml(c.name)}</div>
               </div>
               <div class="dk-gc-card-body" style="padding:12px 14px">
-                <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} recent word${c.recentWords.length === 1 ? '' : 's'}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} word${c.recentWords.length === 1 ? '' : 's'}</div>
+                  <button class="chip-btn" data-arch-scls="${escapeHtml(c.id)}" style="font-size:11px">Archive</button>
+                </div>
                 ${c.recentWords.length ? `
                   <div class="dk-syn-chips">
                     ${c.recentWords.slice(0, 4).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
@@ -3146,9 +3156,33 @@ function renderCurriculumPane() {
       </div>
       ${!state.schoolConnected ? `<button class="app-btn" data-action="find-school" style="width:100%">Find &amp; Connect School</button>` : ''}
     </div>
+
+    ${archivedStuClasses.length ? `
+      <details class="app-card" style="padding:12px 14px">
+        <summary class="app-eyebrow" style="cursor:pointer;color:var(--mute)">Archived Classes (${archivedStuClasses.length}) ▾</summary>
+        <div class="app-list" style="margin-top:10px">
+          ${archivedStuClasses.map(c => `
+            <div class="app-item" style="cursor:default">
+              <div style="min-width:0">
+                <div class="w" style="font-size:15px">${escapeHtml(c.name)}</div>
+                <div class="s">${escapeHtml([c.teacherName, c.period].filter(Boolean).join(' · ') || 'Archived')}</div>
+              </div>
+              <button class="chip-btn" data-arch-scls="${escapeHtml(c.id)}">Restore</button>
+            </div>
+          `).join('')}
+        </div>
+      </details>
+    ` : ''}
   `
   pane.querySelectorAll('[data-open-scls]').forEach(card => {
-    card.onclick = () => { openStudentClassId = card.dataset.openScls; renderCurriculumPane() }
+    card.onclick = e => {
+      if (e.target.closest('[data-arch-scls]')) return
+      openStudentClassId = card.dataset.openScls
+      renderCurriculumPane()
+    }
+  })
+  pane.querySelectorAll('[data-arch-scls]').forEach(btn => {
+    btn.onclick = e => { e.stopPropagation(); toggleArchiveStudentClass(btn.dataset.archScls) }
   })
   const joinBtn = pane.querySelector('#joinClassCodeBtn')
   if (joinBtn) joinBtn.onclick = async () => {
@@ -3274,29 +3308,87 @@ function renderProfilePane() {
 }
 
 function getTeacherClasses() {
-  if (!Array.isArray(state.teacherClasses) || !state.teacherClasses.length) {
-    state.teacherClasses = [
-      { id: 'cls-ela', name: 'ELA 11', period: 'Per. 1', room: 'Rm 204', subject: 'English / ELA', syncedWith: ['cls-honors'], joinCode: DB?.makeJoinCode() || 'ELA11A' },
-      { id: 'cls-honors', name: 'Honors ELA 11', period: 'Per. 3', room: 'Rm 204', subject: 'English / ELA', syncedWith: ['cls-ela'], joinCode: DB?.makeJoinCode() || 'ELA11H' }
-    ]
-    saveState()
-  }
+  if (!Array.isArray(state.teacherClasses)) state.teacherClasses = []
   let patched = false
   for (const c of state.teacherClasses) {
     if (!c.joinCode) { c.joinCode = DB?.makeJoinCode() || 'CLS101'; patched = true }
     if (!Array.isArray(c.syncedWith)) {
-      // Migrate any legacy syncGroup cleanly into direct syncedWith links
-      if (c.syncGroup) {
-        c.syncedWith = state.teacherClasses.filter(o => o.id !== c.id && o.syncGroup === c.syncGroup).map(o => o.id)
-      } else {
-        c.syncedWith = []
-      }
+      c.syncedWith = []
       delete c.syncGroup
       patched = true
     }
+    if (!Array.isArray(c.roster)) { c.roster = []; patched = true }
   }
   if (patched) saveState()
   return state.teacherClasses
+}
+
+function deleteTeacherClassById(classId) {
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (!cls) return
+  state.teacherClasses = getTeacherClasses()
+    .filter(c => c.id !== classId)
+    .map(c => ({ ...c, syncedWith: (c.syncedWith || []).filter(x => x !== classId) }))
+  state.assignedBooks = getAssignedBooks().filter(b => b.classId !== classId && b.subject !== cls.name)
+  state.customWords = state.customWords.filter(w => w.classId !== classId && w.source !== cls.name)
+  if (tTargetClassId === classId) tTargetClassId = state.teacherClasses[0]?.id || ''
+  if (tFilterClassId === classId) tFilterClassId = 'all'
+  if (openTeacherClassId === classId) openTeacherClassId = null
+  saveState()
+  DB?.deleteTeacherClass?.(classId)
+  renderAll()
+  showToast(`Deleted ${cls.name} (removed for students)`)
+}
+
+function toggleArchiveStudentClass(classId) {
+  if (!classId) return
+  const cur = Array.isArray(state.archivedClassIds) ? state.archivedClassIds : []
+  const isArch = cur.includes(classId)
+  state.archivedClassIds = isArch ? cur.filter(x => x !== classId) : [...cur, classId]
+  if (!isArch && openStudentClassId === classId) openStudentClassId = null
+  saveState()
+  renderAll()
+  showToast(isArch ? 'Class restored' : 'Class archived')
+}
+
+function addStudentToClassByEmail(classId, rawEmail, rawName = '') {
+  const email = String(rawEmail || '').trim().toLowerCase()
+  if (!email || !email.includes('@')) { showToast('Enter a valid student email'); return false }
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (!cls) return false
+  if (!Array.isArray(cls.roster)) cls.roster = []
+  const existing = cls.roster.find(r => String(r.email || '').toLowerCase() === email)
+  if (existing) {
+    existing.removed = false
+    if (rawName.trim()) existing.name = rawName.trim()
+  } else {
+    cls.roster.push({
+      userId: 'email-' + Date.now(),
+      name: rawName.trim() || email.split('@')[0],
+      email,
+      source: 'email',
+      removed: false
+    })
+  }
+  saveState()
+  syncPublishedTeacherClasses([cls])
+  renderAll()
+  showToast(`Added ${email} to ${cls.name}`)
+  return true
+}
+
+function removeStudentFromClass(classId, emailOrId) {
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (!cls || !Array.isArray(cls.roster)) return
+  const target = String(emailOrId || '').toLowerCase()
+  cls.roster = cls.roster.map(r => {
+    const match = String(r.email || '').toLowerCase() === target || String(r.userId || '').toLowerCase() === target
+    return match ? { ...r, removed: true } : r
+  })
+  saveState()
+  syncPublishedTeacherClasses([cls])
+  renderAll()
+  showToast('Student removed from class')
 }
 
 function recordWordAttempt(w, isCorrect) {
@@ -3315,12 +3407,30 @@ function recordWordAttempt(w, isCorrect) {
   DB?.syncWordProgress(w, next, remoteClassId)
 }
 
+function dropRemoteClassLocally(remoteClassId, toastMsg = '') {
+  if (!remoteClassId) return
+  state.joinedClassIds = (state.joinedClassIds || []).filter(id => id !== remoteClassId)
+  state.joinedClasses = (state.joinedClasses || []).filter(c => c.id !== remoteClassId)
+  state.archivedClassIds = (state.archivedClassIds || []).filter(id => id !== remoteClassId)
+  state.assignedBooks = getAssignedBooks().filter(b => b.remoteClassId !== remoteClassId)
+  state.customWords = state.customWords.filter(w => w.remoteClassId !== remoteClassId)
+  if (openStudentClassId === remoteClassId) openStudentClassId = null
+  saveState()
+  renderAll()
+  if (toastMsg) showToast(toastMsg)
+}
+
 function startRealtimeClassSync() {
   if (!DB || !Array.isArray(state.joinedClassIds) || !state.joinedClassIds.length) return
+  const myEmail = (DB.getUser?.()?.email || '').toLowerCase()
   DB.subscribeToJoinedClasses(state.joinedClassIds, row => {
+    const roster = Array.isArray(row.roster_json) ? row.roster_json : []
+    if (myEmail && roster.some(r => r && r.removed && String(r.email || '').toLowerCase() === myEmail)) {
+      dropRemoteClassLocally(row.id, `Removed from ${row.name}`)
+      return
+    }
     const incomingBooks = (Array.isArray(row.books_json) ? row.books_json : []).map(b => ({ ...b, remoteClassId: row.id }))
     const incomingWords = (Array.isArray(row.custom_words_json) ? row.custom_words_json : []).map(w => ({ ...w, remoteClassId: row.id }))
-    // Replace books from this remote class with latest live push
     const others = getAssignedBooks().filter(b => b.remoteClassId !== row.id)
     state.assignedBooks = [...incomingBooks, ...others]
     const otherWords = state.customWords.filter(w => w.remoteClassId !== row.id)
@@ -3329,6 +3439,8 @@ function startRealtimeClassSync() {
     saveState()
     renderAll()
     showToast(`Live update from ${row.name}`)
+  }, deletedId => {
+    dropRemoteClassLocally(deletedId, 'A class was deleted by its teacher')
   })
 }
 
@@ -3950,6 +4062,19 @@ function renderTeacherShell() {
             }).join('')}
           </div>
         ` : `<div class="app-card"><div class="app-pos">No words added to ${escapeHtml(openTCls.name)} yet.</div></div>`}
+        <div class="app-eyebrow" style="color:var(--mute)">Students (${(openTCls.roster || []).filter(r => !r.removed).length})</div>
+        <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:8px">
+            <input class="app-input" id="tMobAddStuEmail" type="email" placeholder="Add student by email...">
+            <button class="app-btn p" id="tMobAddStuBtn" style="flex:none;padding:0 14px">Add</button>
+          </div>
+          ${(openTCls.roster || []).filter(r => !r.removed).length ? (openTCls.roster || []).filter(r => !r.removed).map(s => `
+            <div class="about-row">
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(s.name || s.email)}</b> <small style="color:var(--mute)">${escapeHtml(s.email || '')}</small></span>
+              <button class="chip-btn" data-mob-rmstu="${escapeHtml(s.email || s.userId)}" style="color:var(--red);flex:none">Remove</button>
+            </div>
+          `).join('') : `<div class="app-pos">No students on roster yet. Add by email or share the invite link.</div>`}
+        </div>
       `
     } else {
       bodyHtml = `
@@ -3964,29 +4089,31 @@ function renderTeacherShell() {
           <button class="app-btn p" id="tOpenAddClassWiz">${ms('add_circle', 'ms-sm')} Add Class</button>
           ${state.districtPlan ? `<button class="app-btn" id="tGcImportBtn">${ms('school', 'ms-sm')} Google Classroom</button>` : ''}
         </div>
-        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms(state.districtPlan ? 'sync' : 'groups', 'ms-xs')} Your Classes (tap a class to open · swipe to delete)</div>
-        <div class="app-list" id="tClassesList">
-          ${tClasses.map(c => {
-            const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name).length
-            const peers = getSyncedClasses(c.id).length - 1
-            return `
-              <div class="swipe-del-wrap" data-swipe-id="${c.id}">
-                <div class="swipe-del-bg" data-del-btn="${c.id}">Delete</div>
-                <div class="app-item swipe-del-fg" data-open-tcls="${c.id}" style="cursor:pointer;gap:10px">
-                  <div style="flex:1;min-width:0">
-                    <div class="w" style="font-size:16px">${escapeHtml(c.name)}</div>
-                    <div class="s">${[c.period, c.room, `${cBooks} book${cBooks === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms(state.districtPlan ? 'sync' : 'groups', 'ms-xs')} Your Classes (${tClasses.length})</div>
+        ${tClasses.length ? `
+          <div class="app-list" id="tClassesList">
+            ${tClasses.map(c => {
+              const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name).length
+              const peers = getSyncedClasses(c.id).length - 1
+              return `
+                <div class="swipe-del-wrap" data-swipe-id="${c.id}">
+                  <div class="swipe-del-bg" data-del-btn="${c.id}">Delete</div>
+                  <div class="app-item swipe-del-fg" data-open-tcls="${c.id}" style="cursor:pointer;gap:10px">
+                    <div style="flex:1;min-width:0">
+                      <div class="w" style="font-size:16px">${escapeHtml(c.name)}</div>
+                      <div class="s">${[c.period, c.room, `${cBooks} book${cBooks === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
+                    </div>
+                    ${state.districtPlan ? `
+                      <button class="chip-btn ${peers > 0 ? 'on' : ''}" data-open-sync="${c.id}" style="flex:none">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>
+                    ` : `
+                      <span class="district-lock-pill">${ms('lock', 'ms-xs')} District</span>
+                    `}
                   </div>
-                  ${state.districtPlan ? `
-                    <button class="chip-btn ${peers > 0 ? 'on' : ''}" data-open-sync="${c.id}" style="flex:none">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>
-                  ` : `
-                    <span class="district-lock-pill">${ms('lock', 'ms-xs')} District</span>
-                  `}
                 </div>
-              </div>
-            `
-          }).join('')}
-        </div>
+              `
+            }).join('')}
+          </div>
+        ` : `<div class="app-card" style="text-align:center;color:var(--mute);padding:24px">No classes yet. Tap <b>Add Class</b> above to create your first classroom.</div>`}
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
           <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('insights', 'ms-xs')} Class Mastery Analytics</div>
           <div style="display:flex;gap:6px">
@@ -4246,18 +4373,21 @@ function renderTeacherShell() {
   if (tMobResync) tMobResync.onclick = () => resyncGoogleClassroomRoster(openTeacherClassId)
   const tMobPass = shell.querySelector('#tMobileGcPassback')
   if (tMobPass) tMobPass.onclick = () => passbackClassGradesToGoogleClassroom(openTeacherClassId)
+  const tMobAddStu = shell.querySelector('#tMobAddStuBtn')
+  if (tMobAddStu) tMobAddStu.onclick = () => {
+    const email = (shell.querySelector('#tMobAddStuEmail')?.value || '').trim()
+    if (addStudentToClassByEmail(openTeacherClassId, email)) renderTeacherShell()
+  }
+  shell.querySelectorAll('[data-mob-rmstu]').forEach(btn => {
+    btn.onclick = () => { removeStudentFromClass(openTeacherClassId, btn.dataset.mobRmstu); renderTeacherShell() }
+  })
   shell.querySelectorAll('[data-open-sync]').forEach(btn => {
     btn.onclick = e => { e.stopPropagation(); openClassSyncSheet(btn.dataset.openSync) }
   })
 
   attachSwipeToDelete(shell.querySelector('#tClassesList'), id => {
-    if (getTeacherClasses().length <= 1) { showToast('Keep at least 1 class'); renderTeacherShell(); return }
-    state.teacherClasses = getTeacherClasses().filter(c => c.id !== id)
-    if (tTargetClassId === id) tTargetClassId = state.teacherClasses[0]?.id || ''
-    if (tFilterClassId === id) tFilterClassId = 'all'
-    saveState()
+    deleteTeacherClassById(id)
     renderTeacherShell()
-    showToast('Deleted class')
   })
 
   const expCsvBtn = shell.querySelector('#tExportCsvBtn')
@@ -5292,6 +5422,10 @@ async function init() {
     passbackClassGradesToGoogleClassroom,
     getClassInviteUrl,
     copyClassInviteLink,
+    deleteTeacherClassById,
+    toggleArchiveStudentClass,
+    addStudentToClassByEmail,
+    removeStudentFromClass,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,
@@ -5393,6 +5527,28 @@ async function init() {
       const pendingJoin = sessionStorage.getItem('vocabulum_pending_join')
       if (state.role === 'teacher') {
         syncPublishedTeacherClasses(getTeacherClasses())
+      } else if (user.email) {
+        const syncedRows = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email)
+        if (Array.isArray(syncedRows)) {
+          const validIds = new Set(syncedRows.map(r => r.id))
+          state.joinedClassIds = [...validIds]
+          state.joinedClasses = syncedRows.map(r => ({
+            id: r.id, name: r.name, code: r.join_code || '',
+            teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
+            period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
+            room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || ''
+          }))
+          const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
+          const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
+          state.assignedBooks = [...remoteBooks, ...localOnlyBooks]
+          const localOnlyWords = state.customWords.filter(w => !w.remoteClassId)
+          const remoteWords = syncedRows.flatMap(r => (Array.isArray(r.custom_words_json) ? r.custom_words_json : []).map(w => ({ ...w, remoteClassId: r.id })))
+          state.customWords = [...remoteWords, ...localOnlyWords]
+          if (syncedRows.length) state.schoolConnected = true
+          saveState()
+          startRealtimeClassSync()
+          renderAll()
+        }
       }
       if (pendingJoin) {
         sessionStorage.removeItem('vocabulum_pending_join')

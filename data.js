@@ -432,6 +432,7 @@ const DEFAULT_STATE = {
   activeBookId: '',
   assignedBooks: [],
   teacherClasses: [],
+  archivedClassIds: [],
   customWords: [],
   personalWords: [],
   streak: { count: 0, lastDate: '' }

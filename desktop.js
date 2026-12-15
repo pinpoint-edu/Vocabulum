@@ -525,12 +525,15 @@ function render() {
                 <h1 class="serif" style="font-size:34px;line-height:1.1;margin:0;color:#fff">${escapeHtml(openStuCls.name)}</h1>
                 ${metaBits ? `<div style="font-size:14px;color:rgba(255,255,255,.9)">${escapeHtml(metaBits)}</div>` : ''}
               </div>
-              ${clsWordIds.length ? `
-                <div style="display:flex;gap:8px;align-items:center">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                ${clsWordIds.length ? `
                   <button class="app-btn" id="dkCurrFc" style="flex:none;padding:9px 15px;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.32);color:#fff">${ms('style', 'ms-sm')} Flashcards</button>
                   <button class="app-btn" id="dkCurrQz" style="flex:none;padding:9px 16px;background:#fff;border-color:#fff;color:#1e1814">${ms('quiz', 'ms-sm')} Quiz (${clsWordIds.length})</button>
-                </div>
-              ` : ''}
+                ` : ''}
+                <button class="dk-gc-back" data-dk-archscls="${escapeHtml(openStuCls.id)}" style="margin:0;padding:8px 13px;font-size:12.5px">
+                  ${ms((state.archivedClassIds || []).includes(openStuCls.id) ? 'unarchive' : 'archive', 'ms-xs')} ${(state.archivedClassIds || []).includes(openStuCls.id) ? 'Restore' : 'Archive'}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -607,6 +610,9 @@ function render() {
           </div>
         `
       } else {
+        const archSet = new Set(state.archivedClassIds || [])
+        const activeStuClasses = studentClasses.filter(c => !archSet.has(c.id))
+        const archivedStuClasses = studentClasses.filter(c => archSet.has(c.id))
         mainHtml = `
           <div class="dk-top">
             <div>
@@ -615,10 +621,10 @@ function render() {
             </div>
           </div>
           <div class="dk-home-grid">
-            <div>
-              ${studentClasses.length ? `
+            <div style="display:flex;flex-direction:column;gap:14px">
+              ${activeStuClasses.length ? `
                 <div class="dk-word-grid">
-                  ${studentClasses.map((c, idx) => {
+                  ${activeStuClasses.map((c, idx) => {
                     const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
                     return `
                       <div class="dk-gc-card" data-dk-openscls="${escapeHtml(c.id)}" style="cursor:pointer">
@@ -633,7 +639,10 @@ function render() {
                               ${c.recentWords.slice(0, 4).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
                             </div>
                           ` : ''}
-                          <button class="app-btn p" style="align-self:flex-start;padding:7px 14px;font-size:13px;margin-top:4px">Open Class →</button>
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
+                            <button class="app-btn p" style="padding:7px 14px;font-size:13px">Open Class →</button>
+                            <button class="chip-btn" data-dk-archscls="${escapeHtml(c.id)}" style="font-size:11.5px">${ms('archive', 'ms-xs')} Archive</button>
+                          </div>
                         </div>
                       </div>
                     `
@@ -641,11 +650,27 @@ function render() {
                 </div>
               ` : `
                 <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:28px">
-                  <div class="app-eyebrow">${state.schoolConnected ? escapeHtml(state.profile.school || 'School Connected') : 'INDEPENDENT MODE'}</div>
-                  <div class="serif" style="font-size:24px">${state.schoolConnected ? 'No classes joined yet' : escapeHtml(getIndependentLabel())}</div>
-                  <div class="app-pos">Enter a teacher's 6-character class join code on the right to see your classes, most recent words, and assigned books here.</div>
+                  <div class="app-eyebrow">${state.schoolConnected ? escapeHtml(state.profile.school || 'School Connected') : 'NO ACTIVE CLASSES'}</div>
+                  <div class="serif" style="font-size:24px">${activeStuClasses.length === 0 && archivedStuClasses.length ? 'All classes are archived' : (state.schoolConnected ? 'No classes joined yet' : escapeHtml(getIndependentLabel()))}</div>
+                  <div class="app-pos">Enter a teacher's class join code on the right, or open an invite link from your teacher.</div>
                 </div>
               `}
+              ${archivedStuClasses.length ? `
+                <details class="app-card" style="padding:14px 18px">
+                  <summary class="app-eyebrow" style="cursor:pointer;color:var(--mute)">Archived Classes (${archivedStuClasses.length}) ▾</summary>
+                  <div class="app-list" style="margin-top:10px">
+                    ${archivedStuClasses.map(c => `
+                      <div class="app-item" style="cursor:default">
+                        <div>
+                          <div class="w" style="font-size:15.5px">${escapeHtml(c.name)}</div>
+                          <div class="s">${escapeHtml([c.teacherName, c.period, `${c.books.length} books`].filter(Boolean).join(' · '))}</div>
+                        </div>
+                        <button class="chip-btn" data-dk-archscls="${escapeHtml(c.id)}">${ms('unarchive', 'ms-xs')} Restore</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </details>
+              ` : ''}
             </div>
             <div style="display:flex;flex-direction:column;gap:14px">
               <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
@@ -800,8 +825,9 @@ function render() {
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap">
               <div class="dk-gc-tabs">
-                <button class="${dClassSubTab === 'books' ? 'on' : ''}" data-dk-clstab="books">${ms('menu_book', 'ms-xs')} Books &amp; Assignments</button>
-                <button class="${dClassSubTab === 'words' ? 'on' : ''}" data-dk-clstab="words">${ms('spellcheck', 'ms-xs')} Class Vocabulary (${clsWords.length})</button>
+                <button class="${dClassSubTab === 'books' ? 'on' : ''}" data-dk-clstab="books">${ms('menu_book', 'ms-xs')} Books &amp; Words</button>
+                <button class="${dClassSubTab === 'words' ? 'on' : ''}" data-dk-clstab="words">${ms('spellcheck', 'ms-xs')} Add Words</button>
+                <button class="${dClassSubTab === 'students' ? 'on' : ''}" data-dk-clstab="students">${ms('groups', 'ms-xs')} Students (${(openCls.roster || []).filter(r => !r.removed).length})</button>
                 <button class="${dClassSubTab === 'grades' ? 'on' : ''}" data-dk-clstab="grades">${ms('insights', 'ms-xs')} Mastery &amp; Grades</button>
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -907,6 +933,35 @@ function render() {
                 `).join('') : `<div class="app-card" style="color:var(--mute)">No vocabulary words in this class yet.</div>`}
               </div>
             </div>
+          ` : dClassSubTab === 'students' ? `
+            <div class="dk-home-grid">
+              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                <div class="app-eyebrow set-label">${ms('person_add', 'ms-xs')} Add Student by Email</div>
+                <div class="app-pos">Students added here are automatically enrolled in <b>${escapeHtml(openCls.name)}</b> when they sign in.</div>
+                <input class="app-input" id="dkAddStuEmail" type="email" placeholder="Student email (e.g. alex@school.edu)">
+                <input class="app-input" id="dkAddStuName" placeholder="Student name (optional)">
+                <button class="app-btn p" id="dkAddStuBtn" style="width:100%">${ms('person_add', 'ms-sm')} Add Student</button>
+                ${openCls.gcCourseId ? `
+                  <button class="app-btn" id="dkStuGcSyncBtn" style="width:100%">${ms('sync', 'ms-sm')} Sync Roster from Google Classroom</button>
+                ` : ''}
+              </div>
+              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} Enrolled Students (${(openCls.roster || []).filter(r => !r.removed).length})</div>
+                ${(openCls.roster || []).filter(r => !r.removed).length ? `
+                  <div class="app-list">
+                    ${(openCls.roster || []).filter(r => !r.removed).map(s => `
+                      <div class="app-item" style="cursor:default">
+                        <div style="min-width:0">
+                          <div class="w" style="font-size:15.5px">${escapeHtml(s.name || s.email)}</div>
+                          <div class="s">${escapeHtml(s.email || '')}${s.source === 'email' ? ' · Added by Email' : ' · Google Classroom'}</div>
+                        </div>
+                        <button class="sq-del-btn" data-dk-rmstu="${escapeHtml(s.email || s.userId)}">${ms('person_remove', 'ms-xs')} Remove</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `<div class="app-pos">No students on this roster yet. Add students by email on the left, share the invite link, or sync from Google Classroom.</div>`}
+              </div>
+            </div>
           ` : `
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -947,38 +1002,46 @@ function render() {
             <div class="dk-stat-tile"><span class="dk-stat-ic">${ms(state.districtPlan ? 'verified' : 'lock', 'ms-sm')}</span><div><b>${state.districtPlan ? 'District' : 'Free'}</b><small>${state.districtPlan ? 'Full Text + Sync' : 'Manual Quotes'}</small></div></div>
           </div>
           <div class="dk-home-grid">
-            <div class="dk-word-grid">
-              ${tClasses.map((c, idx) => {
-                const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name)
-                const cWords = cBooks.reduce((n, b) => n + (b.words || []).length, 0) + state.customWords.filter(w => w.classId === c.id || w.source === c.name).length
-                const peers = getSyncedClasses(c.id).length - 1
-                const theme = gcThemes[idx % gcThemes.length]
-                return `
-                  <div class="dk-gc-card">
-                    <div class="dk-gc-card-head ${theme}" data-dk-opencls="${c.id}">
-                      <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.05em">${escapeHtml([c.period, c.room, `${cBooks.length} book${cBooks.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</div>
-                      <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
-                    </div>
-                    <div class="dk-gc-card-body">
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                        <div style="display:flex;align-items:center;gap:6px">
-                          <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
-                            <span>${escapeHtml(c.joinCode || '')}</span>
-                            ${ms('fullscreen', 'ms-xs')}
-                          </button>
-                          <button class="dk-code-chip" data-dk-copyinv="${c.id}" title="Copy invite link" aria-label="Copy invite link">${ms('link', 'ms-xs')}</button>
+            ${tClasses.length ? `
+              <div class="dk-word-grid">
+                ${tClasses.map((c, idx) => {
+                  const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name)
+                  const cWords = cBooks.reduce((n, b) => n + (b.words || []).length, 0) + state.customWords.filter(w => w.classId === c.id || w.source === c.name).length
+                  const peers = getSyncedClasses(c.id).length - 1
+                  const theme = gcThemes[idx % gcThemes.length]
+                  return `
+                    <div class="dk-gc-card">
+                      <div class="dk-gc-card-head ${theme}" data-dk-opencls="${c.id}">
+                        <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.05em">${escapeHtml([c.period, c.room, `${cBooks.length} book${cBooks.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</div>
+                        <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
+                      </div>
+                      <div class="dk-gc-card-body">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                          <div style="display:flex;align-items:center;gap:6px">
+                            <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
+                              <span>${escapeHtml(c.joinCode || '')}</span>
+                              ${ms('fullscreen', 'ms-xs')}
+                            </button>
+                            <button class="dk-code-chip" data-dk-copyinv="${c.id}" title="Copy invite link" aria-label="Copy invite link">${ms('link', 'ms-xs')}</button>
+                          </div>
+                          ${state.districtPlan ? `<button class="chip-btn ${peers > 0 ? 'on' : ''}" data-dk-opensync="${c.id}" style="font-size:11px">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>` : ''}
                         </div>
-                        ${state.districtPlan ? `<button class="chip-btn ${peers > 0 ? 'on' : ''}" data-dk-opensync="${c.id}" style="font-size:11px">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>` : ''}
-                      </div>
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
-                        <button class="app-btn p" data-dk-opencls="${c.id}" style="padding:8px 14px;font-size:13px">Open Class →</button>
-                        <button class="sq-del-btn" data-dk-delcls="${c.id}" aria-label="Delete class">${ms('delete', 'ms-xs')}</button>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
+                          <button class="app-btn p" data-dk-opencls="${c.id}" style="padding:8px 14px;font-size:13px">Open Class →</button>
+                          <button class="sq-del-btn" data-dk-delcls="${c.id}" aria-label="Delete class">${ms('delete', 'ms-xs')}</button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                `
-              }).join('')}
-            </div>
+                  `
+                }).join('')}
+              </div>
+            ` : `
+              <div class="app-card" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:30px">
+                <div class="app-eyebrow">0 CLASSROOMS</div>
+                <div class="serif" style="font-size:24px">No classrooms yet</div>
+                <div class="app-pos">Create your first class with <b>+ Add Class</b> above, or import your classes directly from Google Classroom.</div>
+              </div>
+            `}
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Live Class Mastery Analytics</div>
@@ -1412,7 +1475,19 @@ function render() {
     showToast(`Joined ${cls.name}`)
   }
   shell.querySelectorAll('[data-dk-openscls]').forEach(el => {
-    el.onclick = () => { dOpenStuClassId = el.dataset.dkOpenscls; render() }
+    el.onclick = e => {
+      if (e.target.closest('[data-dk-archscls]')) return
+      dOpenStuClassId = el.dataset.dkOpenscls
+      render()
+    }
+  })
+  shell.querySelectorAll('[data-dk-archscls]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const cid = btn.dataset.dkArchscls
+      if (dOpenStuClassId === cid && !(state.archivedClassIds || []).includes(cid)) dOpenStuClassId = null
+      deps.toggleArchiveStudentClass?.(cid)
+    }
   })
   const dkStuBack = shell.querySelector('#dkStuBackClasses')
   if (dkStuBack) dkStuBack.onclick = () => { dOpenStuClassId = null; render() }
@@ -1528,13 +1603,21 @@ function render() {
   })
   shell.querySelectorAll('[data-dk-delcls]').forEach(btn => {
     btn.onclick = () => {
-      if (getTeacherClasses().length <= 1) return showToast('Keep at least 1 class')
       const delId = btn.dataset.dkDelcls
-      state.teacherClasses = getTeacherClasses()
-        .filter(c => c.id !== delId)
-        .map(c => ({ ...c, syncedWith: (c.syncedWith || []).filter(x => x !== delId) }))
-      saveState(); render(); showToast('Deleted class')
+      if (dOpenClassId === delId) dOpenClassId = null
+      deps.deleteTeacherClassById?.(delId)
     }
+  })
+  const dkAddStu = shell.querySelector('#dkAddStuBtn')
+  if (dkAddStu) dkAddStu.onclick = () => {
+    const email = (shell.querySelector('#dkAddStuEmail')?.value || '').trim()
+    const name = (shell.querySelector('#dkAddStuName')?.value || '').trim()
+    deps.addStudentToClassByEmail?.(dOpenClassId, email, name)
+  }
+  const dkStuGcSync = shell.querySelector('#dkStuGcSyncBtn')
+  if (dkStuGcSync) dkStuGcSync.onclick = () => deps.resyncGoogleClassroomRoster?.(dOpenClassId)
+  shell.querySelectorAll('[data-dk-rmstu]').forEach(btn => {
+    btn.onclick = () => deps.removeStudentFromClass?.(dOpenClassId, btn.dataset.dkRmstu)
   })
   const dkRM = shell.querySelector('#dkRefMasteryBtn')
   if (dkRM) dkRM.onclick = () => deps.refreshTeacherMastery?.()

@@ -260,9 +260,10 @@ async function publishTeacherClass(cls, books, customWords, school = '') {
       teacher_id: currentUser.id,
       name: cls.name,
       school: school || '',
-      sync_group: cls.syncGroup || '',
+      sync_group: '',
       books_json: books || [],
       custom_words_json: customWords || [],
+      roster_json: Array.isArray(cls.roster) ? cls.roster : [],
       updated_at: new Date().toISOString()
     }
     const { error } = await sb.from('classes').upsert(payload, { onConflict: 'id' })
@@ -270,6 +271,55 @@ async function publishTeacherClass(cls, books, customWords, school = '') {
     return { ok: true, joinCode: code, remoteId }
   } catch (e) {
     return { ok: false, error: String(e?.message || e) }
+  }
+}
+
+async function deleteTeacherClass(localClassId) {
+  const sb = await getClient()
+  if (!sb || !currentUser || !localClassId) return { ok: false }
+  try {
+    const remoteId = getRemoteClassId(localClassId)
+    const { error } = await sb.from('classes').delete().eq('id', remoteId).eq('teacher_id', currentUser.id)
+    if (error) return { ok: false, error: error.message }
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) }
+  }
+}
+
+async function syncStudentRemoteClasses(joinedClassIds, studentEmail) {
+  const sb = await getClient()
+  if (!sb) return null
+  const ids = (joinedClassIds || []).filter(Boolean)
+  const email = String(studentEmail || '').trim().toLowerCase()
+  const activeRows = new Map()
+  try {
+    if (ids.length) {
+      const { data } = await sb
+        .from('classes')
+        .select('id, join_code, name, school, books_json, custom_words_json, roster_json')
+        .in('id', ids)
+      for (const row of (data || [])) {
+        // Check if teacher explicitly removed this student's email
+        const roster = Array.isArray(row.roster_json) ? row.roster_json : []
+        const removed = roster.some(r => r && r.removed && String(r.email || '').toLowerCase() === email)
+        if (!removed) activeRows.set(row.id, row)
+      }
+    }
+    if (email) {
+      const { data: invited } = await sb
+        .from('classes')
+        .select('id, join_code, name, school, books_json, custom_words_json, roster_json')
+        .contains('roster_json', [{ email }])
+      for (const row of (invited || [])) {
+        const roster = Array.isArray(row.roster_json) ? row.roster_json : []
+        const entry = roster.find(r => r && String(r.email || '').toLowerCase() === email)
+        if (entry && !entry.removed) activeRows.set(row.id, row)
+      }
+    }
+    return [...activeRows.values()]
+  } catch {
+    return null
   }
 }
 
@@ -299,7 +349,7 @@ async function joinClassByCode(rawCode) {
 }
 
 /* ---------- Live Supabase Realtime: Teacher -> Student Live Push ---------- */
-async function subscribeToJoinedClasses(classIds, onClassUpdate) {
+async function subscribeToJoinedClasses(classIds, onClassUpdate, onClassDelete) {
   const sb = await getClient()
   const ids = (classIds || []).filter(Boolean)
   if (!sb) return
@@ -315,6 +365,12 @@ async function subscribeToJoinedClasses(classIds, onClassUpdate) {
       const row = payload?.new
       if (row && idSet.has(row.id) && typeof onClassUpdate === 'function') {
         onClassUpdate(row)
+      }
+    })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'classes' }, payload => {
+      const oldRow = payload?.old
+      if (oldRow && idSet.has(oldRow.id) && typeof onClassDelete === 'function') {
+        onClassDelete(oldRow.id)
       }
     })
     .subscribe()
@@ -498,6 +554,8 @@ window.VOCABULUM_DB = {
   makeJoinCode,
   getRemoteClassId,
   publishTeacherClass,
+  deleteTeacherClass,
+  syncStudentRemoteClasses,
   joinClassByCode,
   subscribeToJoinedClasses,
   computeNextSrs,
