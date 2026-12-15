@@ -31,6 +31,7 @@ let dOpenStuClassId = null
 let dStuClassSubTab = 'sets' // 'sets' | 'words' | 'people'
 let dClassSubTab = 'books' // 'books' | 'words' | 'students' | 'grades'
 let dFullscreenCode = null // { name, code }
+let dLibExpanded = false
 
 function isDesktopViewport() {
   return window.innerWidth >= 860 && !(window.navigator.standalone === true)
@@ -447,7 +448,7 @@ function render() {
             </div>
           </div>
           <div class="dk-home-grid">
-            <div>
+            <div style="display:flex;flex-direction:column;gap:18px">
               ${groupList.length ? `
                 <div style="display:flex;flex-direction:column;gap:10px">
                   ${groupList.map(g => `
@@ -470,6 +471,34 @@ function render() {
                   `).join('')}
                 </div>
               ` : `<div class="app-card" style="text-align:center;color:var(--mute);padding:32px">No saved words yet. Save words from Home or Classes to build your sets.</div>`}
+
+              ${filtered.length ? `
+                <div>
+                  <div class="app-eyebrow" style="color:var(--mute);margin-bottom:10px">All Saved Words (${filtered.length})</div>
+                  <div class="dk-word-grid">
+                    ${filtered.map(w => {
+                      const mastered = state.recalledIds.includes(w.id)
+                      return `
+                        <div class="app-card" style="display:flex;flex-direction:column;gap:8px;cursor:pointer" data-dk-open="${w.id}">
+                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                            <div style="display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap">
+                              <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
+                              <span class="app-pill ${mastered ? '' : 'red'}" style="font-size:10.5px;padding:2px 8px">${mastered ? 'Mastered' : 'Learning'}</span>
+                            </div>
+                            <div style="display:flex;gap:6px;align-items:center;flex:none">
+                              <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                              <button class="sq-del-btn" data-dk-unsave="${w.id}" style="padding:5px 8px" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
+                            </div>
+                          </div>
+                          <div class="app-pos">${escapeHtml(w.pos || '')} · ${escapeHtml(getCollectionName(w))}</div>
+                          <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
+                          ${(w.synonyms || []).length ? `<div class="app-pos"><b>Simpler:</b> ${escapeHtml(w.synonyms.slice(0, 3).join(', '))}</div>` : ''}
+                        </div>
+                      `
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
             </div>
             <div style="display:flex;flex-direction:column;gap:14px">
               <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
@@ -556,111 +585,166 @@ function render() {
           </div>
 
           ${dStuClassSubTab === 'sets' ? `
-            <div style="display:flex;flex-direction:column;gap:18px">
-              <div>
-                <div class="cls-hscroll-head">
-                  <div class="app-eyebrow" style="color:var(--mute)">Most Recent Sets (${(openStuCls.sets || []).length})</div>
-                  ${(openStuCls.sets || []).length > 1 ? `
-                    <div class="cls-hscroll-arrows">
-                      <button class="cls-arrow-btn" data-hscroll-prev="dkStuSetsRow" aria-label="Scroll sets left">${ms('chevron_left', 'ms-sm')}</button>
-                      <button class="cls-arrow-btn" data-hscroll-next="dkStuSetsRow" aria-label="Scroll sets right">${ms('chevron_right', 'ms-sm')}</button>
-                    </div>
-                  ` : ''}
-                </div>
-                ${(openStuCls.sets || []).length ? `
-                  <div class="cls-hscroll-row" id="dkStuSetsRow">
-                    ${openStuCls.sets.map(s => `
-                      <div class="app-card cls-hbook-card" style="display:flex;flex-direction:column;gap:10px">
-                        <div>
-                          <div class="app-eyebrow">TEACHER SET · ${(s.words || []).length} WORD${(s.words || []).length === 1 ? '' : 'S'}</div>
-                          <div class="serif" style="font-size:19px;margin:2px 0;line-height:1.2">${escapeHtml(s.name)}</div>
-                          ${s.description ? `<div class="app-pos">${escapeHtml(s.description)}</div>` : ''}
-                        </div>
-                        ${(s.words || []).length ? `
-                          <div class="dk-syn-chips">
-                            ${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
-                          </div>
-                          <div class="app-btns" style="margin-top:auto">
-                            <button class="app-btn" data-dk-setfc="${escapeHtml(s.id)}">${ms('style', 'ms-sm')} Flashcards</button>
-                            <button class="app-btn p" data-dk-setqz="${escapeHtml(s.id)}">${ms('quiz', 'ms-sm')} Quiz</button>
+            ${(() => {
+              const clsMastered = openStuCls.recentWords.filter(w => state.recalledIds.includes(w.id)).length
+              const clsPct = openStuCls.recentWords.length ? Math.round((clsMastered / openStuCls.recentWords.length) * 100) : 0
+              return `
+                <div class="dk-home-grid">
+                  <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+                    <div>
+                      <div class="cls-hscroll-head">
+                        <div class="app-eyebrow" style="color:var(--mute)">Most Recent Sets (${(openStuCls.sets || []).length})</div>
+                        ${(openStuCls.sets || []).length > 1 ? `
+                          <div class="cls-hscroll-arrows">
+                            <button class="cls-arrow-btn" data-hscroll-prev="dkStuSetsRow" aria-label="Scroll sets left">${ms('chevron_left', 'ms-sm')}</button>
+                            <button class="cls-arrow-btn" data-hscroll-next="dkStuSetsRow" aria-label="Scroll sets right">${ms('chevron_right', 'ms-sm')}</button>
                           </div>
                         ` : ''}
                       </div>
-                    `).join('')}
-                  </div>
-                ` : `<div class="app-card" style="color:var(--mute)">No teacher sets shared in this class yet.</div>`}
-              </div>
-
-              <div>
-                <div class="cls-hscroll-head">
-                  <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openStuCls.name)} (${openStuCls.books.length})</div>
-                  ${openStuCls.books.length > 1 ? `
-                    <div class="cls-hscroll-arrows">
-                      <button class="cls-arrow-btn" data-hscroll-prev="dkStuBooksRow" aria-label="Scroll books left">${ms('chevron_left', 'ms-sm')}</button>
-                      <button class="cls-arrow-btn" data-hscroll-next="dkStuBooksRow" aria-label="Scroll books right">${ms('chevron_right', 'ms-sm')}</button>
-                    </div>
-                  ` : ''}
-                </div>
-                ${openStuCls.books.length ? `
-                  <div class="cls-hscroll-row" id="dkStuBooksRow">
-                    ${openStuCls.books.map(b => `
-                      <div class="app-card cls-hbook-card">
-                        <div class="curr-book-top">
-                          ${b.cover ? `<img class="curr-cover" src="${b.cover}" alt="">` : `<div class="book-placeholder"><div class="serif" style="font-size:14px">${escapeHtml(b.title)}</div></div>`}
-                          <div style="min-width:0;flex:1">
-                            <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
-                            <div class="serif" style="font-size:19px;margin:2px 0;line-height:1.2">${escapeHtml(b.title)}</div>
-                            <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
-                            ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:4px">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(b.dueDate) : b.dueDate)}</div>` : ''}
-                          </div>
-                        </div>
-                        ${(b.words || []).length ? `
-                          <div class="app-btns" style="margin-top:0">
-                            <button class="app-btn" data-dk-bkfc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
-                            <button class="app-btn p" data-dk-bkqz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
-                          </div>
-                        ` : ''}
-                      </div>
-                    `).join('')}
-                  </div>
-                ` : `<div class="app-card" style="color:var(--mute)">No books assigned in this class yet.</div>`}
-              </div>
-
-              <div>
-                <div class="cls-hscroll-head">
-                  <div class="app-eyebrow" style="color:var(--mute)">Recent Class Words (${openStuCls.recentWords.length})</div>
-                  ${openStuCls.recentWords.length > 2 ? `
-                    <div class="cls-hscroll-arrows">
-                      <button class="cls-arrow-btn" data-hscroll-prev="dkStuWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
-                      <button class="cls-arrow-btn" data-hscroll-next="dkStuWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
-                    </div>
-                  ` : ''}
-                </div>
-                ${openStuCls.recentWords.length ? `
-                  <div class="cls-hscroll-row" id="dkStuWordsRow">
-                    ${openStuCls.recentWords.map(w => {
-                      const wCover = getCoverForWord(w)
-                      return `
-                        <div class="app-card cls-hword-card" data-dk-open="${w.id}" style="cursor:pointer">
-                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                            <div style="min-width:0">
-                              <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
-                              <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
+                      ${(openStuCls.sets || []).length ? `
+                        <div class="cls-hscroll-row" id="dkStuSetsRow">
+                          ${openStuCls.sets.map(s => `
+                            <div class="app-card cls-hbook-card" style="display:flex;flex-direction:column;gap:10px">
+                              <div>
+                                <div class="app-eyebrow">TEACHER SET · ${(s.words || []).length} WORD${(s.words || []).length === 1 ? '' : 'S'}</div>
+                                <div class="serif" style="font-size:19px;margin:2px 0;line-height:1.2">${escapeHtml(s.name)}</div>
+                                ${s.description ? `<div class="app-pos">${escapeHtml(s.description)}</div>` : ''}
+                              </div>
+                              ${(s.words || []).length ? `
+                                <div class="dk-syn-chips">
+                                  ${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                                </div>
+                                <div class="app-btns" style="margin-top:auto">
+                                  <button class="app-btn" data-dk-setfc="${escapeHtml(s.id)}">${ms('style', 'ms-sm')} Flashcards</button>
+                                  <button class="app-btn p" data-dk-setqz="${escapeHtml(s.id)}">${ms('quiz', 'ms-sm')} Quiz</button>
+                                </div>
+                              ` : ''}
                             </div>
-                            <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-                          </div>
-                          <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
-                          <div class="cls-hword-src">
-                            ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
-                            <span>${escapeHtml(w.source || openStuCls.name)}</span>
-                          </div>
+                          `).join('')}
                         </div>
-                      `
-                    }).join('')}
+                      ` : `
+                        <div class="dk-empty-box">
+                          <div class="app-eyebrow set-label">${ms('library_books', 'ms-xs')} No Teacher Sets Yet</div>
+                          <div class="app-pos">When ${escapeHtml(openStuCls.teacherName || 'your teacher')} shares a study set for ${escapeHtml(openStuCls.name)}, it will appear here automatically.</div>
+                          <button class="app-btn" id="dkClsCreatePersonalSet" style="flex:none;padding:8px 14px">${ms('add', 'ms-sm')} Create Personal Set</button>
+                        </div>
+                      `}
+                    </div>
+
+                    <div>
+                      <div class="cls-hscroll-head">
+                        <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openStuCls.name)} (${openStuCls.books.length})</div>
+                        ${openStuCls.books.length > 1 ? `
+                          <div class="cls-hscroll-arrows">
+                            <button class="cls-arrow-btn" data-hscroll-prev="dkStuBooksRow" aria-label="Scroll books left">${ms('chevron_left', 'ms-sm')}</button>
+                            <button class="cls-arrow-btn" data-hscroll-next="dkStuBooksRow" aria-label="Scroll books right">${ms('chevron_right', 'ms-sm')}</button>
+                          </div>
+                        ` : ''}
+                      </div>
+                      ${openStuCls.books.length ? `
+                        <div class="cls-hscroll-row" id="dkStuBooksRow">
+                          ${openStuCls.books.map(b => `
+                            <div class="app-card cls-hbook-card">
+                              <div class="curr-book-top">
+                                ${b.cover ? `<img class="curr-cover" src="${b.cover}" alt="">` : `<div class="book-placeholder"><div class="serif" style="font-size:14px">${escapeHtml(b.title)}</div></div>`}
+                                <div style="min-width:0;flex:1">
+                                  <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
+                                  <div class="serif" style="font-size:19px;margin:2px 0;line-height:1.2">${escapeHtml(b.title)}</div>
+                                  <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                                  ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:4px">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(b.dueDate) : b.dueDate)}</div>` : ''}
+                                </div>
+                              </div>
+                              ${(b.words || []).length ? `
+                                <div class="app-btns" style="margin-top:0">
+                                  <button class="app-btn" data-dk-bkfc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
+                                  <button class="app-btn p" data-dk-bkqz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
+                                </div>
+                              ` : ''}
+                            </div>
+                          `).join('')}
+                        </div>
+                      ` : `
+                        <div class="dk-empty-box">
+                          <div class="app-eyebrow set-label">${ms('menu_book', 'ms-xs')} No Books Assigned Yet</div>
+                          <div class="app-pos">Your teacher has not assigned a reading unit yet. You can preview classic novels from the built-in library while you wait.</div>
+                          <button class="app-btn" id="dkClsBrowseLib" style="flex:none;padding:8px 14px">${ms('local_library', 'ms-sm')} Browse Classics Library</button>
+                        </div>
+                      `}
+                    </div>
+
+                    <div>
+                      <div class="cls-hscroll-head">
+                        <div class="app-eyebrow" style="color:var(--mute)">Recent Class Words (${openStuCls.recentWords.length})</div>
+                        ${openStuCls.recentWords.length > 2 ? `
+                          <div class="cls-hscroll-arrows">
+                            <button class="cls-arrow-btn" data-hscroll-prev="dkStuWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
+                            <button class="cls-arrow-btn" data-hscroll-next="dkStuWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
+                          </div>
+                        ` : ''}
+                      </div>
+                      ${openStuCls.recentWords.length ? `
+                        <div class="cls-hscroll-row" id="dkStuWordsRow">
+                          ${openStuCls.recentWords.map(w => {
+                            const wCover = getCoverForWord(w)
+                            return `
+                              <div class="app-card cls-hword-card" data-dk-open="${w.id}" style="cursor:pointer">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                                  <div style="min-width:0">
+                                    <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
+                                    <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
+                                  </div>
+                                  <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                                </div>
+                                <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                                <div class="cls-hword-src">
+                                  ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
+                                  <span>${escapeHtml(w.source || openStuCls.name)}</span>
+                                </div>
+                              </div>
+                            `
+                          }).join('')}
+                        </div>
+                      ` : `
+                        <div class="dk-empty-box">
+                          <div class="app-eyebrow set-label">${ms('spellcheck', 'ms-xs')} No Class Words Posted Yet</div>
+                          <div class="app-pos">Words from your teacher's books and sets will sync here live. Practice your saved words in the meantime.</div>
+                          <button class="app-btn p" id="dkClsPracSaved" style="flex:none;padding:8px 14px">${ms('style', 'ms-sm')} Practice Saved Words</button>
+                        </div>
+                      `}
+                    </div>
                   </div>
-                ` : `<div class="app-card" style="color:var(--mute)">No vocabulary words posted in this class yet.</div>`}
-              </div>
-            </div>
+
+                  <div style="display:flex;flex-direction:column;gap:14px">
+                    <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                      <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Class Mastery</div>
+                      <div style="display:flex;justify-content:space-between;align-items:baseline">
+                        <div class="serif" style="font-size:30px">${clsPct}%</div>
+                        <div class="app-pos">${clsMastered} of ${openStuCls.recentWords.length} mastered</div>
+                      </div>
+                      <div style="height:8px;border-radius:99px;background:var(--inset);overflow:hidden;border:1px solid var(--line)">
+                        <div style="height:100%;width:${clsPct}%;background:var(--red);border-radius:99px;transition:width .25s ease"></div>
+                      </div>
+                      ${clsWordIds.length ? `
+                        <div class="app-btns" style="margin-top:4px">
+                          <button class="app-btn" data-dk-cls-sidefc="1">${ms('style', 'ms-sm')} Flashcards</button>
+                          <button class="app-btn p" data-dk-cls-sideqz="1">${ms('quiz', 'ms-sm')} Quiz</button>
+                        </div>
+                      ` : ''}
+                    </div>
+
+                    <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                      <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} Class Info</div>
+                      <div class="prof-info-row"><span class="k">${ms('person', 'ms-xs')} Teacher</span><span class="v">${escapeHtml(openStuCls.teacherName || 'Teacher')}</span></div>
+                      ${openStuCls.period ? `<div class="prof-info-row"><span class="k">${ms('schedule', 'ms-xs')} Period</span><span class="v">${escapeHtml(openStuCls.period)}</span></div>` : ''}
+                      ${openStuCls.room ? `<div class="prof-info-row"><span class="k">${ms('meeting_room', 'ms-xs')} Room</span><span class="v">${escapeHtml(openStuCls.room)}</span></div>` : ''}
+                      ${openStuCls.code ? `<div class="prof-info-row"><span class="k">${ms('key', 'ms-xs')} Join Code</span><span class="v mono">${escapeHtml(openStuCls.code)}</span></div>` : ''}
+                      <div class="prof-info-row"><span class="k">${ms('groups', 'ms-xs')} Classmates</span><span class="v">${(openStuCls.roster || []).length}</span></div>
+                      <button class="app-btn" data-dk-stuclstab="people" style="width:100%;margin-top:2px">${ms('groups', 'ms-sm')} View People</button>
+                    </div>
+                  </div>
+                </div>
+              `
+            })()}
           ` : dStuClassSubTab === 'words' ? `
             ${openStuCls.recentWords.length ? `
               <div class="dk-word-grid">
@@ -755,6 +839,34 @@ function render() {
                   <div class="app-pos">Enter a teacher's class join code on the right, or open an invite link from your teacher.</div>
                 </div>
               `}
+
+              ${(() => {
+                const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK : []
+                const shown = dLibExpanded ? pack : pack.slice(0, 6)
+                return pack.length ? `
+                  <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                      <div>
+                        <div class="app-eyebrow set-label">${ms('local_library', 'ms-xs')} Built-In Classics Library (${pack.length} Books)</div>
+                        <div class="app-pos" style="font-size:12.5px;margin-top:2px">Click any classic to preview vocabulary straight from the text.</div>
+                      </div>
+                      <button class="chip-btn" id="dkToggleLibBtn">${dLibExpanded ? 'Show Less' : `View All ${pack.length}`}</button>
+                    </div>
+                    <div class="dk-lib-grid">
+                      ${shown.map(b => `
+                        <button class="dk-lib-card" data-dk-libbook="${escapeHtml(b.id)}">
+                          <img src="${escapeHtml(b.cover)}" alt="" loading="lazy">
+                          <div style="min-width:0;flex:1">
+                            <div class="app-eyebrow" style="font-size:10px">${escapeHtml(b.subject || 'Classic')}</div>
+                            <div class="serif" style="font-size:15px;line-height:1.2;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
+                            <div class="app-pos" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
+                          </div>
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : ''
+              })()}
             </div>
             <div style="display:flex;flex-direction:column;gap:14px">
               <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
@@ -856,6 +968,89 @@ function render() {
               </div>
             ` : ''}
           </div>
+
+          ${(() => {
+            const streakDays = deps.getStreakCount ? deps.getStreakCount() : 0
+            const wp = state.wordProgress || {}
+            const dayCounts = new Map()
+            const toKey = ts => {
+              const d = new Date(ts)
+              if (Number.isNaN(d.getTime())) return ''
+              return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+            }
+            for (const rec of Object.values(wp)) {
+              const k = toKey(rec?.updatedAt || rec?.lastReviewedAt || rec?.nextReviewAt)
+              if (k) dayCounts.set(k, (dayCounts.get(k) || 0) + Math.max(1, Number(rec?.attempts || 1)))
+            }
+            // Mark recent streak days active
+            if (streakDays > 0) {
+              for (let i = 0; i < Math.min(30, streakDays); i++) {
+                const k = toKey(Date.now() - i * 86400000)
+                if (k && !dayCounts.has(k)) dayCounts.set(k, 2)
+              }
+            }
+            if (state.lastActiveAt) {
+              const k = toKey(state.lastActiveAt)
+              if (k && !dayCounts.has(k)) dayCounts.set(k, 1)
+            }
+            const cells = []
+            for (let i = 29; i >= 0; i--) {
+              const d = new Date(Date.now() - i * 86400000)
+              const k = toKey(d.getTime())
+              const cnt = dayCounts.get(k) || 0
+              const lv = cnt >= 5 ? 'lv3' : cnt >= 2 ? 'lv2' : cnt >= 1 ? 'lv1' : ''
+              const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+              cells.push({ label, cnt, lv })
+            }
+            const allW = getAllWords()
+            const masteredWords = (state.recalledIds || []).map(id => allW.find(w => w.id === id)).filter(Boolean).slice(0, 12)
+            return `
+              <div class="dk-activity-row">
+                <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <div class="app-eyebrow set-label">${ms('local_fire_department', 'ms-xs')} 30-Day Study Activity</div>
+                    <span class="app-pill ${streakDays ? '' : 'red'}" style="font-size:11px">${streakDays} day streak</span>
+                  </div>
+                  <div class="dk-heatmap-grid">
+                    ${cells.map(c => `<div class="dk-hm-cell ${c.lv}" title="${escapeHtml(c.label)}: ${c.cnt ? `${c.cnt} review${c.cnt === 1 ? '' : 's'}` : 'No activity'}"></div>`).join('')}
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <span class="app-pos" style="font-size:11.5px">30 days ago</span>
+                    <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mute)">
+                      <span>Less</span>
+                      <span class="dk-hm-cell" style="width:12px;height:12px"></span>
+                      <span class="dk-hm-cell lv1" style="width:12px;height:12px"></span>
+                      <span class="dk-hm-cell lv2" style="width:12px;height:12px"></span>
+                      <span class="dk-hm-cell lv3" style="width:12px;height:12px"></span>
+                      <span>More</span>
+                    </div>
+                    <span class="app-pos" style="font-size:11.5px">Today</span>
+                  </div>
+                </div>
+
+                <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Recently Mastered (${(state.recalledIds || []).length})</div>
+                    <button class="chip-btn" id="dkProfQuizBtn">Quick Quiz</button>
+                  </div>
+                  ${masteredWords.length ? `
+                    <div class="dk-mastered-strip">
+                      ${masteredWords.map(w => `
+                        <div class="dk-mastered-chip" data-dk-open="${w.id}">
+                          <span class="serif" style="font-weight:600">${escapeHtml(w.word)}</span>
+                          <span class="app-pos" style="font-size:11px">${escapeHtml(w.pos || '')}</span>
+                          <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:24px;height:24px;border:none;background:transparent" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : `
+                    <div class="app-pos" style="line-height:1.5">Words you recall in quizzes or flashcards appear here as you master them.</div>
+                    <button class="app-btn p" id="dkProfStartQuiz" style="align-self:flex-start;flex:none;padding:8px 16px">${ms('quiz', 'ms-sm')} Start a Quick Quiz</button>
+                  `}
+                </div>
+              </div>
+            `
+          })()}
         </div>
       `
     }
@@ -1642,6 +1837,107 @@ function render() {
   shell.querySelectorAll('[data-dk-stuclstab]').forEach(btn => {
     btn.onclick = () => { dStuClassSubTab = btn.dataset.dkStuclstab; render() }
   })
+  const dkClsSideFc = shell.querySelector('[data-dk-cls-sidefc]')
+  if (dkClsSideFc) dkClsSideFc.onclick = () => shell.querySelector('#dkCurrFc')?.click()
+  const dkClsSideQz = shell.querySelector('[data-dk-cls-sideqz]')
+  if (dkClsSideQz) dkClsSideQz.onclick = () => shell.querySelector('#dkCurrQz')?.click()
+  const dkClsCreateSetP = shell.querySelector('#dkClsCreatePersonalSet')
+  if (dkClsCreateSetP) dkClsCreateSetP.onclick = () => deps.openCreateSetModal?.()
+  const dkClsBrowseLib = shell.querySelector('#dkClsBrowseLib')
+  if (dkClsBrowseLib) dkClsBrowseLib.onclick = () => { dOpenStuClassId = null; dLibExpanded = true; render() }
+  const dkClsPracSaved = shell.querySelector('#dkClsPracSaved')
+  if (dkClsPracSaved) dkClsPracSaved.onclick = () => {
+    const ids = state.savedIds.length ? [...state.savedIds] : getFeedWords().slice(0, 8).map(w => w.id)
+    if (ids.length) openFlashcards(ids, 'Saved Words', 0, 0)
+  }
+  const dkToggleLib = shell.querySelector('#dkToggleLibBtn')
+  if (dkToggleLib) dkToggleLib.onclick = () => { dLibExpanded = !dLibExpanded; render() }
+  shell.querySelectorAll('[data-dk-libbook]').forEach(btn => {
+    btn.onclick = async () => {
+      const book = (BOOKS?.PUBLIC_DOMAIN_PACK || []).find(b => b.id === btn.dataset.dkLibbook)
+      if (!book) return
+      const sheet = document.getElementById('sheet')
+      const content = document.getElementById('sheetContent')
+      const bd = document.getElementById('sheetBackdrop')
+      if (!sheet || !content || !bd) return
+      sheet.classList.remove('tall', 'full', 'fullscreen')
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0">
+            <img src="${escapeHtml(book.cover)}" style="width:42px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="">
+            <div style="min-width:0">
+              <div class="app-eyebrow">${escapeHtml(book.subject || 'CLASSIC')} · PUBLIC DOMAIN</div>
+              <div class="serif" style="font-size:22px;line-height:1.15">${escapeHtml(book.title)}</div>
+              <div class="app-pos">${escapeHtml(book.author)}</div>
+            </div>
+          </div>
+          <button class="sheet-icon-btn" id="libPrevClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        </div>
+        <div id="libPrevBody" class="app-pos" style="padding:18px 0;text-align:center">Loading vocabulary from Chapter 1...</div>
+      `
+      sheet.style.transform = ''
+      bd.classList.add('open')
+      content.querySelector('#libPrevClose').onclick = () => bd.classList.remove('open')
+      try {
+        const chapters = await BOOKS.loadBookChapters(book.id)
+        const ch = chapters[0]
+        const words = ch ? await BOOKS.generateVocabFromText(ch.text, { bookTitle: book.title, chapterLabel: ch.label, limit: 6 }) : []
+        const body = content.querySelector('#libPrevBody')
+        if (!body) return
+        if (!words.length) {
+          body.textContent = 'Could not load preview words for this book.'
+          return
+        }
+        body.style.textAlign = 'left'
+        body.style.padding = '0'
+        body.innerHTML = `
+          <div class="app-pos" style="margin-bottom:8px">Sample vocabulary from ${escapeHtml(ch.label)} (${words.length} words)</div>
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:min(48dvh, 380px);overflow-y:auto">
+            ${words.map((w, idx) => `
+              <div style="padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div><b class="serif" style="font-size:16px">${escapeHtml(w.word)}</b> <span class="app-pos">${escapeHtml(w.pos || '')}</span></div>
+                  <div style="display:flex;gap:6px;align-items:center">
+                    <button class="speak-btn" data-lib-spk="${escapeHtml(w.word)}" style="width:28px;height:28px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                    <button class="chip-btn" data-lib-save="${idx}">${ms('bookmark', 'ms-xs')} Save</button>
+                  </div>
+                </div>
+                <div style="font-size:13px;line-height:1.4">${escapeHtml(w.def || '')}</div>
+              </div>
+            `).join('')}
+          </div>
+        `
+        body.querySelectorAll('[data-lib-spk]').forEach(sb => {
+          sb.onclick = () => speakWord(sb.dataset.libSpk, sb)
+        })
+        body.querySelectorAll('[data-lib-save]').forEach(sb => {
+          sb.onclick = () => {
+            const w = words[Number(sb.dataset.libSave)]
+            if (!w) return
+            if (!state.personalWords) state.personalWords = []
+            if (!state.personalWords.some(x => x.id === w.id)) state.personalWords.unshift(w)
+            if (!state.savedIds.includes(w.id)) state.savedIds.unshift(w.id)
+            saveState()
+            sb.textContent = 'Saved'
+            sb.disabled = true
+            renderAll()
+            showToast(`Saved "${w.word}" from ${book.title}`)
+          }
+        })
+      } catch {
+        const body = content.querySelector('#libPrevBody')
+        if (body) body.textContent = 'Could not load preview words.'
+      }
+    }
+  })
+  const runProfQuiz = () => {
+    const ids = state.savedIds.length ? [...state.savedIds].slice(0, 12) : getFeedWords().slice(0, 12).map(w => w.id)
+    if (ids.length) openMixedQuiz(ids, 'Quick Quiz', 0, 0)
+  }
+  const dkProfQz = shell.querySelector('#dkProfQuizBtn')
+  if (dkProfQz) dkProfQz.onclick = runProfQuiz
+  const dkProfStartQz = shell.querySelector('#dkProfStartQuiz')
+  if (dkProfStartQz) dkProfStartQz.onclick = runProfQuiz
   shell.querySelectorAll('[data-dk-setfc]').forEach(btn => {
     btn.onclick = () => {
       const s = (state.customSets || []).find(x => x.id === btn.dataset.dkSetfc)
