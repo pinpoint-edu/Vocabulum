@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.69'
-const APP_BUILD = 'vocabulum-pwa-v69'
+const APP_VERSION = '1.0.70'
+const APP_BUILD = 'vocabulum-pwa-v70'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -80,6 +80,7 @@ let returnToSettings = false
 
 // Teacher UI state
 let teacherTab = 'classes' // 'classes' | 'books' | 'add' | 'words'
+let openTeacherClassId = null
 let tFilterClassId = 'all'
 let tTargetClassId = ''
 let tBookQuery = ''
@@ -181,7 +182,8 @@ const ICONS = {
   check: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.3-4-4 1.4-1.4 2.6 2.6 5.4-5.4 1.4 1.4-6.8 6.8Z"/></svg>',
   pencil: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>',
   checkmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>',
-  xmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  xmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
 }
 
 async function loadSFSymbols() {
@@ -208,6 +210,7 @@ async function loadSFSymbols() {
       if (sym) {
         ICONS[k] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sym.viewBox}" fill="currentColor">` +
           sym.svgPathData.map(p => `<path d="${p.d}"/>`).join('') + '</svg>'
+        if (k === 'xmark') ICONS.close = ICONS[k]
       }
     } catch {}
   }))
@@ -566,6 +569,52 @@ function formatDueDate(isoStr) {
   const suf = (mod100 >= 11 && mod100 <= 13) ? 'th' : (dayNum % 10 === 1 ? 'st' : dayNum % 10 === 2 ? 'nd' : dayNum % 10 === 3 ? 'rd' : 'th')
   const sameYear = d.getFullYear() === new Date().getFullYear()
   return `${days[d.getDay()]}, ${months[d.getMonth()]} ${dayNum}${suf}${sameYear ? '' : `, ${d.getFullYear()}`}`
+}
+
+function getClassInviteUrl(cls) {
+  const code = String(cls?.joinCode || '').trim().toUpperCase()
+  if (!code) return 'https://v.demopendium.org/app/classes'
+  return `https://v.demopendium.org/?join=${encodeURIComponent(code)}`
+}
+
+function copyClassInviteLink(cls) {
+  const url = getClassInviteUrl(cls)
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(url).catch(() => {})
+  }
+  showToast(`Invite link copied for ${cls?.name || 'class'}`)
+}
+
+async function joinClassFromInviteCode(rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase()
+  if (!code || code.length < 4 || !DB?.joinClassByCode) return false
+  const { cls, error } = await DB.joinClassByCode(code)
+  if (error || !cls) { showToast(error || `Class ${code} not found`); return false }
+  const incomingBooks = (Array.isArray(cls.books_json) ? cls.books_json : []).map(b => ({ ...b, remoteClassId: cls.id }))
+  const incomingWords = (Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []).map(w => ({ ...w, remoteClassId: cls.id }))
+  const existingIds = new Set(getAssignedBooks().map(b => b.id))
+  const merged = [...incomingBooks.filter(b => !existingIds.has(b.id)), ...getAssignedBooks()]
+  state.assignedBooks = merged
+  if (incomingWords.length) {
+    const wIds = new Set(state.customWords.map(w => w.id))
+    state.customWords = [...incomingWords.filter(w => !wIds.has(w.id)), ...state.customWords]
+  }
+  if (!Array.isArray(state.joinedClassIds)) state.joinedClassIds = []
+  if (!state.joinedClassIds.includes(cls.id)) state.joinedClassIds = [...state.joinedClassIds, cls.id]
+  state.joinedClasses = [...(state.joinedClasses || []).filter(x => x.id !== cls.id), {
+    id: cls.id, name: cls.name, code: cls.join_code || code,
+    teacherName: cls.teacher_name || incomingBooks[0]?.teacherName || 'Teacher',
+    period: cls.period || incomingBooks[0]?.period || '',
+    room: cls.room || incomingBooks[0]?.room || ''
+  }]
+  if (cls.school && !state.profile.school) state.profile.school = cls.school
+  state.schoolConnected = true
+  if (merged[0]) state.activeBookId = merged[0].id
+  saveState()
+  startRealtimeClassSync()
+  renderAll()
+  showToast(`Joined ${cls.name}!`)
+  return true
 }
 
 function getStudentClasses() {
@@ -3746,59 +3795,143 @@ function renderTeacherShell() {
 
   let bodyHtml = ''
   if (teacherTab === 'classes') {
-    bodyHtml = `
-      <div class="app-head">
-        <div>
-          <div class="app-eyebrow">${escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'TEACHER')} · STUDIO</div>
-          <div class="app-brand" style="font-size:26px">Classes</div>
+    const openTCls = openTeacherClassId ? tClasses.find(c => c.id === openTeacherClassId) : null
+    const gcThemes = ['terracotta', 'sage', 'slate', 'ochre']
+
+    if (openTCls) {
+      const clsBooks = books.filter(b => b.classId === openTCls.id || b.subject === openTCls.name)
+      const clsWords = [
+        ...state.customWords.filter(w => w.classId === openTCls.id || w.source === openTCls.name),
+        ...clsBooks.flatMap(b => b.words || [])
+      ]
+      const peers = getSyncedClasses(openTCls.id).filter(c => c.id !== openTCls.id)
+      const themeIdx = Math.max(0, tClasses.findIndex(c => c.id === openTCls.id)) % gcThemes.length
+      const metaBits = [openTCls.teacherName || getDisplayName(), openTCls.period, openTCls.room, openTCls.subject].filter(Boolean).join(' · ')
+
+      bodyHtml = `
+        <div class="app-head">
+          <button class="detail-back" id="tBackClassesBtn" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>All Classes</button>
+          <span class="app-pill mono" style="font-size:11.5px">${escapeHtml(openTCls.joinCode || '')}</span>
         </div>
-        <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
-      </div>
-      <div class="app-btns" style="margin-top:0">
-        <button class="app-btn p" id="tOpenAddClassWiz">${ms('add_circle', 'ms-sm')} Add Class</button>
-        ${state.districtPlan ? `<button class="app-btn" id="tGcImportBtn">${ms('school', 'ms-sm')} Google Classroom</button>` : ''}
-      </div>
-      <div class="app-eyebrow set-label" style="color:var(--mute)">${ms(state.districtPlan ? 'sync' : 'groups', 'ms-xs')} ${state.districtPlan ? 'Your Classes (tap Sync to link classes directly)' : 'Your Classes (Book Sync is on District Plan)'}</div>
-      <div class="app-list" id="tClassesList">
-        ${tClasses.map(c => {
-          const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name).length
-          const peers = getSyncedClasses(c.id).length - 1
-          return `
-            <div class="swipe-del-wrap" data-swipe-id="${c.id}">
-              <div class="swipe-del-bg" data-del-btn="${c.id}">Delete</div>
-              <div class="app-item swipe-del-fg" style="cursor:default;gap:10px">
-                <div style="flex:1;min-width:0">
-                  <div class="w" style="font-size:16px">${escapeHtml(c.name)}</div>
-                  <div class="s">${[c.period, c.room, `${cBooks} book${cBooks === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
+
+        <div class="stu-cls-hero ${gcThemes[themeIdx]}">
+          <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${openTCls.gcCourseId ? `GOOGLE CLASSROOM · ${(openTCls.roster || []).length} STUDENTS` : escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASSROOM')}</div>
+          <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openTCls.name)}</div>
+          ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
+          <div class="app-btns" style="margin-top:12px">
+            <button class="app-btn" id="tCopyInviteBtn" style="background:#fff;border-color:#fff;color:#1e1814;font-size:13px">${ms('link', 'ms-xs')} Copy Invite Link</button>
+            ${state.districtPlan ? `<button class="app-btn" data-open-sync="${openTCls.id}" style="background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.32);color:#fff;font-size:13px">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>` : ''}
+          </div>
+          ${openTCls.gcCourseId ? `
+            <div class="app-btns" style="margin-top:8px">
+              <button class="app-btn" id="tMobileGcResync" style="background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff;font-size:12.5px">${ms('group_add', 'ms-xs')} Sync Roster</button>
+              <button class="app-btn" id="tMobileGcPassback" style="background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff;font-size:12.5px">${ms('publish', 'ms-xs')} Passback Grades</button>
+            </div>
+          ` : ''}
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="app-eyebrow" style="color:var(--mute)">Books (${clsBooks.length})</div>
+          <button class="chip-btn on" id="tOpenClsAddBook">+ Assign Book</button>
+        </div>
+        ${clsBooks.length ? `
+          <div class="cls-hscroll-row">
+            ${clsBooks.map(b => `
+              <div class="app-card cls-hbook-card">
+                <div class="curr-book-top">
+                  ${b.cover ? `<img class="curr-cover" src="${b.cover}" alt="">` : `<div class="book-placeholder"><div class="serif" style="font-size:13px">${escapeHtml(b.title)}</div></div>`}
+                  <div style="min-width:0;flex:1">
+                    <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
+                    <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
+                    <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                    ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(formatDueDate(b.dueDate))}</div>` : ''}
+                  </div>
                 </div>
-                ${state.districtPlan ? `
-                  <button class="chip-btn ${peers > 0 ? 'on' : ''}" data-open-sync="${c.id}" style="flex:none">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>
-                ` : `
-                  <span class="district-lock-pill">${ms('lock', 'ms-xs')} District</span>
-                `}
               </div>
-            </div>
-          `
-        }).join('')}
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('insights', 'ms-xs')} Class Mastery Analytics</div>
-        <div style="display:flex;gap:6px">
-          ${tMasteryRows.length ? `<button class="chip-btn" id="tExportCsvBtn">CSV</button>` : ''}
-          <button class="chip-btn" id="tRefreshMasteryBtn">${tMasteryLoading ? 'Loading…' : 'Refresh'}</button>
+            `).join('')}
+          </div>
+        ` : `<div class="app-card"><div class="app-pos">No books assigned to ${escapeHtml(openTCls.name)} yet.</div></div>`}
+
+        <div class="app-eyebrow" style="color:var(--mute)">Class Words (${clsWords.length})</div>
+        ${clsWords.length ? `
+          <div class="cls-hscroll-row">
+            ${clsWords.map(w => {
+              const wCover = getCoverForWord(w)
+              return `
+                <div class="app-card cls-hword-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <div style="min-width:0">
+                      <div class="serif" style="font-size:19px;line-height:1.15">${escapeHtml(w.word)}</div>
+                      <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
+                    </div>
+                    <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                  </div>
+                  <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                  <div class="cls-hword-src">
+                    ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
+                    <span>${escapeHtml(w.source || openTCls.name)}</span>
+                  </div>
+                </div>
+              `
+            }).join('')}
+          </div>
+        ` : `<div class="app-card"><div class="app-pos">No words added to ${escapeHtml(openTCls.name)} yet.</div></div>`}
+      `
+    } else {
+      bodyHtml = `
+        <div class="app-head">
+          <div>
+            <div class="app-eyebrow">${escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'TEACHER')} · STUDIO</div>
+            <div class="app-brand" style="font-size:26px">Classes</div>
+          </div>
+          <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
         </div>
-      </div>
-      <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-        ${!isLoggedIn() ? `<div class="app-pos">Sign in via Settings to view live student mastery across your classes.</div>`
-          : tMasteryRows.length ? tMasteryRows.slice(0, 6).map(r => `
-            <div class="about-row">
-              <span><b>${escapeHtml(r.word)}</b> <small style="color:var(--mute)">(${r.attempts} tries)</small></span>
-              <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered</span>
-            </div>
-          `).join('')
-          : `<div class="app-pos">Signed in &amp; connected. No student quiz attempts recorded yet. Tap Refresh once students practice.</div>`}
-      </div>
-    `
+        <div class="app-btns" style="margin-top:0">
+          <button class="app-btn p" id="tOpenAddClassWiz">${ms('add_circle', 'ms-sm')} Add Class</button>
+          ${state.districtPlan ? `<button class="app-btn" id="tGcImportBtn">${ms('school', 'ms-sm')} Google Classroom</button>` : ''}
+        </div>
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms(state.districtPlan ? 'sync' : 'groups', 'ms-xs')} Your Classes (tap a class to open · swipe to delete)</div>
+        <div class="app-list" id="tClassesList">
+          ${tClasses.map(c => {
+            const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name).length
+            const peers = getSyncedClasses(c.id).length - 1
+            return `
+              <div class="swipe-del-wrap" data-swipe-id="${c.id}">
+                <div class="swipe-del-bg" data-del-btn="${c.id}">Delete</div>
+                <div class="app-item swipe-del-fg" data-open-tcls="${c.id}" style="cursor:pointer;gap:10px">
+                  <div style="flex:1;min-width:0">
+                    <div class="w" style="font-size:16px">${escapeHtml(c.name)}</div>
+                    <div class="s">${[c.period, c.room, `${cBooks} book${cBooks === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
+                  </div>
+                  ${state.districtPlan ? `
+                    <button class="chip-btn ${peers > 0 ? 'on' : ''}" data-open-sync="${c.id}" style="flex:none">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>
+                  ` : `
+                    <span class="district-lock-pill">${ms('lock', 'ms-xs')} District</span>
+                  `}
+                </div>
+              </div>
+            `
+          }).join('')}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+          <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('insights', 'ms-xs')} Class Mastery Analytics</div>
+          <div style="display:flex;gap:6px">
+            ${tMasteryRows.length ? `<button class="chip-btn" id="tExportCsvBtn">CSV</button>` : ''}
+            <button class="chip-btn" id="tRefreshMasteryBtn">${tMasteryLoading ? 'Loading…' : 'Refresh'}</button>
+          </div>
+        </div>
+        <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+          ${!isLoggedIn() ? `<div class="app-pos">Sign in via Settings to view live student mastery across your classes.</div>`
+            : tMasteryRows.length ? tMasteryRows.slice(0, 6).map(r => `
+              <div class="about-row">
+                <span><b>${escapeHtml(r.word)}</b> <small style="color:var(--mute)">(${r.attempts} tries)</small></span>
+                <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered</span>
+              </div>
+            `).join('')
+            : `<div class="app-pos">Signed in &amp; connected. No student quiz attempts recorded yet. Tap Refresh once students practice.</div>`}
+        </div>
+      `
+    }
   } else if (teacherTab === 'books') {
     bodyHtml = `
       <div class="app-head">
@@ -4015,8 +4148,32 @@ function renderTeacherShell() {
   if (addWizBtn) addWizBtn.onclick = openAddClassWizard
   const tGcBtn = shell.querySelector('#tGcImportBtn')
   if (tGcBtn) tGcBtn.onclick = openGoogleClassroomImportModal
+  shell.querySelectorAll('[data-open-tcls]').forEach(row => {
+    row.onclick = e => {
+      if (e.target.closest('button') || Date.now() < suppressClickUntil) return
+      openTeacherClassId = row.dataset.openTcls
+      renderTeacherShell()
+    }
+  })
+  const tBackCls = shell.querySelector('#tBackClassesBtn')
+  if (tBackCls) tBackCls.onclick = () => { openTeacherClassId = null; renderTeacherShell() }
+  const tCopyInv = shell.querySelector('#tCopyInviteBtn')
+  if (tCopyInv) tCopyInv.onclick = () => {
+    const cls = getTeacherClasses().find(c => c.id === openTeacherClassId)
+    if (cls) copyClassInviteLink(cls)
+  }
+  const tMobAddBk = shell.querySelector('#tOpenClsAddBook')
+  if (tMobAddBk) tMobAddBk.onclick = () => {
+    if (openTeacherClassId) tTargetClassId = openTeacherClassId
+    teacherTab = 'add'
+    renderTeacherShell()
+  }
+  const tMobResync = shell.querySelector('#tMobileGcResync')
+  if (tMobResync) tMobResync.onclick = () => resyncGoogleClassroomRoster(openTeacherClassId)
+  const tMobPass = shell.querySelector('#tMobileGcPassback')
+  if (tMobPass) tMobPass.onclick = () => passbackClassGradesToGoogleClassroom(openTeacherClassId)
   shell.querySelectorAll('[data-open-sync]').forEach(btn => {
-    btn.onclick = () => openClassSyncSheet(btn.dataset.openSync)
+    btn.onclick = e => { e.stopPropagation(); openClassSyncSheet(btn.dataset.openSync) }
   })
 
   attachSwipeToDelete(shell.querySelector('#tClassesList'), id => {
@@ -5059,6 +5216,8 @@ async function init() {
     resyncGoogleClassroomRoster,
     postBookToGoogleClassroom,
     passbackClassGradesToGoogleClassroom,
+    getClassInviteUrl,
+    copyClassInviteLink,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,
@@ -5090,6 +5249,10 @@ async function init() {
   })
 
   const params = new URLSearchParams(location.search)
+  const joinParam = params.get('join')
+  if (joinParam) {
+    try { sessionStorage.setItem('vocabulum_pending_join', joinParam.trim().toUpperCase()) } catch {}
+  }
   const wParam = params.get('word')
   if (wParam) {
     state.onboarded = true
@@ -5150,6 +5313,11 @@ async function init() {
       DB.registerWebPush(swReg, state.reminders)
     }
     try {
+      const pendingJoin = sessionStorage.getItem('vocabulum_pending_join')
+      if (pendingJoin) {
+        sessionStorage.removeItem('vocabulum_pending_join')
+        joinClassFromInviteCode(pendingJoin)
+      }
       if (sessionStorage.getItem('vocabulum_gc_pending') === '1' && DB.getGoogleToken?.()) {
         sessionStorage.removeItem('vocabulum_gc_pending')
         setTimeout(() => openGoogleClassroomImportModal(), 350)

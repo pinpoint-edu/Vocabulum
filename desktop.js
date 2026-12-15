@@ -757,8 +757,12 @@ function render() {
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
                 <button class="dk-gc-code-pill" data-dk-fscode="${openCls.id}" title="Display fullscreen on smartboard">
                   <span style="font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:.06em">Class Code</span>
-                  <span class="mono" style="font-size:20px;font-weight:700;letter-spacing:.08em">${escapeHtml(openCls.joinCode || '')}</span>
+                  <span style="font:700 20px 'Geist',sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums">${escapeHtml(openCls.joinCode || '')}</span>
                   ${ms('fullscreen', 'ms-sm')}
+                </button>
+                <button class="dk-gc-code-pill" data-dk-copyinv="${openCls.id}" title="Copy student invite link" style="padding:10px 14px">
+                  ${ms('link', 'ms-sm')}
+                  <span style="font-size:13px;font-weight:600">Copy Invite Link</span>
                 </button>
               </div>
             </div>
@@ -924,11 +928,14 @@ function render() {
                       <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
                     </div>
                     <div class="dk-gc-card-body">
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                        <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
-                          <span class="mono">${escapeHtml(c.joinCode || '')}</span>
-                          ${ms('fullscreen', 'ms-xs')}
-                        </button>
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                        <div style="display:flex;align-items:center;gap:6px">
+                          <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
+                            <span>${escapeHtml(c.joinCode || '')}</span>
+                            ${ms('fullscreen', 'ms-xs')}
+                          </button>
+                          <button class="dk-code-chip" data-dk-copyinv="${c.id}" title="Copy invite link" aria-label="Copy invite link">${ms('link', 'ms-xs')}</button>
+                        </div>
                         ${state.districtPlan ? `<button class="chip-btn ${peers > 0 ? 'on' : ''}" data-dk-opensync="${c.id}" style="font-size:11px">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>` : ''}
                       </div>
                       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
@@ -1211,9 +1218,16 @@ function render() {
           <button class="app-btn" id="dkFsClose" style="flex:none;padding:10px 18px">${ms('close', 'ms-sm')} Close (Esc)</button>
         </div>
         <div class="dk-code-fs-center">
-          <div class="dk-code-fs-val mono">${escapeHtml(dFullscreenCode.code)}</div>
-          <div class="dk-code-fs-sub">Open <b>v.demopendium.org</b> → <b>Curriculum</b> → Enter Join Code</div>
-          <button class="app-btn p" id="dkFsCopy" style="flex:none;padding:12px 26px;font-size:15px">${ms('content_copy', 'ms-sm')} Copy Join Code</button>
+          <div class="dk-code-fs-val">${escapeHtml(dFullscreenCode.code)}</div>
+          <div class="dk-code-fs-steps">
+            <span><b>1.</b> Go to <b>v.demopendium.org</b> &amp; sign in</span>
+            <span><b>2.</b> Open <b>Classes</b></span>
+            <span><b>3.</b> Enter this code or open the invite link</span>
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+            <button class="app-btn p" id="dkFsCopy" style="flex:none;padding:12px 24px;font-size:15px">${ms('content_copy', 'ms-sm')} Copy Join Code</button>
+            <button class="app-btn" id="dkFsCopyLink" style="flex:none;padding:12px 24px;font-size:15px">${ms('link', 'ms-sm')} Copy Invite Link</button>
+          </div>
         </div>
       </div>
     ` : ''}
@@ -1486,7 +1500,14 @@ function render() {
     btn.onclick = e => {
       e.stopPropagation()
       const cls = getTeacherClasses().find(c => c.id === btn.dataset.dkFscode)
-      if (cls) { dFullscreenCode = { name: cls.name, code: cls.joinCode || '' }; render() }
+      if (cls) { dFullscreenCode = { id: cls.id, name: cls.name, code: cls.joinCode || '' }; render() }
+    }
+  })
+  shell.querySelectorAll('[data-dk-copyinv]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const cls = getTeacherClasses().find(c => c.id === btn.dataset.dkCopyinv)
+      if (cls) deps.copyClassInviteLink?.(cls)
     }
   })
   const dkFsClose = shell.querySelector('#dkFsClose')
@@ -1496,6 +1517,12 @@ function render() {
     if (dFullscreenCode?.code) {
       navigator.clipboard?.writeText(dFullscreenCode.code).catch(() => {})
       showToast(`Copied ${dFullscreenCode.code}`)
+    }
+  }
+  const dkFsCopyLink = shell.querySelector('#dkFsCopyLink')
+  if (dkFsCopyLink) dkFsCopyLink.onclick = () => {
+    if (dFullscreenCode?.code) {
+      deps.copyClassInviteLink?.({ name: dFullscreenCode.name, joinCode: dFullscreenCode.code })
     }
   }
   const dkClsAssign = shell.querySelector('#dkClsAssignBook')

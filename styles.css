@@ -3543,21 +3543,31 @@ body.desktop-mode .overlay-view {
   gap: 24px;
 }
 .dk-code-fs-val {
-  font-size: clamp(76px, 14vw, 184px);
-  font-weight: 700;
-  letter-spacing: .12em;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: clamp(78px, 14.5vw, 190px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .09em;
   line-height: 1;
   color: var(--red);
-  padding: 24px 48px;
+  padding: 26px 52px;
   border-radius: 30px;
   background: var(--card);
   border: 2px solid var(--line);
   box-shadow: 0 20px 60px rgba(42, 32, 24, .12);
   user-select: all;
 }
-.dk-code-fs-sub {
-  font: 500 20px 'Geist', sans-serif;
+.dk-code-fs-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 26px;
+  font: 500 18px/1.4 'Geist', sans-serif;
   color: var(--mute);
+}
+.dk-code-fs-steps b {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* ---------- Phone Student Mini Google Classroom Top Banner ---------- */
