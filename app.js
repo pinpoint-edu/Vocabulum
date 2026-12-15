@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.76'
-const APP_BUILD = 'vocabulum-pwa-v76'
+const APP_VERSION = '1.0.77'
+const APP_BUILD = 'vocabulum-pwa-v77'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -3630,8 +3630,7 @@ function openCreateWordModal(defaultSetId = '') {
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
   const editableSets = (state.customSets || []).filter(s => !s.remoteClassId)
-  sheet.classList.add('tall')
-  sheet.classList.remove('full')
+  sheet.classList.remove('tall', 'full', 'fullscreen')
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
@@ -3699,11 +3698,14 @@ function openCreateWordModal(defaultSetId = '') {
     lookupBtn.innerHTML = `${ms('search', 'ms-sm')} Look Up`
     if (info.found && info.def) {
       defInp.value = info.def
-      if (!posInp.value && info.pos) posInp.value = info.pos
-      if (!synInp.value && info.synonyms.length) synInp.value = info.synonyms.join(', ')
+      posInp.value = info.pos && info.pos !== 'word' ? info.pos : ''
+      synInp.value = Array.isArray(info.synonyms) ? info.synonyms.join(', ') : ''
       defInp.style.borderColor = ''
       showToast(`Found "${raw}" in dictionary`)
     } else {
+      defInp.value = ''
+      posInp.value = ''
+      synInp.value = ''
       defInp.style.borderColor = 'var(--red)'
       showWarn(`"${raw}" was not found in the dictionary. Enter a definition manually to save it.`)
       defInp.focus()
@@ -3786,8 +3788,7 @@ function openCreateSetModal(defaultClassId = '') {
   const content = document.getElementById('sheetContent')
   const isTeacher = state.role === 'teacher'
   const tClasses = isTeacher ? getTeacherClasses() : []
-  sheet.classList.add('tall')
-  sheet.classList.remove('full')
+  sheet.classList.remove('tall', 'full', 'fullscreen')
 
   let draftName = ''
   let draftDesc = ''
@@ -3825,7 +3826,7 @@ function openCreateSetModal(defaultClassId = '') {
           ${draftWords.length ? `<button class="chip-btn" id="csClearWordsBtn" type="button">Clear</button>` : ''}
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;padding-right:2px">
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:min(44dvh, 360px);overflow-y:auto;padding-right:2px">
           ${draftWords.length ? draftWords.map((w, idx) => `
             <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid ${!w.def ? 'var(--red)' : 'var(--line)'}">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
