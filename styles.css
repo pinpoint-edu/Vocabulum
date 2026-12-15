@@ -2514,43 +2514,81 @@ body.desktop-mode .desktop-shell.active {
   gap: 18px;
   align-items: start;
 }
-/* Centered modal sheets on Desktop */
+/* Centered widescreen modal sheets on Desktop */
 body.desktop-mode .sheet-backdrop {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  background: rgba(22, 19, 16, .48);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 body.desktop-mode .sheet {
-  max-width: 540px;
-  border-radius: 24px;
+  width: 100%;
+  max-width: 780px;
+  border-radius: 26px;
   border: 1px solid var(--line);
   max-height: 86vh;
-  padding: 24px;
+  min-height: 0;
+  padding: 28px 32px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .28);
+}
+body.desktop-mode .sheet.tall {
+  min-height: 0;
+  max-height: 88vh;
+}
+body.desktop-mode .sheet-grabber {
+  display: none;
 }
 body.desktop-mode .sheet.fullscreen {
   position: relative;
   inset: auto;
   width: 100%;
-  max-width: 620px;
+  max-width: 900px;
   height: auto;
+  min-height: 0;
   max-height: 88vh;
-  border-radius: 24px;
+  border-radius: 26px;
   border: 1px solid var(--line);
   background: var(--card);
-  padding: 26px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .28);
+  padding: 30px 34px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .3);
 }
 body.desktop-mode .sheet-backdrop.fullscreen-mode {
-  background: rgba(22, 19, 16, .55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(22, 19, 16, .56);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
 }
 body.desktop-mode .overlay-view {
-  max-width: 560px;
+  max-width: 680px;
   left: auto;
   right: 0;
   border-left: 1px solid var(--line);
   box-shadow: -12px 0 36px rgba(0, 0, 0, .18);
+}
+.dk-modal-2col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.dk-modal-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+body.desktop-mode .dk-modal-2col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+body.desktop-mode .interest-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+body.desktop-mode .sheet .rem-list-scroll {
+  max-height: 360px;
 }
 
 /* ---------- Desktop Web Entry / Landing + Auth Screen ---------- */
@@ -3842,6 +3880,47 @@ body.desktop-mode .overlay-view {
   cursor: pointer;
 }
 .saved-coll-open:hover { filter: brightness(1.06); }
+
+/* Mobile-safe Saved Sets cards so word pills never squish or overflow on iPhone */
+@media (max-width: 859px) {
+  .saved-coll-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 9px 10px;
+    padding: 12px 13px;
+    overflow: hidden;
+  }
+  .saved-coll-left {
+    max-width: 100%;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .saved-coll-open {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 6px 13px;
+    font-size: 12px;
+  }
+  .saved-coll-pills-wrap {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+  .saved-coll-fade {
+    width: 44px;
+  }
+  .saved-row-main {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .saved-row-main .w,
+  .saved-row-main .s {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 
 /* ---------- Custom Editorial Dropdown Menu (Non-iPhone Web) ---------- */
 .v-dd-menu {

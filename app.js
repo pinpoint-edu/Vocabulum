@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.78'
-const APP_BUILD = 'vocabulum-pwa-v78'
+const APP_VERSION = '1.0.79'
+const APP_BUILD = 'vocabulum-pwa-v79'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -1793,8 +1793,7 @@ function openEditProfileSheet() {
   const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
 
-  sheet.classList.remove('fullscreen', 'lock-scroll', 'fixed-scroll')
-  sheet.classList.add('tall')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
   bd.classList.remove('fullscreen-mode')
 
   content.innerHTML = `
@@ -1803,46 +1802,62 @@ function openEditProfileSheet() {
       <button class="sheet-icon-btn confirm" id="closeEditProfBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
-    <div>
-      <div class="app-pos set-label" style="margin-bottom:5px">${ms('alternate_email', 'ms-xs')} USERNAME (MAX 14)</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <div class="at-input-wrap" style="flex:1">
-          <span>@</span>
-          <input id="epUsername" maxlength="14" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+    <div class="dk-modal-2col">
+      <div class="dk-modal-col">
+        <div class="app-card" style="display:flex;align-items:center;gap:14px;padding:14px">
+          <button type="button" class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" id="epAvatarPreview" style="width:70px;height:70px;flex:none;cursor:pointer" aria-label="Change profile photo">
+            ${state.profile.avatar ? `<img src="${state.profile.avatar}" alt="">` : `<span class="ic" style="height:30px;opacity:.55">${ICONS.prof}</span>`}
+          </button>
+          <div style="min-width:0;flex:1">
+            <div class="serif" style="font-size:19px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(getDisplayName())}</div>
+            <div class="app-pos" style="margin-top:2px">${state.profile.username ? '@' + escapeHtml(state.profile.username) : 'Tap photo to update'}</div>
+          </div>
         </div>
-        <button class="app-btn" id="epRandUser" style="flex:none;padding:0 12px;height:42px" aria-label="Randomize username">${ms('casino', 'ms-sm')}</button>
+        <div class="app-btns" style="margin-top:0">
+          <button class="app-btn" id="epPhotoBtn">${ms('photo_camera', 'ms-sm')} ${state.profile.avatar ? 'Change Photo' : 'Upload Photo'}</button>
+          <button class="app-btn" id="epSchoolBtn">${ms('account_balance', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
+        </div>
+        ${state.profile.avatar ? `<button class="app-btn" id="epRmPhotoBtn" style="width:100%">${ms('delete', 'ms-sm')} Remove Photo</button>` : ''}
+      </div>
+
+      <div class="dk-modal-col">
+        <div>
+          <div class="app-pos set-label" style="margin-bottom:5px">${ms('alternate_email', 'ms-xs')} USERNAME (MAX 14)</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <div class="at-input-wrap" style="flex:1">
+              <span>@</span>
+              <input id="epUsername" maxlength="14" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+            </div>
+            <button class="app-btn" id="epRandUser" style="flex:none;padding:0 12px;height:42px" aria-label="Randomize username">${ms('casino', 'ms-sm')}</button>
+          </div>
+        </div>
+
+        <div class="name-row">
+          <div>
+            <div class="app-pos set-label" style="margin-bottom:5px">${ms('badge', 'ms-xs')} FIRST NAME</div>
+            <input class="app-input" id="epFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
+          </div>
+          <div>
+            <div class="app-pos set-label" style="margin-bottom:5px">LAST NAME</div>
+            <input class="app-input" id="epLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
+          </div>
+        </div>
+
+        <div>
+          <div class="app-pos set-label" style="margin-bottom:5px">${ms('school', 'ms-xs')} GRADE / LEVEL</div>
+          <select class="app-select" id="epStageSel">
+            ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
+          </select>
+        </div>
       </div>
     </div>
-
-    <div class="name-row">
-      <div>
-        <div class="app-pos set-label" style="margin-bottom:5px">${ms('badge', 'ms-xs')} FIRST NAME</div>
-        <input class="app-input" id="epFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
-      </div>
-      <div>
-        <div class="app-pos set-label" style="margin-bottom:5px">LAST NAME</div>
-        <input class="app-input" id="epLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
-      </div>
-    </div>
-
-    <div>
-      <div class="app-pos set-label" style="margin-bottom:5px">${ms('school', 'ms-xs')} GRADE / LEVEL</div>
-      <select class="app-select" id="epStageSel">
-        ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
-      </select>
-    </div>
-
-    <div class="app-btns" style="margin-top:0">
-      <button class="app-btn" id="epPhotoBtn">${ms('photo_camera', 'ms-sm')} ${state.profile.avatar ? 'Change Photo' : 'Upload Photo'}</button>
-      <button class="app-btn" id="epSchoolBtn">${ms('account_balance', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
-    </div>
-    ${state.profile.avatar ? `<button class="app-btn" id="epRmPhotoBtn" style="width:100%">${ms('delete', 'ms-sm')} Remove Photo</button>` : ''}
   `
 
   sheet.style.transform = ''
   bd.classList.add('open')
 
   content.querySelector('#closeEditProfBtn').onclick = closeSheet
+  content.querySelector('#epAvatarPreview').onclick = () => { closeSheet(); triggerAvatarUpload() }
   content.querySelector('#epUsername').oninput = e => {
     state.profile.username = cleanUsername(e.target.value)
     e.target.value = state.profile.username
@@ -1895,84 +1910,90 @@ function openSettingsSheet() {
       <button class="sheet-icon-btn confirm" id="closeSetBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
-    <div>
-      <div class="app-pos set-label" style="margin-bottom:6px">${ms('palette', 'ms-xs')} APPEARANCE</div>
-      <div class="app-seg">
-        <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-theme-opt="system">${ms('contrast', 'ms-xs')}System</button>
-        <button class="${state.theme === 'light' ? 'on' : ''}" data-theme-opt="light">${ms('light_mode', 'ms-xs')}Light</button>
-        <button class="${state.theme === 'dark' ? 'on' : ''}" data-theme-opt="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
-      </div>
-    </div>
-
-    <div>
-      <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} ${isDesk ? 'WEBSITE ICON' : 'APP ICON'}</div>
-      <div class="icon-picker-grid">
-        ${APP_ICONS.map(ic => `
-          <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
-            <img src="assets/icon-${ic.id}-192.png" alt="${ic.label}">
-            <span>${ic.label}</span>
-          </button>
-        `).join('')}
-      </div>
-      <div class="app-pos" style="margin-top:6px;font-size:11.5px">${isDesk ? 'Updates the browser tab favicon and sidebar logo immediately.' : 'Re-add to Home Screen to update the iOS launcher icon.'}</div>
-    </div>
-
-    <div>
-      <div class="app-pos set-label" style="margin-bottom:6px">${ms('tune', 'ms-xs')} PREFERENCES</div>
-      <div class="app-btns" style="margin-top:0">
-        <button class="app-btn" id="setInterestsBtn">${ms('interests', 'ms-sm')} Interests</button>
-        <button class="app-btn" id="setRemindersBtn">${ms('notifications_active', 'ms-sm')} Reminders</button>
-      </div>
-      <button class="app-btn" id="setSchoolBtn" style="width:100%;margin-top:8px">${ms('account_balance', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
-    </div>
-
-    <div class="dev-section">
-      <div class="app-eyebrow set-label">${ms('cloud', 'ms-xs')} Account &amp; Cloud Sync</div>
-      <div class="about-card">
-        ${DB?.getUser() ? `
-          <div class="about-row"><span>${ms('verified_user', 'ms-sm ms-mute')} Signed in</span><span style="font-size:12.5px">${escapeHtml(DB.getUser().email || '')}</span></div>
-          <div class="app-btns" style="margin-top:2px">
-            <button class="app-btn" id="sbSyncNowBtn">${ms('sync', 'ms-sm')} Sync Now</button>
-            <button class="app-btn" id="sbSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
-          </div>
-        ` : `
-          <div class="app-pos" style="line-height:1.4">Sign in to sync your words, classes, and progress across devices.</div>
-          <button class="app-btn" id="sbGoogleBtn" style="width:100%;font-weight:600">
-            <svg viewBox="0 0 24 24" width="16" height="16" style="flex:none"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V6.8H1.1C.4 8.3 0 10.1 0 12s.4 3.7 1.1 5.2L5 14.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.8L5 9.9c1-3 3.8-5.1 7-5.1z"/></svg>
-            Continue with Google
-          </button>
-          <input class="app-input" id="sbEmailInp" type="email" placeholder="Email">
-          <input class="app-input" id="sbPassInp" type="password" placeholder="Password (6+ chars)">
-          <div class="app-btns" style="margin-top:2px">
-            <button class="app-btn p" id="sbSignInBtn">${ms('login', 'ms-sm')} Sign In</button>
-            <button class="app-btn" id="sbSignUpBtn">${ms('person_add', 'ms-sm')} Sign Up</button>
-          </div>
-        `}
-      </div>
-    </div>
-
-    <div class="dev-section">
-      <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} About</div>
-      <div class="about-card">
-        <div style="display:flex;align-items:center;gap:12px">
-          <img src="${getAppIconUrl(192)}" alt="Vocabulum" style="width:42px;height:42px;border-radius:11px;border:1px solid var(--line)">
-          <div>
-            <div class="serif" style="font-size:18px;line-height:1.15">Vocabulum</div>
-            <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
+    <div class="dk-modal-2col">
+      <div class="dk-modal-col">
+        <div>
+          <div class="app-pos set-label" style="margin-bottom:6px">${ms('palette', 'ms-xs')} APPEARANCE</div>
+          <div class="app-seg">
+            <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-theme-opt="system">${ms('contrast', 'ms-xs')}System</button>
+            <button class="${state.theme === 'light' ? 'on' : ''}" data-theme-opt="light">${ms('light_mode', 'ms-xs')}Light</button>
+            <button class="${state.theme === 'dark' ? 'on' : ''}" data-theme-opt="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
           </div>
         </div>
-        <div class="about-row" id="aboutVersionRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
-        <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
-        <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>${escapeHtml(getVoiceStatus())}</span></div>
-        <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
-        ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
-          <button class="app-btn" id="checkUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('refresh', 'ms-sm')} Check for Updates</button>
-          ${updateAvailable ? `<button class="app-btn p" id="applyUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
+
+        <div>
+          <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} ${isDesk ? 'WEBSITE ICON' : 'APP ICON'}</div>
+          <div class="icon-picker-grid">
+            ${APP_ICONS.map(ic => `
+              <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
+                <img src="assets/icon-${ic.id}-192.png" alt="${ic.label}">
+                <span>${ic.label}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="app-pos" style="margin-top:6px;font-size:11.5px">${isDesk ? 'Updates the browser tab favicon and sidebar logo immediately.' : 'Re-add to Home Screen to update the iOS launcher icon.'}</div>
         </div>
-        <div class="app-btns" style="margin-top:4px">
-          <button class="app-btn" id="openPrivacyBtn" style="padding:9px 10px;font-size:12.5px">${ms('shield', 'ms-xs')} Privacy Policy</button>
-          <button class="app-btn" id="openTermsBtn" style="padding:9px 10px;font-size:12.5px">${ms('gavel', 'ms-xs')} Terms of Service</button>
+
+        <div>
+          <div class="app-pos set-label" style="margin-bottom:6px">${ms('tune', 'ms-xs')} PREFERENCES</div>
+          <div class="app-btns" style="margin-top:0">
+            <button class="app-btn" id="setInterestsBtn">${ms('interests', 'ms-sm')} Interests</button>
+            <button class="app-btn" id="setRemindersBtn">${ms('notifications_active', 'ms-sm')} Reminders</button>
+          </div>
+          <button class="app-btn" id="setSchoolBtn" style="width:100%;margin-top:8px">${ms('account_balance', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
+        </div>
+      </div>
+
+      <div class="dk-modal-col">
+        <div class="dev-section" style="margin-top:0;padding-top:0;border-top:none">
+          <div class="app-eyebrow set-label">${ms('cloud', 'ms-xs')} Account &amp; Cloud Sync</div>
+          <div class="about-card">
+            ${DB?.getUser() ? `
+              <div class="about-row"><span>${ms('verified_user', 'ms-sm ms-mute')} Signed in</span><span style="font-size:12.5px">${escapeHtml(DB.getUser().email || '')}</span></div>
+              <div class="app-btns" style="margin-top:2px">
+                <button class="app-btn" id="sbSyncNowBtn">${ms('sync', 'ms-sm')} Sync Now</button>
+                <button class="app-btn" id="sbSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
+              </div>
+            ` : `
+              <div class="app-pos" style="line-height:1.4">Sign in to sync your words, classes, and progress across devices.</div>
+              <button class="app-btn" id="sbGoogleBtn" style="width:100%;font-weight:600">
+                <svg viewBox="0 0 24 24" width="16" height="16" style="flex:none"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V6.8H1.1C.4 8.3 0 10.1 0 12s.4 3.7 1.1 5.2L5 14.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.8L5 9.9c1-3 3.8-5.1 7-5.1z"/></svg>
+                Continue with Google
+              </button>
+              <input class="app-input" id="sbEmailInp" type="email" placeholder="Email">
+              <input class="app-input" id="sbPassInp" type="password" placeholder="Password (6+ chars)">
+              <div class="app-btns" style="margin-top:2px">
+                <button class="app-btn p" id="sbSignInBtn">${ms('login', 'ms-sm')} Sign In</button>
+                <button class="app-btn" id="sbSignUpBtn">${ms('person_add', 'ms-sm')} Sign Up</button>
+              </div>
+            `}
+          </div>
+        </div>
+
+        <div class="dev-section">
+          <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} About</div>
+          <div class="about-card">
+            <div style="display:flex;align-items:center;gap:12px">
+              <img src="${getAppIconUrl(192)}" alt="Vocabulum" style="width:42px;height:42px;border-radius:11px;border:1px solid var(--line)">
+              <div>
+                <div class="serif" style="font-size:18px;line-height:1.15">Vocabulum</div>
+                <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
+              </div>
+            </div>
+            <div class="about-row" id="aboutVersionRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
+            <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
+            <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>${escapeHtml(getVoiceStatus())}</span></div>
+            <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
+            ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+              <button class="app-btn" id="checkUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('refresh', 'ms-sm')} Check for Updates</button>
+              ${updateAvailable ? `<button class="app-btn p" id="applyUpdateBtn" style="width:100%;flex:none;padding:10px 14px">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
+            </div>
+            <div class="app-btns" style="margin-top:4px">
+              <button class="app-btn" id="openPrivacyBtn" style="padding:9px 10px;font-size:12.5px">${ms('shield', 'ms-xs')} Privacy Policy</button>
+              <button class="app-btn" id="openTermsBtn" style="padding:9px 10px;font-size:12.5px">${ms('gavel', 'ms-xs')} Terms of Service</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -3640,29 +3661,33 @@ function openCreateWordModal(defaultSetId = '') {
       <button class="sheet-icon-btn" id="cwCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
     </div>
     <div id="cwAlert" style="display:none;padding:10px 12px;border-radius:12px;background:rgba(184,74,54,.12);border:1px solid var(--red);color:var(--red);font-size:13px;line-height:1.4"></div>
-    <div style="display:flex;flex-direction:column;gap:9px">
-      <div style="display:flex;gap:8px">
-        <input class="app-input" id="cwWordInp" placeholder="Word (e.g. Pragmatic)" style="flex:1">
-        <button class="app-btn" id="cwLookupBtn" type="button" style="flex:none;padding:0 14px">${ms('search', 'ms-sm')} Look Up</button>
-      </div>
-      <input class="app-input" id="cwDefInp" placeholder="Definition (auto-filled if in dictionary, required if not)">
-      <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:8px">
-        <input class="app-input" id="cwPosInp" placeholder="Part of speech (n., v., adj.)">
-        <input class="app-input" id="cwSynInp" placeholder="Synonyms (comma separated)">
-      </div>
-      <input class="app-input" id="cwQuoteInp" placeholder="Example sentence (optional)">
-      ${editableSets.length ? `
-        <div>
-          <div class="app-pos" style="margin-bottom:5px">ADD TO SET (OPTIONAL)</div>
-          <select class="app-select" id="cwSetSel">
-            <option value="">Personal Words</option>
-            ${editableSets.map(s => `<option value="${escapeHtml(s.id)}" ${defaultSetId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
-          </select>
+    <div class="dk-modal-2col">
+      <div class="dk-modal-col">
+        <div style="display:flex;gap:8px">
+          <input class="app-input" id="cwWordInp" placeholder="Word (e.g. Pragmatic)" style="flex:1">
+          <button class="app-btn" id="cwLookupBtn" type="button" style="flex:none;padding:0 14px">${ms('search', 'ms-sm')} Look Up</button>
         </div>
-      ` : ''}
-      <div class="app-btns" style="margin-top:4px">
-        <button class="app-btn" id="cwCancelBtn" type="button">Cancel</button>
-        <button class="app-btn p" id="cwSaveBtn" type="button">${ms('add_circle', 'ms-sm')} Save Word</button>
+        <input class="app-input" id="cwDefInp" placeholder="Definition (auto-filled if in dictionary, required if not)">
+        <input class="app-input" id="cwQuoteInp" placeholder="Example sentence (optional)">
+      </div>
+      <div class="dk-modal-col">
+        <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:8px">
+          <input class="app-input" id="cwPosInp" placeholder="Part of speech (n., v., adj.)">
+          <input class="app-input" id="cwSynInp" placeholder="Synonyms (comma separated)">
+        </div>
+        ${editableSets.length ? `
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">ADD TO SET (OPTIONAL)</div>
+            <select class="app-select" id="cwSetSel">
+              <option value="">Personal Words</option>
+              ${editableSets.map(s => `<option value="${escapeHtml(s.id)}" ${defaultSetId === s.id ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+            </select>
+          </div>
+        ` : ''}
+        <div class="app-btns" style="margin-top:auto">
+          <button class="app-btn" id="cwCancelBtn" type="button">Cancel</button>
+          <button class="app-btn p" id="cwSaveBtn" type="button">${ms('add_circle', 'ms-sm')} Save Word</button>
+        </div>
       </div>
     </div>
   `
@@ -3774,10 +3799,10 @@ function openCreateWordModal(defaultSetId = '') {
     }
     if (!state.savedIds.includes(wObj.id)) state.savedIds = [wObj.id, ...state.savedIds]
     saveState()
-    generateWordAudio(wObj.word)
     closeSheet()
     renderAll()
     showToast(targetSet ? `Added "${wObj.word}" to ${targetSet.name}` : `Saved "${wObj.word}"`)
+    setTimeout(() => generateWordAudio(wObj.word), 200)
   }
   saveBtn.onclick = runSave
   wordInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runLookup() } }
@@ -3809,58 +3834,62 @@ function openCreateSetModal(defaultClassId = '') {
 
       ${draftWarn ? `<div style="padding:10px 12px;border-radius:12px;background:rgba(184,74,54,.12);border:1px solid var(--red);color:var(--red);font-size:13px;line-height:1.4">${escapeHtml(draftWarn)}</div>` : ''}
 
-      <div style="display:flex;flex-direction:column;gap:9px">
-        <div style="display:flex;gap:8px">
-          <input class="app-input" id="csNameInp" placeholder="Set topic or name (e.g. Biology, Finance, Ch. 4)" value="${escapeHtml(draftName)}" style="flex:1">
-          <button class="app-btn" id="csGenBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 13px">${ms('auto_awesome', 'ms-sm')} ${busyMsg === 'gen' ? 'Generating...' : 'Generate Words'}</button>
-        </div>
-        <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
-
-        <div style="display:flex;gap:8px">
-          <input class="app-input" id="csAddWordInp" placeholder="Add word(s), comma separated (checks dictionary)" style="flex:1">
-          <button class="app-btn" id="csAddWordBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} ${busyMsg === 'add' ? 'Checking...' : 'Add'}</button>
-        </div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
-          <div class="app-pos">WORDS IN SET (${draftWords.length})</div>
-          ${draftWords.length ? `<button class="chip-btn" id="csClearWordsBtn" type="button">Clear</button>` : ''}
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:min(44dvh, 360px);overflow-y:auto;padding-right:2px">
-          ${draftWords.length ? draftWords.map((w, idx) => `
-            <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid ${!w.def ? 'var(--red)' : 'var(--line)'}">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <div style="font-weight:600;font-size:15px">
-                  ${escapeHtml(w.word)}
-                  <span class="app-pos" style="font-weight:400;margin-left:4px">${escapeHtml(w.pos || 'word')}</span>
-                  ${!w.found ? `<span style="font-size:11px;color:var(--red);font-weight:600;margin-left:6px">Not in dictionary</span>` : ''}
-                </div>
-                <button class="sheet-icon-btn" type="button" data-cs-rm="${idx}" style="width:26px;height:26px" aria-label="Remove word"><span class="ic">${ICONS.close}</span></button>
-              </div>
-              <input class="app-input" data-cs-def="${idx}" value="${escapeHtml(w.def || '')}" placeholder="${!w.found ? 'Not in dictionary - enter definition (required)' : 'Definition'}" style="padding:7px 10px;font-size:13px;${!w.def ? 'border-color:var(--red)' : ''}">
-            </div>
-          `).join('') : `
-            <div class="app-pos" style="padding:14px;text-align:center;border:1px dashed var(--line);border-radius:12px">
-              Enter a set name and click <b>Generate Words</b>, or add words above.
-            </div>
-          `}
-        </div>
-
-        ${isTeacher && tClasses.length ? `
-          <div>
-            <div class="app-pos" style="margin-bottom:5px">SHARE WITH CLASS (TEACHER ONLY)</div>
-            <select class="app-select" id="csClassSel">
-              <option value="" ${!draftClassId ? 'selected' : ''}>Private Set (Only Me)</option>
-              ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${draftClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
-            </select>
+      <div class="dk-modal-2col">
+        <div class="dk-modal-col">
+          <div style="display:flex;gap:8px">
+            <input class="app-input" id="csNameInp" placeholder="Set topic or name (e.g. Biology, Finance)" value="${escapeHtml(draftName)}" style="flex:1">
+            <button class="app-btn" id="csGenBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 13px">${ms('auto_awesome', 'ms-sm')} ${busyMsg === 'gen' ? 'Generating...' : 'Generate'}</button>
           </div>
-        ` : `
-          <div class="app-pos" style="font-size:12px">Private study set. Only teachers can share sets to classes.</div>
-        `}
+          <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
 
-        <div class="app-btns" style="margin-top:4px">
-          <button class="app-btn" id="csCancelBtn" type="button">Cancel</button>
-          <button class="app-btn p" id="csSaveBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('library_books', 'ms-sm')} Create Set</button>
+          <div style="display:flex;gap:8px">
+            <input class="app-input" id="csAddWordInp" placeholder="Add word(s), comma separated" style="flex:1">
+            <button class="app-btn" id="csAddWordBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} ${busyMsg === 'add' ? 'Checking...' : 'Add'}</button>
+          </div>
+
+          ${isTeacher && tClasses.length ? `
+            <div>
+              <div class="app-pos" style="margin-bottom:5px">SHARE WITH CLASS (TEACHER ONLY)</div>
+              <select class="app-select" id="csClassSel">
+                <option value="" ${!draftClassId ? 'selected' : ''}>Private Set (Only Me)</option>
+                ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${draftClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
+              </select>
+            </div>
+          ` : `
+            <div class="app-pos" style="font-size:12px">Private study set. Only teachers can share sets to classes.</div>
+          `}
+
+          <div class="app-btns" style="margin-top:4px">
+            <button class="app-btn" id="csCancelBtn" type="button">Cancel</button>
+            <button class="app-btn p" id="csSaveBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('library_books', 'ms-sm')} Create Set</button>
+          </div>
+        </div>
+
+        <div class="dk-modal-col">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="app-pos">WORDS IN SET (${draftWords.length})</div>
+            ${draftWords.length ? `<button class="chip-btn" id="csClearWordsBtn" type="button">Clear</button>` : ''}
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:min(44dvh, 360px);overflow-y:auto;padding-right:2px">
+            ${draftWords.length ? draftWords.map((w, idx) => `
+              <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid ${!w.def ? 'var(--red)' : 'var(--line)'}">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div style="font-weight:600;font-size:15px">
+                    ${escapeHtml(w.word)}
+                    <span class="app-pos" style="font-weight:400;margin-left:4px">${escapeHtml(w.pos || 'word')}</span>
+                    ${!w.found ? `<span style="font-size:11px;color:var(--red);font-weight:600;margin-left:6px">Not in dictionary</span>` : ''}
+                  </div>
+                  <button class="sheet-icon-btn" type="button" data-cs-rm="${idx}" style="width:26px;height:26px" aria-label="Remove word"><span class="ic">${ICONS.close}</span></button>
+                </div>
+                <input class="app-input" data-cs-def="${idx}" value="${escapeHtml(w.def || '')}" placeholder="${!w.found ? 'Not in dictionary - enter definition (required)' : 'Definition'}" style="padding:7px 10px;font-size:13px;${!w.def ? 'border-color:var(--red)' : ''}">
+              </div>
+            `).join('') : `
+              <div class="app-pos" style="padding:16px;text-align:center;border:1px dashed var(--line);border-radius:12px">
+                Enter a set name and click <b>Generate</b>, or add words on the left.
+              </div>
+            `}
+          </div>
         </div>
       </div>
     `
@@ -3969,24 +3998,20 @@ function openCreateSetModal(defaultClassId = '') {
       }
       const desc = draftDesc.trim()
       const now = Date.now()
-      const builtWords = draftWords.map((w, i) => {
-        const obj = {
-          id: 'set-' + now + '-' + i + '-' + w.word.toLowerCase().replace(/[^a-z0-9]/g, ''),
-          word: w.word,
-          pos: w.pos || 'word',
-          pron: w.pron || '',
-          def: w.def.trim(),
-          synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
-          source: name,
-          loc: name,
-          chapter: 'Set',
-          quote: '',
-          schedule: 'SAVED',
-          track: 'everyday'
-        }
-        generateWordAudio(obj.word)
-        return obj
-      })
+      const builtWords = draftWords.map((w, i) => ({
+        id: 'set-' + now + '-' + i + '-' + w.word.toLowerCase().replace(/[^a-z0-9]/g, ''),
+        word: w.word,
+        pos: w.pos || 'word',
+        pron: w.pron || '',
+        def: w.def.trim(),
+        synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
+        source: name,
+        loc: name,
+        chapter: 'Set',
+        quote: '',
+        schedule: 'SAVED',
+        track: 'everyday'
+      }))
       if (isTeacher && draftClassId) {
         const targets = getSyncedClasses(draftClassId)
         const list = targets.length ? targets : getTeacherClasses().filter(c => c.id === draftClassId)
