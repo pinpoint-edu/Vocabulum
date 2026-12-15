@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v62'
+const CACHE_NAME = 'vocabulum-pwa-v63'
 const ASSETS = [
   './',
   './index.html',
@@ -60,8 +60,8 @@ function showWordNotification(payload) {
   const title = payload.title || 'Word Reminder'
   const options = {
     body: payload.body || '',
-    icon: './assets/icon-192.png',
-    badge: './assets/icon-192.png',
+    icon: '/assets/icon-192.png',
+    badge: '/assets/icon-192.png',
     tag: payload.tag || ('word-' + Date.now()),
     renotify: true,
     silent: false,
@@ -98,7 +98,7 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close()
   const wordId = event.notification.data?.wordId
-  const targetUrl = wordId ? `./?word=${encodeURIComponent(wordId)}` : './'
+  const targetUrl = wordId ? `/?word=${encodeURIComponent(wordId)}` : '/'
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {

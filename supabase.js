@@ -350,20 +350,44 @@ function urlBase64ToUint8Array(base64String) {
   return out
 }
 
+let lastPushSyncTimer = null
+let pushSubscribed = false
+
 async function registerWebPush(swReg, reminders) {
-  if (!swReg || !('PushManager' in window) || !currentUser || !VAPID_PUBLIC_KEY) return { ok: false }
+  if (!('PushManager' in window) || !('serviceWorker' in navigator) || !currentUser || !VAPID_PUBLIC_KEY) {
+    return { ok: false, error: 'Push unavailable or not signed in' }
+  }
+  if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+    return { ok: false, error: 'Notification permission not granted' }
+  }
   const sb = await getClient()
-  if (!sb) return { ok: false }
+  if (!sb) return { ok: false, error: 'Offline' }
   try {
-    let sub = await swReg.pushManager.getSubscription()
+    const reg = swReg || (await navigator.serviceWorker.ready)
+    if (!reg || !reg.pushManager) return { ok: false, error: 'Service worker not ready' }
+
+    const appKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+    let sub = await reg.pushManager.getSubscription()
+    if (sub) {
+      // Re-subscribe if existing subscription used a different VAPID key
+      const existingKey = sub.options?.applicationServerKey
+      if (existingKey) {
+        const cur = new Uint8Array(existingKey)
+        const mismatch = cur.length !== appKey.length || cur.some((b, i) => b !== appKey[i])
+        if (mismatch) {
+          await sub.unsubscribe().catch(() => {})
+          sub = null
+        }
+      }
+    }
     if (!sub) {
-      sub = await swReg.pushManager.subscribe({
+      sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+        applicationServerKey: appKey
       })
     }
     const subJson = sub.toJSON()
-    await sb.from('push_subscriptions').upsert({
+    const { error } = await sb.from('push_subscriptions').upsert({
       user_id: currentUser.id,
       endpoint: sub.endpoint,
       subscription_json: subJson,
@@ -371,7 +395,37 @@ async function registerWebPush(swReg, reminders) {
       timezone_offset_min: new Date().getTimezoneOffset(),
       updated_at: new Date().toISOString()
     }, { onConflict: 'user_id,endpoint' })
-    return { ok: true }
+    if (error) return { ok: false, error: error.message }
+    pushSubscribed = true
+    return { ok: true, endpoint: sub.endpoint }
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) }
+  }
+}
+
+function schedulePushSync(swReg, reminders) {
+  clearTimeout(lastPushSyncTimer)
+  lastPushSyncTimer = setTimeout(() => {
+    registerWebPush(swReg, reminders)
+  }, 800)
+}
+
+async function sendTestBackgroundPush(wordObj) {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { ok: false, error: 'Sign in first' }
+  try {
+    const { data, error } = await sb.functions.invoke('send-reminders', {
+      body: {
+        test: true,
+        userId: currentUser.id,
+        word: wordObj?.word || 'Supercilious',
+        def: wordObj?.def || 'Behaving as though one thinks one is superior to others.',
+        synonyms: wordObj?.synonyms || ['arrogant', 'snobby'],
+        wordId: wordObj?.id || null
+      }
+    })
+    if (error) return { ok: false, error: error.message || 'Edge Function not deployed yet' }
+    return { ok: true, data }
   } catch (e) {
     return { ok: false, error: String(e?.message || e) }
   }
@@ -401,6 +455,9 @@ window.VOCABULUM_DB = {
   syncWordProgress,
   fetchClassMastery,
   registerWebPush,
+  schedulePushSync,
+  sendTestBackgroundPush,
+  isPushSubscribed: () => pushSubscribed,
   getLastSyncAt: () => lastSyncAt
 }
 })()

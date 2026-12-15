@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.62'
-const APP_BUILD = 'vocabulum-pwa-v62'
+const APP_VERSION = '1.0.63'
+const APP_BUILD = 'vocabulum-pwa-v63'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -119,6 +119,9 @@ let remTopics = ['all'] // ['all'] or array of interest IDs / 'school'
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
   DB?.schedulePushState(state)
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && DB?.getUser?.()) {
+    DB.schedulePushSync(swReg, state.reminders)
+  }
 }
 
 /* ---------- Theme (System Default / Light / Dark) ---------- */
@@ -260,7 +263,8 @@ async function requestNotifPermission() {
     if (res === 'granted') {
       state.notifsEnabled = true
       saveState()
-      showToast('Notifications enabled')
+      const pushRes = await DB?.registerWebPush?.(swReg, state.reminders)
+      showToast(pushRes?.ok ? 'Background push alerts enabled' : 'Notifications enabled')
       renderAll()
       return true
     }
@@ -1722,6 +1726,7 @@ function openSettingsSheet() {
             <button class="app-btn" id="devNotifNow">${ms('notifications', 'ms-sm')} Test Now</button>
             <button class="app-btn p" id="devNotif5s">${ms('timer', 'ms-sm')} Test in 5s</button>
           </div>
+          <button class="app-btn" id="devServerPush" style="width:100%">${ms('cloud_upload', 'ms-sm')} Test Background Push (Server)</button>
         ` : `
           <button class="app-btn p" id="devEnableNotif" style="width:100%">${ms('notifications_active', 'ms-sm')} ${isDesk ? 'Enable Browser Notifications' : 'Enable iOS Notifications'}</button>
         `}
@@ -1869,6 +1874,20 @@ function openSettingsSheet() {
     if (dnNow) dnNow.onclick = () => { closeSheet(); sendRealNotification(null, 0) }
     const dn5s = content.querySelector('#devNotif5s')
     if (dn5s) dn5s.onclick = () => { closeSheet(); sendRealNotification(null, 5000) }
+    const dnSrv = content.querySelector('#devServerPush')
+    if (dnSrv) dnSrv.onclick = async () => {
+      dnSrv.disabled = true
+      const regRes = await DB?.registerWebPush?.(swReg, state.reminders)
+      if (!regRes?.ok) {
+        dnSrv.disabled = false
+        showToast(regRes?.error || 'Could not subscribe to Web Push')
+        return
+      }
+      const w = pickWordForReminder(state.reminders[0]) || getFeedWords()[0]
+      const res = await DB?.sendTestBackgroundPush?.(w)
+      dnSrv.disabled = false
+      showToast(res?.ok ? 'Server push sent!' : (res?.error || 'Deploy send-reminders Edge Function first'))
+    }
     const dnEn = content.querySelector('#devEnableNotif')
     if (dnEn) dnEn.onclick = async () => { await requestNotifPermission(); openSettingsSheet() }
     content.querySelector('#devNotifSheet').onclick = () => {
@@ -4399,7 +4418,7 @@ async function init() {
     if (!state.onboarded && onboardStep < 0) onboardStep = 0
     renderOnboarding()
     renderAll()
-    if (swReg && getNotifState() === 'granted') {
+    if (getNotifState() === 'granted') {
       DB.registerWebPush(swReg, state.reminders)
     }
   })

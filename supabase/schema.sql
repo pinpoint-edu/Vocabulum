@@ -145,3 +145,20 @@ begin
     alter publication supabase_realtime add table public.word_progress;
   end if;
 end $$;
+
+-- 7. Background Web Push Cron Schedule (runs send-reminders every minute so alerts arrive even when app/tab is closed!)
+-- Enable pg_cron and pg_net in Supabase Dashboard -> Database -> Extensions first, then run:
+--
+-- create extension if not exists pg_cron;
+-- create extension if not exists pg_net;
+-- select cron.schedule(
+--   'vocabulum-send-reminders',
+--   '* * * * *',
+--   $$
+--   select net.http_post(
+--     url := 'https://yfgrhoshcsmelzbhmxhp.supabase.co/functions/v1/send-reminders',
+--     headers := '{"Content-Type": "application/json"}'::jsonb,
+--     body := '{}'::jsonb
+--   );
+--   $$
+-- );

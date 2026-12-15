@@ -1,8 +1,9 @@
 // Supabase Edge Function: send-reminders
-// Deploy with: supabase functions deploy send-reminders
-// Schedule via Supabase pg_cron every 5 minutes to fire real background iOS Web Push alerts.
+// Deploy in Supabase Dashboard -> Edge Functions -> Create Function -> "send-reminders"
+// Schedule via pg_cron every minute (* * * * *) to fire real background iOS & Chromebook Web Push alerts.
 // Required Edge Function secrets:
-//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (e.g. https://v.demopendium.org)
+// (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically by Supabase)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
@@ -12,6 +13,21 @@ const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const VAPID_PUBLIC = Deno.env.get('VAPID_PUBLIC_KEY') || ''
 const VAPID_PRIVATE = Deno.env.get('VAPID_PRIVATE_KEY') || ''
 const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'https://v.demopendium.org'
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS'
+}
+
+const FALLBACK_WORDS = [
+  { id: 'everyday-pragmatic', word: 'Pragmatic', def: 'Focused on practical, real-world results rather than theory.', synonyms: ['practical', 'realistic', 'sensible'] },
+  { id: 'everyday-candid', word: 'Candid', def: 'Truthful, direct, and open without hiding how you really feel.', synonyms: ['honest', 'blunt', 'direct'] },
+  { id: 'everyday-lucid', word: 'Lucid', def: 'Expressed clearly and easy to understand.', synonyms: ['clear', 'plain', 'easy to follow'] },
+  { id: 'everyday-resilient', word: 'Resilient', def: 'Able to recover quickly from setbacks or tough situations.', synonyms: ['tough', 'bounce-back', 'adaptable'] },
+  { id: 'everyday-nuance', word: 'Nuance', def: 'A subtle difference in meaning, tone, or expression.', synonyms: ['subtle detail', 'fine distinction', 'shade'] },
+  { id: 'everyday-eloquent', word: 'Eloquent', def: 'Fluent, clear, and persuasive in speaking or writing.', synonyms: ['well-spoken', 'expressive', 'articulate'] }
+]
 
 if (VAPID_PUBLIC && VAPID_PRIVATE) {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
@@ -25,14 +41,73 @@ function parseMinutes(timeStr: string): number {
   return h * 60 + parseInt(m[2], 10)
 }
 
-Deno.serve(async () => {
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
-    return new Response(JSON.stringify({ error: 'VAPID keys not configured' }), { status: 500 })
+function formatPushBody(def: string, synonyms: string[]) {
+  const syn = Array.isArray(synonyms) && synonyms.length ? `Simpler: ${synonyms.slice(0, 3).join(', ')}` : ''
+  return [def, syn].filter(Boolean).join('\n')
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: CORS })
   }
+  if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
+    return new Response(JSON.stringify({ error: 'VAPID keys not configured in Edge Function Secrets' }), {
+      status: 500,
+      headers: { ...CORS, 'Content-Type': 'application/json' }
+    })
+  }
+
   const sb = createClient(SUPABASE_URL, SERVICE_KEY)
+  let body: Record<string, unknown> = {}
+  if (req.method === 'POST') {
+    try { body = await req.json() } catch {}
+  }
+
+  // On-demand test push mode (from Dev Tools -> Test Background Push)
+  if (body && body.test && body.userId) {
+    const { data: userSubs, error } = await sb
+      .from('push_subscriptions')
+      .select('*')
+      .eq('user_id', String(body.userId))
+    if (error || !userSubs?.length) {
+      return new Response(JSON.stringify({ error: 'No push subscription found for your device. Enable notifications first.' }), {
+        status: 404,
+        headers: { ...CORS, 'Content-Type': 'application/json' }
+      })
+    }
+    const payload = JSON.stringify({
+      title: String(body.word || 'Supercilious'),
+      body: formatPushBody(
+        String(body.def || 'Behaving as though one thinks one is superior to others.'),
+        Array.isArray(body.synonyms) ? body.synonyms.map(String) : ['arrogant', 'snobby']
+      ),
+      wordId: body.wordId ? String(body.wordId) : null,
+      tag: 'vocabulum-test-' + Date.now()
+    })
+    let sent = 0
+    for (const row of userSubs) {
+      try {
+        await webpush.sendNotification(row.subscription_json, payload)
+        sent++
+      } catch (e: unknown) {
+        const code = (e as { statusCode?: number })?.statusCode
+        if (code === 404 || code === 410) {
+          await sb.from('push_subscriptions').delete().eq('user_id', row.user_id).eq('endpoint', row.endpoint)
+        }
+      }
+    }
+    return new Response(JSON.stringify({ ok: true, sent, devices: userSubs.length }), {
+      headers: { ...CORS, 'Content-Type': 'application/json' }
+    })
+  }
+
+  // Scheduled cron mode (runs every minute via pg_cron)
   const { data: subs, error } = await sb.from('push_subscriptions').select('*')
   if (error || !subs) {
-    return new Response(JSON.stringify({ error: error?.message || 'No subscriptions' }), { status: 500 })
+    return new Response(JSON.stringify({ error: error?.message || 'No subscriptions' }), {
+      status: 500,
+      headers: { ...CORS, 'Content-Type': 'application/json' }
+    })
   }
 
   const nowUtc = new Date()
@@ -48,11 +123,11 @@ Deno.serve(async () => {
     const due = reminders.some((r: { enabled?: boolean; time?: string }) => {
       if (r.enabled === false) return false
       const target = parseMinutes(r.time || '')
-      return target >= 0 && Math.abs(target - nowMins) <= 2
+      return target >= 0 && target === nowMins
     })
     if (!due) continue
 
-    // Pick next due spaced-repetition word for this user
+    // Pick next due spaced-repetition word for this user, or rotate a rich fallback word
     const { data: dueWord } = await sb
       .from('word_progress')
       .select('word_id, word')
@@ -62,12 +137,22 @@ Deno.serve(async () => {
       .limit(1)
       .maybeSingle()
 
-    const payload = JSON.stringify({
-      title: dueWord?.word ? `${dueWord.word} — Daily Review` : 'Vocabulum · Word Reminder',
-      body: dueWord?.word ? 'Tap to test your recall and hear pronunciation.' : 'Your daily vocabulary word is ready.',
-      wordId: dueWord?.word_id || null,
-      tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
-    })
+    const fallback = FALLBACK_WORDS[Math.floor(nowUtc.getTime() / 60000) % FALLBACK_WORDS.length]
+    const payload = JSON.stringify(
+      dueWord?.word
+        ? {
+            title: `${dueWord.word} · Daily Review`,
+            body: 'Tap to test your recall and hear pronunciation.',
+            wordId: dueWord.word_id,
+            tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
+          }
+        : {
+            title: fallback.word,
+            body: formatPushBody(fallback.def, fallback.synonyms),
+            wordId: fallback.id,
+            tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
+          }
+    )
 
     try {
       await webpush.sendNotification(row.subscription_json, payload)
@@ -81,6 +166,6 @@ Deno.serve(async () => {
   }
 
   return new Response(JSON.stringify({ ok: true, checked: subs.length, sent }), {
-    headers: { 'Content-Type': 'application/json' }
+    headers: { ...CORS, 'Content-Type': 'application/json' }
   })
 })
