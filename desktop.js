@@ -620,7 +620,7 @@ function render() {
                 <div class="app-eyebrow set-label">${ms('key', 'ms-xs')} Join a Teacher's Class</div>
                 <div class="app-pos">Enter a 6-character join code from your teacher to sync books &amp; words live.</div>
                 <div style="display:flex;gap:8px">
-                  <input class="app-input mono" id="dkJoinCodeInp" maxlength="8" placeholder="e.g. ELA94K" style="text-transform:uppercase">
+                  <input class="app-input mono" id="dkJoinCodeInp" maxlength="14" placeholder="e.g. ELA94K" style="text-transform:uppercase">
                   <button class="app-btn p" id="dkJoinCodeBtn" style="flex:none;padding:0 16px">Join</button>
                 </div>
                 ${joinedCodes.length ? `

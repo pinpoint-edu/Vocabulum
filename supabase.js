@@ -287,9 +287,10 @@ async function joinClassByCode(rawCode) {
     if (error) return { error: error.message }
     if (!data) return { error: `No class found for code "${code}".` }
     if (currentUser) {
-      await sb.from('class_memberships')
-        .upsert({ class_id: data.id, student_id: currentUser.id }, { onConflict: 'class_id,student_id' })
-        .catch(() => {})
+      try {
+        await sb.from('class_memberships')
+          .upsert({ class_id: data.id, student_id: currentUser.id }, { onConflict: 'class_id,student_id' })
+      } catch {}
     }
     return { cls: data }
   } catch (e) {

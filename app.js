@@ -8,8 +8,14 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.70'
-const APP_BUILD = 'vocabulum-pwa-v70'
+const APP_VERSION = '1.0.71'
+const APP_BUILD = 'vocabulum-pwa-v71'
+
+// Capture ?join=CODE immediately before desktop router replaces URL
+try {
+  const _jp = new URLSearchParams(window.location.search).get('join')
+  if (_jp) sessionStorage.setItem('vocabulum_pending_join', _jp.trim().toUpperCase())
+} catch {}
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -609,6 +615,8 @@ async function joinClassFromInviteCode(rawCode) {
   }]
   if (cls.school && !state.profile.school) state.profile.school = cls.school
   state.schoolConnected = true
+  state.tab = 'curriculum'
+  openStudentClassId = cls.id
   if (merged[0]) state.activeBookId = merged[0].id
   saveState()
   startRealtimeClassSync()
@@ -3493,6 +3501,7 @@ function openAddClassWizard() {
       }
       state.teacherClasses = nextList
       saveState()
+      syncPublishedTeacherClasses([newCls])
       closeSheet()
       renderAll()
       showToast(`Created ${newCls.name}`)
@@ -5314,6 +5323,9 @@ async function init() {
     }
     try {
       const pendingJoin = sessionStorage.getItem('vocabulum_pending_join')
+      if (state.role === 'teacher') {
+        syncPublishedTeacherClasses(getTeacherClasses())
+      }
       if (pendingJoin) {
         sessionStorage.removeItem('vocabulum_pending_join')
         joinClassFromInviteCode(pendingJoin)
