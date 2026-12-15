@@ -3673,3 +3673,131 @@ body.desktop-mode .overlay-view {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---------- Single-Row Saved Collections with Squircle Word Pills & Fade ---------- */
+.saved-coll-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 11px 13px;
+  cursor: pointer;
+  transition: border-color .16s ease, transform .12s ease;
+}
+.saved-coll-row:hover { border-color: var(--red); }
+.saved-coll-row:active { transform: scale(.99); }
+.saved-coll-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  max-width: 44%;
+  min-width: 0;
+}
+.saved-coll-thumb {
+  width: 28px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.saved-coll-name {
+  font: 600 15px/1.2 'Libre Baskerville', Georgia, serif;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.saved-coll-pills-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.saved-coll-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.saved-word-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--ink);
+  font: 600 12px/1 'Geist', sans-serif;
+  flex: none;
+}
+.saved-coll-fade {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 52px;
+  pointer-events: none;
+  background: linear-gradient(to right, transparent 0%, var(--card) 92%);
+}
+.saved-coll-open {
+  flex: none;
+  padding: 7px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--red);
+  background: var(--red);
+  color: #f7f0de;
+  font: 600 12.5px 'Geist', sans-serif;
+  cursor: pointer;
+}
+.saved-coll-open:hover { filter: brightness(1.06); }
+
+/* ---------- Custom Editorial Dropdown Menu (Non-iPhone Web) ---------- */
+.v-dd-menu {
+  position: fixed;
+  z-index: 120;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 5px;
+  box-shadow: 0 14px 36px rgba(20, 15, 10, .24);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+  animation: vDdIn .13s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes vDdIn {
+  from { opacity: 0; transform: translateY(-4px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.v-dd-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 500 13.5px/1.25 'Geist', sans-serif;
+  padding: 8px 11px;
+  border-radius: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+.v-dd-opt:hover { background: var(--inset); }
+.v-dd-opt.on {
+  background: rgba(184, 74, 54, .14);
+  color: var(--red);
+  font-weight: 600;
+}
+.v-dd-chk {
+  display: inline-flex;
+  color: var(--red);
+}

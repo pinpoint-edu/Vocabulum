@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.71'
-const APP_BUILD = 'vocabulum-pwa-v71'
+const APP_VERSION = '1.0.72'
+const APP_BUILD = 'vocabulum-pwa-v72'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -72,11 +72,14 @@ let feedShift = 0
 let ptrRefreshing = false
 let savedWordSort = 'recent'   // 'recent' | 'az' | 'review'
 let savedCollSort = 'default'  // 'default' | 'count' | 'az'
+let openSavedCollName = null
 let collapsedColls = new Set()
 let toastTimer = null
 let suppressClickUntil = 0
 let swReg = null
+const NOTIF_SLOT_KEY = 'vocabulum_last_notif_slot'
 let lastNotifSlot = ''
+try { lastNotifSlot = localStorage.getItem(NOTIF_SLOT_KEY) || '' } catch {}
 let updateStatus = ''
 let updateAvailable = false
 let devUnlocked = false
@@ -258,6 +261,7 @@ async function registerSW() {
     swReg = await navigator.serviceWorker.register('./sw.js', { scope: './' })
     navigator.serviceWorker.addEventListener('message', event => {
       if (event.data?.type === 'OPEN_WORD' && event.data.wordId) {
+        markCurrentSlotNotified()
         openNotificationWordSheet(event.data.wordId)
       }
     })
@@ -402,17 +406,27 @@ async function sendRealNotification(wordObj, delayMs = 0) {
   }
 }
 
-function checkScheduledReminders() {
-  if (getNotifState() !== 'granted') return
+function getCurrentDaySlot() {
   const now = new Date()
   let h = now.getHours()
   const ampm = h >= 12 ? 'PM' : 'AM'
   h = h % 12 || 12
   const slot = `${h}:${String(now.getMinutes()).padStart(2, '0')} ${ampm}`
-  const daySlot = `${now.toDateString()}-${slot}`
+  return { slot, daySlot: `${now.toDateString()}-${slot}` }
+}
+
+function markCurrentSlotNotified(daySlot = null) {
+  const val = daySlot || getCurrentDaySlot().daySlot
+  lastNotifSlot = val
+  try { localStorage.setItem(NOTIF_SLOT_KEY, val) } catch {}
+}
+
+function checkScheduledReminders() {
+  if (getNotifState() !== 'granted') return
+  const { slot, daySlot } = getCurrentDaySlot()
   const match = state.reminders.find(r => r.enabled && r.time === slot)
   if (match && lastNotifSlot !== daySlot) {
-    lastNotifSlot = daySlot
+    markCurrentSlotNotified(daySlot)
     sendRealNotification(pickWordForReminder(match), 0)
   }
 }
@@ -2823,6 +2837,63 @@ function renderSavedPane() {
   else if (savedCollSort === 'az') groupList.sort((a, b) => a.name.localeCompare(b.name))
 
   const allCollNames = groupList.map(g => g.name)
+  const openColl = openSavedCollName ? groupList.find(g => g.name === openSavedCollName) : null
+
+  if (openColl) {
+    pane.innerHTML = `
+      <div class="app-head">
+        <button class="detail-back" id="savedBackColls" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>Saved</button>
+        <span class="app-pill" style="font-size:11px">${openColl.words.length} WORD${openColl.words.length === 1 ? '' : 'S'}</span>
+      </div>
+      <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:12px">
+          ${openColl.cover ? `<img class="curr-cover" src="${openColl.cover}" style="width:46px;height:66px" alt="">` : ''}
+          <div style="min-width:0">
+            <div class="app-eyebrow">COLLECTION</div>
+            <div class="serif" style="font-size:24px;line-height:1.15;margin-top:2px">${escapeHtml(openColl.name)}</div>
+          </div>
+        </div>
+        <div class="app-btns" style="margin-top:0">
+          <button class="app-btn" id="collFcBtn">${ms('style', 'ms-sm')} Flashcards</button>
+          <button class="app-btn p" id="collQzBtn">${ms('quiz', 'ms-sm')} Quiz</button>
+        </div>
+      </div>
+      <div class="app-list">
+        ${openColl.words.map(w => {
+          const done = state.recalledIds.includes(w.id)
+          return `
+            <div class="swipe-del-wrap compact" data-swipe-id="${w.id}">
+              <div class="swipe-del-bg" data-del-btn="${w.id}">Remove</div>
+              <div class="saved-row swipe-del-fg" data-action="open-word" data-id="${w.id}" data-coll="${escapeHtml(openColl.name)}">
+                <div class="saved-row-main">
+                  <span class="w">${escapeHtml(w.word)}</span>
+                  <span class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</span>
+                </div>
+                <span class="saved-status-ic ${done ? 'done' : ''}"><span class="ic">${done ? ICONS.check : ICONS.saved}</span></span>
+              </div>
+            </div>
+          `
+        }).join('')}
+      </div>
+    `
+    pane.querySelector('#savedBackColls').onclick = () => { openSavedCollName = null; renderSavedPane() }
+    pane.querySelector('#collFcBtn').onclick = () => openFlashcards(openColl.words.map(x => x.id), openColl.name, 0, 0)
+    pane.querySelector('#collQzBtn').onclick = () => openMixedQuiz(openColl.words.map(x => x.id), openColl.name, 0, 0)
+    pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
+      el.onclick = () => {
+        if (Date.now() < suppressClickUntil) return
+        openOverlay({ type: 'detail', wordId: el.dataset.id, listIds: openColl.words.map(x => x.id) })
+      }
+    })
+    attachSwipeToDelete(pane, id => {
+      state.savedIds = state.savedIds.filter(x => x !== id)
+      saveState()
+      renderAll()
+      showToast('Removed from Saved')
+    })
+    bindCommonHandlers(pane, true)
+    return
+  }
 
   pane.innerHTML = `
     <div class="app-head">
@@ -2835,41 +2906,28 @@ function renderSavedPane() {
       <button class="app-btn p" id="phoneLookupBtn" style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} Save</button>
     </div>
     ${savedWords.length ? `<button class="app-btn p" data-action="practice-all" style="width:100%">Practice All (${savedWords.length})</button>` : ''}
-    ${groupList.length ? groupList.map(g => {
-      const isOpen = !collapsedColls.has(g.name)
-      return `
-        <div class="coll-card ${isOpen ? 'open' : ''}">
-          <button class="coll-trigger" data-toggle-coll="${escapeHtml(g.name)}">
-            <div class="coll-head-left">
-              ${g.cover ? `<img class="coll-cover" src="${g.cover}" alt="">` : ''}
-              <span class="coll-title">${escapeHtml(g.name)}</span>
-              <span class="coll-count">${g.words.length}</span>
+    ${groupList.length ? `
+      <div style="display:flex;flex-direction:column;gap:9px">
+        ${groupList.map(g => `
+          <div class="saved-coll-row" data-open-coll="${escapeHtml(g.name)}">
+            <div class="saved-coll-left">
+              ${g.cover ? `<img class="saved-coll-thumb" src="${g.cover}" alt="">` : ''}
+              <div style="min-width:0">
+                <div class="saved-coll-name">${escapeHtml(g.name)}</div>
+                <div class="app-pos" style="font-size:11px">${g.words.length} word${g.words.length === 1 ? '' : 's'}</div>
+              </div>
             </div>
-            <div style="display:flex;align-items:center;gap:8px">
-              <span class="chip-btn" data-practice-coll="${escapeHtml(g.name)}">Practice</span>
-              <span class="ic coll-chev">${ICONS.chevDown}</span>
+            <div class="saved-coll-pills-wrap">
+              <div class="saved-coll-pills">
+                ${g.words.slice(0, 6).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+              </div>
+              <span class="saved-coll-fade" aria-hidden="true"></span>
             </div>
-          </button>
-          <div class="coll-body">
-            ${g.words.map(w => {
-              const done = state.recalledIds.includes(w.id)
-              return `
-                <div class="swipe-del-wrap compact" data-swipe-id="${w.id}">
-                  <div class="swipe-del-bg" data-del-btn="${w.id}">Remove</div>
-                  <div class="saved-row swipe-del-fg" data-action="open-word" data-id="${w.id}" data-coll="${escapeHtml(g.name)}">
-                    <div class="saved-row-main">
-                      <span class="w">${escapeHtml(w.word)}</span>
-                      <span class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</span>
-                    </div>
-                    <span class="saved-status-ic ${done ? 'done' : ''}"><span class="ic">${done ? ICONS.check : ICONS.saved}</span></span>
-                  </div>
-                </div>
-              `
-            }).join('')}
+            <button class="saved-coll-open" data-open-coll="${escapeHtml(g.name)}">Open</button>
           </div>
-        </div>
-      `
-    }).join('') : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
+        `).join('')}
+      </div>
+    ` : `<div class="app-card" style="text-align:center;color:var(--mute)">No saved words</div>`}
   `
 
   const pLookBtn = pane.querySelector('#phoneLookupBtn')
@@ -2890,6 +2948,13 @@ function renderSavedPane() {
   if (pLookBtn) pLookBtn.onclick = runPhoneLookup
   if (pLookInp) pLookInp.onkeydown = e => { if (e.key === 'Enter') runPhoneLookup() }
 
+  pane.querySelectorAll('[data-open-coll]').forEach(el => {
+    el.onclick = e => {
+      e.stopPropagation()
+      openSavedCollName = el.dataset.openColl
+      renderSavedPane()
+    }
+  })
   pane.querySelector('#manageSavedBtn').onclick = () => openManageCollectionsSheet(allCollNames)
   const inp = pane.querySelector('#savedSearchInput')
   inp.oninput = e => {
@@ -5245,6 +5310,7 @@ async function init() {
   syncDockAvatar()
 
   initGestures()
+  initCustomDropdowns()
   renderAll()
   renderOnboarding()
 
@@ -5264,6 +5330,8 @@ async function init() {
   }
   const wParam = params.get('word')
   if (wParam) {
+    markCurrentSlotNotified()
+    try { history.replaceState(null, '', location.pathname) } catch {}
     state.onboarded = true
     renderOnboarding()
     openNotificationWordSheet(wParam)
@@ -5336,6 +5404,61 @@ async function init() {
       }
     } catch {}
   })
+}
+
+/* ---------- Custom Editorial Dropdowns for Non-iPhone Devices ---------- */
+function initCustomDropdowns() {
+  if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) return
+  let openMenu = null
+  const closeMenu = () => {
+    if (openMenu) { openMenu.remove(); openMenu = null }
+  }
+  document.addEventListener('mousedown', e => {
+    const sel = e.target.closest('select.class-select-native, select.app-select')
+    if (!sel) {
+      if (openMenu && !e.target.closest('.v-dd-menu')) closeMenu()
+      return
+    }
+    e.preventDefault()
+    if (openMenu && openMenu._sel === sel) { closeMenu(); return }
+    closeMenu()
+
+    const anchor = sel.closest('.class-wrap') || sel
+    const rect = anchor.getBoundingClientRect()
+    const menu = document.createElement('div')
+    menu.className = 'v-dd-menu'
+    menu._sel = sel
+    menu.innerHTML = [...sel.options].map((opt, idx) => `
+      <button type="button" class="v-dd-opt ${idx === sel.selectedIndex ? 'on' : ''}" data-dd-idx="${idx}">
+        <span>${escapeHtml(opt.textContent || '')}</span>
+        ${idx === sel.selectedIndex ? `<span class="v-dd-chk">${ms('check', 'ms-xs')}</span>` : ''}
+      </button>
+    `).join('')
+
+    document.body.appendChild(menu)
+    const mRect = menu.getBoundingClientRect()
+    const left = Math.max(10, Math.min(window.innerWidth - mRect.width - 10, rect.left))
+    const fitsBelow = rect.bottom + 6 + mRect.height < window.innerHeight - 10
+    const top = fitsBelow ? (rect.bottom + 6) : Math.max(10, rect.top - mRect.height - 6)
+    menu.style.left = `${left}px`
+    menu.style.top = `${top}px`
+    menu.style.minWidth = `${Math.max(160, rect.width)}px`
+
+    menu.querySelectorAll('[data-dd-idx]').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.ddIdx)
+        if (sel.selectedIndex !== i) {
+          sel.selectedIndex = i
+          sel.dispatchEvent(new Event('change', { bubbles: true }))
+        }
+        closeMenu()
+      }
+    })
+    openMenu = menu
+  })
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu() })
+  window.addEventListener('resize', closeMenu)
+  window.addEventListener('scroll', closeMenu, true)
 }
 
 init()

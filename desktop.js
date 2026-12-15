@@ -18,6 +18,7 @@ let dFilterClassId = 'all'
 let dSavedSearch = ''
 let dSavedWordSort = 'recent' // 'recent' | 'az' | 'review'
 let dSavedCollSort = 'default' // 'default' | 'count' | 'az'
+let dOpenSavedColl = null
 let dEntryMode = 'home'  // 'home' | 'login' | 'setup' | 'terms' | 'privacy'
 let dSetupStep = 0       // 0 = Name/Role, 1 = Stage & Interests, 2 = School
 let dSchoolQ = ''
@@ -387,92 +388,123 @@ function render() {
       else if (dSavedCollSort === 'az') groupList.sort((a, b) => a.name.localeCompare(b.name))
       const masteredCount = savedWords.filter(w => state.recalledIds.includes(w.id)).length
       const masteryPct = savedWords.length ? Math.round((masteredCount / savedWords.length) * 100) : 0
+      const openColl = dOpenSavedColl ? groupList.find(g => g.name === dOpenSavedColl) : null
 
-      mainHtml = `
-        <div class="dk-top">
-          <div>
-            <div class="app-eyebrow">${savedWords.length} SAVED WORDS · ${groupList.length} COLLECTIONS</div>
-            <h1 class="dk-h1">Saved Collections</h1>
+      if (openColl) {
+        mainHtml = `
+          <div class="dk-top">
+            <div style="display:flex;align-items:center;gap:14px">
+              <button class="app-btn" id="dkSavedBackColls" style="flex:none;padding:8px 14px">${ms('arrow_back', 'ms-sm')} All Collections</button>
+              ${openColl.cover ? `<img src="${openColl.cover}" style="width:42px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="">` : ''}
+              <div>
+                <div class="app-eyebrow">SAVED COLLECTION · ${openColl.words.length} WORD${openColl.words.length === 1 ? '' : 'S'}</div>
+                <h1 class="dk-h1" style="font-size:28px">${escapeHtml(openColl.name)}</h1>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <button class="app-btn" id="dkOpenCollFc" style="flex:none;padding:9px 15px">${ms('style', 'ms-sm')} Flashcards</button>
+              <button class="app-btn p" id="dkOpenCollQz" style="flex:none;padding:9px 15px">${ms('quiz', 'ms-sm')} Quiz</button>
+            </div>
           </div>
-          <div style="display:flex;gap:10px;align-items:center">
-            <input class="app-input" id="dkSavedSearch" placeholder="Search saved..." value="${escapeHtml(dSavedSearch)}" style="width:220px">
-            ${savedWords.length ? `
-              <button class="app-btn" id="dkSavedFc" style="flex:none;padding:9px 14px">${ms('style', 'ms-sm')} Flashcards</button>
-              <button class="app-btn p" id="dkSavedQz" style="flex:none;padding:9px 14px">${ms('quiz', 'ms-sm')} Quiz All</button>
-            ` : ''}
-          </div>
-        </div>
-        <div class="dk-home-grid">
-          <div>
-            ${groupList.length ? `
-              <div class="dk-coll-grid">
-                ${groupList.map(g => `
-                  <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                      <div style="display:flex;align-items:center;gap:8px;min-width:0">
-                        ${g.cover ? `<img class="coll-cover" src="${g.cover}" alt="">` : ''}
-                        <div class="serif" style="font-size:17px">${escapeHtml(g.name)}</div>
-                        <span class="coll-count">${g.words.length}</span>
-                      </div>
-                      <button class="chip-btn" data-dk-prac="${escapeHtml(g.name)}">Practice</button>
-                    </div>
-                    <div class="app-list">
-                      ${g.words.map(w => `
-                        <div class="saved-row" style="cursor:pointer" data-dk-open="${w.id}">
-                          <div class="saved-row-main">
-                            <span class="w">${escapeHtml(w.word)}</span>
-                            <span class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</span>
-                          </div>
-                          <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:30px;height:30px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-                        </div>
-                      `).join('')}
-                    </div>
+          <div class="dk-word-grid">
+            ${openColl.words.map(w => `
+              <div class="app-card" style="display:flex;flex-direction:column;gap:8px;cursor:pointer" data-dk-open="${w.id}">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div class="serif" style="font-size:20px">${escapeHtml(w.word)}</div>
+                  <div style="display:flex;gap:6px;align-items:center">
+                    <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                    <button class="sq-del-btn" data-dk-unsave="${w.id}" style="padding:5px 9px" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
                   </div>
-                `).join('')}
+                </div>
+                <div class="app-pos">${escapeHtml(w.pos || '')}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
+                <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
+                <div class="app-pos"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
               </div>
-            ` : `<div class="app-card" style="text-align:center;color:var(--mute);padding:32px">No saved words yet. Save words from Home or Curriculum to build your collections.</div>`}
+            `).join('')}
           </div>
-          <div style="display:flex;flex-direction:column;gap:14px">
-            <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
-              <div class="app-eyebrow set-label">${ms('dictionary', 'ms-xs')} Look Up &amp; Save Any Word</div>
-              <div class="app-pos">Saw a word in a book or article? Look it up and save it to your personal collection.</div>
-              <div style="display:flex;gap:8px">
-                <input class="app-input" id="dkLookupInp" placeholder="Type any English word...">
-                <button class="app-btn p" id="dkLookupBtn" style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} Save</button>
-              </div>
+        `
+      } else {
+        mainHtml = `
+          <div class="dk-top">
+            <div>
+              <div class="app-eyebrow">${savedWords.length} SAVED WORDS · ${groupList.length} COLLECTIONS</div>
+              <h1 class="dk-h1">Saved Collections</h1>
             </div>
-            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Mastery Progress</div>
-              <div style="display:flex;justify-content:space-between;align-items:baseline">
-                <div class="serif" style="font-size:28px">${masteryPct}%</div>
-                <div class="app-pos">${masteredCount} of ${savedWords.length} mastered</div>
-              </div>
-              <div style="height:8px;border-radius:99px;background:var(--inset);overflow:hidden;border:1px solid var(--line)">
-                <div style="height:100%;width:${masteryPct}%;background:var(--red);border-radius:99px;transition:width .25s ease"></div>
-              </div>
-            </div>
-            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('sort', 'ms-xs')} Sort &amp; Organize</div>
-              <div>
-                <div class="app-pos" style="margin-bottom:5px">WORDS ORDER</div>
-                <div class="app-seg">
-                  <button class="${dSavedWordSort === 'recent' ? 'on' : ''}" data-dk-wsort="recent">Recent</button>
-                  <button class="${dSavedWordSort === 'az' ? 'on' : ''}" data-dk-wsort="az">A-Z</button>
-                  <button class="${dSavedWordSort === 'review' ? 'on' : ''}" data-dk-wsort="review">Review</button>
-                </div>
-              </div>
-              <div>
-                <div class="app-pos" style="margin-bottom:5px">COLLECTIONS ORDER</div>
-                <div class="app-seg">
-                  <button class="${dSavedCollSort === 'default' ? 'on' : ''}" data-dk-csort="default">Default</button>
-                  <button class="${dSavedCollSort === 'count' ? 'on' : ''}" data-dk-csort="count">Most</button>
-                  <button class="${dSavedCollSort === 'az' ? 'on' : ''}" data-dk-csort="az">A-Z</button>
-                </div>
-              </div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <input class="app-input" id="dkSavedSearch" placeholder="Search saved..." value="${escapeHtml(dSavedSearch)}" style="width:220px">
+              ${savedWords.length ? `
+                <button class="app-btn" id="dkSavedFc" style="flex:none;padding:9px 14px">${ms('style', 'ms-sm')} Flashcards</button>
+                <button class="app-btn p" id="dkSavedQz" style="flex:none;padding:9px 14px">${ms('quiz', 'ms-sm')} Quiz All</button>
+              ` : ''}
             </div>
           </div>
-        </div>
-      `
+          <div class="dk-home-grid">
+            <div>
+              ${groupList.length ? `
+                <div style="display:flex;flex-direction:column;gap:10px">
+                  ${groupList.map(g => `
+                    <div class="saved-coll-row" data-dk-opencoll="${escapeHtml(g.name)}">
+                      <div class="saved-coll-left">
+                        ${g.cover ? `<img class="saved-coll-thumb" src="${g.cover}" alt="">` : ''}
+                        <div style="min-width:0">
+                          <div class="saved-coll-name">${escapeHtml(g.name)}</div>
+                          <div class="app-pos" style="font-size:11.5px">${g.words.length} word${g.words.length === 1 ? '' : 's'}</div>
+                        </div>
+                      </div>
+                      <div class="saved-coll-pills-wrap">
+                        <div class="saved-coll-pills">
+                          ${g.words.slice(0, 8).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                        </div>
+                        <span class="saved-coll-fade" aria-hidden="true"></span>
+                      </div>
+                      <button class="saved-coll-open" data-dk-opencoll="${escapeHtml(g.name)}">Open</button>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="app-card" style="text-align:center;color:var(--mute);padding:32px">No saved words yet. Save words from Home or Classes to build your collections.</div>`}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
+                <div class="app-eyebrow set-label">${ms('dictionary', 'ms-xs')} Look Up &amp; Save Any Word</div>
+                <div class="app-pos">Saw a word in a book or article? Look it up and save it to your personal collection.</div>
+                <div style="display:flex;gap:8px">
+                  <input class="app-input" id="dkLookupInp" placeholder="Type any English word...">
+                  <button class="app-btn p" id="dkLookupBtn" style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} Save</button>
+                </div>
+              </div>
+              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Mastery Progress</div>
+                <div style="display:flex;justify-content:space-between;align-items:baseline">
+                  <div class="serif" style="font-size:28px">${masteryPct}%</div>
+                  <div class="app-pos">${masteredCount} of ${savedWords.length} mastered</div>
+                </div>
+                <div style="height:8px;border-radius:99px;background:var(--inset);overflow:hidden;border:1px solid var(--line)">
+                  <div style="height:100%;width:${masteryPct}%;background:var(--red);border-radius:99px;transition:width .25s ease"></div>
+                </div>
+              </div>
+              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                <div class="app-eyebrow set-label">${ms('sort', 'ms-xs')} Sort &amp; Organize</div>
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px">WORDS ORDER</div>
+                  <div class="app-seg">
+                    <button class="${dSavedWordSort === 'recent' ? 'on' : ''}" data-dk-wsort="recent">Recent</button>
+                    <button class="${dSavedWordSort === 'az' ? 'on' : ''}" data-dk-wsort="az">A-Z</button>
+                    <button class="${dSavedWordSort === 'review' ? 'on' : ''}" data-dk-wsort="review">Review</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px">COLLECTIONS ORDER</div>
+                  <div class="app-seg">
+                    <button class="${dSavedCollSort === 'default' ? 'on' : ''}" data-dk-csort="default">Default</button>
+                    <button class="${dSavedCollSort === 'count' ? 'on' : ''}" data-dk-csort="count">Most</button>
+                    <button class="${dSavedCollSort === 'az' ? 'on' : ''}" data-dk-csort="az">A-Z</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `
+      }
     } else if (activeTab === 'curriculum') {
       const studentClasses = deps.getStudentClasses ? deps.getStudentClasses() : []
       const openStuCls = dOpenStuClassId ? studentClasses.find(c => c.id === dOpenStuClassId) : null
@@ -1427,6 +1459,29 @@ function render() {
   if (dkSFc) dkSFc.onclick = () => openFlashcards([...state.savedIds], 'Saved Words', 0, 0)
   const dkSQz = shell.querySelector('#dkSavedQz')
   if (dkSQz) dkSQz.onclick = () => openMixedQuiz([...state.savedIds], 'Saved Words', 0, 0)
+  shell.querySelectorAll('[data-dk-opencoll]').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); dOpenSavedColl = el.dataset.dkOpencoll; render() }
+  })
+  const dkBackColl = shell.querySelector('#dkSavedBackColls')
+  if (dkBackColl) dkBackColl.onclick = () => { dOpenSavedColl = null; render() }
+  const dkOpenFc = shell.querySelector('#dkOpenCollFc')
+  if (dkOpenFc && dOpenSavedColl) dkOpenFc.onclick = () => {
+    const ids = state.savedIds.filter(id => { const w = getAllWords().find(x => x.id === id); return w && getCollectionName(w) === dOpenSavedColl })
+    if (ids.length) openFlashcards(ids, dOpenSavedColl, 0, 0)
+  }
+  const dkOpenQz = shell.querySelector('#dkOpenCollQz')
+  if (dkOpenQz && dOpenSavedColl) dkOpenQz.onclick = () => {
+    const ids = state.savedIds.filter(id => { const w = getAllWords().find(x => x.id === id); return w && getCollectionName(w) === dOpenSavedColl })
+    if (ids.length) openMixedQuiz(ids, dOpenSavedColl, 0, 0)
+  }
+  shell.querySelectorAll('[data-dk-unsave]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      toggleSave(btn.dataset.dkUnsave)
+      render()
+      showToast('Removed from Saved')
+    }
+  })
   shell.querySelectorAll('[data-dk-prac]').forEach(btn => {
     btn.onclick = () => {
       const name = btn.dataset.dkPrac
