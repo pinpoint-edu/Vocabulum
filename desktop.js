@@ -502,46 +502,75 @@ function render() {
             </div>
           </div>
 
-          <div class="dk-home-grid">
-            <div style="display:flex;flex-direction:column;gap:12px">
-              <div class="app-eyebrow" style="color:var(--mute)">Most Recent Words (${openStuCls.recentWords.length})</div>
-              ${openStuCls.recentWords.length ? `
-                <div class="dk-word-grid">
-                  ${openStuCls.recentWords.slice(0, 16).map(w => `
-                    <div class="app-card" style="display:flex;flex-direction:column;gap:6px;cursor:pointer" data-dk-open="${w.id}">
-                      <div style="display:flex;justify-content:space-between;align-items:center">
-                        <div class="serif" style="font-size:20px">${escapeHtml(w.word)}</div>
-                        <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+          <div style="display:flex;flex-direction:column;gap:18px">
+            <div>
+              <div class="cls-hscroll-head">
+                <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openStuCls.name)} (${openStuCls.books.length})</div>
+                ${openStuCls.books.length > 1 ? `
+                  <div class="cls-hscroll-arrows">
+                    <button class="cls-arrow-btn" data-hscroll-prev="dkStuBooksRow" aria-label="Scroll books left">${ms('chevron_left', 'ms-sm')}</button>
+                    <button class="cls-arrow-btn" data-hscroll-next="dkStuBooksRow" aria-label="Scroll books right">${ms('chevron_right', 'ms-sm')}</button>
+                  </div>
+                ` : ''}
+              </div>
+              ${openStuCls.books.length ? `
+                <div class="cls-hscroll-row" id="dkStuBooksRow">
+                  ${openStuCls.books.map(b => `
+                    <div class="app-card cls-hbook-card">
+                      <div class="curr-book-top">
+                        ${b.cover ? `<img class="curr-cover" src="${b.cover}" alt="">` : `<div class="book-placeholder"><div class="serif" style="font-size:14px">${escapeHtml(b.title)}</div></div>`}
+                        <div style="min-width:0;flex:1">
+                          <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
+                          <div class="serif" style="font-size:19px;margin:2px 0;line-height:1.2">${escapeHtml(b.title)}</div>
+                          <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                          ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:4px">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(b.dueDate) : b.dueDate)}</div>` : ''}
+                        </div>
                       </div>
-                      <div class="app-pos">${escapeHtml(w.pos || '')}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
-                      <div style="font-size:13.5px;line-height:1.4">${escapeHtml(w.def || '')}</div>
-                      <div class="app-pos"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                      ${(b.words || []).length ? `
+                        <div class="app-btns" style="margin-top:0">
+                          <button class="app-btn" data-dk-bkfc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
+                          <button class="app-btn p" data-dk-bkqz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
+                        </div>
+                      ` : ''}
                     </div>
                   `).join('')}
                 </div>
-              ` : `<div class="app-card" style="color:var(--mute)">No vocabulary words posted in this class yet.</div>`}
+              ` : `<div class="app-card" style="color:var(--mute)">No books assigned in this class yet.</div>`}
             </div>
 
-            <div style="display:flex;flex-direction:column;gap:12px">
-              <div class="app-eyebrow" style="color:var(--mute)">Books Read in ${escapeHtml(openStuCls.name)} (${openStuCls.books.length})</div>
-              ${openStuCls.books.length ? openStuCls.books.map(b => `
-                <div class="app-card curr-book-card">
-                  <div class="curr-book-top">
-                    ${b.cover ? `<img class="curr-cover" src="${b.cover}" alt="">` : `<div class="book-placeholder"><div class="serif" style="font-size:14px">${escapeHtml(b.title)}</div></div>`}
-                    <div style="min-width:0;flex:1">
-                      <div class="app-eyebrow">${(b.words || []).length} WORDS${b.dueDate ? ` · DUE ${escapeHtml(b.dueDate)}` : ''}</div>
-                      <div class="serif" style="font-size:20px;margin:2px 0">${escapeHtml(b.title)}</div>
-                      <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
-                    </div>
+            <div>
+              <div class="cls-hscroll-head">
+                <div class="app-eyebrow" style="color:var(--mute)">Class Words (${openStuCls.recentWords.length})</div>
+                ${openStuCls.recentWords.length > 2 ? `
+                  <div class="cls-hscroll-arrows">
+                    <button class="cls-arrow-btn" data-hscroll-prev="dkStuWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
+                    <button class="cls-arrow-btn" data-hscroll-next="dkStuWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
                   </div>
-                  ${(b.words || []).length ? `
-                    <div class="app-btns" style="margin-top:0">
-                      <button class="app-btn" data-dk-bkfc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
-                      <button class="app-btn p" data-dk-bkqz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
-                    </div>
-                  ` : ''}
+                ` : ''}
+              </div>
+              ${openStuCls.recentWords.length ? `
+                <div class="cls-hscroll-row" id="dkStuWordsRow">
+                  ${openStuCls.recentWords.map(w => {
+                    const wCover = getCoverForWord(w)
+                    return `
+                      <div class="app-card cls-hword-card" data-dk-open="${w.id}" style="cursor:pointer">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                          <div style="min-width:0">
+                            <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
+                            <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
+                          </div>
+                          <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                        </div>
+                        <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                        <div class="cls-hword-src">
+                          ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
+                          <span>${escapeHtml(w.source || openStuCls.name)}</span>
+                        </div>
+                      </div>
+                    `
+                  }).join('')}
                 </div>
-              `).join('') : `<div class="app-card" style="color:var(--mute)">No books assigned in this class yet.</div>`}
+              ` : `<div class="app-card" style="color:var(--mute)">No vocabulary words posted in this class yet.</div>`}
             </div>
           </div>
         `
@@ -751,28 +780,71 @@ function render() {
           ${state.districtPlan && peers.length ? `<div class="app-pos set-label" style="color:var(--red)">${ms('sync', 'ms-xs')} Synced with ${escapeHtml(peers.map(p => p.name).join(', '))}</div>` : ''}
 
           ${dClassSubTab === 'books' ? `
-            <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="cls-hscroll-head">
               <div class="app-eyebrow" style="color:var(--mute)">Assigned Books (${clsBooks.length})</div>
-              <button class="app-btn p" id="dkClsAssignBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Assign Book to ${escapeHtml(openCls.name)}</button>
+              <div style="display:flex;align-items:center;gap:8px">
+                ${clsBooks.length > 1 ? `
+                  <div class="cls-hscroll-arrows">
+                    <button class="cls-arrow-btn" data-hscroll-prev="dkTClsBooksRow" aria-label="Scroll books left">${ms('chevron_left', 'ms-sm')}</button>
+                    <button class="cls-arrow-btn" data-hscroll-next="dkTClsBooksRow" aria-label="Scroll books right">${ms('chevron_right', 'ms-sm')}</button>
+                  </div>
+                ` : ''}
+                <button class="app-btn p" id="dkClsAssignBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Assign Book to ${escapeHtml(openCls.name)}</button>
+              </div>
             </div>
             ${clsBooks.length ? `
-              <div class="dk-word-grid">
+              <div class="cls-hscroll-row" id="dkTClsBooksRow">
                 ${clsBooks.map(b => `
-                  <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-                    <div style="display:flex;gap:12px;align-items:center">
-                      ${b.cover ? `<img src="${b.cover}" style="width:52px;height:74px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
+                  <div class="app-card cls-hbook-card">
+                    <div style="display:flex;gap:12px;align-items:flex-start">
+                      ${b.cover ? `<img src="${b.cover}" style="width:54px;height:78px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
                       <div style="flex:1;min-width:0">
-                        <div class="app-eyebrow">${(b.words || []).length} words${b.dueDate ? ` · DUE ${escapeHtml(b.dueDate)}` : ''}${b.syncKey ? ' · SYNCED' : ''}</div>
-                        <div class="serif" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
+                        <div class="app-eyebrow">${(b.words || []).length} words${b.syncKey ? ' · SYNCED' : ''}</div>
+                        <div class="serif" style="font-size:18px;margin:2px 0;line-height:1.2">${escapeHtml(b.title)}</div>
                         <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                        ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(b.dueDate) : b.dueDate)}</div>` : ''}
                       </div>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;margin-top:auto">
                       <button class="sq-del-btn" data-dk-delbook="${b.id}" aria-label="Remove book">${ms('delete', 'ms-xs')} Delete</button>
                     </div>
-                    ${(b.words || []).length ? `<div class="dk-syn-chips">${(b.words || []).slice(0, 8).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}</div>` : ''}
                   </div>
                 `).join('')}
               </div>
             ` : `<div class="app-card" style="text-align:center;padding:34px;color:var(--mute)">No books assigned to ${escapeHtml(openCls.name)} yet. Click <b>Assign Book</b> above to get started.</div>`}
+
+            <div class="cls-hscroll-head" style="margin-top:6px">
+              <div class="app-eyebrow" style="color:var(--mute)">Class Words (${clsWords.length})</div>
+              ${clsWords.length > 2 ? `
+                <div class="cls-hscroll-arrows">
+                  <button class="cls-arrow-btn" data-hscroll-prev="dkTClsWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
+                  <button class="cls-arrow-btn" data-hscroll-next="dkTClsWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
+                </div>
+              ` : ''}
+            </div>
+            ${clsWords.length ? `
+              <div class="cls-hscroll-row" id="dkTClsWordsRow">
+                ${clsWords.map(w => {
+                  const wCover = getCoverForWord(w)
+                  return `
+                    <div class="app-card cls-hword-card">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                        <div style="min-width:0">
+                          <div class="serif" style="font-size:19px;line-height:1.15">${escapeHtml(w.word)}</div>
+                          <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
+                        </div>
+                        <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                      </div>
+                      <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                      <div class="cls-hword-src">
+                        ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
+                        <span>${escapeHtml(w.source || openCls.name)}</span>
+                      </div>
+                    </div>
+                  `
+                }).join('')}
+              </div>
+            ` : `<div class="app-card" style="color:var(--mute)">No words in ${escapeHtml(openCls.name)} yet.</div>`}
           ` : dClassSubTab === 'words' ? `
             <div class="dk-home-grid">
               <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
@@ -961,10 +1033,10 @@ function render() {
         <div class="dk-reader-grid">
           <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
             ${state.districtPlan ? `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-                <div class="app-seg" style="width:240px">
-                  <button class="${dReaderMode === 'reader' ? 'on' : ''}" data-dk-rmode="reader">Read Chapter</button>
-                  <button class="${dReaderMode === 'paragraphs' ? 'on' : ''}" data-dk-rmode="paragraphs">Paragraphs</button>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div class="app-seg" style="min-width:250px">
+                  <button class="${dReaderMode === 'reader' ? 'on' : ''}" data-dk-rmode="reader">${ms('auto_stories', 'ms-xs')}Read Chapter</button>
+                  <button class="${dReaderMode === 'paragraphs' ? 'on' : ''}" data-dk-rmode="paragraphs">${ms('format_list_numbered', 'ms-xs')}Paragraphs</button>
                 </div>
                 ${dReaderMode === 'reader'
                   ? `<button class="app-btn p" id="dkUsePicked" style="flex:none;padding:8px 14px" ${dBusy || !dPickedWords.size ? 'disabled' : ''}>${dBusy ? 'Looking Up…' : `Use Tapped (${dPickedWords.size})`}</button>`
@@ -1170,6 +1242,20 @@ function render() {
     render()
   }
   shell.querySelector('#dkSettingsBtn').onclick = openSettingsSheet
+
+  // Horizontal scroll arrow bindings (Books & Words rows)
+  shell.querySelectorAll('[data-hscroll-prev]').forEach(btn => {
+    btn.onclick = () => {
+      const row = document.getElementById(btn.dataset.hscrollPrev)
+      if (row) row.scrollBy({ left: -320, behavior: 'smooth' })
+    }
+  })
+  shell.querySelectorAll('[data-hscroll-next]').forEach(btn => {
+    btn.onclick = () => {
+      const row = document.getElementById(btn.dataset.hscrollNext)
+      if (row) row.scrollBy({ left: 320, behavior: 'smooth' })
+    }
+  })
 
   // Common speak / save / recall / open bindings
   shell.querySelectorAll('[data-dk-speak]').forEach(btn => {

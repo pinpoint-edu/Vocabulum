@@ -408,7 +408,8 @@ button, input, select, textarea { font-family: inherit; }
 
 .app-seg {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
   background: var(--inset);
   border: 1px solid var(--line);
@@ -416,13 +417,17 @@ button, input, select, textarea { font-family: inherit; }
   padding: 3px;
 }
 .app-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   background: transparent;
   color: var(--mute);
-  padding: 8px 4px;
+  padding: 8px 8px;
   border-radius: 8px;
   font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 .app-seg button.on { background: var(--ink); color: var(--card); }
@@ -3566,3 +3571,95 @@ body.desktop-mode .overlay-view {
 .stu-cls-hero.sage { background: linear-gradient(135deg, #3b634b, #538065); }
 .stu-cls-hero.slate { background: linear-gradient(135deg, #364e68, #4d6a89); }
 .stu-cls-hero.ochre { background: linear-gradient(135deg, #8c6228, #b07f3a); }
+
+/* ---------- Horizontal Scrollable Class Books & Words Rows ---------- */
+.cls-hscroll-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.cls-hscroll-arrows {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cls-arrow-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform .12s ease, border-color .16s ease;
+}
+.cls-arrow-btn:hover { border-color: var(--red); color: var(--red); }
+.cls-arrow-btn:active { transform: scale(.93); }
+.cls-hscroll-row {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.cls-hscroll-row::-webkit-scrollbar { height: 6px; }
+.cls-hscroll-row::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
+.cls-hbook-card {
+  flex: 0 0 320px;
+  max-width: 86vw;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cls-hword-card {
+  flex: 0 0 238px;
+  max-width: 78vw;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.cls-hword-src {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font: 600 11.5px 'Geist', sans-serif;
+  color: var(--mute);
+  min-width: 0;
+}
+.cls-hword-src img {
+  width: 20px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.cls-hword-src-ic {
+  width: 20px;
+  height: 28px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.cls-hword-src span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -7,8 +7,8 @@ const BOOKS = window.VOCABULUM_BOOKS
 const DB = window.VOCABULUM_DB
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.66'
-const APP_BUILD = 'vocabulum-pwa-v66'
+const APP_VERSION = '1.0.67'
+const APP_BUILD = 'vocabulum-pwa-v67'
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' },
@@ -549,6 +549,22 @@ function toggleTeacherSubject(subj) {
   const cur = Array.isArray(state.profile.subjects) ? state.profile.subjects : []
   state.profile.subjects = cur.includes(subj) ? cur.filter(s => s !== subj) : [...cur, subj]
   saveState()
+}
+
+function formatDueDate(isoStr) {
+  const raw = String(isoStr || '').trim()
+  if (!raw) return ''
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!m) return raw
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  if (Number.isNaN(d.getTime())) return raw
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const dayNum = d.getDate()
+  const mod100 = dayNum % 100
+  const suf = (mod100 >= 11 && mod100 <= 13) ? 'th' : (dayNum % 10 === 1 ? 'st' : dayNum % 10 === 2 ? 'nd' : dayNum % 10 === 3 ? 'rd' : 'th')
+  const sameYear = d.getFullYear() === new Date().getFullYear()
+  return `${days[d.getDay()]}, ${months[d.getMonth()]} ${dayNum}${suf}${sameYear ? '' : `, ${d.getFullYear()}`}`
 }
 
 function getStudentClasses() {
@@ -2887,34 +2903,20 @@ function renderCurriculumPane() {
         ` : ''}
       </div>
 
-      ${openCls.recentWords.length ? `
-        <div class="app-eyebrow" style="color:var(--mute)">Most Recent Words (${openCls.recentWords.length})</div>
-        <div class="app-list">
-          ${openCls.recentWords.slice(0, 12).map((w, i) => `
-            <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(getScheduledSlotLabel(i))}">
-              <div>
-                <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
-                <div class="s">${escapeHtml(w.loc || w.source || '')}${(w.loc || w.source) ? ' · ' : ''}${escapeHtml((w.synonyms || []).slice(0, 2).join(', '))}</div>
-              </div>
-              <span class="tag">${i === 0 ? 'NEW' : escapeHtml(w.chapter || 'CLASS')}</span>
-            </div>
-          `).join('')}
-        </div>
-      ` : `<div class="app-card"><div class="app-pos">No vocabulary words posted in this class yet.</div></div>`}
-
       ${openCls.books.length ? `
-        <div class="app-eyebrow" style="color:var(--mute)">Books Read in ${escapeHtml(openCls.name)} (${openCls.books.length})</div>
-        <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openCls.name)} (${openCls.books.length})</div>
+        <div class="cls-hscroll-row">
           ${openCls.books.map(b => `
-            <div class="app-card curr-book-card">
+            <div class="app-card cls-hbook-card">
               <div class="curr-book-top">
                 ${b.cover
                   ? `<img class="curr-cover" src="${b.cover}" alt="">`
                   : `<div class="book-placeholder"><div class="serif" style="font-size:13px;line-height:1.15">${escapeHtml(b.title)}</div></div>`}
                 <div style="min-width:0;flex:1">
-                  <div class="app-eyebrow">${(b.words || []).length} WORDS${b.dueDate ? ` · DUE ${escapeHtml(b.dueDate)}` : ''}</div>
-                  <div class="app-word" style="font-size:20px;margin:2px 0">${escapeHtml(b.title)}</div>
+                  <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
+                  <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
                   <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                  ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(formatDueDate(b.dueDate))}</div>` : ''}
                 </div>
               </div>
               ${(b.words || []).length ? `
@@ -2927,6 +2929,31 @@ function renderCurriculumPane() {
           `).join('')}
         </div>
       ` : ''}
+
+      ${openCls.recentWords.length ? `
+        <div class="app-eyebrow" style="color:var(--mute)">Class Words (${openCls.recentWords.length})</div>
+        <div class="cls-hscroll-row">
+          ${openCls.recentWords.map((w, i) => {
+            const wCover = getCoverForWord(w)
+            return `
+              <div class="app-card cls-hword-card" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(getScheduledSlotLabel(i))}">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div style="min-width:0">
+                    <div class="serif" style="font-size:19px;line-height:1.15">${escapeHtml(w.word)}</div>
+                    <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
+                  </div>
+                  <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                </div>
+                <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                <div class="cls-hword-src">
+                  ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
+                  <span>${escapeHtml(w.source || openCls.name)}</span>
+                </div>
+              </div>
+            `
+          }).join('')}
+        </div>
+      ` : `<div class="app-card"><div class="app-pos">No vocabulary words posted in this class yet.</div></div>`}
     `
 
     pane.querySelector('#stuBackClasses').onclick = () => { openStudentClassId = null; renderCurriculumPane() }
@@ -4613,6 +4640,7 @@ async function init() {
     TEACHER_SUBJECTS,
     toggleTeacherSubject,
     getStudentClasses,
+    formatDueDate,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,
