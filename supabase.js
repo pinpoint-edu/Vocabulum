@@ -314,6 +314,46 @@ async function deleteTeacherClass(localClassId) {
   }
 }
 
+async function fetchClassRoster(remoteClassId) {
+  const sb = await getClient()
+  if (!sb || !currentUser || !remoteClassId) return []
+  try {
+    const { data, error } = await sb.rpc('get_class_roster', { p_class_id: remoteClassId })
+    if (error || !Array.isArray(data)) return []
+    return data.map(r => ({
+      userId: r.user_id,
+      email: (r.email || '').toLowerCase(),
+      name: [r.first_name, r.last_name].filter(Boolean).join(' ').trim() || r.username || (r.email || '').split('@')[0] || 'Student',
+      username: r.username || '',
+      avatar: r.avatar || '',
+      source: 'joined',
+      removed: false
+    }))
+  } catch {
+    return []
+  }
+}
+
+async function lookupStudentByIdentifier(query) {
+  const sb = await getClient()
+  const clean = String(query || '').trim()
+  if (!sb || !currentUser || !clean) return null
+  try {
+    const { data, error } = await sb.rpc('lookup_student_by_identifier', { p_query: clean })
+    if (error || !Array.isArray(data) || !data[0]) return null
+    const r = data[0]
+    return {
+      userId: r.user_id,
+      email: (r.email || '').toLowerCase(),
+      name: [r.first_name, r.last_name].filter(Boolean).join(' ').trim() || r.username || (r.email || '').split('@')[0] || 'Student',
+      username: r.username || '',
+      avatar: r.avatar || ''
+    }
+  } catch {
+    return null
+  }
+}
+
 async function leaveStudentClass(remoteClassId) {
   const sb = await getClient()
   if (!sb || !currentUser || !remoteClassId) return { ok: false }
@@ -642,6 +682,8 @@ window.VOCABULUM_DB = {
   leaveStudentClass,
   syncStudentRemoteClasses,
   sendClassInvitePush,
+  fetchClassRoster,
+  lookupStudentByIdentifier,
   joinClassByCode,
   subscribeToJoinedClasses,
   computeNextSrs,

@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.90'
-const APP_BUILD = 'vocabulum-pwa-v90'
+const APP_VERSION = '1.0.91'
+const APP_BUILD = 'vocabulum-pwa-v91'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -26,7 +26,35 @@ const APP_ICONS = [
   { id: 'mesa', label: 'Mesa' }
 ]
 const TABS = ['home', 'saved', 'curriculum', 'profile']
-const STAGES = ['Elementary', 'Middle School', 'High School', 'College', 'Adult', 'Other']
+const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
+
+function dedupeBooksArray(list) {
+  if (!Array.isArray(list) || !list.length) return []
+  const byKey = new Map()
+  for (const b of list) {
+    if (!b || !b.title) continue
+    const clsKey = String(b.remoteClassId || b.classId || b.subject || '').trim().toLowerCase()
+    const titleKey = String(b.title || '').trim().toLowerCase()
+    const key = `${clsKey}|${titleKey}`
+    if (!byKey.has(key)) {
+      byKey.set(key, { ...b, words: Array.isArray(b.words) ? [...b.words] : [] })
+    } else {
+      const prev = byKey.get(key)
+      const seen = new Set((prev.words || []).map(w => String(w.word || '').toLowerCase()))
+      for (const w of (b.words || [])) {
+        const low = String(w.word || '').toLowerCase()
+        if (!seen.has(low)) { seen.add(low); prev.words.push(w) }
+      }
+      if (!prev.cover && b.cover) prev.cover = b.cover
+      if (!prev.dueDate && b.dueDate) prev.dueDate = b.dueDate
+      if (!prev.unitId && b.unitId) prev.unitId = b.unitId
+      if (b.chapters && prev.chapters && !prev.chapters.includes(b.chapters)) {
+        prev.chapters = `${prev.chapters}, ${b.chapters}`
+      }
+    }
+  }
+  return [...byKey.values()]
+}
 
 function loadState() {
   try {
@@ -50,7 +78,17 @@ function loadState() {
     if (!merged.wordProgress || typeof merged.wordProgress !== 'object') merged.wordProgress = {}
     if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
     if (!merged.customAudioUrls || typeof merged.customAudioUrls !== 'object') merged.customAudioUrls = {}
-    if (merged.profile.ageGroup === 'Working Adult') merged.profile.ageGroup = 'Adult'
+    const legacyStageMap = {
+      'Elementary': 'Foundational',
+      'Middle School': 'Developing',
+      'High School': 'Intermediate',
+      'College': 'Proficient',
+      'Adult': 'Advanced',
+      'Working Adult': 'Advanced',
+      'Other': 'Intermediate'
+    }
+    if (legacyStageMap[merged.profile.ageGroup]) merged.profile.ageGroup = legacyStageMap[merged.profile.ageGroup]
+    merged.assignedBooks = dedupeBooksArray(merged.assignedBooks)
     // Migrate legacy single `name` into `firstName` + `lastName`
     if (!merged.profile.firstName && merged.profile.name) {
       const parts = String(merged.profile.name).trim().split(/\s+/)
@@ -464,7 +502,7 @@ function getActiveBook() {
 
 function getIndependentWords() {
   const stage = state.profile.ageGroup
-  if (stage === 'Elementary') return INDEPENDENT_TRACKS.elementary.words
+  if (stage === 'Foundational') return INDEPENDENT_TRACKS.elementary.words
 
   const chosen = Array.isArray(state.profile.interests) && state.profile.interests.length
     ? state.profile.interests
@@ -498,7 +536,7 @@ function getIndependentWords() {
 }
 
 function getIndependentLabel() {
-  if (state.profile.ageGroup === 'Elementary') return 'Elementary'
+  if (state.profile.ageGroup === 'Foundational') return 'Foundational'
   const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
   if (!chosen.length) return 'Everyday Life'
   const labels = chosen.map(id => (INTEREST_OPTIONS.find(o => o.id === id) || {}).label).filter(Boolean)
@@ -907,19 +945,19 @@ function openLevelCalibrationModal() {
   bd.classList.remove('fullscreen-mode')
 
   const checks = [
-    { level: 'Elementary', word: 'Curious', q: 'Eager to know or learn something new', opts: ['Eager to know or learn something new', 'Very tired after a long trip', 'Moving slowly without sound', 'Refusing to share with others'] },
-    { level: 'Middle School', word: 'Resilient', q: 'Able to recover quickly from difficulties', opts: ['Able to recover quickly from difficulties', 'Speaking in a very quiet voice', 'Easy to break under pressure', 'Happening only once a year'] },
-    { level: 'High School', word: 'Pragmatic', q: 'Focused on practical results over theory', opts: ['Focused on practical results over theory', 'Overly emotional in an argument', 'Impossible to see clearly', 'Strictly following old traditions'] },
-    { level: 'High School', word: 'Ubiquitous', q: 'Present or found everywhere at once', opts: ['Present or found everywhere at once', 'Hidden deep underground', 'Lasting only a few seconds', 'Impossible to understand'] },
-    { level: 'College', word: 'Ephemeral', q: 'Lasting for a very short time', opts: ['Lasting for a very short time', 'Completely permanent and unchanging', 'Causing loud disagreement', 'Relating to ancient history'] },
-    { level: 'Adult', word: 'Perspicacious', q: 'Having sharp insight and quick understanding', opts: ['Having sharp insight and quick understanding', 'Stubbornly refusing to compromise', 'Extremely generous with money', 'Uncertain about what to do next'] }
+    { level: 'Foundational', word: 'Curious', q: 'Eager to know or learn something new', opts: ['Eager to know or learn something new', 'Very tired after a long trip', 'Moving slowly without sound', 'Refusing to share with others'] },
+    { level: 'Developing', word: 'Resilient', q: 'Able to recover quickly from difficulties', opts: ['Able to recover quickly from difficulties', 'Speaking in a very quiet voice', 'Easy to break under pressure', 'Happening only once a year'] },
+    { level: 'Intermediate', word: 'Pragmatic', q: 'Focused on practical results over theory', opts: ['Focused on practical results over theory', 'Overly emotional in an argument', 'Impossible to see clearly', 'Strictly following old traditions'] },
+    { level: 'Proficient', word: 'Ubiquitous', q: 'Present or found everywhere at once', opts: ['Present or found everywhere at once', 'Hidden deep underground', 'Lasting only a few seconds', 'Impossible to understand'] },
+    { level: 'Advanced', word: 'Ephemeral', q: 'Lasting for a very short time', opts: ['Lasting for a very short time', 'Completely permanent and unchanging', 'Causing loud disagreement', 'Relating to ancient history'] },
+    { level: 'Mastery', word: 'Perspicacious', q: 'Having sharp insight and quick understanding', opts: ['Having sharp insight and quick understanding', 'Stubbornly refusing to compromise', 'Extremely generous with money', 'Uncertain about what to do next'] }
   ]
   let idx = 0
   let correct = 0
 
   const renderStep = () => {
     if (idx >= checks.length) {
-      const tier = correct <= 1 ? 'Elementary' : correct === 2 ? 'Middle School' : correct <= 4 ? 'High School' : correct === 5 ? 'College' : 'Adult'
+      const tier = correct <= 1 ? 'Foundational' : correct === 2 ? 'Developing' : correct === 3 ? 'Intermediate' : correct === 4 ? 'Proficient' : correct === 5 ? 'Advanced' : 'Mastery'
       state.profile.ageGroup = tier
       saveState()
       renderAll()
@@ -1215,6 +1253,70 @@ function deleteClassUnit(classId, unitId) {
   showToast('Group removed')
 }
 
+function transferGeneralToUnit(classId, targetUnitId) {
+  if (!classId || !targetUnitId || targetUnitId === 'unit-general') return
+  let moved = 0
+  for (const b of getAssignedBooks()) {
+    if ((b.classId === classId || b.remoteClassId === classId) && (!b.unitId || b.unitId === 'unit-general')) {
+      b.unitId = targetUnitId
+      moved++
+    }
+  }
+  for (const s of (state.customSets || [])) {
+    if (s.shared && (s.classId === classId || s.remoteClassId === classId) && (!s.unitId || s.unitId === 'unit-general')) {
+      s.unitId = targetUnitId
+      moved++
+    }
+  }
+  saveState()
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (cls) syncPublishedTeacherClasses([cls])
+  renderAll()
+  const targetName = cls?.units?.find(u => u.id === targetUnitId)?.name || 'group'
+  showToast(moved ? `Moved ${moved} item${moved === 1 ? '' : 's'} from General to ${targetName}` : 'No items in General to move')
+}
+
+async function refreshTeacherRosters(specificClassId = '') {
+  if (!DB?.getUser?.() || !DB?.fetchClassRoster) return
+  const list = specificClassId
+    ? getTeacherClasses().filter(c => c.id === specificClassId)
+    : getTeacherClasses()
+  let changed = false
+  for (const cls of list) {
+    const remoteId = DB.getRemoteClassId ? DB.getRemoteClassId(cls.id) : cls.id
+    const joined = await DB.fetchClassRoster(remoteId)
+    if (!joined.length) continue
+    if (!Array.isArray(cls.roster)) cls.roster = []
+    for (const st of joined) {
+      const idx = cls.roster.findIndex(r =>
+        (st.email && String(r.email || '').toLowerCase() === st.email) ||
+        (st.userId && String(r.userId || '') === String(st.userId))
+      )
+      if (idx >= 0) {
+        if (!cls.roster[idx].removed) {
+          cls.roster[idx] = {
+            ...cls.roster[idx],
+            userId: st.userId || cls.roster[idx].userId,
+            name: st.name || cls.roster[idx].name,
+            email: st.email || cls.roster[idx].email,
+            username: st.username || cls.roster[idx].username || '',
+            avatar: st.avatar || cls.roster[idx].avatar || '',
+            status: 'joined'
+          }
+          changed = true
+        }
+      } else {
+        cls.roster.push({ ...st, status: 'joined' })
+        changed = true
+      }
+    }
+  }
+  if (changed) {
+    saveState()
+    renderAll()
+  }
+}
+
 function assignItemUnit(type, itemId, unitId, classId) {
   if (type === 'book') {
     const b = getAssignedBooks().find(x => x.id === itemId)
@@ -1309,7 +1411,7 @@ function applyStudentSyncPayload(res, { notifyNew = false, focusInviteId = '' } 
   }))
   const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
   const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
-  state.assignedBooks = [...remoteBooks, ...localOnlyBooks]
+  state.assignedBooks = dedupeBooksArray([...remoteBooks, ...localOnlyBooks])
   const localOnlyWords = state.customWords.filter(w => !w.remoteClassId)
   const remoteWords = syncedRows.flatMap(r => (Array.isArray(r.custom_words_json) ? r.custom_words_json : []).map(w => ({ ...w, remoteClassId: r.id })))
   state.customWords = [...remoteWords, ...localOnlyWords]
@@ -1390,8 +1492,9 @@ async function refreshClassesFromRemote() {
   try {
     if (state.role === 'teacher') {
       syncPublishedTeacherClasses(getTeacherClasses())
+      await refreshTeacherRosters()
       await refreshTeacherMastery()
-      showToast('Classes synced')
+      showToast('Classes & roster synced')
       return true
     }
     const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [], state.handledInvites || {})
@@ -4362,7 +4465,7 @@ function renderProfilePane() {
       </div>
       <div class="prof-info-row" style="border-top:1px solid var(--line);padding-top:10px">
         <span class="k">${ms('school', 'ms-xs')} Level</span>
-        <span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span>
+        <span class="v">${escapeHtml(state.profile.ageGroup || 'Intermediate')}</span>
       </div>
       <button class="app-btn" id="phoneCalibBtn" style="width:100%;margin-top:4px">${ms('speed', 'ms-sm')} 30-Second Level Check</button>
     </div>
@@ -4462,11 +4565,21 @@ function leaveStudentClassById(classId) {
   showToast(`Left ${name}`)
 }
 
-function addStudentToClassByEmail(classId, rawEmail, rawName = '') {
-  const email = String(rawEmail || '').trim().toLowerCase()
-  if (!email || !email.includes('@')) { showToast('Enter a valid student email'); return false }
+async function addStudentToClassByEmail(classId, rawIdentifier, rawName = '') {
+  const input = String(rawIdentifier || '').trim()
+  if (!input) { showToast('Enter a student email or @username'); return false }
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (!cls) return false
+  let email = input.includes('@') && input.includes('.') ? input.toLowerCase() : ''
+  let foundProfile = null
+  if (DB?.lookupStudentByIdentifier) {
+    foundProfile = await DB.lookupStudentByIdentifier(input)
+    if (foundProfile?.email) email = foundProfile.email.toLowerCase()
+  }
+  if (!email) {
+    showToast(`No Vocabulum account found for "${input}". Try their email address.`)
+    return false
+  }
   if (!Array.isArray(cls.roster)) cls.roster = []
   const teacherName = cls.teacherName || getDisplayName() || 'Teacher'
   const existing = cls.roster.find(r => String(r.email || '').toLowerCase() === email)
@@ -4476,11 +4589,16 @@ function addStudentToClassByEmail(classId, rawEmail, rawName = '') {
     existing.teacherName = teacherName
     existing.invitedAt = Date.now()
     if (rawName.trim()) existing.name = rawName.trim()
+    else if (foundProfile?.name) existing.name = foundProfile.name
+    if (foundProfile?.username) existing.username = foundProfile.username
+    if (foundProfile?.avatar) existing.avatar = foundProfile.avatar
   } else {
     cls.roster.push({
-      userId: 'email-' + Date.now(),
-      name: rawName.trim() || email.split('@')[0],
+      userId: foundProfile?.userId || ('email-' + Date.now()),
+      name: rawName.trim() || foundProfile?.name || email.split('@')[0],
       email,
+      username: foundProfile?.username || '',
+      avatar: foundProfile?.avatar || '',
       source: 'email',
       status: 'invited',
       teacherName,
@@ -4498,7 +4616,7 @@ function addStudentToClassByEmail(classId, rawEmail, rawName = '') {
     joinCode: cls.joinCode || ''
   })
   renderAll()
-  showToast(`Invitation sent to ${email} for ${cls.name}`)
+  showToast(`Invitation sent to ${foundProfile?.username ? '@' + foundProfile.username : email} for ${cls.name}`)
   return true
 }
 
@@ -4547,7 +4665,18 @@ function dropRemoteClassLocally(remoteClassId, toastMsg = '') {
 }
 
 function startRealtimeClassSync() {
-  // Sync runs on load / manual page refresh instead of continuous live background updates.
+  // Fast real-time listener ONLY for critical student removals or class deletions.
+  // Cosmetic UI changes (like banner colors) wait until manual refresh.
+  if (!DB || !Array.isArray(state.joinedClassIds) || !state.joinedClassIds.length) return
+  const myEmail = (DB.getUser?.()?.email || '').toLowerCase()
+  DB.subscribeToJoinedClasses(state.joinedClassIds, row => {
+    const roster = Array.isArray(row.roster_json) ? row.roster_json : []
+    if (myEmail && roster.some(r => r && r.removed && String(r.email || '').trim().toLowerCase() === myEmail)) {
+      dropRemoteClassLocally(row.id, `Removed from ${row.name}`)
+    }
+  }, deletedId => {
+    dropRemoteClassLocally(deletedId, 'A class was deleted by its teacher')
+  })
 }
 
 async function refreshTeacherMastery() {
@@ -5291,6 +5420,7 @@ function openAddClassWizard() {
         color: draft.color || 'terracotta',
         teacherName: getDisplayName(),
         joinCode: DB?.makeJoinCode() || 'CLS101',
+        units: [{ id: 'unit-general', name: 'General', active: true }],
         syncedWith: state.districtPlan ? [...draft.linkedIds] : []
       }
       const nextList = [...getTeacherClasses(), newCls]
@@ -5874,17 +6004,22 @@ function renderTeacherShell() {
             ` : `<div class="app-card"><div class="app-pos">No words added to ${escapeHtml(openTCls.name)} yet.</div></div>`}
           ` : `
             <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-              <div class="app-eyebrow">Invite Student by Email</div>
+              <div class="app-eyebrow">Invite Student by Email or @Username</div>
               <div style="display:flex;gap:8px">
-                <input class="app-input" id="tMobAddStuEmail" type="email" placeholder="student@school.edu">
+                <input class="app-input" id="tMobAddStuEmail" placeholder="Email or @username">
                 <button class="app-btn p" id="tMobAddStuBtn" style="flex:none;padding:0 14px">Invite</button>
               </div>
               ${activeRoster.length ? activeRoster.map(s => `
                 <div class="about-row">
-                  <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(s.name || s.email)}</b> <small style="color:var(--mute)">${escapeHtml(s.email || '')}</small></span>
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden">
+                    <div class="avatar-btn ${s.avatar ? 'has-photo' : ''}" style="width:30px;height:30px;flex:none;cursor:default">
+                      ${s.avatar ? `<img src="${escapeHtml(s.avatar)}" alt="">` : `<span class="ic" style="height:13px;opacity:.55">${ICONS.prof}</span>`}
+                    </div>
+                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(s.name || s.email)}</b> ${s.username ? `<small style="color:var(--mute)">@${escapeHtml(s.username)}</small>` : ''}</span>
+                  </div>
                   <button class="chip-btn" data-mob-rmstu="${escapeHtml(s.email || s.userId)}" style="color:var(--red);flex:none">Remove</button>
                 </div>
-              `).join('') : `<div class="app-pos">No students on roster yet. Invite by email or share the invite link.</div>`}
+              `).join('') : `<div class="app-pos">No students on roster yet. Invite by email or @username, or share the invite link.</div>`}
             </div>
           `}
         </div>
@@ -6210,6 +6345,7 @@ function renderTeacherShell() {
       openTeacherClassId = row.dataset.openTcls
       mobTeacherClsTab = 'sets'
       renderTeacherShell()
+      refreshTeacherRosters(openTeacherClassId)
     }
   })
   shell.querySelectorAll('[data-tcls-tab]').forEach(btn => {
@@ -7343,6 +7479,9 @@ async function init() {
     toggleClassUnitActive,
     deleteClassUnit,
     assignItemUnit,
+    transferGeneralToUnit,
+    refreshTeacherRosters,
+    dedupeBooksArray,
     deleteMyAccountFlow,
     openFullSettingsSheet,
     applyAppIcon,
@@ -7462,9 +7601,13 @@ async function init() {
       if (pendingInvite) sessionStorage.removeItem('vocabulum_pending_invite')
       if (state.role === 'teacher') {
         syncPublishedTeacherClasses(getTeacherClasses())
+        refreshTeacherRosters()
       } else if (user.email) {
         const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [], state.handledInvites || {})
-        if (res) applyStudentSyncPayload(res, { notifyNew: true, focusInviteId: pendingInvite })
+        if (res) {
+          applyStudentSyncPayload(res, { notifyNew: true, focusInviteId: pendingInvite })
+          startRealtimeClassSync()
+        }
       }
       if (!window._vocabInvitePoll) {
         window._vocabInvitePoll = setInterval(checkPendingInvitesLive, 25000)

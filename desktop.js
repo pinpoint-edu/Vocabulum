@@ -328,7 +328,7 @@ function render() {
             </div>
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} Vocabulary Level</div>
-              <div class="prof-info-row"><span class="k">Current Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span></div>
+              <div class="prof-info-row"><span class="k">Current Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'Intermediate')}</span></div>
               <button class="app-btn" id="dkSetCalibBtn" style="width:100%">${ms('speed', 'ms-sm')} Take 30-Second Level Check</button>
             </div>
           </div>
@@ -1050,9 +1050,14 @@ function render() {
                   <div class="app-list">
                     ${openStuCls.roster.map(s => `
                       <div class="app-item" style="cursor:default">
-                        <div style="min-width:0">
-                          <div class="w" style="font-size:15.5px">${escapeHtml(s.name || s.email || 'Student')}</div>
-                          ${s.email ? `<div class="s">${escapeHtml(s.email)}</div>` : ''}
+                        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                          <div class="avatar-btn ${s.avatar ? 'has-photo' : ''}" style="width:34px;height:34px;flex:none;cursor:default">
+                            ${s.avatar ? `<img src="${escapeHtml(s.avatar)}" alt="">` : `<span class="ic" style="height:15px;opacity:.55">${ICONS.prof}</span>`}
+                          </div>
+                          <div style="min-width:0">
+                            <div class="w" style="font-size:15.5px">${escapeHtml(s.name || s.email || 'Student')} ${s.username ? `<span class="app-pos" style="font-weight:500">@${escapeHtml(s.username)}</span>` : ''}</div>
+                            ${s.email ? `<div class="s">${escapeHtml(s.email)}</div>` : ''}
+                          </div>
                         </div>
                       </div>
                     `).join('')}
@@ -1221,7 +1226,7 @@ function render() {
                 <button class="chip-btn" id="dkProfCalibBtn">${ms('speed', 'ms-xs')} Check Level</button>
               </div>
               <div class="prof-info-row"><span class="k">${ms('account_balance', 'ms-xs')} School</span><span class="v">${state.profile.school ? escapeHtml(state.profile.school) : 'Independent'}</span></div>
-              <div class="prof-info-row"><span class="k">${ms('school', 'ms-xs')} Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span></div>
+              <div class="prof-info-row"><span class="k">${ms('school', 'ms-xs')} Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'Intermediate')}</span></div>
             </div>
             <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
               <div style="display:flex;justify-content:space-between;align-items:center">
@@ -1366,7 +1371,8 @@ function render() {
       const gcThemes = ['terracotta', 'sage', 'slate', 'ochre']
 
       if (openCls) {
-        const clsBooks = books.filter(b => b.classId === openCls.id || b.subject === openCls.name)
+        const rawClsBooks = books.filter(b => b.classId === openCls.id || b.subject === openCls.name)
+        const clsBooks = deps.dedupeBooksArray ? deps.dedupeBooksArray(rawClsBooks) : rawClsBooks
         const clsSets = (state.customSets || []).filter(s => s.shared && s.classId === openCls.id).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
         const clsWords = [
           ...clsSets.flatMap(s => s.words || []),
@@ -1443,6 +1449,15 @@ function render() {
                       <button class="app-btn p" id="dkAddUnitBtn" style="flex:none;padding:7px 13px;font-size:12.5px">${ms('add', 'ms-xs')} Add</button>
                     </div>
                   </div>
+                  ${clsUnits.length > 1 ? `
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <span class="app-pos" style="font-size:12px">Transfer General items to:</span>
+                      <select class="app-select" id="dkTransferGenSel" style="width:auto;padding:5px 10px;font-size:12px">
+                        <option value="">Choose target group...</option>
+                        ${clsUnits.filter(u => u.id !== 'unit-general').map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('')}
+                      </select>
+                    </div>
+                  ` : ''}
                   ${clsUnits.length ? `
                     <div class="unit-pill-bar">
                       <button class="unit-tab ${dTeacherUnitTab === 'all' ? 'on' : ''}" data-dk-tunit="all">All (${clsSets.length + clsBooks.length})</button>
@@ -1597,30 +1612,38 @@ function render() {
           ` : dClassSubTab === 'students' ? `
             <div class="dk-home-grid">
               <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow set-label">${ms('person_add', 'ms-xs')} Add Student by Email</div>
-                <div class="app-pos">Students added here are automatically enrolled in <b>${escapeHtml(openCls.name)}</b> when they sign in.</div>
-                <input class="app-input" id="dkAddStuEmail" type="email" placeholder="Student email (e.g. alex@school.edu)">
+                <div class="app-eyebrow set-label">${ms('person_add', 'ms-xs')} Invite Student by Email or @Username</div>
+                <div class="app-pos">Invite students to <b>${escapeHtml(openCls.name)}</b> using their email or Vocabulum @username.</div>
+                <input class="app-input" id="dkAddStuEmail" placeholder="Email or @username (e.g. @alex42)">
                 <input class="app-input" id="dkAddStuName" placeholder="Student name (optional)">
-                <button class="app-btn p" id="dkAddStuBtn" style="width:100%">${ms('person_add', 'ms-sm')} Add Student</button>
+                <button class="app-btn p" id="dkAddStuBtn" style="width:100%">${ms('person_add', 'ms-sm')} Send Invite</button>
                 ${openCls.gcCourseId ? `
                   <button class="app-btn" id="dkStuGcSyncBtn" style="width:100%">${ms('sync', 'ms-sm')} Sync Roster from Google Classroom</button>
                 ` : ''}
               </div>
               <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} Enrolled Students (${(openCls.roster || []).filter(r => !r.removed).length})</div>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} Class Roster (${(openCls.roster || []).filter(r => !r.removed).length})</div>
+                  <button class="chip-btn" id="dkRefRosterBtn">${ms('refresh', 'ms-xs')} Refresh</button>
+                </div>
                 ${(openCls.roster || []).filter(r => !r.removed).length ? `
                   <div class="app-list">
                     ${(openCls.roster || []).filter(r => !r.removed).map(s => `
                       <div class="app-item" style="cursor:default">
-                        <div style="min-width:0">
-                          <div class="w" style="font-size:15.5px">${escapeHtml(s.name || s.email)}</div>
-                          <div class="s">${escapeHtml(s.email || '')}${s.source === 'email' ? ' · Added by Email' : ' · Google Classroom'}</div>
+                        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                          <div class="avatar-btn ${s.avatar ? 'has-photo' : ''}" style="width:36px;height:36px;flex:none;cursor:default">
+                            ${s.avatar ? `<img src="${escapeHtml(s.avatar)}" alt="">` : `<span class="ic" style="height:16px;opacity:.55">${ICONS.prof}</span>`}
+                          </div>
+                          <div style="min-width:0">
+                            <div class="w" style="font-size:15.5px">${escapeHtml(s.name || s.email)} ${s.username ? `<span class="app-pos" style="font-weight:500">@${escapeHtml(s.username)}</span>` : ''}</div>
+                            <div class="s">${escapeHtml(s.email || '')}${s.status === 'joined' ? ' · Joined' : (s.source === 'google_classroom' ? ' · Google Classroom' : ' · Invited')}</div>
+                          </div>
                         </div>
                         <button class="sq-del-btn" data-dk-rmstu="${escapeHtml(s.email || s.userId)}">${ms('person_remove', 'ms-xs')} Remove</button>
                       </div>
                     `).join('')}
                   </div>
-                ` : `<div class="app-pos">No students on this roster yet. Add students by email on the left, share the invite link, or sync from Google Classroom.</div>`}
+                ` : `<div class="app-pos">No students on this roster yet. Invite by email or @username on the left, share the class code, or sync from Google Classroom.</div>`}
               </div>
             </div>
           ` : `
@@ -2446,6 +2469,12 @@ function render() {
   shell.querySelectorAll('[data-dk-delunit]').forEach(btn => {
     btn.onclick = () => deps.deleteClassUnit?.(dOpenClassId, btn.dataset.dkDelunit)
   })
+  const dkTransferGen = shell.querySelector('#dkTransferGenSel')
+  if (dkTransferGen) dkTransferGen.onchange = e => {
+    if (e.target.value && dOpenClassId) deps.transferGeneralToUnit?.(dOpenClassId, e.target.value)
+  }
+  const dkRefRoster = shell.querySelector('#dkRefRosterBtn')
+  if (dkRefRoster) dkRefRoster.onclick = () => deps.refreshTeacherRosters?.(dOpenClassId)
   shell.querySelectorAll('[data-dk-itemunit]').forEach(sel => {
     sel.onchange = e => {
       const [type, itemId] = String(sel.dataset.dkItemunit || '').split(':')
@@ -2749,6 +2778,7 @@ function render() {
     el.onclick = e => {
       if (e.target.closest('.cls-dots-wrap')) return
       dOpenClassId = el.dataset.dkOpencls; dClassSubTab = 'books'; render()
+      deps.refreshTeacherRosters?.(dOpenClassId)
     }
   })
   shell.querySelectorAll('[data-dk-tclsmenu-btn]').forEach(btn => {

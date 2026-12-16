@@ -312,8 +312,8 @@ const INDEPENDENT_TRACKS = {
   },
   elementary: {
     id: 'elementary',
-    label: 'Elementary Starter',
-    words: makeWords('elementary', 'Elementary Starter', [
+    label: 'Foundational',
+    words: makeWords('elementary', 'Foundational', [
       ['Curious', 'adj.', 'Eager to know or learn something new.', ['interested', 'wondering', 'inquisitive'], 'The curious puppy sniffed every corner of the yard.'],
       ['Enormous', 'adj.', 'Very large in size, quantity, or extent.', ['huge', 'giant', 'massive', 'big'], 'They built an enormous snow fort after school.'],
       ['Clever', 'adj.', 'Quick to understand, learn, and think of smart ideas.', ['smart', 'bright', 'sharp', 'quick'], 'She found a clever shortcut to finish the puzzle.'],
@@ -338,7 +338,7 @@ const SAMPLE_STUDENTS = [
 ]
 
 const LEVEL_WORDS = {
-  'Middle School': makeWords('middle', 'Middle School', [
+  'Developing': makeWords('middle', 'Developing', [
     ['Persevere', 'v.', 'To keep trying even when something gets tough.', ['keep going', 'push through', 'stick with it'], 'She chose to persevere until she nailed the kickflip.'],
     ['Elaborate', 'v.', 'To explain something in more detail.', ['expand on', 'explain more', 'add detail'], 'Could you elaborate on why that experiment worked?'],
     ['Reluctant', 'adj.', 'Unwilling or hesitant to do something.', ['hesitant', 'unsure', 'slow to agree'], 'He was reluctant to jump into the freezing lake first.'],
@@ -356,7 +356,7 @@ const LEVEL_WORDS = {
     ['Fierce', 'adj.', 'Intense, powerful, and full of energy.', ['intense', 'strong', 'bold'], 'A fierce wind rattled the gym doors during practice.'],
     ['Mysterious', 'adj.', 'Hard to explain or understand; full of intrigue.', ['secretive', 'puzzling', 'unknown'], 'A mysterious note was taped inside the library book.']
   ]),
-  'College': makeWords('college', 'College', [
+  'Proficient': makeWords('college', 'Proficient', [
     ['Paradigm', 'n.', 'A foundational framework or model that shapes how a field thinks.', ['framework', 'model', 'worldview'], 'Smartphones created a new paradigm for daily learning.'],
     ['Cogent', 'adj.', 'Clear, logical, and deeply convincing in argument.', ['convincing', 'sharp', 'well-reasoned'], 'Her cogent thesis paper earned top marks in the seminar.'],
     ['Dichotomy', 'n.', 'A sharp division or contrast between two opposing things.', ['split', 'two-way contrast', 'divide'], 'There is a clear dichotomy between cramming and spaced recall.'],
@@ -374,7 +374,7 @@ const LEVEL_WORDS = {
     ['Conjecture', 'n.', 'An opinion or conclusion formed without complete proof yet.', ['guesswork', 'speculation', 'unproven idea'], 'Without survey data, that estimate is pure conjecture.'],
     ['Salience', 'n.', 'The quality of standing out clearly and grabbing attention.', ['prominence', 'standout factor', 'clarity'], 'Repetition increases the salience of newly learned vocabulary.']
   ]),
-  'Adult': makeWords('adult', 'Adult', [
+  'Advanced': makeWords('adult', 'Advanced', [
     ['Discernment', 'n.', 'The ability to judge people, choices, and situations wisely.', ['good judgment', 'sharp eye', 'wisdom'], 'Good discernment helps you spot real value from hype.'],
     ['Candor', 'n.', 'Open, honest, and sincere expression without games.', ['honesty', 'openness', 'straight talk'], 'Everyone appreciated her candor during the budget review.'],
     ['Prudent', 'adj.', 'Acting with care and thought for the future.', ['wise', 'careful', 'sensible'], 'Keeping an emergency cushion is always a prudent move.'],
@@ -412,7 +412,7 @@ const DEFAULT_STATE = {
     avatar: '',
     school: '',
     schoolCity: '',
-    ageGroup: 'High School',
+    ageGroup: 'Intermediate',
     careerTrack: 'everyday',
     interests: ['everyday', 'business'],
     subjects: [],
