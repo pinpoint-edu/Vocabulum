@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.97'
-const APP_BUILD = 'vocabulum-pwa-v97'
+const APP_VERSION = '1.0.98'
+const APP_BUILD = 'vocabulum-pwa-v98'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -681,10 +681,23 @@ function copyClassInviteLink(cls) {
 }
 
 async function joinClassFromInviteCode(rawCode) {
+  if (state.role === 'teacher') {
+    showToast("Teachers can't join classes as students")
+    return false
+  }
   const code = String(rawCode || '').trim().toUpperCase()
   if (!code || code.length < 4 || !DB?.joinClassByCode) return false
+  const alreadyByCode = (state.joinedClasses || []).find(x => String(x.code || '').trim().toUpperCase() === code)
+  if (alreadyByCode) {
+    showToast(`You're already in ${alreadyByCode.name || 'this class'}`)
+    return false
+  }
   const { cls, error } = await DB.joinClassByCode(code)
   if (error || !cls) { showToast(error || `Class ${code} not found`); return false }
+  if ((state.joinedClassIds || []).includes(cls.id) || (state.joinedClasses || []).some(x => x.id === cls.id)) {
+    showToast(`You're already in ${cls.name || 'this class'}`)
+    return false
+  }
   const incomingBooks = (Array.isArray(cls.books_json) ? cls.books_json : []).map(b => ({ ...b, remoteClassId: cls.id }))
   const incomingWords = (Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []).map(w => ({ ...w, remoteClassId: cls.id }))
   const incomingSets = (Array.isArray(cls.sets_json) ? cls.sets_json : []).map(s => ({ ...s, remoteClassId: cls.id, shared: true }))
@@ -1123,6 +1136,10 @@ function openClassInviteModal(invite) {
 }
 
 async function acceptClassInvite(inviteId) {
+  if (state.role === 'teacher') {
+    showToast("Teachers can't join classes as students")
+    return false
+  }
   const inv = (state.pendingInvites || []).find(i => i.id === inviteId)
   if (!inv) return false
   state.pendingInvites = (state.pendingInvites || []).filter(i => i.id !== inviteId)
@@ -3198,7 +3215,6 @@ function renderOnboarding() {
       ${isTeacherRole ? `
         <input class="app-input" id="obTeacherRoom" placeholder="Optional: Room or Dept (e.g. Room 204 · English)" value="${escapeHtml(state.profile.room || '')}">
       ` : ''}
-      ${state.profile.school ? `<div class="app-pill red" style="align-self:flex-start">Selected: ${escapeHtml(state.profile.school)}</div>` : ''}
       ${schoolLoading ? `<div class="app-pos">Searching U.S. schools...</div>` : ''}
       ${schoolError ? `<div class="app-pos" style="color:var(--red)">${escapeHtml(schoolError)}</div>` : ''}
       <div class="school-results">
@@ -4200,12 +4216,19 @@ function renderCurriculumPane() {
   })
   const joinBtn = pane.querySelector('#joinClassCodeBtn')
   if (joinBtn) joinBtn.onclick = async () => {
+    if (state.role === 'teacher') { showToast("Teachers can't join classes as students"); return }
     const code = (pane.querySelector('#joinClassCodeInp')?.value || '').trim().toUpperCase()
     if (!code) { showToast('Enter a class code'); return }
+    const alreadyByCode = (state.joinedClasses || []).find(x => String(x.code || '').trim().toUpperCase() === code)
+    if (alreadyByCode) { showToast(`You're already in ${alreadyByCode.name || 'this class'}`); return }
     joinBtn.disabled = true
     const { cls, error } = await DB.joinClassByCode(code)
     joinBtn.disabled = false
     if (error || !cls) { showToast(error || 'Class not found'); return }
+    if ((state.joinedClassIds || []).includes(cls.id) || (state.joinedClasses || []).some(x => x.id === cls.id)) {
+      showToast(`You're already in ${cls.name || 'this class'}`)
+      return
+    }
     const incomingBooks = (Array.isArray(cls.books_json) ? cls.books_json : []).map(b => ({ ...b, remoteClassId: cls.id }))
     const incomingWords = (Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []).map(w => ({ ...w, remoteClassId: cls.id }))
     const incomingSets = (Array.isArray(cls.sets_json) ? cls.sets_json : []).map(s => ({ ...s, remoteClassId: cls.id, shared: true }))
@@ -5848,7 +5871,7 @@ function renderTeacherShell() {
       bodyHtml = `
         <div class="app-head">
           <div>
-            <div class="app-eyebrow">${escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'TEACHER')} · STUDIO</div>
+            ${state.profile.school ? `<div class="app-eyebrow">${escapeHtml(state.profile.school)}</div>` : ''}
             <div class="app-brand" style="font-size:26px">Classes</div>
           </div>
           <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>

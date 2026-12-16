@@ -1689,7 +1689,7 @@ function render() {
         mainHtml = `
           <div class="dk-top">
             <div>
-              <div class="app-eyebrow">TEACHER STUDIO · ${state.districtPlan ? 'DISTRICT PAID PLAN' : 'FREE TEACHER PLAN'}${state.gcTeacherVerified ? ' · VERIFIED TEACHER' : ''}</div>
+              ${state.profile.school ? `<div class="app-eyebrow">${escapeHtml(state.profile.school)}</div>` : ''}
               <h1 class="dk-h1">Your Classrooms</h1>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -2375,12 +2375,18 @@ function render() {
   })
   const dkJoinBtn = shell.querySelector('#dkJoinCodeBtn')
   if (dkJoinBtn) dkJoinBtn.onclick = async () => {
+    if (state.role === 'teacher') return showToast("Teachers can't join classes as students")
     const code = (shell.querySelector('#dkJoinCodeInp')?.value || '').trim().toUpperCase()
     if (code.length < 4) return showToast('Enter a class join code')
+    const alreadyByCode = (state.joinedClasses || []).find(x => String(x.code || '').trim().toUpperCase() === code)
+    if (alreadyByCode) return showToast(`You're already in ${alreadyByCode.name || 'this class'}`)
     dkJoinBtn.disabled = true
     const { cls, error } = (await deps.DB?.joinClassByCode?.(code)) || {}
     dkJoinBtn.disabled = false
     if (error || !cls) return showToast(error || 'Class not found')
+    if ((state.joinedClassIds || []).includes(cls.id) || (state.joinedClasses || []).some(x => x.id === cls.id)) {
+      return showToast(`You're already in ${cls.name || 'this class'}`)
+    }
     const incomingBooks = (Array.isArray(cls.books_json) ? cls.books_json : []).map(b => ({ ...b, remoteClassId: cls.id }))
     const incomingWords = (Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []).map(w => ({ ...w, remoteClassId: cls.id }))
     const incomingSets = (Array.isArray(cls.sets_json) ? cls.sets_json : []).map(s => ({ ...s, remoteClassId: cls.id, shared: true }))
@@ -3320,7 +3326,6 @@ function renderDesktopEntry(shell) {
             <input class="app-input" id="dkObRoom" placeholder="e.g. Room 204 · English Department" value="${escapeHtml(state.profile.room || '')}">
           </div>
         ` : ''}
-        ${state.profile.school ? `<div class="app-pill red" style="align-self:flex-start">Selected: ${escapeHtml(state.profile.school)}</div>` : ''}
         ${dSchoolErr ? `<div class="app-pos" style="color:var(--red)">${escapeHtml(dSchoolErr)}</div>` : ''}
         <div class="school-results" style="max-height:240px;max-width:560px">
           ${dSchoolRes.map((s, i) => `
