@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/settings", "destination": "/settings.html" },
     { "source": "/login", "destination": "/index.html" },
     { "source": "/setup", "destination": "/index.html" },
     { "source": "/terms", "destination": "/index.html" },

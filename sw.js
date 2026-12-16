@@ -1,7 +1,8 @@
-const CACHE_NAME = 'vocabulum-pwa-v91'
+const CACHE_NAME = 'vocabulum-pwa-v92'
 const ASSETS = [
   './',
   './index.html',
+  './settings.html',
   './styles.css',
   './data.js',
   './supabase.js',
@@ -11,6 +12,8 @@ const ASSETS = [
   './books.js',
   './legal.js',
   './classroom.js',
+  './modals.js',
+  './settings.js',
   './desktop.js',
   './app.js',
   './manifest.webmanifest',
@@ -44,13 +47,14 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return
 
   if (event.request.mode === 'navigate') {
+    const fallbackDoc = url.pathname.startsWith('/settings') ? './settings.html' : './index.html'
     event.respondWith(
       fetch(event.request)
         .then(resp => {
           if (resp && resp.status === 200) return resp
-          return caches.match('./index.html').then(c => c || resp)
+          return caches.match(fallbackDoc).then(c => c || resp)
         })
-        .catch(() => caches.match('./index.html').then(c => c || caches.match('./').then(r => r || new Response('Offline', { status: 503 }))))
+        .catch(() => caches.match(fallbackDoc).then(c => c || caches.match('./').then(r => r || new Response('Offline', { status: 503 }))))
     )
     return
   }

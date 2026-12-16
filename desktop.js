@@ -3562,13 +3562,7 @@ function openLegal(type) {
 }
 
 function openFullSettings(tab = 'account') {
-  const state = deps?.getState?.()
-  if (!state) return
-  dSettingsTab = tab || 'account'
-  if (state.role === 'teacher') state._deskTeacherTab = 'settings'
-  else state.tab = 'settings'
-  saveState()
-  render()
+  window.location.href = `/settings?tab=${encodeURIComponent(tab || 'account')}`
 }
 
 function onSignOut() {

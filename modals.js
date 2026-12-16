@@ -1,0 +1,291 @@
+;(() => {
+let deps = null
+
+function init(d) {
+  deps = d || {}
+}
+
+function openLevelCalibrationModal() {
+  if (!deps) return
+  const { getState, saveState, renderAll, closeSheet, ICONS, escapeHtml } = deps
+  const state = getState()
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  const checks = [
+    { level: 'Foundational', word: 'Curious', q: 'Eager to know or learn something new', opts: ['Eager to know or learn something new', 'Very tired after a long trip', 'Moving slowly without sound', 'Refusing to share with others'] },
+    { level: 'Developing', word: 'Resilient', q: 'Able to recover quickly from difficulties', opts: ['Able to recover quickly from difficulties', 'Speaking in a very quiet voice', 'Easy to break under pressure', 'Happening only once a year'] },
+    { level: 'Intermediate', word: 'Pragmatic', q: 'Focused on practical results over theory', opts: ['Focused on practical results over theory', 'Overly emotional in an argument', 'Impossible to see clearly', 'Strictly following old traditions'] },
+    { level: 'Proficient', word: 'Ubiquitous', q: 'Present or found everywhere at once', opts: ['Present or found everywhere at once', 'Hidden deep underground', 'Lasting only a few seconds', 'Impossible to understand'] },
+    { level: 'Advanced', word: 'Ephemeral', q: 'Lasting for a very short time', opts: ['Lasting for a very short time', 'Completely permanent and unchanging', 'Causing loud disagreement', 'Relating to ancient history'] },
+    { level: 'Mastery', word: 'Perspicacious', q: 'Having sharp insight and quick understanding', opts: ['Having sharp insight and quick understanding', 'Stubbornly refusing to compromise', 'Extremely generous with money', 'Uncertain about what to do next'] }
+  ]
+  let idx = 0
+  let correct = 0
+
+  const renderStep = () => {
+    if (idx >= checks.length) {
+      const tier = correct <= 1 ? 'Foundational' : correct === 2 ? 'Developing' : correct === 3 ? 'Intermediate' : correct === 4 ? 'Proficient' : correct === 5 ? 'Advanced' : 'Mastery'
+      state.profile.ageGroup = tier
+      saveState()
+      renderAll()
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="app-eyebrow">CALIBRATION COMPLETE</div>
+          <button class="sheet-icon-btn confirm" id="calDoneBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
+        </div>
+        <div class="serif" style="font-size:28px;line-height:1.15">Recommended Level: ${escapeHtml(tier)}</div>
+        <div class="app-pos" style="line-height:1.5">You answered ${correct} of ${checks.length} right. Your word feed is now calibrated to <b>${escapeHtml(tier)}</b> (you can change this anytime in Settings).</div>
+        <button class="app-btn p" id="calFinishBtn" style="width:100%">Start Learning</button>
+      `
+      content.querySelector('#calDoneBtn').onclick = closeSheet
+      content.querySelector('#calFinishBtn').onclick = closeSheet
+      return
+    }
+    const item = checks[idx]
+    const shuffled = [...item.opts].sort(() => Math.random() - 0.5)
+    const pct = Math.round((idx / checks.length) * 100)
+    content.innerHTML = `
+      <div class="prac-bar"><i style="width:${pct}%"></i></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="app-eyebrow">30-SECOND LEVEL CHECK · ${idx + 1} / ${checks.length}</div>
+        <button class="sheet-icon-btn" id="calCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="serif" style="font-size:30px;line-height:1.15">${escapeHtml(item.word)}</div>
+      <div class="app-pos">Pick the closest meaning:</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${shuffled.map((o, i) => `<button class="quiz-opt" data-cal-opt="${i}" style="text-align:left">${escapeHtml(o)}</button>`).join('')}
+      </div>
+    `
+    content.querySelector('#calCloseBtn').onclick = closeSheet
+    content.querySelectorAll('[data-cal-opt]').forEach(btn => {
+      btn.onclick = () => {
+        const picked = shuffled[Number(btn.dataset.calOpt)]
+        if (picked === item.q) correct++
+        idx++
+        renderStep()
+      }
+    })
+  }
+
+  renderStep()
+  sheet.style.transform = ''
+  bd.classList.add('open')
+}
+
+function printVocabQuiz(defaultTitle, words) {
+  if (!deps) return
+  const { getAllWords, closeSheet, showToast, ICONS, ms, escapeHtml } = deps
+  const fullList = (Array.isArray(words) ? words : []).filter(w => w && w.word)
+  if (!fullList.length) { showToast('No words to print'); return }
+
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  const opts = {
+    title: defaultTitle || 'Vocabulary Quiz',
+    directions: 'Read each item carefully and write or circle the best answer.',
+    count: Math.min(fullList.length, 12),
+    shuffle: false,
+    wordBank: true,
+    answerKey: true,
+    types: { matching: true, mc: false, blank: false, shortDef: false }
+  }
+
+  const buildExampleBlank = w => {
+    let text = String(w.quote || '').trim()
+    if (!text) {
+      const lower = String(w.word || '').toLowerCase()
+      const pos = String(w.pos || '').toLowerCase()
+      if (pos.startsWith('adj')) text = `Their ${lower} approach stood out immediately.`
+      else if (pos.startsWith('v')) text = `They decided to ${lower} before the deadline.`
+      else if (pos.startsWith('adv')) text = `She responded ${lower} to the question.`
+      else text = `The ${lower} became the central focus of the lesson.`
+    }
+    const esc = String(w.word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return text.replace(new RegExp(`\\b${esc}\\w*\\b`, 'gi'), '________________')
+  }
+
+  const executePrint = () => {
+    const selectedTypes = Object.entries(opts.types).filter(([, on]) => on).map(([k]) => k)
+    if (!selectedTypes.length) { showToast('Pick at least one question type'); return }
+    const n = Math.max(1, Math.min(fullList.length, Number(opts.count) || fullList.length))
+    let picked = fullList.slice(0, n)
+    if (opts.shuffle) picked = [...picked].sort(() => Math.random() - 0.5)
+
+    let root = document.getElementById('printQuizRoot')
+    if (!root) {
+      root = document.createElement('div')
+      root.id = 'printQuizRoot'
+      document.body.appendChild(root)
+    }
+
+    const bankWords = [...picked].sort(() => Math.random() - 0.5)
+    const allPool = getAllWords()
+    const letters = ['A', 'B', 'C', 'D']
+    const itemsHtml = []
+    const keyItems = []
+
+    picked.forEach((w, idx) => {
+      const qType = selectedTypes[idx % selectedTypes.length]
+      const num = idx + 1
+      if (qType === 'matching') {
+        itemsHtml.push(`
+          <div class="pq-item">
+            <b>${num}.</b> <span class="pq-blank"></span>
+            <span>${escapeHtml(w.def || (w.synonyms || []).join(', '))}</span>
+            ${w.pos ? `<span style="color:#666;font-size:12px"> (${escapeHtml(w.pos)})</span>` : ''}
+          </div>
+        `)
+        keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<i>(${escapeHtml(w.pos)})</i>` : ''} - ${escapeHtml(w.def || '')}`)
+      } else if (qType === 'blank') {
+        itemsHtml.push(`
+          <div class="pq-item">
+            <b>${num}.</b> ${escapeHtml(buildExampleBlank(w))}
+            ${w.pos ? `<span style="color:#666;font-size:12px"> (${escapeHtml(w.pos)})</span>` : ''}
+          </div>
+        `)
+        keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> (Fill in the blank)`)
+      } else if (qType === 'mc') {
+        const distractors = allPool.filter(x => x && x.id !== w.id && x.def).sort(() => Math.random() - 0.5).slice(0, 3)
+        const choices = [w, ...distractors].sort(() => Math.random() - 0.5)
+        const ansIdx = choices.findIndex(c => c.id === w.id)
+        itemsHtml.push(`
+          <div class="pq-item">
+            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:12px">(${escapeHtml(w.pos)})</span>` : ''}
+            <div class="pq-mc-opts">
+              ${choices.map((c, ci) => `<div><b>${letters[ci]}.</b> ${escapeHtml(String(c.def || '').slice(0, 95))}</div>`).join('')}
+            </div>
+          </div>
+        `)
+        keyItems.push(`<b>${num}. ${letters[Math.max(0, ansIdx)]}</b> - ${escapeHtml(w.word)}: ${escapeHtml(w.def || '')}`)
+      } else {
+        itemsHtml.push(`
+          <div class="pq-item">
+            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:12px">(${escapeHtml(w.pos)})</span>` : ''} - Write the definition:
+            <span class="pq-write-line"></span>
+          </div>
+        `)
+        keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> - ${escapeHtml(w.def || '')}`)
+      }
+    })
+
+    root.innerHTML = `
+      <div class="pq-header">
+        <div>
+          <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Quiz')}</h1>
+          ${opts.directions ? `<div class="pq-sub">${escapeHtml(opts.directions)}</div>` : ''}
+        </div>
+        <div class="pq-fields">
+          <span>Name: <span class="pq-field-line"></span></span>
+          <span>Date: <span class="pq-field-line short"></span></span>
+          <span>Period: <span class="pq-field-line short"></span></span>
+        </div>
+      </div>
+      ${opts.wordBank ? `
+        <div class="pq-bank">
+          <b>Word Bank (${picked.length}):</b> ${bankWords.map(w => escapeHtml(w.word)).join(' &nbsp;·&nbsp; ')}
+        </div>
+      ` : ''}
+      ${itemsHtml.join('')}
+      ${opts.answerKey ? `
+        <div class="pq-key">
+          <div class="pq-header">
+            <div>
+              <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Quiz')} - Answer Key</h1>
+              <div class="pq-sub">${picked.length} Terms</div>
+            </div>
+          </div>
+          ${keyItems.map(line => `<div class="pq-item">${line}</div>`).join('')}
+        </div>
+      ` : ''}
+    `
+    closeSheet()
+    setTimeout(() => window.print(), 120)
+  }
+
+  const renderModal = () => {
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div class="app-eyebrow">PRINT WORKSHEET / QUIZ</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">Print Options</div>
+        </div>
+        <button class="sheet-icon-btn" id="pqCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="dk-modal-2col">
+        <div class="dk-modal-col">
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">PAPER TITLE</div>
+            <input class="app-input" id="pqTitleInp" value="${escapeHtml(opts.title)}" placeholder="Quiz title">
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">DIRECTIONS (OPTIONAL)</div>
+            <input class="app-input" id="pqDirInp" value="${escapeHtml(opts.directions)}" placeholder="Instructions at top of paper">
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+              <span class="app-pos">TOP # OF WORDS</span>
+              <span class="mono" style="font-size:13px;font-weight:600">${opts.count} / ${fullList.length}</span>
+            </div>
+            <input type="range" id="pqCountRange" min="1" max="${fullList.length}" value="${opts.count}" style="width:100%;accent-color:var(--red)">
+          </div>
+        </div>
+
+        <div class="dk-modal-col">
+          <div>
+            <div class="app-pos" style="margin-bottom:6px">QUESTION TYPES</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              ${[
+                ['matching', 'Matching / Bank'],
+                ['mc', 'Multiple Choice'],
+                ['blank', 'Fill in the Blank'],
+                ['shortDef', 'Write Definition']
+              ].map(([k, lbl]) => `
+                <button type="button" class="interest-box ${opts.types[k] ? 'on' : ''}" data-pq-type="${k}" style="padding:9px 8px;font-size:12.5px">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div class="app-pos">LAYOUT</div>
+            <div style="display:flex;gap:7px;flex-wrap:wrap">
+              <button type="button" class="chip-btn ${opts.wordBank ? 'on' : ''}" id="pqBankTog">${ms('list_alt', 'ms-xs')} Word Bank</button>
+              <button type="button" class="chip-btn ${opts.answerKey ? 'on' : ''}" id="pqKeyTog">${ms('key', 'ms-xs')} Answer Key</button>
+              <button type="button" class="chip-btn ${opts.shuffle ? 'on' : ''}" id="pqShufTog">${ms('shuffle', 'ms-xs')} Shuffle</button>
+            </div>
+            <div class="app-pos" style="font-size:11.5px">Header includes blank Name, Date, and Period lines in modern sans-serif print typography.</div>
+          </div>
+          <div class="app-btns" style="margin-top:auto">
+            <button type="button" class="app-btn" id="pqCancelBtn">Cancel</button>
+            <button type="button" class="app-btn p" id="pqPrintNowBtn">${ms('print', 'ms-sm')} Print Paper</button>
+          </div>
+        </div>
+      </div>
+    `
+    content.querySelector('#pqCloseBtn').onclick = closeSheet
+    content.querySelector('#pqCancelBtn').onclick = closeSheet
+    content.querySelector('#pqTitleInp').oninput = e => { opts.title = e.target.value }
+    content.querySelector('#pqDirInp').oninput = e => { opts.directions = e.target.value }
+    content.querySelector('#pqCountRange').oninput = e => { opts.count = Number(e.target.value); renderModal() }
+    content.querySelectorAll('[data-pq-type]').forEach(b => {
+      b.onclick = () => { opts.types[b.dataset.pqType] = !opts.types[b.dataset.pqType]; renderModal() }
+    })
+    content.querySelector('#pqBankTog').onclick = () => { opts.wordBank = !opts.wordBank; renderModal() }
+    content.querySelector('#pqKeyTog').onclick = () => { opts.answerKey = !opts.answerKey; renderModal() }
+    content.querySelector('#pqShufTog').onclick = () => { opts.shuffle = !opts.shuffle; renderModal() }
+    content.querySelector('#pqPrintNowBtn').onclick = executePrint
+  }
+
+  renderModal()
+  sheet.style.transform = ''
+  bd.classList.add('open')
+}
+
+window.VOCABULUM_MODALS = { init, openLevelCalibrationModal, printVocabQuiz }
+})()
