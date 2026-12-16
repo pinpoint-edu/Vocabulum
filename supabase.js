@@ -16,6 +16,7 @@ let lastSyncAt = 0
 let syncTimer = null
 let onAuthChangeCb = null
 let realtimeChannel = null
+let teacherRosterChannel = null
 
 async function getClient() {
   if (client) return client
@@ -484,8 +485,8 @@ async function joinClassByCode(rawCode) {
   }
 }
 
-/* ---------- Live Supabase Realtime: Teacher -> Student Live Push ---------- */
-async function subscribeToJoinedClasses(classIds, onClassUpdate, onClassDelete) {
+/* ---------- Live Supabase Realtime: Teacher <-> Student Live Sync ---------- */
+async function subscribeToJoinedClasses(classIds, onClassUpdate, onClassDelete, onRosterChange) {
   const sb = await getClient()
   const ids = (classIds || []).filter(Boolean)
   if (!sb) return
@@ -507,6 +508,33 @@ async function subscribeToJoinedClasses(classIds, onClassUpdate, onClassDelete) 
       const oldRow = payload?.old
       if (oldRow && idSet.has(oldRow.id) && typeof onClassDelete === 'function') {
         onClassDelete(oldRow.id)
+      }
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'class_memberships' }, payload => {
+      const cid = payload?.new?.class_id || payload?.old?.class_id
+      if (cid && idSet.has(cid) && typeof onRosterChange === 'function') {
+        onRosterChange(cid)
+      }
+    })
+    .subscribe()
+}
+
+async function subscribeToTeacherRosters(remoteClassIds, onRosterChange) {
+  const sb = await getClient()
+  const ids = (remoteClassIds || []).filter(Boolean)
+  if (!sb) return
+  if (teacherRosterChannel) {
+    try { sb.removeChannel(teacherRosterChannel) } catch {}
+    teacherRosterChannel = null
+  }
+  if (!ids.length) return
+  const idSet = new Set(ids)
+  teacherRosterChannel = sb
+    .channel('vocabulum-teacher-rosters')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'class_memberships' }, payload => {
+      const cid = payload?.new?.class_id || payload?.old?.class_id
+      if (cid && idSet.has(cid) && typeof onRosterChange === 'function') {
+        onRosterChange(cid)
       }
     })
     .subscribe()
@@ -701,6 +729,7 @@ window.VOCABULUM_DB = {
   isUsernameAvailable,
   joinClassByCode,
   subscribeToJoinedClasses,
+  subscribeToTeacherRosters,
   computeNextSrs,
   syncWordProgress,
   fetchClassMastery,

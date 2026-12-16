@@ -746,6 +746,7 @@ function render() {
                     <button type="button" class="danger" data-dk-leavescls="${escapeHtml(openStuCls.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
                   </div>
                 </div>
+                <button class="cls-dots-btn on-dark" id="dkStuClsInfoBtn" title="Class Info" aria-label="Class Info">${ms('info', 'ms-sm')}</button>
               </div>
             </div>
             <div style="margin-top:14px">
@@ -897,15 +898,6 @@ function render() {
                         </div>
                       ` : ''}
                     </div>
-
-                    <div class="dk-flat-panel">
-                      <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} Class Info</div>
-                      <div class="prof-info-row"><span class="k">${ms('person', 'ms-xs')} Teacher</span><span class="v">${escapeHtml(openStuCls.teacherName || 'Teacher')}</span></div>
-                      ${openStuCls.period ? `<div class="prof-info-row"><span class="k">${ms('schedule', 'ms-xs')} Period</span><span class="v">${escapeHtml(openStuCls.period)}</span></div>` : ''}
-                      ${openStuCls.room ? `<div class="prof-info-row"><span class="k">${ms('meeting_room', 'ms-xs')} Room</span><span class="v">${escapeHtml(openStuCls.room)}</span></div>` : ''}
-                      <div class="prof-info-row"><span class="k">${ms('groups', 'ms-xs')} Classmates</span><span class="v">${(openStuCls.roster || []).length}</span></div>
-                      <button class="app-btn" data-dk-stuclstab="people" style="width:100%;margin-top:2px">${ms('groups', 'ms-sm')} View People</button>
-                    </div>
                   </div>
                 </div>
 
@@ -1054,8 +1046,8 @@ function render() {
                     <div class="dk-gc-card-body">
                       <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} word${c.recentWords.length === 1 ? '' : 's'}</div>
                       ${c.recentWords.length ? `
-                        <div class="dk-syn-chips">
-                          ${c.recentWords.slice(0, 4).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
+                        <div class="dk-syn-chips cls-card-words">
+                          ${c.recentWords.slice(0, 14).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
                         </div>
                       ` : ''}
                       <button class="app-btn p" style="align-self:flex-start;padding:7px 14px;font-size:13px;margin-top:auto">Open Class →</button>
@@ -2500,6 +2492,68 @@ function render() {
   })
   const dkStuBack = shell.querySelector('#dkStuBackClasses')
   if (dkStuBack) dkStuBack.onclick = () => { dOpenStuClassId = null; dStuClassSubTab = 'sets'; render() }
+  const dkStuInfoBtn = shell.querySelector('#dkStuClsInfoBtn')
+  if (dkStuInfoBtn) dkStuInfoBtn.onclick = () => {
+    const cls = (deps.getStudentClasses ? deps.getStudentClasses() : []).find(c => c.id === dOpenStuClassId)
+    if (!cls) return
+    const sh = document.getElementById('sheet')
+    const bd = document.getElementById('sheetBackdrop')
+    const ct = document.getElementById('sheetContent')
+    sh.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+    bd.classList.remove('fullscreen-mode')
+    ct.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div class="app-eyebrow">CLASS INFORMATION</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">${escapeHtml(cls.name)}</div>
+        </div>
+        <button class="sheet-icon-btn" id="clsInfoClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <div class="prof-info-row"><span class="k">${ms('person', 'ms-xs')} Teacher</span><span class="v">${escapeHtml(cls.teacherName || 'Teacher')}</span></div>
+        ${cls.subject ? `<div class="prof-info-row"><span class="k">${ms('auto_stories', 'ms-xs')} Subject</span><span class="v">${escapeHtml(cls.subject)}</span></div>` : ''}
+        ${cls.period ? `<div class="prof-info-row"><span class="k">${ms('schedule', 'ms-xs')} Period</span><span class="v">${escapeHtml(cls.period)}</span></div>` : ''}
+        ${cls.room ? `<div class="prof-info-row"><span class="k">${ms('meeting_room', 'ms-xs')} Room</span><span class="v">${escapeHtml(cls.room)}</span></div>` : ''}
+        ${state.profile.school ? `<div class="prof-info-row"><span class="k">${ms('account_balance', 'ms-xs')} School</span><span class="v">${escapeHtml(state.profile.school)}</span></div>` : ''}
+        <div class="prof-info-row"><span class="k">${ms('library_books', 'ms-xs')} Study Sets</span><span class="v">${(cls.sets || []).length}</span></div>
+        <div class="prof-info-row"><span class="k">${ms('menu_book', 'ms-xs')} Books</span><span class="v">${(cls.books || []).length}</span></div>
+        <div class="prof-info-row"><span class="k">${ms('spellcheck', 'ms-xs')} Class Words</span><span class="v">${(cls.recentWords || []).length}</span></div>
+        <div class="prof-info-row"><span class="k">${ms('groups', 'ms-xs')} Classmates</span><span class="v">${(cls.roster || []).length}</span></div>
+      </div>
+      <div class="app-btns" style="margin-top:4px">
+        <button type="button" class="app-btn" id="clsInfoPeopleBtn">${ms('groups', 'ms-sm')} View People</button>
+        <button type="button" class="app-btn p" id="clsInfoDoneBtn">Done</button>
+      </div>
+    `
+    const closeInfo = () => bd.classList.remove('open')
+    ct.querySelector('#clsInfoClose').onclick = closeInfo
+    ct.querySelector('#clsInfoDoneBtn').onclick = closeInfo
+    ct.querySelector('#clsInfoPeopleBtn').onclick = () => {
+      closeInfo()
+      dStuClassSubTab = 'people'
+      render()
+    }
+    sh.style.transform = ''
+    bd.classList.add('open')
+  }
+  // Clamp class card word pills cleanly to at most 2 rows (stop before a 3rd row forms)
+  requestAnimationFrame(() => {
+    shell.querySelectorAll('.cls-card-words').forEach(box => {
+      const chips = [...box.children]
+      if (!chips.length) return
+      let rowTops = []
+      for (const ch of chips) {
+        const top = ch.offsetTop
+        if (!rowTops.includes(top)) {
+          if (rowTops.length >= 2) {
+            ch.remove()
+            continue
+          }
+          rowTops.push(top)
+        }
+      }
+    })
+  })
   shell.querySelectorAll('[data-dk-stuclstab]').forEach(btn => {
     btn.onclick = () => { dStuClassSubTab = btn.dataset.dkStuclstab; render() }
   })

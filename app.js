@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.0'
-const APP_BUILD = 'vocabulum-pwa-v110'
+const APP_VERSION = '1.1.1'
+const APP_BUILD = 'vocabulum-pwa-v111'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -4507,17 +4507,40 @@ function dropRemoteClassLocally(remoteClassId, toastMsg = '') {
 }
 
 function startRealtimeClassSync() {
-  // Fast real-time listener ONLY for critical student removals or class deletions.
-  // Cosmetic UI changes (like banner colors) wait until manual refresh.
+  // Fast real-time listener for critical student removals, class deletions, and live roster changes.
   if (!DB || !Array.isArray(state.joinedClassIds) || !state.joinedClassIds.length) return
   const myEmail = (DB.getUser?.()?.email || '').toLowerCase()
   DB.subscribeToJoinedClasses(state.joinedClassIds, row => {
     const roster = Array.isArray(row.roster_json) ? row.roster_json : []
     if (myEmail && roster.some(r => r && r.removed && String(r.email || '').trim().toLowerCase() === myEmail)) {
       dropRemoteClassLocally(row.id, `Removed from ${row.name}`)
+      return
+    }
+    const target = (state.joinedClasses || []).find(c => c.id === row.id)
+    if (target) {
+      target.roster = roster.filter(r => r && !r.removed)
+      saveState()
+      renderAll()
     }
   }, deletedId => {
     dropRemoteClassLocally(deletedId, 'A class was deleted by its teacher')
+  }, async changedClassId => {
+    const fresh = await DB.fetchClassRoster?.(changedClassId)
+    const target = (state.joinedClasses || []).find(c => c.id === changedClassId)
+    if (target && Array.isArray(fresh)) {
+      target.roster = fresh.filter(r => r && !r.removed)
+      saveState()
+      renderAll()
+    }
+  })
+}
+
+function startTeacherRosterRealtime() {
+  if (!DB?.subscribeToTeacherRosters || state.role !== 'teacher') return
+  const remoteIds = getTeacherClasses().map(c => DB.getRemoteClassId?.(c.id)).filter(Boolean)
+  if (!remoteIds.length) return
+  DB.subscribeToTeacherRosters(remoteIds, () => {
+    refreshTeacherRosters()
   })
 }
 
@@ -7471,6 +7494,7 @@ async function init() {
       if (state.role === 'teacher') {
         syncPublishedTeacherClasses(getTeacherClasses())
         refreshTeacherRosters()
+        startTeacherRosterRealtime()
       } else if (user.email) {
         const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [], state.handledInvites || {})
         if (res) {
