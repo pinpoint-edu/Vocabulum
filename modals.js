@@ -127,10 +127,13 @@ function printVocabQuiz(defaultTitle, words) {
     return text.replace(new RegExp(`\\b${esc}\\w*\\b`, 'gi'), '________________')
   }
 
-  const buildPaperHtml = () => {
+  const buildPaperParts = () => {
     const selectedTypes = Object.entries(opts.types).filter(([, on]) => on).map(([k]) => k)
     if (!selectedTypes.length) {
-      return `<div style="padding:28px 14px;text-align:center;color:#666;font-size:13px">Select at least one question type to preview the worksheet.</div>`
+      return {
+        page1: `<div style="padding:80px 24px;text-align:center;color:#666;font-size:15px">Select at least one question type to preview the worksheet.</div>`,
+        page2: ''
+      }
     }
     const n = Math.max(1, Math.min(fullList.length, Number(opts.count) || fullList.length))
     const sourceList = opts.shuffle ? shuffledOrder : fullList
@@ -153,7 +156,7 @@ function printVocabQuiz(defaultTitle, words) {
           <div class="pq-item">
             <b>${num}.</b> <span class="pq-blank"></span>
             <span>${escapeHtml(w.def || (w.synonyms || []).join(', '))}</span>
-            ${w.pos ? `<span style="color:#666;font-size:11px"> (${escapeHtml(w.pos)})</span>` : ''}
+            ${w.pos ? `<span style="color:#666;font-size:12px"> (${escapeHtml(w.pos)})</span>` : ''}
           </div>
         `)
         keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<i>(${escapeHtml(w.pos)})</i>` : ''} - ${escapeHtml(w.def || '')}`)
@@ -161,7 +164,7 @@ function printVocabQuiz(defaultTitle, words) {
         itemsHtml.push(`
           <div class="pq-item">
             <b>${num}.</b> ${escapeHtml(buildExampleBlank(w))}
-            ${w.pos ? `<span style="color:#666;font-size:11px"> (${escapeHtml(w.pos)})</span>` : ''}
+            ${w.pos ? `<span style="color:#666;font-size:12px"> (${escapeHtml(w.pos)})</span>` : ''}
           </div>
         `)
         keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> (Fill in the blank)`)
@@ -173,7 +176,7 @@ function printVocabQuiz(defaultTitle, words) {
         const ansIdx = ordered.findIndex(c => c.id === w.id)
         itemsHtml.push(`
           <div class="pq-item">
-            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:11px">(${escapeHtml(w.pos)})</span>` : ''}
+            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:12px">(${escapeHtml(w.pos)})</span>` : ''}
             <div class="pq-mc-opts">
               ${ordered.map((c, ci) => `<div><b>${letters[ci]}.</b> ${escapeHtml(String(c.def || '').slice(0, 95))}</div>`).join('')}
             </div>
@@ -183,7 +186,7 @@ function printVocabQuiz(defaultTitle, words) {
       } else {
         itemsHtml.push(`
           <div class="pq-item">
-            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:11px">(${escapeHtml(w.pos)})</span>` : ''} - Write the definition:
+            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:12px">(${escapeHtml(w.pos)})</span>` : ''} - Write the definition:
             <span class="pq-write-line"></span>
           </div>
         `)
@@ -191,7 +194,7 @@ function printVocabQuiz(defaultTitle, words) {
       }
     })
 
-    return `
+    const page1 = `
       <div class="pq-header">
         <div>
           <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Quiz')}</h1>
@@ -209,18 +212,17 @@ function printVocabQuiz(defaultTitle, words) {
         </div>
       ` : ''}
       ${itemsHtml.join('')}
-      ${opts.answerKey ? `
-        <div class="pq-key">
-          <div class="pq-header">
-            <div>
-              <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Quiz')} - Answer Key</h1>
-              <div class="pq-sub">${picked.length} Terms</div>
-            </div>
-          </div>
-          ${keyItems.map(line => `<div class="pq-item">${line}</div>`).join('')}
-        </div>
-      ` : ''}
     `
+    const page2 = opts.answerKey ? `
+      <div class="pq-header">
+        <div>
+          <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Quiz')} - Answer Key</h1>
+          <div class="pq-sub">${picked.length} Terms</div>
+        </div>
+      </div>
+      ${keyItems.map(line => `<div class="pq-item">${line}</div>`).join('')}
+    ` : ''
+    return { page1, page2 }
   }
 
   const executePrint = () => {
@@ -232,14 +234,49 @@ function printVocabQuiz(defaultTitle, words) {
       root.id = 'printQuizRoot'
       document.body.appendChild(root)
     }
-    root.innerHTML = buildPaperHtml()
+    const { page1, page2 } = buildPaperParts()
+    root.innerHTML = page1 + (page2 ? `<div class="pq-key">${page2}</div>` : '')
     closeSheet()
     setTimeout(() => window.print(), 120)
   }
 
+  let previewResizeObs = null
+  const fitLetterPages = () => {
+    const shell = content.querySelector('#pqPreviewShell')
+    if (!shell) return
+    const availW = Math.max(200, shell.clientWidth - 28)
+    const scale = Math.min(1, availW / 816)
+    const scaledH = Math.round(1056 * scale)
+    shell.querySelectorAll('.pq-letter-slot').forEach(slot => {
+      slot.style.width = Math.round(816 * scale) + 'px'
+      slot.style.height = scaledH + 'px'
+      const sheetEl = slot.querySelector('.pq-letter-sheet')
+      if (sheetEl) sheetEl.style.transform = `scale(${scale})`
+    })
+  }
+
+  const renderPreviewHtml = () => {
+    const { page1, page2 } = buildPaperParts()
+    return `
+      <div class="pq-page-tag">Page 1 · US Letter (8.5 × 11 in)</div>
+      <div class="pq-letter-slot">
+        <div class="pq-letter-sheet">${page1}</div>
+      </div>
+      ${page2 ? `
+        <div class="pq-page-tag" style="margin-top:12px">Page 2 · Answer Key</div>
+        <div class="pq-letter-slot">
+          <div class="pq-letter-sheet">${page2}</div>
+        </div>
+      ` : ''}
+    `
+  }
+
   const updatePreview = () => {
     const mount = content.querySelector('#pqPreviewMount')
-    if (mount) mount.innerHTML = buildPaperHtml()
+    if (mount) {
+      mount.innerHTML = renderPreviewHtml()
+      fitLetterPages()
+    }
     const cntLbl = content.querySelector('#pqCountLbl')
     if (cntLbl) cntLbl.textContent = `${opts.count} / ${fullList.length}`
   }
@@ -299,17 +336,21 @@ function printVocabQuiz(defaultTitle, words) {
 
         <div class="dk-modal-col">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="app-pos">LIVE PAPER PREVIEW</span>
-            <span class="app-pos" style="font-size:11px">8.5 × 11 in · Modern Sans</span>
+            <span class="app-pos">TRUE-TO-SCALE PREVIEW</span>
+            <span class="app-pos" style="font-size:11px">8.5 × 11 in · US Letter</span>
           </div>
-          <div class="pq-preview-shell">
-            <div class="pq-preview-page" id="pqPreviewMount">${buildPaperHtml()}</div>
+          <div class="pq-preview-shell" id="pqPreviewShell">
+            <div id="pqPreviewMount" class="pq-preview-stack">${renderPreviewHtml()}</div>
           </div>
         </div>
       </div>
     `
-    content.querySelector('#pqCloseBtn').onclick = closeSheet
-    content.querySelector('#pqCancelBtn').onclick = closeSheet
+    const cleanup = () => {
+      if (previewResizeObs) { previewResizeObs.disconnect(); previewResizeObs = null }
+      closeSheet()
+    }
+    content.querySelector('#pqCloseBtn').onclick = cleanup
+    content.querySelector('#pqCancelBtn').onclick = cleanup
     content.querySelector('#pqTitleInp').oninput = e => { opts.title = e.target.value; updatePreview() }
     content.querySelector('#pqDirInp').oninput = e => { opts.directions = e.target.value; updatePreview() }
     content.querySelector('#pqCountRange').oninput = e => { opts.count = Number(e.target.value); updatePreview() }
@@ -339,7 +380,17 @@ function printVocabQuiz(defaultTitle, words) {
       e.currentTarget.classList.toggle('on', opts.shuffle)
       updatePreview()
     }
-    content.querySelector('#pqPrintNowBtn').onclick = executePrint
+    content.querySelector('#pqPrintNowBtn').onclick = () => {
+      if (previewResizeObs) { previewResizeObs.disconnect(); previewResizeObs = null }
+      executePrint()
+    }
+    const pShell = content.querySelector('#pqPreviewShell')
+    if (pShell && typeof ResizeObserver !== 'undefined') {
+      if (previewResizeObs) previewResizeObs.disconnect()
+      previewResizeObs = new ResizeObserver(fitLetterPages)
+      previewResizeObs.observe(pShell)
+    }
+    requestAnimationFrame(fitLetterPages)
   }
 
   renderModal()
