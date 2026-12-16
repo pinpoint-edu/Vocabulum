@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v92'
+const CACHE_NAME = 'vocabulum-pwa-v93'
 const ASSETS = [
   './',
   './index.html',
@@ -55,6 +55,22 @@ self.addEventListener('fetch', event => {
           return caches.match(fallbackDoc).then(c => c || resp)
         })
         .catch(() => caches.match(fallbackDoc).then(c => c || caches.match('./').then(r => r || new Response('Offline', { status: 503 }))))
+    )
+    return
+  }
+
+  // Network-first for code assets (.js/.css) so new pages never pair with stale cached scripts
+  if (/\.(js|css)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(event.request)
+        .then(resp => {
+          if (resp && resp.status === 200) {
+            const copy = resp.clone()
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy))
+          }
+          return resp
+        })
+        .catch(() => caches.match(event.request).then(c => c || new Response('', { status: 504 })))
     )
     return
   }

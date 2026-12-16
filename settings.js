@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.92'
-const APP_BUILD = 'vocabulum-pwa-v92'
+const APP_VERSION = '1.0.93'
+const APP_BUILD = 'vocabulum-pwa-v93'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
@@ -399,6 +399,11 @@ function render() {
   if (delBtn) delBtn.onclick = async () => {
     const v = (root.querySelector('#setDelAcctInp')?.value || '').trim()
     if (v !== 'DELETE') return showToast('Type DELETE to confirm')
+    if (typeof DB?.deleteAccount !== 'function') {
+      showToast('App updating - reloading...')
+      window.location.reload()
+      return
+    }
     delBtn.disabled = true; delBtn.textContent = 'Deleting...'
     const res = await DB.deleteAccount()
     if (res?.error) { delBtn.disabled = false; delBtn.textContent = 'Delete Account Permanently'; showToast(res.error); return }
