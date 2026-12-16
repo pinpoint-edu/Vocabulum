@@ -1995,12 +1995,6 @@ function render() {
                 <div class="app-pos" style="margin-bottom:4px">DUE DATE (OPTIONAL)</div>
                 <input class="app-input" id="dkDueDateInp" type="date">
               </div>
-              ${state.districtPlan && targetCls?.gcCourseId ? `
-                <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;padding:4px 2px">
-                  <input type="checkbox" id="dkPostGcChk" checked style="width:16px;height:16px;accent-color:var(--red)">
-                  <span>Post assignment straight to Google Classroom Stream</span>
-                </label>
-              ` : ''}
               <button class="app-btn saved" id="dkAssignBtn" style="width:100%">${ms('check_circle', 'ms-sm')} Assign to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')}</button>
             ` : `<div class="app-pos" style="padding:20px 0">Tap words in the chapter or click Auto-Generate to review &amp; assign vocabulary.</div>`}
           </div>
@@ -3008,7 +3002,6 @@ function render() {
     const targets = getSyncedClasses(dTargetClassId)
     const ch = dChapters[dChapterIdx]
     const dueDate = (shell.querySelector('#dkDueDateInp')?.value || '').trim()
-    const postGc = Boolean(shell.querySelector('#dkPostGcChk')?.checked)
     const syncKey = targets.length > 1 ? ('sync-' + Date.now()) : ''
     const existingList = [...getAssignedBooks()]
     const touchedBooks = []
@@ -3049,18 +3042,9 @@ function render() {
     if (touchedBooks[0]) state.activeBookId = touchedBooks[0].id
     state.schoolConnected = true
     saveState(); deps.syncPublishedTeacherClasses?.(targets)
-    let postedGcCount = 0
-    if (postGc && state.districtPlan) {
-      for (let i = 0; i < targets.length; i++) {
-        if (targets[i]?.gcCourseId && touchedBooks[i]) {
-          const cw = await deps.postBookToGoogleClassroom?.(targets[i], touchedBooks[i])
-          if (cw) postedGcCount++
-        }
-      }
-    }
     dSelectedBook = null; dGenWords = []; state._deskTeacherTab = 'books'
     renderAll()
-    showToast(postedGcCount ? `Assigned & posted to ${postedGcCount} Google Classroom Stream${postedGcCount === 1 ? '' : 's'}` : (touchedBooks.length > 1 ? `Assigned to ${touchedBooks.length} synced classes` : `Assigned to ${touchedBooks[0]?.subject || 'class'}`))
+    showToast(touchedBooks.length > 1 ? `Assigned to ${touchedBooks.length} synced classes` : `Assigned to ${touchedBooks[0]?.subject || 'class'}`)
   }
   const dkWC = shell.querySelector('#dkWClsSel')
   if (dkWC) dkWC.onchange = e => { dTargetClassId = e.target.value; render() }

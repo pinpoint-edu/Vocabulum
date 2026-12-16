@@ -110,6 +110,9 @@ function printVocabQuiz(defaultTitle, words) {
     types: { matching: true, mc: false, blank: false, shortDef: false }
   }
 
+  let shuffledOrder = [...fullList].sort(() => Math.random() - 0.5)
+  let shuffledBankSeed = Math.random()
+
   const buildExampleBlank = w => {
     let text = String(w.quote || '').trim()
     if (!text) {
@@ -124,21 +127,19 @@ function printVocabQuiz(defaultTitle, words) {
     return text.replace(new RegExp(`\\b${esc}\\w*\\b`, 'gi'), '________________')
   }
 
-  const executePrint = () => {
+  const buildPaperHtml = () => {
     const selectedTypes = Object.entries(opts.types).filter(([, on]) => on).map(([k]) => k)
-    if (!selectedTypes.length) { showToast('Pick at least one question type'); return }
-    const n = Math.max(1, Math.min(fullList.length, Number(opts.count) || fullList.length))
-    let picked = fullList.slice(0, n)
-    if (opts.shuffle) picked = [...picked].sort(() => Math.random() - 0.5)
-
-    let root = document.getElementById('printQuizRoot')
-    if (!root) {
-      root = document.createElement('div')
-      root.id = 'printQuizRoot'
-      document.body.appendChild(root)
+    if (!selectedTypes.length) {
+      return `<div style="padding:28px 14px;text-align:center;color:#666;font-size:13px">Select at least one question type to preview the worksheet.</div>`
     }
-
-    const bankWords = [...picked].sort(() => Math.random() - 0.5)
+    const n = Math.max(1, Math.min(fullList.length, Number(opts.count) || fullList.length))
+    const sourceList = opts.shuffle ? shuffledOrder : fullList
+    const picked = sourceList.slice(0, n)
+    const bankWords = [...picked].sort((a, b) => {
+      const ha = (String(a.word || '').charCodeAt(0) * 31 + shuffledBankSeed * 100) % 97
+      const hb = (String(b.word || '').charCodeAt(0) * 31 + shuffledBankSeed * 100) % 97
+      return ha - hb
+    })
     const allPool = getAllWords()
     const letters = ['A', 'B', 'C', 'D']
     const itemsHtml = []
@@ -152,7 +153,7 @@ function printVocabQuiz(defaultTitle, words) {
           <div class="pq-item">
             <b>${num}.</b> <span class="pq-blank"></span>
             <span>${escapeHtml(w.def || (w.synonyms || []).join(', '))}</span>
-            ${w.pos ? `<span style="color:#666;font-size:12px"> (${escapeHtml(w.pos)})</span>` : ''}
+            ${w.pos ? `<span style="color:#666;font-size:11px"> (${escapeHtml(w.pos)})</span>` : ''}
           </div>
         `)
         keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<i>(${escapeHtml(w.pos)})</i>` : ''} - ${escapeHtml(w.def || '')}`)
@@ -160,19 +161,21 @@ function printVocabQuiz(defaultTitle, words) {
         itemsHtml.push(`
           <div class="pq-item">
             <b>${num}.</b> ${escapeHtml(buildExampleBlank(w))}
-            ${w.pos ? `<span style="color:#666;font-size:12px"> (${escapeHtml(w.pos)})</span>` : ''}
+            ${w.pos ? `<span style="color:#666;font-size:11px"> (${escapeHtml(w.pos)})</span>` : ''}
           </div>
         `)
         keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> (Fill in the blank)`)
       } else if (qType === 'mc') {
-        const distractors = allPool.filter(x => x && x.id !== w.id && x.def).sort(() => Math.random() - 0.5).slice(0, 3)
-        const choices = [w, ...distractors].sort(() => Math.random() - 0.5)
-        const ansIdx = choices.findIndex(c => c.id === w.id)
+        const distractors = allPool.filter(x => x && x.id !== w.id && x.def).slice(0, 3)
+        const choices = [w, ...distractors]
+        const rot = idx % choices.length
+        const ordered = [...choices.slice(rot), ...choices.slice(0, rot)]
+        const ansIdx = ordered.findIndex(c => c.id === w.id)
         itemsHtml.push(`
           <div class="pq-item">
-            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:12px">(${escapeHtml(w.pos)})</span>` : ''}
+            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:11px">(${escapeHtml(w.pos)})</span>` : ''}
             <div class="pq-mc-opts">
-              ${choices.map((c, ci) => `<div><b>${letters[ci]}.</b> ${escapeHtml(String(c.def || '').slice(0, 95))}</div>`).join('')}
+              ${ordered.map((c, ci) => `<div><b>${letters[ci]}.</b> ${escapeHtml(String(c.def || '').slice(0, 95))}</div>`).join('')}
             </div>
           </div>
         `)
@@ -180,7 +183,7 @@ function printVocabQuiz(defaultTitle, words) {
       } else {
         itemsHtml.push(`
           <div class="pq-item">
-            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:12px">(${escapeHtml(w.pos)})</span>` : ''} - Write the definition:
+            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:11px">(${escapeHtml(w.pos)})</span>` : ''} - Write the definition:
             <span class="pq-write-line"></span>
           </div>
         `)
@@ -188,7 +191,7 @@ function printVocabQuiz(defaultTitle, words) {
       }
     })
 
-    root.innerHTML = `
+    return `
       <div class="pq-header">
         <div>
           <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Quiz')}</h1>
@@ -218,8 +221,27 @@ function printVocabQuiz(defaultTitle, words) {
         </div>
       ` : ''}
     `
+  }
+
+  const executePrint = () => {
+    const selectedTypes = Object.entries(opts.types).filter(([, on]) => on).map(([k]) => k)
+    if (!selectedTypes.length) { showToast('Pick at least one question type'); return }
+    let root = document.getElementById('printQuizRoot')
+    if (!root) {
+      root = document.createElement('div')
+      root.id = 'printQuizRoot'
+      document.body.appendChild(root)
+    }
+    root.innerHTML = buildPaperHtml()
     closeSheet()
     setTimeout(() => window.print(), 120)
+  }
+
+  const updatePreview = () => {
+    const mount = content.querySelector('#pqPreviewMount')
+    if (mount) mount.innerHTML = buildPaperHtml()
+    const cntLbl = content.querySelector('#pqCountLbl')
+    if (cntLbl) cntLbl.textContent = `${opts.count} / ${fullList.length}`
   }
 
   const renderModal = () => {
@@ -231,7 +253,7 @@ function printVocabQuiz(defaultTitle, words) {
         </div>
         <button class="sheet-icon-btn" id="pqCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
-      <div class="dk-modal-2col">
+      <div class="dk-modal-2col pq-modal-grid">
         <div class="dk-modal-col">
           <div>
             <div class="app-pos" style="margin-bottom:5px">PAPER TITLE</div>
@@ -244,13 +266,10 @@ function printVocabQuiz(defaultTitle, words) {
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
               <span class="app-pos">TOP # OF WORDS</span>
-              <span class="mono" style="font-size:13px;font-weight:600">${opts.count} / ${fullList.length}</span>
+              <span class="mono" id="pqCountLbl" style="font-size:13px;font-weight:600">${opts.count} / ${fullList.length}</span>
             </div>
             <input type="range" id="pqCountRange" min="1" max="${fullList.length}" value="${opts.count}" style="width:100%;accent-color:var(--red)">
           </div>
-        </div>
-
-        <div class="dk-modal-col">
           <div>
             <div class="app-pos" style="margin-bottom:6px">QUESTION TYPES</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -271,26 +290,55 @@ function printVocabQuiz(defaultTitle, words) {
               <button type="button" class="chip-btn ${opts.answerKey ? 'on' : ''}" id="pqKeyTog">${ms('key', 'ms-xs')} Answer Key</button>
               <button type="button" class="chip-btn ${opts.shuffle ? 'on' : ''}" id="pqShufTog">${ms('shuffle', 'ms-xs')} Shuffle</button>
             </div>
-            <div class="app-pos" style="font-size:11.5px">Header includes blank Name, Date, and Period lines in modern sans-serif print typography.</div>
           </div>
           <div class="app-btns" style="margin-top:auto">
             <button type="button" class="app-btn" id="pqCancelBtn">Cancel</button>
             <button type="button" class="app-btn p" id="pqPrintNowBtn">${ms('print', 'ms-sm')} Print Paper</button>
           </div>
         </div>
+
+        <div class="dk-modal-col">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="app-pos">LIVE PAPER PREVIEW</span>
+            <span class="app-pos" style="font-size:11px">8.5 × 11 in · Modern Sans</span>
+          </div>
+          <div class="pq-preview-shell">
+            <div class="pq-preview-page" id="pqPreviewMount">${buildPaperHtml()}</div>
+          </div>
+        </div>
       </div>
     `
     content.querySelector('#pqCloseBtn').onclick = closeSheet
     content.querySelector('#pqCancelBtn').onclick = closeSheet
-    content.querySelector('#pqTitleInp').oninput = e => { opts.title = e.target.value }
-    content.querySelector('#pqDirInp').oninput = e => { opts.directions = e.target.value }
-    content.querySelector('#pqCountRange').oninput = e => { opts.count = Number(e.target.value); renderModal() }
+    content.querySelector('#pqTitleInp').oninput = e => { opts.title = e.target.value; updatePreview() }
+    content.querySelector('#pqDirInp').oninput = e => { opts.directions = e.target.value; updatePreview() }
+    content.querySelector('#pqCountRange').oninput = e => { opts.count = Number(e.target.value); updatePreview() }
     content.querySelectorAll('[data-pq-type]').forEach(b => {
-      b.onclick = () => { opts.types[b.dataset.pqType] = !opts.types[b.dataset.pqType]; renderModal() }
+      b.onclick = () => {
+        opts.types[b.dataset.pqType] = !opts.types[b.dataset.pqType]
+        b.classList.toggle('on', opts.types[b.dataset.pqType])
+        updatePreview()
+      }
     })
-    content.querySelector('#pqBankTog').onclick = () => { opts.wordBank = !opts.wordBank; renderModal() }
-    content.querySelector('#pqKeyTog').onclick = () => { opts.answerKey = !opts.answerKey; renderModal() }
-    content.querySelector('#pqShufTog').onclick = () => { opts.shuffle = !opts.shuffle; renderModal() }
+    content.querySelector('#pqBankTog').onclick = e => {
+      opts.wordBank = !opts.wordBank
+      e.currentTarget.classList.toggle('on', opts.wordBank)
+      updatePreview()
+    }
+    content.querySelector('#pqKeyTog').onclick = e => {
+      opts.answerKey = !opts.answerKey
+      e.currentTarget.classList.toggle('on', opts.answerKey)
+      updatePreview()
+    }
+    content.querySelector('#pqShufTog').onclick = e => {
+      opts.shuffle = !opts.shuffle
+      if (opts.shuffle) {
+        shuffledOrder = [...fullList].sort(() => Math.random() - 0.5)
+        shuffledBankSeed = Math.random()
+      }
+      e.currentTarget.classList.toggle('on', opts.shuffle)
+      updatePreview()
+    }
     content.querySelector('#pqPrintNowBtn').onclick = executePrint
   }
 

@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.94'
-const APP_BUILD = 'vocabulum-pwa-v94'
+const APP_VERSION = '1.0.95'
+const APP_BUILD = 'vocabulum-pwa-v95'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -5401,7 +5401,7 @@ async function openGoogleClassroomImportModal() {
         <div class="serif" style="font-size:22px">Connect Google Classroom</div>
         <button class="sheet-icon-btn" id="gcCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
-      <div class="app-pos" style="line-height:1.45">${escapeHtml(res.error || 'Grant Google Classroom permissions to import classes, rosters, and push assignments.')}</div>
+      <div class="app-pos" style="line-height:1.45">${escapeHtml(res.error || 'Grant Google Classroom permissions to import classes and student rosters.')}</div>
       <button class="app-btn p" id="gcReconnectBtn" style="width:100%">${ms('download', 'ms-sm')} Connect Google Classroom</button>
     `
     content.querySelector('#gcCloseBtn').onclick = closeSheet

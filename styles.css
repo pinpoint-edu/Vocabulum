@@ -4066,6 +4066,60 @@ body.desktop-mode textarea:focus-visible {
   .pq-key { page-break-before: always; }
 }
 
+.pq-preview-shell {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  max-height: 410px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.pq-preview-page {
+  background: #ffffff;
+  color: #161616;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  border-radius: 6px;
+  padding: 16px 18px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .12);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.pq-preview-page .pq-header {
+  border-bottom: 1.5px solid #161616;
+  padding-bottom: 8px;
+  margin-bottom: 11px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pq-preview-page .pq-title { font-size: 15px; font-weight: 700; letter-spacing: -.02em; margin: 0; color: #161616; }
+.pq-preview-page .pq-sub { font-size: 10px; color: #555; margin-top: 2px; }
+.pq-preview-page .pq-fields { display: flex; gap: 10px; font-size: 10px; color: #222; flex-wrap: wrap; }
+.pq-preview-page .pq-field-line { display: inline-block; border-bottom: 1px solid #222; min-width: 64px; height: 10px; vertical-align: bottom; }
+.pq-preview-page .pq-field-line.short { min-width: 44px; }
+.pq-preview-page .pq-bank {
+  border: 1px solid #d4d4d4;
+  background: #f8f8f8;
+  border-radius: 6px;
+  padding: 7px 10px;
+  margin-bottom: 11px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #161616;
+}
+.pq-preview-page .pq-item { margin-bottom: 9px; font-size: 10.5px; line-height: 1.45; color: #161616; }
+.pq-preview-page .pq-blank { display: inline-block; width: 68px; border-bottom: 1px solid #222; margin-right: 5px; }
+.pq-preview-page .pq-write-line { display: block; width: 100%; border-bottom: 1px solid #bbb; height: 15px; margin-top: 3px; }
+.pq-preview-page .pq-mc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 4px 0 0 12px; font-size: 10px; }
+.pq-preview-page .pq-key {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1.5px dashed #ccc;
+}
+
 .unit-pill-bar {
   display: flex;
   align-items: center;
