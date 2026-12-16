@@ -942,47 +942,6 @@ function render() {
                         </div>
                       `}
                     </div>
-
-                    <div>
-                      <div class="cls-hscroll-head">
-                        <div class="app-eyebrow" style="color:var(--mute)">Recent Class Words (${visWords.length})</div>
-                        ${visWords.length > 2 ? `
-                          <div class="cls-hscroll-arrows">
-                            <button class="cls-arrow-btn" data-hscroll-prev="dkStuWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
-                            <button class="cls-arrow-btn" data-hscroll-next="dkStuWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
-                          </div>
-                        ` : ''}
-                      </div>
-                      ${visWords.length ? `
-                        <div class="cls-hscroll-row" id="dkStuWordsRow">
-                          ${visWords.map(w => {
-                            const wCover = getCoverForWord(w)
-                            return `
-                              <div class="app-card cls-hword-card" data-dk-open="${w.id}" style="cursor:pointer">
-                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                                  <div style="min-width:0">
-                                    <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
-                                    <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
-                                  </div>
-                                  <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-                                </div>
-                                <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
-                                <div class="cls-hword-src">
-                                  ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
-                                  <span>${escapeHtml(w.source || openStuCls.name)}</span>
-                                </div>
-                              </div>
-                            `
-                          }).join('')}
-                        </div>
-                      ` : `
-                        <div class="dk-empty-box">
-                          <div class="app-eyebrow set-label">${ms('spellcheck', 'ms-xs')} No Class Words Posted Yet</div>
-                          <div class="app-pos">Words from your teacher's books and sets will sync here. Practice your saved words in the meantime.</div>
-                          <button class="app-btn p" id="dkClsPracSaved" style="flex:none;padding:8px 14px">${ms('style', 'ms-sm')} Practice Saved Words</button>
-                        </div>
-                      `}
-                    </div>
                   </div>
 
                   <div style="display:flex;flex-direction:column;gap:14px">
@@ -1008,11 +967,51 @@ function render() {
                       <div class="prof-info-row"><span class="k">${ms('person', 'ms-xs')} Teacher</span><span class="v">${escapeHtml(openStuCls.teacherName || 'Teacher')}</span></div>
                       ${openStuCls.period ? `<div class="prof-info-row"><span class="k">${ms('schedule', 'ms-xs')} Period</span><span class="v">${escapeHtml(openStuCls.period)}</span></div>` : ''}
                       ${openStuCls.room ? `<div class="prof-info-row"><span class="k">${ms('meeting_room', 'ms-xs')} Room</span><span class="v">${escapeHtml(openStuCls.room)}</span></div>` : ''}
-                      ${openStuCls.code ? `<div class="prof-info-row"><span class="k">${ms('key', 'ms-xs')} Join Code</span><span class="v mono">${escapeHtml(openStuCls.code)}</span></div>` : ''}
                       <div class="prof-info-row"><span class="k">${ms('groups', 'ms-xs')} Classmates</span><span class="v">${(openStuCls.roster || []).length}</span></div>
                       <button class="app-btn" data-dk-stuclstab="people" style="width:100%;margin-top:2px">${ms('groups', 'ms-sm')} View People</button>
                     </div>
                   </div>
+                </div>
+
+                <div style="margin-top:4px">
+                  <div class="cls-hscroll-head">
+                    <div class="app-eyebrow" style="color:var(--mute)">Recent Class Words (${visWords.length})</div>
+                    ${visWords.length > 3 ? `
+                      <div class="cls-hscroll-arrows">
+                        <button class="cls-arrow-btn" data-hscroll-prev="dkStuWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
+                        <button class="cls-arrow-btn" data-hscroll-next="dkStuWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                  ${visWords.length ? `
+                    <div class="cls-hscroll-row" id="dkStuWordsRow">
+                      ${visWords.map(w => {
+                        const wCover = getCoverForWord(w)
+                        return `
+                          <div class="app-card cls-hword-card" data-dk-open="${w.id}" style="cursor:pointer">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                              <div style="min-width:0">
+                                <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
+                                <div class="app-pos">${escapeHtml(w.pos || '')}${w.chapter ? ' · ' + escapeHtml(w.chapter) : ''}</div>
+                              </div>
+                              <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                            </div>
+                            <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                            <div class="cls-hword-src">
+                              ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
+                              <span>${escapeHtml(w.source || openStuCls.name)}</span>
+                            </div>
+                          </div>
+                        `
+                      }).join('')}
+                    </div>
+                  ` : `
+                    <div class="dk-empty-box">
+                      <div class="app-eyebrow set-label">${ms('spellcheck', 'ms-xs')} No Class Words Posted Yet</div>
+                      <div class="app-pos">Words from your teacher's books and sets will sync here. Practice your saved words in the meantime.</div>
+                      <button class="app-btn p" id="dkClsPracSaved" style="flex:none;padding:8px 14px">${ms('style', 'ms-sm')} Practice Saved Words</button>
+                    </div>
+                  `}
                 </div>
               `
             })()}
@@ -1176,8 +1175,8 @@ function render() {
                     <div class="app-pos">JOINED CLASSES (${joinedCodes.length})</div>
                     ${joinedCodes.map(jc => `
                       <div class="about-row">
-                        <span><b>${escapeHtml(jc.name || jc.code)}</b></span>
-                        <span class="mono" style="color:var(--mute)">${escapeHtml(jc.code || '')}</span>
+                        <span><b>${escapeHtml(jc.name || 'Class')}</b></span>
+                        <span class="app-pos" style="font-size:12px">Joined</span>
                       </div>
                     `).join('')}
                   </div>
@@ -1402,6 +1401,7 @@ function render() {
                   <button class="cls-dots-btn on-dark" data-dk-tclsmenu-btn="${escapeHtml(openCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                   <div class="cls-dots-menu" data-dk-tclsmenu="${escapeHtml(openCls.id)}">
                     <button type="button" data-dk-copyinv="${escapeHtml(openCls.id)}">${ms('link', 'ms-xs')} Invite Link</button>
+                    <button type="button" data-dk-regencode="${escapeHtml(openCls.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
                     <button type="button" data-dk-editcls="${escapeHtml(openCls.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                     <button type="button" class="danger" data-dk-delcls="${escapeHtml(openCls.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                   </div>
@@ -1723,6 +1723,7 @@ function render() {
                           <button class="cls-dots-btn on-dark" data-dk-tclsmenu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                           <div class="cls-dots-menu" data-dk-tclsmenu="${escapeHtml(c.id)}">
                             <button type="button" data-dk-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Invite Link</button>
+                            <button type="button" data-dk-regencode="${escapeHtml(c.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
                             <button type="button" data-dk-editcls="${escapeHtml(c.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                             <button type="button" class="danger" data-dk-delcls="${escapeHtml(c.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                           </div>
@@ -2812,6 +2813,13 @@ function render() {
       e.stopPropagation()
       const cls = getTeacherClasses().find(c => c.id === btn.dataset.dkCopyinv)
       if (cls) deps.copyClassInviteLink?.(cls)
+    }
+  })
+  shell.querySelectorAll('[data-dk-regencode]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      deps.regenerateClassCode?.(btn.dataset.dkRegencode)
     }
   })
   const dkFsClose = shell.querySelector('#dkFsClose')

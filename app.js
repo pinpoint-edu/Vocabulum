@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.96'
-const APP_BUILD = 'vocabulum-pwa-v96'
+const APP_VERSION = '1.0.97'
+const APP_BUILD = 'vocabulum-pwa-v97'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -654,6 +654,22 @@ function getClassInviteUrl(cls) {
   const code = String(cls?.joinCode || '').trim().toUpperCase()
   if (!code) return 'https://v.demopendium.org/app/classes'
   return `https://v.demopendium.org/?join=${encodeURIComponent(code)}`
+}
+
+async function regenerateClassCode(classId) {
+  const classes = getTeacherClasses()
+  const cls = classes.find(c => c.id === classId)
+  if (!cls) return
+  const oldCode = String(cls.joinCode || '').toUpperCase()
+  let nextCode = (DB?.makeJoinCode?.() || 'CLS101').toUpperCase()
+  for (let i = 0; i < 6 && nextCode === oldCode; i++) {
+    nextCode = (DB?.makeJoinCode?.() || ('CLS' + Math.floor(100 + Math.random() * 900))).toUpperCase()
+  }
+  cls.joinCode = nextCode
+  saveState()
+  renderAll()
+  showToast(`New class code: ${nextCode}`)
+  await syncPublishedTeacherClasses([cls])
 }
 
 function copyClassInviteLink(cls) {
@@ -5716,6 +5732,7 @@ function renderTeacherShell() {
                 <button class="cls-dots-btn" data-tcls-menu-btn="${escapeHtml(openTCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                 <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(openTCls.id)}">
                   <button type="button" data-t-copyinv="${escapeHtml(openTCls.id)}">${ms('link', 'ms-xs')} Invite Link</button>
+                  <button type="button" data-t-regencode="${escapeHtml(openTCls.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
                   <button type="button" data-t-editcls="${escapeHtml(openTCls.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                   <button type="button" class="danger" data-t-delcls="${escapeHtml(openTCls.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                 </div>
@@ -5860,6 +5877,7 @@ function renderTeacherShell() {
                       <button class="cls-dots-btn on-dark" data-tcls-menu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                       <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(c.id)}">
                         <button type="button" data-t-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Invite Link</button>
+                        <button type="button" data-t-regencode="${escapeHtml(c.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
                         <button type="button" data-t-editcls="${escapeHtml(c.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                         <button type="button" class="danger" data-t-delcls="${escapeHtml(c.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                       </div>
@@ -6170,6 +6188,13 @@ function renderTeacherShell() {
       const c = getTeacherClasses().find(x => x.id === btn.dataset.tCopyinv)
       if (c) copyClassInviteLink(c)
       shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+    }
+  })
+  shell.querySelectorAll('[data-t-regencode]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      regenerateClassCode(btn.dataset.tRegencode)
     }
   })
   shell.querySelectorAll('[data-t-editcls]').forEach(btn => {
@@ -7275,6 +7300,7 @@ async function init() {
     passbackClassGradesToGoogleClassroom,
     getClassInviteUrl,
     copyClassInviteLink,
+    regenerateClassCode,
     deleteTeacherClassById,
     leaveStudentClassById,
     addStudentToClassByEmail,
