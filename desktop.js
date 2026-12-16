@@ -32,6 +32,8 @@ let dOpenStuClassId = null
 let dStuClassSubTab = 'sets' // 'sets' | 'words' | 'people'
 let dStuUnitTab = 'all'
 let dTeacherUnitTab = 'all'
+let dSettingsTab = 'account' // 'account' | 'personalization' | 'notifications' | 'classes' | 'about'
+let dDevTapCount = 0
 let dClassSubTab = 'books' // 'books' | 'words' | 'students' | 'grades'
 let dFullscreenCode = null // { name, code }
 let dLibExpanded = false
@@ -98,11 +100,11 @@ function syncRouteFromUrl() {
     dForceEntry = false
     const sub = p.split('/')[2] || 'home'
     if (sub === 'classes') state.tab = 'curriculum'
-    else if (['home', 'saved', 'curriculum', 'profile'].includes(sub)) state.tab = sub
+    else if (['home', 'saved', 'curriculum', 'profile', 'settings'].includes(sub)) state.tab = sub
   } else if (p.startsWith('/teacher')) {
     dForceEntry = false
     const sub = p.split('/')[2] || 'classes'
-    if (['classes', 'books', 'add', 'words'].includes(sub)) state._deskTeacherTab = sub
+    if (['classes', 'books', 'add', 'words', 'settings'].includes(sub)) state._deskTeacherTab = sub
   }
 }
 
@@ -240,8 +242,189 @@ function render() {
   ]
 
   let mainHtml = ''
+  const inSettings = activeTab === 'settings'
 
-  if (!isTeacher) {
+  if (inSettings) {
+    const user = deps.DB?.getUser?.()
+    const perm = deps.getNotifState ? deps.getNotifState() : 'default'
+    const upd = deps.getUpdateInfo ? deps.getUpdateInfo() : { updateAvailable: false, updateStatus: '' }
+    const devOn = deps.getDevUnlocked ? deps.getDevUnlocked() : false
+    const chosenIds = Array.isArray(state.profile.interests) ? state.profile.interests : []
+    const appIcons = deps.APP_ICONS || []
+    const secTitles = {
+      account: ['ACCOUNT', 'Account & Security'],
+      personalization: ['PERSONALIZATION', 'Appearance & Learning'],
+      notifications: ['NOTIFICATIONS', 'Alerts & Reminders'],
+      classes: ['CLASSES & SCHOOL', 'School & Sync'],
+      about: ['ABOUT & LEGAL', 'About Vocabulum']
+    }
+    const [secEye, secTitle] = secTitles[dSettingsTab] || secTitles.account
+
+    mainHtml = `
+      <div class="dk-top">
+        <div>
+          <div class="app-eyebrow">${secEye}</div>
+          <h1 class="dk-h1">${secTitle}</h1>
+        </div>
+        <button class="app-btn" id="dkSetBackApp" style="flex:none;padding:9px 15px">${ms('arrow_back', 'ms-sm')} Back to ${isTeacher ? 'Classes' : 'Home'}</button>
+      </div>
+
+      ${dSettingsTab === 'account' ? `
+        <div class="dk-home-grid">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+              <div class="app-eyebrow set-label">${ms('verified_user', 'ms-xs')} Signed-In Account</div>
+              <div class="prof-info-row"><span class="k">${ms('mail', 'ms-xs')} Email</span><span class="v">${escapeHtml(user?.email || 'Not signed in')}</span></div>
+              <div class="prof-info-row"><span class="k">${ms('person', 'ms-xs')} Display Name</span><span class="v">${escapeHtml(getDisplayName())}</span></div>
+              <div class="prof-info-row"><span class="k">${ms('alternate_email', 'ms-xs')} Username</span><span class="v">@${escapeHtml(state.profile.username || 'none')}</span></div>
+              <div class="app-btns" style="margin-top:2px">
+                <button class="app-btn" id="dkSetEditProfBtn">${ms('edit', 'ms-sm')} Edit Profile</button>
+                <button class="app-btn" id="dkSetSyncBtn">${ms('sync', 'ms-sm')} Sync Now</button>
+                <button class="app-btn" id="dkSetSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
+              </div>
+            </div>
+
+            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+              <div class="app-eyebrow set-label">${ms('lock', 'ms-xs')} Change Password</div>
+              <div class="app-pos">Update the password for your Vocabulum account (minimum 6 characters).</div>
+              <input class="app-input" id="dkNewPassInp" type="password" placeholder="New password">
+              <input class="app-input" id="dkConfPassInp" type="password" placeholder="Confirm new password">
+              <button class="app-btn p" id="dkSavePassBtn" style="align-self:flex-start;flex:none;padding:9px 18px">${ms('key', 'ms-sm')} Update Password</button>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="app-card danger-zone-card" style="display:flex;flex-direction:column;gap:10px">
+              <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Danger Zone</div>
+              <div class="serif" style="font-size:21px;line-height:1.2">Delete Account</div>
+              <div class="app-pos" style="line-height:1.5">Permanently deletes your account, saved sets, progress, and <b>every class you created as a teacher</b> (students will no longer see those classes). This cannot be undone.</div>
+              <input class="app-input" id="dkDelAcctInp" placeholder="Type DELETE to confirm">
+              <button class="app-btn" id="dkDelAcctBtn" style="width:100%;color:var(--red);border-color:var(--red)">${ms('delete_forever', 'ms-sm')} Delete Account Permanently</button>
+            </div>
+          </div>
+        </div>
+      ` : dSettingsTab === 'personalization' ? `
+        <div class="dk-home-grid">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Appearance</div>
+              <div class="app-seg">
+                <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-dk-settheme="system">${ms('contrast', 'ms-xs')}System</button>
+                <button class="${state.theme === 'light' ? 'on' : ''}" data-dk-settheme="light">${ms('light_mode', 'ms-xs')}Light</button>
+                <button class="${state.theme === 'dark' ? 'on' : ''}" data-dk-settheme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
+              </div>
+            </div>
+            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+              <div class="app-eyebrow set-label">${ms('apps', 'ms-xs')} Website Icon</div>
+              <div class="icon-picker-grid">
+                ${appIcons.map(ic => `
+                  <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
+                    <img src="assets/icon-${ic.id}-192.png" alt="${ic.label}">
+                    <span>${ic.label}</span>
+                  </button>
+                `).join('')}
+              </div>
+              <div class="app-pos" style="font-size:12px">Updates the browser tab favicon and sidebar logo immediately.</div>
+            </div>
+            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+              <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} Vocabulary Level</div>
+              <div class="prof-info-row"><span class="k">Current Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span></div>
+              <button class="app-btn" id="dkSetCalibBtn" style="width:100%">${ms('speed', 'ms-sm')} Take 30-Second Level Check</button>
+            </div>
+          </div>
+
+          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div class="app-eyebrow set-label">${ms('interests', 'ms-xs')} Interests (${chosenIds.length} Selected)</div>
+            <div class="dk-int-grid" style="grid-template-columns:repeat(3,1fr)">
+              ${INTEREST_OPTIONS.map(opt => `
+                <button class="interest-box ${chosenIds.includes(opt.id) ? 'on' : ''}" data-dk-profint="${opt.id}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(opt.label)}</button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      ` : dSettingsTab === 'notifications' ? `
+        <div class="dk-home-grid">
+          <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="app-eyebrow set-label">${ms('notifications_active', 'ms-xs')} Daily Reminders (${state.reminders.filter(r => r.enabled).length} Active)</div>
+              <button class="app-btn p" id="dkSetManageRemBtn" style="flex:none;padding:7px 14px">Manage Reminders</button>
+            </div>
+            ${state.reminders.length ? state.reminders.map(r => `
+              <div class="about-row">
+                <span><b>${escapeHtml(r.time)}</b> <small style="color:var(--mute)">${escapeHtml(deps.describeReminderRule ? deps.describeReminderRule(r) : '')}</small></span>
+                <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-dk-remtog="${r.id}" aria-label="Toggle reminder"></button>
+              </div>
+            `).join('') : `<div class="app-pos">No reminders configured yet.</div>`}
+          </div>
+          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div class="app-eyebrow set-label">${ms('notifications', 'ms-xs')} Browser Push Status</div>
+            <div class="prof-info-row"><span class="k">Permission</span><span class="v" style="text-transform:capitalize">${escapeHtml(perm)}</span></div>
+            ${perm !== 'granted' ? `<button class="app-btn p" id="dkSetEnableNotifBtn" style="width:100%">${ms('notifications_active', 'ms-sm')} Enable Browser Notifications</button>` : `<div class="app-pos">Background reminders and class invitation notifications are active on this browser.</div>`}
+          </div>
+        </div>
+      ` : dSettingsTab === 'classes' ? `
+        <div class="dk-home-grid">
+          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School &amp; Role</div>
+            <div class="prof-info-row"><span class="k">School</span><span class="v">${escapeHtml(state.profile.school || 'Not connected')}</span></div>
+            <div class="prof-info-row"><span class="k">Account Role</span><span class="v" style="text-transform:capitalize">${escapeHtml(state.role || 'student')}</span></div>
+            <div class="prof-info-row"><span class="k">${isTeacher ? 'Active Classes' : 'Joined Classes'}</span><span class="v">${isTeacher ? getTeacherClasses().length : (state.joinedClasses || []).length}</span></div>
+            <div class="app-btns" style="margin-top:4px">
+              <button class="app-btn" id="dkSetSchoolBtn">${ms('search', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
+              <button class="app-btn p" id="dkSetRefreshClsBtn">${ms('refresh', 'ms-sm')} Sync Classes</button>
+            </div>
+          </div>
+          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div class="app-eyebrow set-label">${ms('sync', 'ms-xs')} Sync Behavior</div>
+            <div class="app-pos" style="line-height:1.5">Your classes, books, study sets, and syllabus units sync automatically on sign-in and whenever you click Sync Classes. If a teacher removes you from a class or deletes their account, those classes are automatically cleared from your view.</div>
+          </div>
+        </div>
+      ` : `
+        <div class="dk-home-grid">
+          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <img src="${getAppIconUrl(192)}" alt="Vocabulum" style="width:46px;height:46px;border-radius:12px;border:1px solid var(--line)">
+              <div>
+                <div class="serif" style="font-size:20px;line-height:1.15">Vocabulum</div>
+                <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
+              </div>
+            </div>
+            <div class="about-row" id="dkSetVerRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${escapeHtml(deps.APP_VERSION || '')}</span></div>
+            <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${escapeHtml(String(deps.APP_BUILD || '').replace('vocabulum-pwa-', ''))}</span></div>
+            <div class="about-row"><span>${ms('record_voice_over', 'ms-sm ms-mute')} Voice Engine</span><span>${escapeHtml(deps.getVoiceStatus ? deps.getVoiceStatus() : '')}</span></div>
+            <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(deps.DB ? deps.DB.getStatusLabel() : 'Local Only')}</span></div>
+            ${upd.updateStatus ? `<div class="app-pos" style="color:${upd.updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(upd.updateStatus)}</div>` : ''}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+              <button class="app-btn" id="dkSetCheckUpdBtn" style="flex:1">${ms('refresh', 'ms-sm')} Check for Updates</button>
+              ${upd.updateAvailable ? `<button class="app-btn p" id="dkSetApplyUpdBtn" style="flex:1">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
+            </div>
+            <div class="app-btns" style="margin-top:2px">
+              <button class="app-btn" id="dkSetPrivacyBtn">${ms('shield', 'ms-xs')} Privacy Policy</button>
+              <button class="app-btn" id="dkSetTermsBtn">${ms('gavel', 'ms-xs')} Terms of Service</button>
+            </div>
+          </div>
+
+          ${devOn ? `
+            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev Tools</div>
+                <button class="chip-btn" id="dkHideDevBtn">Hide</button>
+              </div>
+              <button class="app-btn p" id="dkDevSwitchRoleBtn" style="width:100%">${ms(isTeacher ? 'school' : 'co_present', 'ms-sm')} Switch to ${isTeacher ? 'Student' : 'Teacher'} UI</button>
+              ${isTeacher ? `
+                <button class="app-btn ${state.districtPlan ? 'saved' : ''}" id="dkDevDistBtn" style="width:100%">${ms(state.districtPlan ? 'verified' : 'lock', 'ms-sm')} District Plan: ${state.districtPlan ? 'ON' : 'OFF'}</button>
+              ` : ''}
+            </div>
+          ` : `
+            <div class="app-card" style="display:flex;flex-direction:column;gap:8px;justify-content:center">
+              <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Free for Students &amp; Teachers</div>
+              <div class="app-pos" style="line-height:1.5">Vocabulum is built with zero ads, zero clutter, and full U.S. student privacy compliance (FERPA / COPPA).</div>
+            </div>
+          `}
+        </div>
+      `}
+    `
+  } else if (!isTeacher) {
     /* ==================== STUDENT DESKTOP VIEWS ==================== */
     if (activeTab === 'home') {
       const cls = getEffectiveClass()
@@ -1854,16 +2037,29 @@ function render() {
     }
   }
 
-  const collapsed = Boolean(state.sidebarCollapsed)
+  const collapsed = !inSettings && Boolean(state.sidebarCollapsed)
   const themeLabel = (state.theme || 'system')[0].toUpperCase() + (state.theme || 'system').slice(1)
+  const settingsNavItems = [
+    { id: 'account', icon: 'person', label: 'Account' },
+    { id: 'personalization', icon: 'palette', label: 'Personalization' },
+    { id: 'notifications', icon: 'notifications_active', label: 'Notifications' },
+    { id: 'classes', icon: 'groups', label: 'Classes & School' },
+    { id: 'about', icon: 'info', label: 'About & Legal' }
+  ]
 
   shell.innerHTML = `
     <aside class="dk-sidebar ${collapsed ? 'collapsed' : ''}">
       <div class="dk-brand">
-        <button class="dk-logo-btn" id="dkSidebarToggle" data-tip="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}" aria-label="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}">
-          <img src="${getAppIconUrl(192)}" alt="Vocabulum">
-          <span class="dk-logo-overlay">${ms(collapsed ? 'left_panel_open' : 'left_panel_close', 'ms-sm')}</span>
-        </button>
+        ${inSettings ? `
+          <div class="dk-logo-btn" style="cursor:default">
+            <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+          </div>
+        ` : `
+          <button class="dk-logo-btn" id="dkSidebarToggle" data-tip="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}" aria-label="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}">
+            <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+            <span class="dk-logo-overlay">${ms(collapsed ? 'left_panel_open' : 'left_panel_close', 'ms-sm')}</span>
+          </button>
+        `}
         <div class="dk-brand-text">
           <div class="serif" style="font-size:20px;line-height:1.1">Vocabulum</div>
           <div class="app-pos" style="font-size:11px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
@@ -1878,6 +2074,16 @@ function render() {
             ${n.badge ? `<span class="dk-badge">${n.badge}</span>` : ''}
           </button>
         `).join('')}
+        ${inSettings ? `
+          <div class="dk-side-divider"></div>
+          <div class="dk-side-subhead">Settings</div>
+          ${settingsNavItems.map(s => `
+            <button class="dk-nav-btn ${dSettingsTab === s.id ? 'on' : ''}" data-dk-settab="${s.id}">
+              ${ms(s.icon, 'ms-sm')}
+              <span class="dk-nav-label" style="flex:1;text-align:left">${s.label}</span>
+            </button>
+          `).join('')}
+        ` : ''}
       </nav>
 
       <div class="dk-side-foot">
@@ -1885,9 +2091,9 @@ function render() {
           ${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}
           <span class="dk-nav-label">Theme: ${themeLabel}</span>
         </button>
-        <button class="dk-nav-btn" id="dkSettingsBtn" data-tip="Settings">
+        <button class="dk-nav-btn ${inSettings ? 'on' : ''}" id="dkSettingsBtn" data-tip="Quick Settings">
           ${ms('settings', 'ms-sm')}
-          <span class="dk-nav-label">Settings</span>
+          <span class="dk-nav-label">Quick Settings</span>
         </button>
       </div>
     </aside>
@@ -1951,6 +2157,91 @@ function render() {
     render()
   }
   shell.querySelector('#dkSettingsBtn').onclick = openSettingsSheet
+  shell.querySelectorAll('[data-dk-settab]').forEach(btn => {
+    btn.onclick = () => { dSettingsTab = btn.dataset.dkSettab; render() }
+  })
+  const dkSetBack = shell.querySelector('#dkSetBackApp')
+  if (dkSetBack) dkSetBack.onclick = () => {
+    if (isTeacher) state._deskTeacherTab = 'classes'
+    else state.tab = 'home'
+    saveState(); render()
+  }
+  const dkSetEditProf = shell.querySelector('#dkSetEditProfBtn')
+  if (dkSetEditProf) dkSetEditProf.onclick = openEditProfileSheet
+  const dkSetSync = shell.querySelector('#dkSetSyncBtn')
+  if (dkSetSync) dkSetSync.onclick = async () => {
+    await deps.DB?.pushUserState?.(state)
+    await deps.refreshClassesFromRemote?.()
+  }
+  const dkSetOut = shell.querySelector('#dkSetSignOutBtn')
+  if (dkSetOut) dkSetOut.onclick = async () => {
+    await deps.DB?.signOut?.()
+    onSignOut()
+    showToast('Signed out')
+  }
+  const dkSavePass = shell.querySelector('#dkSavePassBtn')
+  if (dkSavePass) dkSavePass.onclick = async () => {
+    const p1 = shell.querySelector('#dkNewPassInp')?.value || ''
+    const p2 = shell.querySelector('#dkConfPassInp')?.value || ''
+    if (p1.length < 6) return showToast('Password must be at least 6 characters')
+    if (p1 !== p2) return showToast('Passwords do not match')
+    dkSavePass.disabled = true; dkSavePass.textContent = 'Updating...'
+    const res = await deps.DB?.updatePassword?.(p1)
+    dkSavePass.disabled = false; dkSavePass.innerHTML = `${ms('key', 'ms-sm')} Update Password`
+    if (res?.error) showToast(res.error)
+    else {
+      if (shell.querySelector('#dkNewPassInp')) shell.querySelector('#dkNewPassInp').value = ''
+      if (shell.querySelector('#dkConfPassInp')) shell.querySelector('#dkConfPassInp').value = ''
+      showToast('Password updated')
+    }
+  }
+  const dkDelAcct = shell.querySelector('#dkDelAcctBtn')
+  if (dkDelAcct) dkDelAcct.onclick = async () => {
+    const val = (shell.querySelector('#dkDelAcctInp')?.value || '').trim()
+    if (val !== 'DELETE') return showToast('Type DELETE to confirm account deletion')
+    dkDelAcct.disabled = true; dkDelAcct.textContent = 'Deleting account...'
+    await deps.deleteMyAccountFlow?.()
+  }
+  shell.querySelectorAll('[data-dk-settheme]').forEach(btn => {
+    btn.onclick = () => { state.theme = btn.dataset.dkSettheme; saveState(); deps.applyTheme(); render() }
+  })
+  shell.querySelectorAll('[data-dk-seticon]').forEach(btn => {
+    btn.onclick = () => { state.appIcon = btn.dataset.dkSeticon; saveState(); deps.applyAppIcon?.(); render() }
+  })
+  const dkSetCalib = shell.querySelector('#dkSetCalibBtn')
+  if (dkSetCalib) dkSetCalib.onclick = () => deps.openLevelCalibrationModal?.()
+  const dkSetMRem = shell.querySelector('#dkSetManageRemBtn')
+  if (dkSetMRem) dkSetMRem.onclick = openRemindersModal
+  const dkSetEnN = shell.querySelector('#dkSetEnableNotifBtn')
+  if (dkSetEnN) dkSetEnN.onclick = async () => { await deps.requestNotifPermission?.(); render() }
+  const dkSetSch = shell.querySelector('#dkSetSchoolBtn')
+  if (dkSetSch) dkSetSch.onclick = () => openOverlay({ type: 'school' })
+  const dkSetRefCls = shell.querySelector('#dkSetRefreshClsBtn')
+  if (dkSetRefCls) dkSetRefCls.onclick = () => deps.refreshClassesFromRemote?.()
+  const dkSetChkUpd = shell.querySelector('#dkSetCheckUpdBtn')
+  if (dkSetChkUpd) dkSetChkUpd.onclick = async () => { await deps.checkForAppUpdate?.(); render() }
+  const dkSetAppUpd = shell.querySelector('#dkSetApplyUpdBtn')
+  if (dkSetAppUpd) dkSetAppUpd.onclick = () => deps.applyAppUpdate?.()
+  const dkSetPriv = shell.querySelector('#dkSetPrivacyBtn')
+  if (dkSetPriv) dkSetPriv.onclick = () => openLegal('privacy')
+  const dkSetTerms = shell.querySelector('#dkSetTermsBtn')
+  if (dkSetTerms) dkSetTerms.onclick = () => openLegal('terms')
+  const dkSetVer = shell.querySelector('#dkSetVerRow')
+  if (dkSetVer) dkSetVer.onclick = () => {
+    dDevTapCount++
+    if (dDevTapCount >= 5) {
+      dDevTapCount = 0
+      deps.unlockDevTools?.()
+      showToast('Dev Tools unlocked')
+      render()
+    }
+  }
+  const dkHideDev = shell.querySelector('#dkHideDevBtn')
+  if (dkHideDev) dkHideDev.onclick = () => { deps.hideDevTools?.(); render() }
+  const dkDevRole = shell.querySelector('#dkDevSwitchRoleBtn')
+  if (dkDevRole) dkDevRole.onclick = () => deps.switchRoleWithReload?.(isTeacher ? 'student' : 'teacher')
+  const dkDevDist = shell.querySelector('#dkDevDistBtn')
+  if (dkDevDist) dkDevDist.onclick = () => { state.districtPlan = !state.districtPlan; saveState(); render() }
 
   // Horizontal scroll arrow bindings (Books & Words rows)
   shell.querySelectorAll('[data-hscroll-prev]').forEach(btn => {
@@ -3240,5 +3531,22 @@ function openLegal(type) {
   render()
 }
 
-window.VOCABULUM_DESKTOP = { init, render, isDesktopViewport, openHome, openLegal }
+function openFullSettings(tab = 'account') {
+  const state = deps?.getState?.()
+  if (!state) return
+  dSettingsTab = tab || 'account'
+  if (state.role === 'teacher') state._deskTeacherTab = 'settings'
+  else state.tab = 'settings'
+  saveState()
+  render()
+}
+
+function onSignOut() {
+  dEntryMode = 'home'
+  dForceEntry = false
+  pushDesktopUrl('/')
+  render()
+}
+
+window.VOCABULUM_DESKTOP = { init, render, isDesktopViewport, openHome, openLegal, openFullSettings, onSignOut }
 })()

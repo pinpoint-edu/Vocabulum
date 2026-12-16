@@ -34,7 +34,7 @@ create policy "Users update own profile" on public.user_profiles
 create table if not exists public.classes (
   id text primary key,
   join_code text unique not null,
-  teacher_id uuid references auth.users(id) on delete set null,
+  teacher_id uuid references auth.users(id) on delete cascade,
   name text not null,
   school text default '',
   color text not null default 'terracotta',

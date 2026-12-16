@@ -165,6 +165,30 @@ async function signIn(email, password) {
   return { user: currentUser }
 }
 
+async function updatePassword(newPassword) {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { error: 'Sign in first to change your password.' }
+  if (!newPassword || newPassword.length < 6) return { error: 'Password must be at least 6 characters.' }
+  const { error } = await sb.auth.updateUser({ password: newPassword })
+  if (error) return { error: error.message }
+  return { ok: true }
+}
+
+async function deleteAccount() {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { error: 'Sign in first to delete your account.' }
+  try {
+    const { error } = await sb.rpc('delete_my_account')
+    if (error) return { error: error.message }
+    try { await sb.auth.signOut() } catch {}
+    currentUser = null
+    clearGoogleToken()
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
 async function signOut() {
   currentUser = null
   authReady = true
@@ -600,6 +624,8 @@ window.VOCABULUM_DB = {
   getStatusLabel,
   initAuth,
   signInWithGoogle,
+  updatePassword,
+  deleteAccount,
   connectGoogleClassroom,
   getGoogleToken,
   clearGoogleToken,
