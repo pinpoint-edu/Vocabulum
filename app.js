@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.87'
-const APP_BUILD = 'vocabulum-pwa-v87'
+const APP_VERSION = '1.0.88'
+const APP_BUILD = 'vocabulum-pwa-v88'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -4685,7 +4685,7 @@ function openClassSyncSheet(classId) {
                   <div class="w" style="font-size:16px">${escapeHtml(o.name)}</div>
                   <div class="s">${escapeHtml([o.period, o.room, o.subject].filter(Boolean).join(' · ') || 'Class')}</div>
                 </div>
-                <span class="gen-word-chk ${on ? 'on' : ''}">${on ? '✓' : ''}</span>
+                <span class="gen-word-chk ${on ? 'on' : ''}">${on ? ms('check', 'ms-xs') : ''}</span>
               </button>
             `
           }).join('')}
@@ -4782,7 +4782,7 @@ function openAddClassWizard() {
                       <div class="w" style="font-size:15.5px">${escapeHtml(c.name)}</div>
                       <div class="s">${escapeHtml([c.period, c.room, c.subject].filter(Boolean).join(' · ') || 'Class')}</div>
                     </div>
-                    <span class="gen-word-chk ${on ? 'on' : ''}">${on ? '✓' : ''}</span>
+                    <span class="gen-word-chk ${on ? 'on' : ''}">${on ? ms('check', 'ms-xs') : ''}</span>
                   </button>
                 `
               }).join('')}
@@ -5069,7 +5069,7 @@ async function openGoogleClassroomImportModal() {
                   <div class="w" style="font-size:15.5px">${escapeHtml(c.name)} ${imported ? '<span class="app-pill" style="font-size:10px;padding:2px 6px">Imported</span>' : ''}</div>
                   <div class="s">${escapeHtml([c.section, c.room, c.enrollmentCode ? `Code ${c.enrollmentCode}` : ''].filter(Boolean).join(' · ') || 'Active Course')}</div>
                 </div>
-                <span class="gen-word-chk ${on ? 'on' : ''}">${on ? '✓' : ''}</span>
+                <span class="gen-word-chk ${on ? 'on' : ''}">${on ? ms('check', 'ms-xs') : ''}</span>
               </button>
             `
           }).join('')}
@@ -5157,11 +5157,45 @@ async function resyncGoogleClassroomRoster(classId) {
   const res = await GC.fetchCourseRoster(token, cls.gcCourseId)
   if (res.needsAuth) { DB.clearGoogleToken?.(); DB.connectGoogleClassroom(); return }
   if (res.error) { showToast(res.error); return }
-  cls.roster = res.students || []
+  const incoming = Array.isArray(res.students) ? res.students : []
+  if (!Array.isArray(cls.roster)) cls.roster = []
+  const teacherName = cls.teacherName || getDisplayName() || 'Teacher'
+  let added = 0
+  for (const s of incoming) {
+    const email = String(s.email || '').trim().toLowerCase()
+    const uid = String(s.userId || '')
+    const exists = cls.roster.some(r =>
+      (email && String(r.email || '').trim().toLowerCase() === email) ||
+      (uid && String(r.userId || '') === uid)
+    )
+    if (!exists) {
+      cls.roster.push({
+        ...s,
+        email,
+        source: 'google_classroom',
+        status: 'invited',
+        teacherName,
+        invitedAt: Date.now(),
+        removed: false
+      })
+      added++
+      if (email) {
+        DB?.sendClassInvitePush?.({
+          email,
+          classId: DB.getRemoteClassId ? DB.getRemoteClassId(cls.id) : cls.id,
+          className: cls.name,
+          teacherName,
+          joinCode: cls.joinCode || ''
+        })
+      }
+    }
+  }
   cls.gcSyncedAt = Date.now()
   saveState()
+  syncPublishedTeacherClasses([cls])
   renderAll()
-  showToast(`Roster synced (${cls.roster.length} student${cls.roster.length === 1 ? '' : 's'})`)
+  const activeCount = cls.roster.filter(r => !r.removed).length
+  showToast(added ? `Added ${added} new student${added === 1 ? '' : 's'} (${activeCount} total)` : `Roster up to date (${activeCount} student${activeCount === 1 ? '' : 's'})`)
 }
 
 async function postBookToGoogleClassroom(cls, book) {
@@ -5629,7 +5663,7 @@ function renderTeacherShell() {
               const on = tSelectedWordIds.has(w.id)
               return `
                 <div class="gen-word-row">
-                  <button class="gen-word-chk ${on ? 'on' : ''}" data-gchk="${w.id}" aria-label="Toggle word">${on ? '✓' : ''}</button>
+                  <button class="gen-word-chk ${on ? 'on' : ''}" data-gchk="${w.id}" aria-label="Toggle word">${on ? ms('check', 'ms-xs') : ''}</button>
                   <div style="flex:1;min-width:0">
                     <div style="display:flex;align-items:baseline;gap:6px">
                       <span class="serif" style="font-size:17px">${escapeHtml(w.word)}</span>

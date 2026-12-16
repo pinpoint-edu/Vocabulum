@@ -1690,7 +1690,7 @@ function render() {
                   const on = dSelWordIds.has(w.id)
                   return `
                     <div class="gen-word-row">
-                      <button class="gen-word-chk ${on ? 'on' : ''}" data-dk-gchk="${w.id}">${on ? '✓' : ''}</button>
+                      <button class="gen-word-chk ${on ? 'on' : ''}" data-dk-gchk="${w.id}">${on ? ms('check', 'ms-xs') : ''}</button>
                       <div style="flex:1;min-width:0">
                         <div class="serif" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos">${escapeHtml(w.pos)}</span></div>
                         <div style="font-size:12.5px;margin-top:2px">${escapeHtml(w.def)}</div>
