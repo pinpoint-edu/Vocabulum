@@ -1171,14 +1171,10 @@ function render() {
                   <span style="font:700 20px 'Geist',sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums">${escapeHtml(openCls.joinCode || '')}</span>
                   ${ms('fullscreen', 'ms-sm')}
                 </button>
-                <button class="dk-gc-code-pill" data-dk-copyinv="${openCls.id}" title="Copy student invite link" style="padding:10px 14px">
-                  ${ms('link', 'ms-sm')}
-                  <span style="font-size:13px;font-weight:600">Copy Invite Link</span>
-                </button>
                 <div class="cls-dots-wrap">
                   <button class="cls-dots-btn on-dark" data-dk-tclsmenu-btn="${escapeHtml(openCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                   <div class="cls-dots-menu" data-dk-tclsmenu="${escapeHtml(openCls.id)}">
-                    <button type="button" data-dk-copyinv="${escapeHtml(openCls.id)}">${ms('link', 'ms-xs')} Copy Invite Link</button>
+                    <button type="button" data-dk-copyinv="${escapeHtml(openCls.id)}">${ms('link', 'ms-xs')} Invite Link</button>
                     <button type="button" data-dk-editcls="${escapeHtml(openCls.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                     <button type="button" class="danger" data-dk-delcls="${escapeHtml(openCls.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                   </div>
@@ -1436,7 +1432,7 @@ function render() {
                         <div class="cls-dots-wrap">
                           <button class="cls-dots-btn on-dark" data-dk-tclsmenu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                           <div class="cls-dots-menu" data-dk-tclsmenu="${escapeHtml(c.id)}">
-                            <button type="button" data-dk-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Copy Invite Link</button>
+                            <button type="button" data-dk-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Invite Link</button>
                             <button type="button" data-dk-editcls="${escapeHtml(c.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                             <button type="button" class="danger" data-dk-delcls="${escapeHtml(c.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                           </div>
@@ -1449,7 +1445,6 @@ function render() {
                               <span>${escapeHtml(c.joinCode || '')}</span>
                               ${ms('fullscreen', 'ms-xs')}
                             </button>
-                            <button class="dk-code-chip" data-dk-copyinv="${c.id}" title="Copy invite link" aria-label="Copy invite link">${ms('link', 'ms-xs')}</button>
                           </div>
                           ${state.districtPlan ? `<button class="chip-btn ${peers > 0 ? 'on' : ''}" data-dk-opensync="${c.id}" style="font-size:11px">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>` : ''}
                         </div>

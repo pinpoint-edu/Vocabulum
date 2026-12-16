@@ -932,6 +932,7 @@ button, input, select, textarea { font-family: inherit; }
   gap: 10px;
   cursor: pointer;
   text-align: left;
+  white-space: nowrap;
 }
 .school-row.on { border-color: var(--red); background: rgba(140, 47, 32, .08); }
 .school-row b { display: block; font-size: 14.5px; }
@@ -4140,6 +4141,7 @@ body.desktop-mode textarea:focus-visible {
   border-radius: 8px;
   cursor: pointer;
   text-align: left;
+  white-space: nowrap;
 }
 .cls-dots-menu button:hover { background: var(--inset); }
 .cls-dots-menu button.danger { color: var(--red); }

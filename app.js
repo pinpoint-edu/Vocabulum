@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.86'
-const APP_BUILD = 'vocabulum-pwa-v86'
+const APP_VERSION = '1.0.87'
+const APP_BUILD = 'vocabulum-pwa-v87'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -5307,7 +5307,7 @@ function renderTeacherShell() {
               <div class="cls-dots-wrap">
                 <button class="cls-dots-btn" data-tcls-menu-btn="${escapeHtml(openTCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                 <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(openTCls.id)}">
-                  <button type="button" data-t-copyinv="${escapeHtml(openTCls.id)}">${ms('link', 'ms-xs')} Copy Invite Link</button>
+                  <button type="button" data-t-copyinv="${escapeHtml(openTCls.id)}">${ms('link', 'ms-xs')} Invite Link</button>
                   <button type="button" data-t-editcls="${escapeHtml(openTCls.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                   <button type="button" class="danger" data-t-delcls="${escapeHtml(openTCls.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                 </div>
@@ -5319,10 +5319,11 @@ function renderTeacherShell() {
             <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${openTCls.gcCourseId ? `GOOGLE CLASSROOM · ${activeRoster.length} STUDENTS` : escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASSROOM')} · ${clsSets.length} SET${clsSets.length === 1 ? '' : 'S'} · ${clsBooks.length} BOOK${clsBooks.length === 1 ? '' : 'S'}</div>
             <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openTCls.name)}</div>
             ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
-            <div class="app-btns" style="margin-top:12px">
-              <button class="app-btn" id="tCopyInviteBtn" style="background:#fff;border-color:#fff;color:#1e1814;font-size:13px">${ms('link', 'ms-xs')} Copy Invite Link</button>
-              ${state.districtPlan ? `<button class="app-btn" data-open-sync="${openTCls.id}" style="background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.32);color:#fff;font-size:13px">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>` : ''}
-            </div>
+            ${state.districtPlan ? `
+              <div class="app-btns" style="margin-top:12px">
+                <button class="app-btn" data-open-sync="${openTCls.id}" style="background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.32);color:#fff;font-size:13px">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>
+              </div>
+            ` : ''}
             ${openTCls.gcCourseId ? `
               <div class="app-btns" style="margin-top:8px">
                 <button class="app-btn" id="tMobileGcResync" style="background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff;font-size:12.5px">${ms('group_add', 'ms-xs')} Sync Roster</button>
@@ -5445,7 +5446,7 @@ function renderTeacherShell() {
                     <div class="cls-dots-wrap">
                       <button class="cls-dots-btn on-dark" data-tcls-menu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                       <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(c.id)}">
-                        <button type="button" data-t-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Copy Invite Link</button>
+                        <button type="button" data-t-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Invite Link</button>
                         <button type="button" data-t-editcls="${escapeHtml(c.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                         <button type="button" class="danger" data-t-delcls="${escapeHtml(c.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                       </div>
