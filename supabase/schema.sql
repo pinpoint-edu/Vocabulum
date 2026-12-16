@@ -37,6 +37,7 @@ create table if not exists public.classes (
   teacher_id uuid references auth.users(id) on delete set null,
   name text not null,
   school text default '',
+  color text not null default 'terracotta',
   sync_group text default '',
   books_json jsonb not null default '[]'::jsonb,
   custom_words_json jsonb not null default '[]'::jsonb,

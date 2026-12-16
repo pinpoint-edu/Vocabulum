@@ -435,6 +435,7 @@ const DEFAULT_STATE = {
   archivedClassIds: [],
   pendingInvites: [],
   declinedInviteIds: [],
+  handledInvites: {},
   customWords: [],
   personalWords: [],
   customSets: [],

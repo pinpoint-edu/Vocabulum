@@ -3976,6 +3976,60 @@ body.desktop-mode textarea:focus-visible {
   border-color: rgba(184, 74, 54, .45);
   background: linear-gradient(180deg, rgba(184, 74, 54, .08) 0%, var(--card) 100%);
 }
+
+/* ---------- 5 Rich Dark Class Color Themes + Active Button Tinting ---------- */
+.dk-gc-banner.terracotta, .dk-gc-card-head.terracotta, .stu-cls-hero.terracotta {
+  background: linear-gradient(135deg, #983928 0%, #b84a36 100%);
+}
+.dk-gc-banner.forest, .dk-gc-card-head.forest, .stu-cls-hero.forest,
+.dk-gc-banner.sage, .dk-gc-card-head.sage, .stu-cls-hero.sage {
+  background: linear-gradient(135deg, #214e38 0%, #2f6b4f 100%);
+}
+.dk-gc-banner.amber, .dk-gc-card-head.amber, .stu-cls-hero.amber,
+.dk-gc-banner.ochre, .dk-gc-card-head.ochre, .stu-cls-hero.ochre {
+  background: linear-gradient(135deg, #7a5214 0%, #9c6b1f 100%);
+}
+.dk-gc-banner.navy, .dk-gc-card-head.navy, .stu-cls-hero.navy,
+.dk-gc-banner.slate, .dk-gc-card-head.slate, .stu-cls-hero.slate {
+  background: linear-gradient(135deg, #1d3552 0%, #2a4c73 100%);
+}
+.dk-gc-banner.plum, .dk-gc-card-head.plum, .stu-cls-hero.plum {
+  background: linear-gradient(135deg, #651f42 0%, #872b59 100%);
+}
+
+[data-cls-theme="terracotta"] { --red: #b84a36; }
+[data-cls-theme="forest"], [data-cls-theme="sage"] { --red: #2f6b4f; }
+[data-cls-theme="amber"], [data-cls-theme="ochre"] { --red: #9c6b1f; }
+[data-cls-theme="navy"], [data-cls-theme="slate"] { --red: #2a4c73; }
+[data-cls-theme="plum"] { --red: #872b59; }
+
+.cls-color-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cls-color-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--inset);
+  color: var(--ink);
+  font: 600 12.5px 'Geist', sans-serif;
+  cursor: pointer;
+  transition: transform .13s ease, border-color .13s ease;
+}
+.cls-color-swatch:hover { transform: translateY(-1px); }
+.cls-color-swatch.on { border-color: var(--ink); background: var(--card); }
+.cls-color-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 99px;
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, .25);
+}
 @keyframes alertShake {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-5px); }

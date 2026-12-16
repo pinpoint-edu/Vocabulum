@@ -600,10 +600,11 @@ function render() {
       if (openStuCls) {
         const metaBits = [openStuCls.teacherName, openStuCls.period, openStuCls.room, openStuCls.subject].filter(Boolean).join(' · ')
         const clsWordIds = openStuCls.recentWords.map(w => w.id)
-        const themeIdx = Math.max(0, studentClasses.findIndex(c => c.id === openStuCls.id)) % gcThemes.length
+        const themeKey = openStuCls.color || gcThemes[Math.max(0, studentClasses.findIndex(c => c.id === openStuCls.id)) % gcThemes.length]
 
         mainHtml = `
-          <div class="dk-gc-banner ${gcThemes[themeIdx]}">
+          <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:20px">
+          <div class="dk-gc-banner ${escapeHtml(themeKey)}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
               <div style="display:flex;flex-direction:column;gap:6px">
                 <button class="dk-gc-back" id="dkStuBackClasses">${ms('arrow_back', 'ms-xs')} All Classes</button>
@@ -839,6 +840,7 @@ function render() {
               </div>
             </div>
           `}
+          </div>
         `
       } else {
         mainHtml = `
@@ -874,7 +876,7 @@ function render() {
                     const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
                     return `
                       <div class="dk-gc-card" data-dk-openscls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
-                        <div class="dk-gc-card-head ${gcThemes[idx % gcThemes.length]}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                        <div class="dk-gc-card-head ${escapeHtml(c.color || gcThemes[idx % gcThemes.length])}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
                           <div style="min-width:0">
                             <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
                             <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
@@ -1151,10 +1153,11 @@ function render() {
           ...clsBooks.flatMap(b => b.words || [])
         ]
         const peers = getSyncedClasses(openCls.id).filter(c => c.id !== openCls.id)
-        const themeIdx = Math.max(0, tClasses.findIndex(c => c.id === openCls.id)) % gcThemes.length
+        const themeKey = openCls.color || gcThemes[Math.max(0, tClasses.findIndex(c => c.id === openCls.id)) % gcThemes.length]
 
         mainHtml = `
-          <div class="dk-gc-banner ${gcThemes[themeIdx]}">
+          <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:20px">
+          <div class="dk-gc-banner ${escapeHtml(themeKey)}">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
               <div style="display:flex;flex-direction:column;gap:6px">
                 <button class="dk-gc-back" id="dkBackClasses">${ms('arrow_back', 'ms-xs')} All Classes</button>
@@ -1386,6 +1389,7 @@ function render() {
                 : `<div class="app-pos">Signed in &amp; connected. Share join code <b class="mono">${escapeHtml(openCls.joinCode || '')}</b> and click Refresh once students practice.</div>`}
             </div>
           `}
+          </div>
         `
       } else {
         mainHtml = `
@@ -1413,7 +1417,7 @@ function render() {
                   const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name)
                   const cWords = cBooks.reduce((n, b) => n + (b.words || []).length, 0) + state.customWords.filter(w => w.classId === c.id || w.source === c.name).length
                   const peers = getSyncedClasses(c.id).length - 1
-                  const theme = gcThemes[idx % gcThemes.length]
+                  const theme = c.color || gcThemes[idx % gcThemes.length]
                   return `
                     <div class="dk-gc-card">
                       <div class="dk-gc-card-head ${theme}" data-dk-opencls="${c.id}">
@@ -1978,6 +1982,7 @@ function render() {
     const incomingRoster = (Array.isArray(cls.roster_json) ? cls.roster_json : []).filter(r => r && !r.removed)
     state.joinedClasses = [...(state.joinedClasses || []).filter(x => x.id !== cls.id), {
       id: cls.id, name: cls.name, code: cls.join_code || code,
+      color: cls.color || 'terracotta',
       teacherName: cls.teacher_name || incomingBooks[0]?.teacherName || 'Teacher',
       period: cls.period || incomingBooks[0]?.period || '',
       room: cls.room || incomingBooks[0]?.room || '',

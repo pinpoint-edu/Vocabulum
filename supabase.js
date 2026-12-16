@@ -260,6 +260,7 @@ async function publishTeacherClass(cls, books, customWords, school = '', sharedS
       teacher_id: currentUser.id,
       name: cls.name,
       school: school || '',
+      color: cls.color || 'terracotta',
       sync_group: '',
       books_json: books || [],
       custom_words_json: customWords || [],
@@ -299,12 +300,13 @@ async function leaveStudentClass(remoteClassId) {
   }
 }
 
-async function syncStudentRemoteClasses(joinedClassIds, studentEmail, declinedInviteIds = []) {
+async function syncStudentRemoteClasses(joinedClassIds, studentEmail, declinedInviteIds = [], handledInvites = {}) {
   const sb = await getClient()
   if (!sb) return null
   const ids = (joinedClassIds || []).filter(Boolean)
   const idSet = new Set(ids)
   const declinedSet = new Set((declinedInviteIds || []).filter(Boolean))
+  const handled = handledInvites && typeof handledInvites === 'object' ? handledInvites : {}
   const email = String(studentEmail || '').trim().toLowerCase()
   const activeRows = new Map()
   const pendingInvites = []
@@ -312,7 +314,7 @@ async function syncStudentRemoteClasses(joinedClassIds, studentEmail, declinedIn
     if (ids.length) {
       const { data } = await sb
         .from('classes')
-        .select('id, join_code, name, school, books_json, custom_words_json, roster_json, sets_json')
+        .select('id, join_code, name, school, color, books_json, custom_words_json, roster_json, sets_json')
         .in('id', ids)
       for (const row of (data || [])) {
         const roster = Array.isArray(row.roster_json) ? row.roster_json : []
@@ -323,22 +325,27 @@ async function syncStudentRemoteClasses(joinedClassIds, studentEmail, declinedIn
     if (email) {
       const { data: withRoster } = await sb
         .from('classes')
-        .select('id, join_code, name, school, books_json, custom_words_json, roster_json, sets_json')
+        .select('id, join_code, name, school, color, books_json, custom_words_json, roster_json, sets_json')
         .not('roster_json', 'eq', '[]')
         .limit(200)
       for (const row of (withRoster || [])) {
-        if (idSet.has(row.id) || declinedSet.has(row.id)) continue
+        if (idSet.has(row.id)) continue
         const roster = Array.isArray(row.roster_json) ? row.roster_json : []
         const entry = roster.find(r => r && !r.removed && String(r.email || '').trim().toLowerCase() === email)
         if (entry) {
+          const invTs = Number(entry.invitedAt || 0)
+          const handledTs = Number(handled[row.id] || 0)
+          if (declinedSet.has(row.id) && (!invTs || invTs <= handledTs)) continue
+          if (handledTs && (!invTs || invTs <= handledTs)) continue
           const teacherName = entry.teacherName || (Array.isArray(row.books_json) && row.books_json[0]?.teacherName) || 'Teacher'
           pendingInvites.push({
             id: row.id,
             name: row.name,
             code: row.join_code || '',
             school: row.school || '',
+            color: row.color || 'terracotta',
             teacherName,
-            invitedAt: entry.invitedAt || Date.now()
+            invitedAt: invTs || Date.now()
           })
         }
       }
@@ -381,7 +388,7 @@ async function joinClassByCode(rawCode) {
   try {
     const { data, error } = await sb
       .from('classes')
-      .select('id, join_code, name, school, books_json, custom_words_json, roster_json, sets_json')
+      .select('id, join_code, name, school, color, books_json, custom_words_json, roster_json, sets_json')
       .eq('join_code', code)
       .maybeSingle()
     if (error) return { error: error.message }

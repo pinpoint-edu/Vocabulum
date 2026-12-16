@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.84'
-const APP_BUILD = 'vocabulum-pwa-v84'
+const APP_VERSION = '1.0.85'
+const APP_BUILD = 'vocabulum-pwa-v85'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -46,6 +46,7 @@ function loadState() {
     if (!Array.isArray(merged.customSets)) merged.customSets = []
     if (!Array.isArray(merged.pendingInvites)) merged.pendingInvites = []
     if (!Array.isArray(merged.declinedInviteIds)) merged.declinedInviteIds = []
+    if (!merged.handledInvites || typeof merged.handledInvites !== 'object') merged.handledInvites = {}
     if (!merged.wordProgress || typeof merged.wordProgress !== 'object') merged.wordProgress = {}
     if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
     if (!merged.customAudioUrls || typeof merged.customAudioUrls !== 'object') merged.customAudioUrls = {}
@@ -647,6 +648,7 @@ async function joinClassFromInviteCode(rawCode) {
   if (!state.joinedClassIds.includes(cls.id)) state.joinedClassIds = [...state.joinedClassIds, cls.id]
   state.joinedClasses = [...(state.joinedClasses || []).filter(x => x.id !== cls.id), {
     id: cls.id, name: cls.name, code: cls.join_code || code,
+    color: cls.color || 'terracotta',
     teacherName: cls.teacher_name || incomingBooks[0]?.teacherName || 'Teacher',
     period: cls.period || incomingBooks[0]?.period || '',
     room: cls.room || incomingBooks[0]?.room || '',
@@ -668,6 +670,7 @@ function getStudentClasses() {
   const books = getAssignedBooks()
   const joined = Array.isArray(state.joinedClasses) ? state.joinedClasses : []
   const map = new Map()
+  const nameToId = new Map()
 
   for (const jc of joined) {
     const id = jc.id || jc.code || jc.name
@@ -675,6 +678,7 @@ function getStudentClasses() {
       id,
       name: jc.name || jc.code || 'Class',
       code: jc.code || '',
+      color: jc.color || 'terracotta',
       teacherName: jc.teacherName || 'Teacher',
       period: jc.period || '',
       room: jc.room || '',
@@ -684,16 +688,26 @@ function getStudentClasses() {
       books: [],
       recentWords: []
     })
+    if (jc.name) nameToId.set(String(jc.name).trim().toLowerCase(), id)
+  }
+
+  const resolveKey = (remoteId, localId, subjectName) => {
+    if (remoteId && map.has(remoteId)) return remoteId
+    if (localId && map.has(localId)) return localId
+    const norm = String(subjectName || '').trim().toLowerCase()
+    if (norm && nameToId.has(norm)) return nameToId.get(norm)
+    return remoteId || localId || norm.replace(/[^a-z0-9]+/g, '-') || 'class'
   }
 
   for (const b of books) {
-    const key = b.classId || b.remoteClassId || (b.subject || 'Class').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const key = resolveKey(b.remoteClassId, b.classId, b.subject)
     if (!map.has(key)) {
       const tCls = getTeacherClasses().find(c => c.id === b.classId || c.name === b.subject)
       map.set(key, {
         id: key,
         name: tCls?.name || b.subject || 'Class',
         code: tCls?.joinCode || '',
+        color: tCls?.color || 'terracotta',
         teacherName: b.teacherName || tCls?.teacherName || (state.profile.school ? schoolAbbrev(state.profile.school) + ' Teacher' : 'Class Teacher'),
         period: b.period || tCls?.period || '',
         room: b.room || tCls?.room || '',
@@ -703,6 +717,7 @@ function getStudentClasses() {
         books: [],
         recentWords: []
       })
+      if (b.subject) nameToId.set(String(b.subject).trim().toLowerCase(), key)
     }
     const cls = map.get(key)
     cls.books.push(b)
@@ -711,7 +726,7 @@ function getStudentClasses() {
 
   for (const s of (state.customSets || [])) {
     if (!s.shared) continue
-    const key = s.remoteClassId || s.classId
+    const key = resolveKey(s.remoteClassId, s.classId, '')
     if (key && map.has(key)) {
       const cls = map.get(key)
       cls.sets.push(s)
@@ -720,7 +735,7 @@ function getStudentClasses() {
   }
 
   for (const w of (state.customWords || [])) {
-    const key = w.classId || w.remoteClassId || (w.source || 'Class').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    const key = resolveKey(w.remoteClassId, w.classId, w.source)
     if (map.has(key)) map.get(key).recentWords.unshift(w)
   }
 
@@ -1032,7 +1047,10 @@ async function acceptClassInvite(inviteId) {
   const inv = (state.pendingInvites || []).find(i => i.id === inviteId)
   if (!inv) return false
   state.pendingInvites = (state.pendingInvites || []).filter(i => i.id !== inviteId)
-  state.declinedInviteIds = (state.declinedInviteIds || []).filter(id => id !== inviteId)
+  if (!Array.isArray(state.declinedInviteIds)) state.declinedInviteIds = []
+  if (!state.declinedInviteIds.includes(inviteId)) state.declinedInviteIds.push(inviteId)
+  if (!state.handledInvites || typeof state.handledInvites !== 'object') state.handledInvites = {}
+  state.handledInvites[inviteId] = Date.now()
   saveState()
   if (inv.code) {
     return await joinClassFromInviteCode(inv.code)
@@ -1045,6 +1063,8 @@ function declineClassInvite(inviteId) {
   state.pendingInvites = (state.pendingInvites || []).filter(i => i.id !== inviteId)
   if (!Array.isArray(state.declinedInviteIds)) state.declinedInviteIds = []
   if (!state.declinedInviteIds.includes(inviteId)) state.declinedInviteIds.push(inviteId)
+  if (!state.handledInvites || typeof state.handledInvites !== 'object') state.handledInvites = {}
+  state.handledInvites[inviteId] = Date.now()
   saveState()
   renderAll()
   showToast('Class invitation declined')
@@ -1059,6 +1079,7 @@ function applyStudentSyncPayload(res, { notifyNew = false, focusInviteId = '' } 
   state.joinedClassIds = [...validIds]
   state.joinedClasses = syncedRows.map(r => ({
     id: r.id, name: r.name, code: r.join_code || '',
+    color: r.color || 'terracotta',
     teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
     period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
     room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
@@ -1104,7 +1125,7 @@ async function checkPendingInvitesLive() {
   const user = DB?.getUser?.()
   if (!user?.email) return
   try {
-    const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [])
+    const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [], state.handledInvites || {})
     if (!res || !Array.isArray(res.pendingInvites)) return
     const fresh = res.pendingInvites.find(i => !seenInviteToastIds.has(i.id) && !(state.pendingInvites || []).some(p => p.id === i.id))
     if (fresh) {
@@ -1134,7 +1155,7 @@ async function refreshClassesFromRemote() {
       showToast('Classes synced')
       return true
     }
-    const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [])
+    const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [], state.handledInvites || {})
     if (res && applyStudentSyncPayload(res, { notifyNew: true })) {
       showToast(res.pendingInvites.length ? `Classes refreshed (${res.pendingInvites.length} pending invite${res.pendingInvites.length === 1 ? '' : 's'})` : 'Classes refreshed')
       return true
@@ -3486,10 +3507,11 @@ function renderCurriculumPane() {
   if (openCls) {
     const metaBits = [openCls.teacherName, openCls.period, openCls.room, openCls.subject].filter(Boolean).join(' · ')
     const clsWordIds = openCls.recentWords.map(w => w.id)
-    const themeIdx = Math.max(0, studentClasses.findIndex(c => c.id === openCls.id)) % gcThemes.length
+    const themeKey = openCls.color || gcThemes[Math.max(0, studentClasses.findIndex(c => c.id === openCls.id)) % gcThemes.length]
     const isArch = (state.archivedClassIds || []).includes(openCls.id)
 
     pane.innerHTML = `
+      <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:14px">
       <div class="app-head">
         <button class="detail-back" id="stuBackClasses" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>All Classes</button>
         <div class="cls-dots-wrap">
@@ -3500,7 +3522,7 @@ function renderCurriculumPane() {
         </div>
       </div>
 
-      <div class="stu-cls-hero ${gcThemes[themeIdx]}">
+      <div class="stu-cls-hero ${escapeHtml(themeKey)}">
         <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASS')} · ${(openCls.sets || []).length} SET${(openCls.sets || []).length === 1 ? '' : 'S'} · ${openCls.books.length} BOOK${openCls.books.length === 1 ? '' : 'S'}</div>
         <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openCls.name)}</div>
         ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
@@ -3611,6 +3633,7 @@ function renderCurriculumPane() {
           ` : `<div class="app-pos">No classmates listed on the roster yet.</div>`}
         </div>
       `}
+      </div>
     `
 
     pane.querySelector('#stuBackClasses').onclick = () => { openStudentClassId = null; phoneStuClassTab = 'sets'; renderCurriculumPane() }
@@ -3699,7 +3722,7 @@ function renderCurriculumPane() {
           const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
           return `
             <div class="dk-gc-card" data-open-scls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
-              <div class="dk-gc-card-head ${gcThemes[idx % gcThemes.length]}" style="padding:14px 16px;border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+              <div class="dk-gc-card-head ${escapeHtml(c.color || gcThemes[idx % gcThemes.length])}" style="padding:14px 16px;border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
                 <div style="min-width:0">
                   <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
                   <div class="serif" style="font-size:21px;line-height:1.15;color:#fff;margin-top:2px">${escapeHtml(c.name)}</div>
@@ -4017,6 +4040,11 @@ function leaveStudentClassById(classId) {
   state.joinedClasses = (state.joinedClasses || []).filter(c => c.id !== classId)
   state.assignedBooks = getAssignedBooks().filter(b => b.remoteClassId !== classId && b.classId !== classId && b.subject !== cls?.name)
   state.customWords = state.customWords.filter(w => w.remoteClassId !== classId && w.classId !== classId && w.source !== cls?.name)
+  state.customSets = (state.customSets || []).filter(s => s.remoteClassId !== classId && s.classId !== classId)
+  if (!Array.isArray(state.declinedInviteIds)) state.declinedInviteIds = []
+  if (!state.declinedInviteIds.includes(classId)) state.declinedInviteIds.push(classId)
+  if (!state.handledInvites || typeof state.handledInvites !== 'object') state.handledInvites = {}
+  state.handledInvites[classId] = Date.now()
   if (openStudentClassId === classId) openStudentClassId = null
   saveState()
   DB?.leaveStudentClass?.(classId)
@@ -4685,7 +4713,14 @@ function openAddClassWizard() {
   bd.classList.remove('fullscreen-mode')
 
   let step = 0
-  const draft = { name: '', subject: (state.profile.subjects || [])[0] || 'English / ELA', period: '', room: '', linkedIds: [] }
+  const CLASS_COLORS = [
+    { id: 'terracotta', label: 'Mesa Red', hex: '#b84a36' },
+    { id: 'forest', label: 'Forest', hex: '#2f6b4f' },
+    { id: 'amber', label: 'Gold', hex: '#9c6b1f' },
+    { id: 'navy', label: 'Navy', hex: '#2a4c73' },
+    { id: 'plum', label: 'Plum', hex: '#872b59' }
+  ]
+  const draft = { name: '', subject: (state.profile.subjects || [])[0] || 'English / ELA', period: '', room: '', color: 'terracotta', linkedIds: [] }
   const existing = getTeacherClasses()
 
   const renderWiz = () => {
@@ -4694,8 +4729,19 @@ function openAddClassWizard() {
     if (step === 0) {
       panel = `
         <div class="serif" style="font-size:26px;line-height:1.15">What is this class called?</div>
-        <div class="app-pos">Give your classroom a clear name and subject students will recognize.</div>
+        <div class="app-pos">Give your classroom a clear name, subject, and banner color.</div>
         <input class="app-input" id="wizClsName" placeholder="e.g. Honors ELA 11" value="${escapeHtml(draft.name)}" style="font-size:16px;padding:12px 14px">
+        <div>
+          <div class="app-pos" style="margin-bottom:6px">BANNER &amp; ACCENT COLOR</div>
+          <div class="cls-color-row">
+            ${CLASS_COLORS.map(c => `
+              <button type="button" class="cls-color-swatch ${draft.color === c.id ? 'on' : ''}" data-wiz-color="${c.id}">
+                <span class="cls-color-dot" style="background:${c.hex}"></span>
+                <span>${c.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
         <div>
           <div class="app-pos" style="margin-bottom:6px">SUBJECT</div>
           <div class="interest-grid" style="grid-template-columns:repeat(2,1fr)">
@@ -4772,6 +4818,9 @@ function openAddClassWizard() {
     content.querySelectorAll('[data-wiz-subj]').forEach(b => {
       b.onclick = () => { draft.subject = b.dataset.wizSubj; renderWiz() }
     })
+    content.querySelectorAll('[data-wiz-color]').forEach(b => {
+      b.onclick = () => { draft.color = b.dataset.wizColor; renderWiz() }
+    })
     const pInp = content.querySelector('#wizClsPer')
     if (pInp) pInp.oninput = e => { draft.period = e.target.value }
     const rInp = content.querySelector('#wizClsRoom')
@@ -4797,6 +4846,7 @@ function openAddClassWizard() {
         period: draft.period.trim(),
         room: (draft.room || state.profile.room || '').trim(),
         subject: draft.subject,
+        color: draft.color || 'terracotta',
         teacherName: getDisplayName(),
         joinCode: DB?.makeJoinCode() || 'CLS101',
         syncedWith: state.districtPlan ? [...draft.linkedIds] : []
@@ -5133,7 +5183,7 @@ function renderTeacherShell() {
           <span class="app-pill mono" style="font-size:11.5px">${escapeHtml(openTCls.joinCode || '')}</span>
         </div>
 
-        <div class="stu-cls-hero ${gcThemes[themeIdx]}">
+        <div class="stu-cls-hero ${escapeHtml(themeKey)}">
           <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${openTCls.gcCourseId ? `GOOGLE CLASSROOM · ${(openTCls.roster || []).length} STUDENTS` : escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASSROOM')}</div>
           <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openTCls.name)}</div>
           ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
@@ -6713,7 +6763,7 @@ async function init() {
       if (state.role === 'teacher') {
         syncPublishedTeacherClasses(getTeacherClasses())
       } else if (user.email) {
-        const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [])
+        const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [], state.handledInvites || {})
         if (res) applyStudentSyncPayload(res, { notifyNew: true, focusInviteId: pendingInvite })
       }
       if (!window._vocabInvitePoll) {
