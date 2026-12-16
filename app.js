@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.81'
-const APP_BUILD = 'vocabulum-pwa-v81'
+const APP_VERSION = '1.0.82'
+const APP_BUILD = 'vocabulum-pwa-v82'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -3640,31 +3640,7 @@ function dropRemoteClassLocally(remoteClassId, toastMsg = '') {
 }
 
 function startRealtimeClassSync() {
-  if (!DB || !Array.isArray(state.joinedClassIds) || !state.joinedClassIds.length) return
-  const myEmail = (DB.getUser?.()?.email || '').toLowerCase()
-  DB.subscribeToJoinedClasses(state.joinedClassIds, row => {
-    const roster = Array.isArray(row.roster_json) ? row.roster_json : []
-    if (myEmail && roster.some(r => r && r.removed && String(r.email || '').toLowerCase() === myEmail)) {
-      dropRemoteClassLocally(row.id, `Removed from ${row.name}`)
-      return
-    }
-    const incomingBooks = (Array.isArray(row.books_json) ? row.books_json : []).map(b => ({ ...b, remoteClassId: row.id }))
-    const incomingWords = (Array.isArray(row.custom_words_json) ? row.custom_words_json : []).map(w => ({ ...w, remoteClassId: row.id }))
-    const incomingSets = (Array.isArray(row.sets_json) ? row.sets_json : []).map(s => ({ ...s, remoteClassId: row.id, shared: true }))
-    const others = getAssignedBooks().filter(b => b.remoteClassId !== row.id)
-    state.assignedBooks = [...incomingBooks, ...others]
-    const otherWords = state.customWords.filter(w => w.remoteClassId !== row.id)
-    state.customWords = [...incomingWords, ...otherWords]
-    const otherSets = (state.customSets || []).filter(s => s.remoteClassId !== row.id)
-    state.customSets = [...incomingSets, ...otherSets]
-    state.joinedClasses = (state.joinedClasses || []).map(jc => jc.id === row.id ? { ...jc, roster: roster.filter(r => r && !r.removed) } : jc)
-    if (incomingBooks[0] && !state.activeBookId) state.activeBookId = incomingBooks[0].id
-    saveState()
-    renderAll()
-    showToast(`Live update from ${row.name}`)
-  }, deletedId => {
-    dropRemoteClassLocally(deletedId, 'A class was deleted by its teacher')
-  })
+  // Sync runs on load / manual page refresh instead of continuous live background updates.
 }
 
 async function refreshTeacherMastery() {

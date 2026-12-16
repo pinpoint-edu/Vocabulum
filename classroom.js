@@ -15,8 +15,11 @@ async function gcFetch(path, token, { method = 'GET', body = null } = {}) {
     const resp = await fetch(`${BASE}${path}`, opts)
     const json = await resp.json().catch(() => ({}))
     if (resp.status === 401 || resp.status === 403) {
+      if (resp.status === 401) {
+        try { sessionStorage.removeItem('vocabulum_google_token') } catch {}
+      }
       return {
-        error: json?.error?.message || 'Google Classroom session expired or missing permission. Reconnect Google Classroom.',
+        error: json?.error?.message || 'Google Classroom session expired. Reconnect Google Classroom to continue.',
         needsAuth: true,
         status: resp.status
       }

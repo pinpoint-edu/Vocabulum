@@ -1386,11 +1386,50 @@ function render() {
       }
     } else if (activeTab === 'books') {
       const visibleBooks = dFilterClassId === 'all' ? books : books.filter(b => b.classId === dFilterClassId)
+      // Group identical books so synced classes or multi-chapter assignments never show self-duplicates
+      const groupedMap = new Map()
+      for (const b of visibleBooks) {
+        const key = `${String(b.title || '').trim().toLowerCase()}|${String(b.author || '').trim().toLowerCase()}`
+        if (!groupedMap.has(key)) {
+          groupedMap.set(key, {
+            key,
+            primaryId: b.id,
+            bookIds: [b.id],
+            title: b.title,
+            author: b.author || '',
+            cover: b.cover || '',
+            dueDate: b.dueDate || '',
+            chapters: b.chapters ? [b.chapters] : [],
+            classes: [{ id: b.classId || '', name: b.subject || 'Class', bookId: b.id }],
+            words: [...(b.words || [])],
+            synced: Boolean(b.syncKey)
+          })
+        } else {
+          const g = groupedMap.get(key)
+          g.bookIds.push(b.id)
+          if (b.syncKey) g.synced = true
+          if (!g.cover && b.cover) g.cover = b.cover
+          if (!g.dueDate && b.dueDate) g.dueDate = b.dueDate
+          if (b.chapters && !g.chapters.includes(b.chapters)) g.chapters.push(b.chapters)
+          if (!g.classes.some(c => c.name === (b.subject || 'Class'))) {
+            g.classes.push({ id: b.classId || '', name: b.subject || 'Class', bookId: b.id })
+          }
+          const seenW = new Set(g.words.map(w => String(w.word || '').toLowerCase()))
+          for (const w of (b.words || [])) {
+            const low = String(w.word || '').toLowerCase()
+            if (!seenW.has(low)) { seenW.add(low); g.words.push(w) }
+          }
+        }
+      }
+      const groupedBooks = [...groupedMap.values()]
+      const totalUniqueWords = groupedBooks.reduce((n, g) => n + g.words.length, 0)
+      const quickClassics = (BOOKS?.PUBLIC_DOMAIN_PACK || []).slice(0, 4)
+
       mainHtml = `
         <div class="dk-top">
           <div>
-            <div class="app-eyebrow">${visibleBooks.length} ASSIGNED BOOK${visibleBooks.length === 1 ? '' : 'S'}</div>
-            <h1 class="dk-h1">Assigned Class Books</h1>
+            <div class="app-eyebrow">${groupedBooks.length} UNIQUE BOOK${groupedBooks.length === 1 ? '' : 'S'} · ${totalUniqueWords} VOCABULARY WORD${totalUniqueWords === 1 ? '' : 'S'}</div>
+            <h1 class="dk-h1">Class Books</h1>
           </div>
           <div style="display:flex;gap:10px;align-items:center">
             <select class="app-select" id="dkBookFilterSel" style="width:auto">
@@ -1400,28 +1439,72 @@ function render() {
             <button class="app-btn p" id="dkGoAddBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Add Book</button>
           </div>
         </div>
-        ${visibleBooks.length ? `
-          <div class="dk-word-grid">
-            ${visibleBooks.map(b => `
-              <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-                <div style="display:flex;gap:12px;align-items:center">
-                  ${b.cover ? `<img src="${b.cover}" style="width:52px;height:74px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
-                  <div style="flex:1;min-width:0">
-                    <div class="app-eyebrow">${escapeHtml(b.subject)} · ${(b.words || []).length} words${b.syncKey ? ' · SYNCED' : ''}</div>
-                    <div class="serif" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
-                    <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+
+        <div class="dk-home-grid">
+          <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+            ${groupedBooks.length ? groupedBooks.map(g => `
+              <div class="app-card" style="display:flex;flex-direction:column;gap:12px;padding:18px 20px">
+                <div style="display:flex;gap:16px;align-items:flex-start">
+                  ${g.cover ? `<img src="${g.cover}" style="width:62px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:none" alt="">` : `<div class="book-pick-ph" style="width:62px;height:88px">${ms('menu_book')}</div>`}
+                  <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+                      <div style="min-width:0">
+                        <div class="app-eyebrow">${g.words.length} WORD${g.words.length === 1 ? '' : 'S'}${g.synced ? ' · SYNCED' : ''}</div>
+                        <div class="serif" style="font-size:22px;line-height:1.18;margin-top:2px">${escapeHtml(g.title)}</div>
+                        <div class="app-pos" style="margin-top:2px">${escapeHtml(g.author)}${g.chapters.length ? ' · ' + escapeHtml(g.chapters.slice(0, 3).join(', ')) : ''}</div>
+                      </div>
+                      <button class="sq-del-btn" data-dk-delbookgroup="${escapeHtml(g.bookIds.join(','))}" aria-label="Remove book">${ms('delete', 'ms-xs')} Remove</button>
+                    </div>
+                    ${g.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(g.dueDate) : g.dueDate)}</div>` : ''}
+                    <div class="dk-syn-chips" style="margin-top:2px">
+                      ${g.classes.map(c => `<button class="chip-btn" data-dk-jumpcls="${escapeHtml(c.id)}" style="font-size:11.5px;padding:4px 10px">${ms('groups', 'ms-xs')} ${escapeHtml(c.name)}</button>`).join('')}
+                    </div>
                   </div>
-                  <button class="sq-del-btn" data-dk-delbook="${b.id}" aria-label="Remove book">${ms('delete', 'ms-xs')} Delete</button>
                 </div>
-                ${(b.words || []).length ? `
-                  <div class="dk-syn-chips">
-                    ${(b.words || []).slice(0, 8).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
+                ${g.words.length ? `
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--line)">
+                    ${g.words.slice(0, 12).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                    ${g.words.length > 12 ? `<span class="app-pos" style="align-self:center;font-size:12px">+${g.words.length - 12} more</span>` : ''}
                   </div>
                 ` : ''}
               </div>
-            `).join('')}
+            `).join('') : `
+              <div class="dk-empty-box" style="min-height:170px">
+                <div class="app-eyebrow set-label">${ms('menu_book', 'ms-xs')} No Books Assigned Yet</div>
+                <div class="serif" style="font-size:22px">Assign your first class reading</div>
+                <div class="app-pos">Pick a book from the built-in public-domain library or add custom words and quotes for your students.</div>
+                <button class="app-btn p" id="dkEmptyAddBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Browse &amp; Add Book</button>
+              </div>
+            `}
           </div>
-        ` : `<div class="app-card" style="text-align:center;padding:34px;color:var(--mute)">No books assigned yet. Click <b>Add Book</b> to pick a book cover and add vocabulary for your class.</div>`}
+
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+              <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Reading Overview</div>
+              <div class="prof-info-row"><span class="k">${ms('menu_book', 'ms-xs')} Unique Books</span><span class="v">${groupedBooks.length}</span></div>
+              <div class="prof-info-row"><span class="k">${ms('spellcheck', 'ms-xs')} Total Words</span><span class="v">${totalUniqueWords}</span></div>
+              <div class="prof-info-row"><span class="k">${ms('groups', 'ms-xs')} Classes</span><span class="v">${tClasses.length}</span></div>
+            </div>
+
+            ${quickClassics.length ? `
+              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                <div class="app-eyebrow set-label">${ms('local_library', 'ms-xs')} Quick Assign Classics</div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  ${quickClassics.map(b => `
+                    <button class="dk-lib-card" data-dk-quickbook="${escapeHtml(b.id)}" style="padding:9px 10px">
+                      <img src="${escapeHtml(b.cover)}" style="width:36px;height:52px" alt="" loading="lazy">
+                      <div style="min-width:0;flex:1">
+                        <div class="serif" style="font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
+                        <div class="app-pos" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
+                      </div>
+                      <span class="app-pos" style="color:var(--red);font-weight:600;font-size:12px">+ Assign</span>
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
       `
     } else if (activeTab === 'add') {
       const results = BOOKS.searchBooks(desktopBookQuery)
@@ -2173,6 +2256,35 @@ function render() {
   if (dkBF) dkBF.onchange = e => { dFilterClassId = e.target.value; render() }
   const dkGoAdd = shell.querySelector('#dkGoAddBook')
   if (dkGoAdd) dkGoAdd.onclick = () => { state._deskTeacherTab = 'add'; render() }
+  const dkEmptyAdd = shell.querySelector('#dkEmptyAddBook')
+  if (dkEmptyAdd) dkEmptyAdd.onclick = () => { state._deskTeacherTab = 'add'; render() }
+  shell.querySelectorAll('[data-dk-jumpcls]').forEach(btn => {
+    btn.onclick = () => {
+      const cid = btn.dataset.dkJumpcls
+      if (!cid) return
+      state._deskTeacherTab = 'classes'
+      dOpenClassId = cid
+      dClassSubTab = 'books'
+      render()
+    }
+  })
+  shell.querySelectorAll('[data-dk-quickbook]').forEach(btn => {
+    btn.onclick = () => {
+      state._deskTeacherTab = 'add'
+      render()
+      const pick = shell.querySelector(`[data-dk-pickbook="${btn.dataset.dkQuickbook}"]`)
+      if (pick) pick.click()
+    }
+  })
+  shell.querySelectorAll('[data-dk-delbookgroup]').forEach(btn => {
+    btn.onclick = () => {
+      const ids = new Set(String(btn.dataset.dkDelbookgroup || '').split(',').filter(Boolean))
+      if (!ids.size) return
+      state.assignedBooks = getAssignedBooks().filter(b => !ids.has(b.id))
+      saveState(); deps.syncPublishedTeacherClasses?.(getTeacherClasses())
+      renderAll(); showToast('Removed book')
+    }
+  })
   shell.querySelectorAll('[data-dk-delbook]').forEach(btn => {
     btn.onclick = () => {
       const target = getAssignedBooks().find(b => b.id === btn.dataset.dkDelbook)
@@ -2285,31 +2397,57 @@ function render() {
     const dueDate = (shell.querySelector('#dkDueDateInp')?.value || '').trim()
     const postGc = Boolean(shell.querySelector('#dkPostGcChk')?.checked)
     const syncKey = targets.length > 1 ? ('sync-' + Date.now()) : ''
-    const created = targets.map((cls, idx) => ({
-      id: `${dSelectedBook.id}-${cls.id}-${Date.now()}-${idx}`,
-      classId: cls.id, syncKey,
-      title: dSelectedBook.title, author: dSelectedBook.author || '',
-      subject: cls.name, chapters: ch ? ch.label : 'Assigned Reading',
-      dueDate,
-      cover: dSelectedBook.cover || '',
-      words: chosen.map(w => ({ ...w, id: `${w.id}-${cls.id}` }))
-    }))
-    state.assignedBooks = [...created, ...getAssignedBooks()]
-    state.activeBookId = created[0].id
+    const existingList = [...getAssignedBooks()]
+    const touchedBooks = []
+    for (let idx = 0; idx < targets.length; idx++) {
+      const cls = targets[idx]
+      const chLabel = ch ? ch.label : 'Assigned Reading'
+      const matchIdx = existingList.findIndex(b => b.classId === cls.id && String(b.title || '').trim().toLowerCase() === String(dSelectedBook.title || '').trim().toLowerCase())
+      const newWords = chosen.map(w => ({ ...w, id: `${w.id}-${cls.id}` }))
+      if (matchIdx >= 0) {
+        const prev = existingList[matchIdx]
+        const prevWordSet = new Set((prev.words || []).map(w => String(w.word || '').toLowerCase()))
+        const mergedWords = [...newWords.filter(w => !prevWordSet.has(String(w.word || '').toLowerCase())), ...(prev.words || [])]
+        const mergedCh = prev.chapters && !prev.chapters.includes(chLabel) ? `${prev.chapters}, ${chLabel}` : (prev.chapters || chLabel)
+        const updated = {
+          ...prev,
+          syncKey: prev.syncKey || syncKey,
+          chapters: mergedCh,
+          dueDate: dueDate || prev.dueDate || '',
+          words: mergedWords
+        }
+        existingList[matchIdx] = updated
+        touchedBooks.push(updated)
+      } else {
+        const createdObj = {
+          id: `${dSelectedBook.id}-${cls.id}-${Date.now()}-${idx}`,
+          classId: cls.id, syncKey,
+          title: dSelectedBook.title, author: dSelectedBook.author || '',
+          subject: cls.name, chapters: chLabel,
+          dueDate,
+          cover: dSelectedBook.cover || '',
+          words: newWords
+        }
+        existingList.unshift(createdObj)
+        touchedBooks.push(createdObj)
+      }
+    }
+    state.assignedBooks = existingList
+    if (touchedBooks[0]) state.activeBookId = touchedBooks[0].id
     state.schoolConnected = true
     saveState(); deps.syncPublishedTeacherClasses?.(targets)
     let postedGcCount = 0
     if (postGc && state.districtPlan) {
       for (let i = 0; i < targets.length; i++) {
-        if (targets[i]?.gcCourseId) {
-          const cw = await deps.postBookToGoogleClassroom?.(targets[i], created[i])
+        if (targets[i]?.gcCourseId && touchedBooks[i]) {
+          const cw = await deps.postBookToGoogleClassroom?.(targets[i], touchedBooks[i])
           if (cw) postedGcCount++
         }
       }
     }
     dSelectedBook = null; dGenWords = []; state._deskTeacherTab = 'books'
     renderAll()
-    showToast(postedGcCount ? `Assigned & posted to ${postedGcCount} Google Classroom Stream${postedGcCount === 1 ? '' : 's'}` : (created.length > 1 ? `Assigned to ${created.length} synced classes` : `Assigned to ${created[0].subject}`))
+    showToast(postedGcCount ? `Assigned & posted to ${postedGcCount} Google Classroom Stream${postedGcCount === 1 ? '' : 's'}` : (touchedBooks.length > 1 ? `Assigned to ${touchedBooks.length} synced classes` : `Assigned to ${touchedBooks[0]?.subject || 'class'}`))
   }
   const dkWC = shell.querySelector('#dkWClsSel')
   if (dkWC) dkWC.onchange = e => { dTargetClassId = e.target.value; render() }
