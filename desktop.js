@@ -1175,6 +1175,14 @@ function render() {
                   ${ms('link', 'ms-sm')}
                   <span style="font-size:13px;font-weight:600">Copy Invite Link</span>
                 </button>
+                <div class="cls-dots-wrap">
+                  <button class="cls-dots-btn on-dark" data-dk-tclsmenu-btn="${escapeHtml(openCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                  <div class="cls-dots-menu" data-dk-tclsmenu="${escapeHtml(openCls.id)}">
+                    <button type="button" data-dk-copyinv="${escapeHtml(openCls.id)}">${ms('link', 'ms-xs')} Copy Invite Link</button>
+                    <button type="button" data-dk-editcls="${escapeHtml(openCls.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
+                    <button type="button" class="danger" data-dk-delcls="${escapeHtml(openCls.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
+                  </div>
+                </div>
               </div>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap">
@@ -1400,7 +1408,7 @@ function render() {
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:10px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
-              ${state.districtPlan ? `<button class="app-btn" id="dkGcImportBtn" style="flex:none;padding:10px 16px">${ms('school', 'ms-sm')} ${deps.DB?.getGoogleToken?.() ? 'Import from Google Classroom' : 'Connect Google Classroom'}</button>` : ''}
+              ${state.districtPlan ? `<button class="app-btn" id="dkGcImportBtn" style="flex:none;padding:10px 16px">${ms('download', 'ms-sm')} ${deps.DB?.getGoogleToken?.() ? 'Import from Google Classroom' : 'Connect Google Classroom'}</button>` : ''}
               <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:10px 18px">${ms('add_circle', 'ms-sm')} Add Class</button>
             </div>
           </div>
@@ -1419,10 +1427,20 @@ function render() {
                   const peers = getSyncedClasses(c.id).length - 1
                   const theme = c.color || gcThemes[idx % gcThemes.length]
                   return `
-                    <div class="dk-gc-card">
-                      <div class="dk-gc-card-head ${theme}" data-dk-opencls="${c.id}">
-                        <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.05em">${escapeHtml([c.period, c.room, `${cBooks.length} book${cBooks.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</div>
-                        <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
+                    <div class="dk-gc-card" style="overflow:visible">
+                      <div class="dk-gc-card-head ${theme}" data-dk-opencls="${c.id}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                        <div style="min-width:0">
+                          <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.05em">${escapeHtml([c.period, c.room, `${cBooks.length} book${cBooks.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</div>
+                          <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
+                        </div>
+                        <div class="cls-dots-wrap">
+                          <button class="cls-dots-btn on-dark" data-dk-tclsmenu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                          <div class="cls-dots-menu" data-dk-tclsmenu="${escapeHtml(c.id)}">
+                            <button type="button" data-dk-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Copy Invite Link</button>
+                            <button type="button" data-dk-editcls="${escapeHtml(c.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
+                            <button type="button" class="danger" data-dk-delcls="${escapeHtml(c.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
+                          </div>
+                        </div>
                       </div>
                       <div class="dk-gc-card-body">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1437,7 +1455,6 @@ function render() {
                         </div>
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
                           <button class="app-btn p" data-dk-opencls="${c.id}" style="padding:8px 14px;font-size:13px">Open Class →</button>
-                          <button class="sq-del-btn" data-dk-delcls="${c.id}" aria-label="Delete class">${ms('delete', 'ms-xs')}</button>
                         </div>
                       </div>
                     </div>
@@ -2332,7 +2349,25 @@ function render() {
     deps.exportMasteryCsv?.(deps.getMasteryRows?.() || [], openCls ? openCls.name : 'vocabulum-class-mastery')
   }
   shell.querySelectorAll('[data-dk-opencls]').forEach(el => {
-    el.onclick = () => { dOpenClassId = el.dataset.dkOpencls; dClassSubTab = 'books'; render() }
+    el.onclick = e => {
+      if (e.target.closest('.cls-dots-wrap')) return
+      dOpenClassId = el.dataset.dkOpencls; dClassSubTab = 'books'; render()
+    }
+  })
+  shell.querySelectorAll('[data-dk-tclsmenu-btn]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const m = shell.querySelector(`[data-dk-tclsmenu="${btn.dataset.dkTclsmenuBtn}"]`)
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => { if (x !== m) x.classList.remove('open') })
+      if (m) m.classList.toggle('open')
+    }
+  })
+  shell.querySelectorAll('[data-dk-editcls]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      deps.openEditClassModal?.(btn.dataset.dkEditcls)
+    }
   })
   const dkBackCls = shell.querySelector('#dkBackClasses')
   if (dkBackCls) dkBackCls.onclick = () => { dOpenClassId = null; render() }
