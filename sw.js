@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v83'
+const CACHE_NAME = 'vocabulum-pwa-v84'
 const ASSETS = [
   './',
   './index.html',
@@ -78,7 +78,11 @@ function showWordNotification(payload) {
     tag: payload.tag || ('word-' + Date.now()),
     renotify: true,
     silent: false,
-    data: { wordId: payload.wordId || null }
+    data: {
+      wordId: payload.wordId || null,
+      inviteClassId: payload.inviteClassId || null,
+      joinCode: payload.joinCode || null
+    }
   }
   return self.registration.showNotification(title, options)
 }
@@ -110,14 +114,19 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  const wordId = event.notification.data?.wordId
-  const targetUrl = wordId ? `/?word=${encodeURIComponent(wordId)}` : '/'
+  const d = event.notification.data || {}
+  const wordId = d.wordId
+  const inviteClassId = d.inviteClassId
+  const targetUrl = inviteClassId
+    ? `/?invite=${encodeURIComponent(inviteClassId)}`
+    : (wordId ? `/?word=${encodeURIComponent(wordId)}` : '/')
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
       for (const client of clients) {
         if ('focus' in client) {
-          client.postMessage({ type: 'OPEN_WORD', wordId })
+          if (inviteClassId) client.postMessage({ type: 'OPEN_INVITE', inviteClassId, joinCode: d.joinCode || '' })
+          else client.postMessage({ type: 'OPEN_WORD', wordId })
           return client.focus()
         }
       }

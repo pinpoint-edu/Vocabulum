@@ -433,6 +433,8 @@ const DEFAULT_STATE = {
   assignedBooks: [],
   teacherClasses: [],
   archivedClassIds: [],
+  pendingInvites: [],
+  declinedInviteIds: [],
   customWords: [],
   personalWords: [],
   customSets: [],

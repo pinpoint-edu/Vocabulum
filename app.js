@@ -8,13 +8,16 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.83'
-const APP_BUILD = 'vocabulum-pwa-v83'
+const APP_VERSION = '1.0.84'
+const APP_BUILD = 'vocabulum-pwa-v84'
 
-// Capture ?join=CODE immediately before desktop router replaces URL
+// Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
-  const _jp = new URLSearchParams(window.location.search).get('join')
+  const _sp = new URLSearchParams(window.location.search)
+  const _jp = _sp.get('join')
   if (_jp) sessionStorage.setItem('vocabulum_pending_join', _jp.trim().toUpperCase())
+  const _ip = _sp.get('invite')
+  if (_ip) sessionStorage.setItem('vocabulum_pending_invite', _ip.trim())
 } catch {}
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
@@ -41,6 +44,8 @@ function loadState() {
     if (!Array.isArray(merged.teacherClasses)) merged.teacherClasses = []
     if (!Array.isArray(merged.joinedClassIds)) merged.joinedClassIds = []
     if (!Array.isArray(merged.customSets)) merged.customSets = []
+    if (!Array.isArray(merged.pendingInvites)) merged.pendingInvites = []
+    if (!Array.isArray(merged.declinedInviteIds)) merged.declinedInviteIds = []
     if (!merged.wordProgress || typeof merged.wordProgress !== 'object') merged.wordProgress = {}
     if (!merged.wordViews || typeof merged.wordViews !== 'object') merged.wordViews = {}
     if (!merged.customAudioUrls || typeof merged.customAudioUrls !== 'object') merged.customAudioUrls = {}
@@ -266,6 +271,11 @@ async function registerSW() {
       if (event.data?.type === 'OPEN_WORD' && event.data.wordId) {
         markCurrentSlotNotified()
         openNotificationWordSheet(event.data.wordId)
+      } else if (event.data?.type === 'OPEN_INVITE') {
+        refreshClassesFromRemote().then(() => {
+          const inv = (state.pendingInvites || []).find(i => i.id === event.data.inviteClassId) || (state.pendingInvites || [])[0]
+          if (inv) openClassInviteModal(inv)
+        })
       }
     })
   } catch {}
@@ -983,6 +993,136 @@ function printVocabQuiz(title, words) {
   window.print()
 }
 
+let seenInviteToastIds = new Set()
+
+function openClassInviteModal(invite) {
+  if (!invite) return
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} CLASS INVITATION</div>
+      <button class="sheet-icon-btn" id="invCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+    </div>
+    <div class="serif" style="font-size:26px;line-height:1.15">${escapeHtml(invite.name || 'Class')}</div>
+    <div class="app-pos" style="line-height:1.5">
+      <b>${escapeHtml(invite.teacherName || 'Your teacher')}</b> invited you to join <b>${escapeHtml(invite.name || 'this class')}</b>${invite.school ? ` at ${escapeHtml(invite.school)}` : ''}. Accept to sync assigned books, study sets, and class words.
+    </div>
+    <div class="app-btns" style="margin-top:4px">
+      <button class="app-btn" id="invDeclineBtn" type="button">Decline</button>
+      <button class="app-btn p" id="invAcceptBtn" type="button">${ms('check', 'ms-sm')} Accept &amp; Join</button>
+    </div>
+  `
+  sheet.style.transform = ''
+  bd.classList.add('open')
+  content.querySelector('#invCloseBtn').onclick = closeSheet
+  content.querySelector('#invDeclineBtn').onclick = () => { closeSheet(); declineClassInvite(invite.id) }
+  content.querySelector('#invAcceptBtn').onclick = async () => {
+    const btn = content.querySelector('#invAcceptBtn')
+    if (btn) { btn.disabled = true; btn.textContent = 'Joining...' }
+    closeSheet()
+    await acceptClassInvite(invite.id)
+  }
+}
+
+async function acceptClassInvite(inviteId) {
+  const inv = (state.pendingInvites || []).find(i => i.id === inviteId)
+  if (!inv) return false
+  state.pendingInvites = (state.pendingInvites || []).filter(i => i.id !== inviteId)
+  state.declinedInviteIds = (state.declinedInviteIds || []).filter(id => id !== inviteId)
+  saveState()
+  if (inv.code) {
+    return await joinClassFromInviteCode(inv.code)
+  }
+  renderAll()
+  return false
+}
+
+function declineClassInvite(inviteId) {
+  state.pendingInvites = (state.pendingInvites || []).filter(i => i.id !== inviteId)
+  if (!Array.isArray(state.declinedInviteIds)) state.declinedInviteIds = []
+  if (!state.declinedInviteIds.includes(inviteId)) state.declinedInviteIds.push(inviteId)
+  saveState()
+  renderAll()
+  showToast('Class invitation declined')
+}
+
+function applyStudentSyncPayload(res, { notifyNew = false, focusInviteId = '' } = {}) {
+  if (!res || !Array.isArray(res.activeClasses)) return false
+  const syncedRows = res.activeClasses
+  const prevInviteIds = new Set((state.pendingInvites || []).map(i => i.id))
+  const nextInvites = Array.isArray(res.pendingInvites) ? res.pendingInvites : []
+  const validIds = new Set(syncedRows.map(r => r.id))
+  state.joinedClassIds = [...validIds]
+  state.joinedClasses = syncedRows.map(r => ({
+    id: r.id, name: r.name, code: r.join_code || '',
+    teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
+    period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
+    room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
+    roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed)
+  }))
+  const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
+  const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
+  state.assignedBooks = [...remoteBooks, ...localOnlyBooks]
+  const localOnlyWords = state.customWords.filter(w => !w.remoteClassId)
+  const remoteWords = syncedRows.flatMap(r => (Array.isArray(r.custom_words_json) ? r.custom_words_json : []).map(w => ({ ...w, remoteClassId: r.id })))
+  state.customWords = [...remoteWords, ...localOnlyWords]
+  const localOnlySets = (state.customSets || []).filter(s => !s.remoteClassId)
+  const remoteSets = syncedRows.flatMap(r => (Array.isArray(r.sets_json) ? r.sets_json : []).map(s => ({ ...s, remoteClassId: r.id, shared: true })))
+  state.customSets = [...remoteSets, ...localOnlySets]
+  state.pendingInvites = nextInvites
+  if (syncedRows.length) state.schoolConnected = true
+  saveState()
+  renderAll()
+
+  const targetInv = focusInviteId ? nextInvites.find(i => i.id === focusInviteId) : null
+  if (targetInv) {
+    seenInviteToastIds.add(targetInv.id)
+    openClassInviteModal(targetInv)
+    return true
+  }
+  const freshInv = nextInvites.find(i => !seenInviteToastIds.has(i.id) && (notifyNew || !prevInviteIds.has(i.id)))
+  if (freshInv) {
+    seenInviteToastIds.add(freshInv.id)
+    const isDesk = document.body.classList.contains('desktop-mode')
+    const sheetOpen = document.getElementById('sheetBackdrop')?.classList.contains('open')
+    if (!isDesk && !sheetOpen) {
+      openClassInviteModal(freshInv)
+    } else {
+      showToast(`Invited to join "${freshInv.name}" - open Classes to accept`)
+      if (!sheetOpen) openClassInviteModal(freshInv)
+    }
+  }
+  return true
+}
+
+async function checkPendingInvitesLive() {
+  if (document.hidden || state.role === 'teacher') return
+  const user = DB?.getUser?.()
+  if (!user?.email) return
+  try {
+    const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [])
+    if (!res || !Array.isArray(res.pendingInvites)) return
+    const fresh = res.pendingInvites.find(i => !seenInviteToastIds.has(i.id) && !(state.pendingInvites || []).some(p => p.id === i.id))
+    if (fresh) {
+      state.pendingInvites = res.pendingInvites
+      seenInviteToastIds.add(fresh.id)
+      saveState()
+      renderAll()
+      const isDesk = document.body.classList.contains('desktop-mode')
+      const sheetOpen = document.getElementById('sheetBackdrop')?.classList.contains('open')
+      if (!isDesk && !sheetOpen) {
+        openClassInviteModal(fresh)
+      } else {
+        showToast(`Class invite: "${fresh.name}" from ${fresh.teacherName || 'your teacher'}`)
+      }
+    }
+  } catch {}
+}
+
 async function refreshClassesFromRemote() {
   const user = DB?.getUser?.()
   if (!user) { showToast('Sign in to sync classes'); return false }
@@ -994,30 +1134,9 @@ async function refreshClassesFromRemote() {
       showToast('Classes synced')
       return true
     }
-    const syncedRows = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email)
-    if (Array.isArray(syncedRows)) {
-      const validIds = new Set(syncedRows.map(r => r.id))
-      state.joinedClassIds = [...validIds]
-      state.joinedClasses = syncedRows.map(r => ({
-        id: r.id, name: r.name, code: r.join_code || '',
-        teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
-        period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
-        room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
-        roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed)
-      }))
-      const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
-      const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
-      state.assignedBooks = [...remoteBooks, ...localOnlyBooks]
-      const localOnlyWords = state.customWords.filter(w => !w.remoteClassId)
-      const remoteWords = syncedRows.flatMap(r => (Array.isArray(r.custom_words_json) ? r.custom_words_json : []).map(w => ({ ...w, remoteClassId: r.id })))
-      state.customWords = [...remoteWords, ...localOnlyWords]
-      const localOnlySets = (state.customSets || []).filter(s => !s.remoteClassId)
-      const remoteSets = syncedRows.flatMap(r => (Array.isArray(r.sets_json) ? r.sets_json : []).map(s => ({ ...s, remoteClassId: r.id, shared: true })))
-      state.customSets = [...remoteSets, ...localOnlySets]
-      if (syncedRows.length) state.schoolConnected = true
-      saveState()
-      renderAll()
-      showToast('Classes refreshed')
+    const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [])
+    if (res && applyStudentSyncPayload(res, { notifyNew: true })) {
+      showToast(res.pendingInvites.length ? `Classes refreshed (${res.pendingInvites.length} pending invite${res.pendingInvites.length === 1 ? '' : 's'})` : 'Classes refreshed')
       return true
     }
   } catch {}
@@ -3556,6 +3675,24 @@ function renderCurriculumPane() {
       </div>
     </div>
 
+    ${(state.pendingInvites || []).length ? `
+      <div class="app-card trouble-card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="app-eyebrow set-label" style="color:var(--red)">${ms('mail', 'ms-xs')} Class Invitations (${state.pendingInvites.length})</div>
+        ${state.pendingInvites.map(inv => `
+          <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--line)">
+            <div>
+              <div class="serif" style="font-size:18px;line-height:1.2">${escapeHtml(inv.name)}</div>
+              <div class="app-pos">Invited by ${escapeHtml(inv.teacherName || 'Teacher')}${inv.school ? ' · ' + escapeHtml(inv.school) : ''}</div>
+            </div>
+            <div class="app-btns" style="margin-top:0">
+              <button class="app-btn" data-p-declineinv="${escapeHtml(inv.id)}">Decline</button>
+              <button class="app-btn p" data-p-acceptinv="${escapeHtml(inv.id)}">${ms('check', 'ms-sm')} Accept</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+
     ${studentClasses.length ? `
       <div style="display:flex;flex-direction:column;gap:12px">
         ${studentClasses.map((c, idx) => {
@@ -3620,6 +3757,12 @@ function renderCurriculumPane() {
   `
   const pRefCls = pane.querySelector('#phoneRefreshClsBtn')
   if (pRefCls) pRefCls.onclick = () => refreshClassesFromRemote()
+  pane.querySelectorAll('[data-p-acceptinv]').forEach(btn => {
+    btn.onclick = () => acceptClassInvite(btn.dataset.pAcceptinv)
+  })
+  pane.querySelectorAll('[data-p-declineinv]').forEach(btn => {
+    btn.onclick = () => declineClassInvite(btn.dataset.pDeclineinv)
+  })
   pane.querySelectorAll('[data-phone-libbook]').forEach(btn => {
     btn.onclick = async () => {
       const book = (BOOKS?.PUBLIC_DOMAIN_PACK || []).find(b => b.id === btn.dataset.phoneLibbook)
@@ -3887,9 +4030,13 @@ function addStudentToClassByEmail(classId, rawEmail, rawName = '') {
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (!cls) return false
   if (!Array.isArray(cls.roster)) cls.roster = []
+  const teacherName = cls.teacherName || getDisplayName() || 'Teacher'
   const existing = cls.roster.find(r => String(r.email || '').toLowerCase() === email)
   if (existing) {
     existing.removed = false
+    existing.status = 'invited'
+    existing.teacherName = teacherName
+    existing.invitedAt = Date.now()
     if (rawName.trim()) existing.name = rawName.trim()
   } else {
     cls.roster.push({
@@ -3897,13 +4044,23 @@ function addStudentToClassByEmail(classId, rawEmail, rawName = '') {
       name: rawName.trim() || email.split('@')[0],
       email,
       source: 'email',
+      status: 'invited',
+      teacherName,
+      invitedAt: Date.now(),
       removed: false
     })
   }
   saveState()
   syncPublishedTeacherClasses([cls])
+  DB?.sendClassInvitePush?.({
+    email,
+    classId: DB.getRemoteClassId ? DB.getRemoteClassId(cls.id) : cls.id,
+    className: cls.name,
+    teacherName,
+    joinCode: cls.joinCode || ''
+  })
   renderAll()
-  showToast(`Added ${email} to ${cls.name}`)
+  showToast(`Invitation sent to ${email} for ${cls.name}`)
   return true
 }
 
@@ -6449,6 +6606,9 @@ async function init() {
     openLevelCalibrationModal,
     printVocabQuiz,
     refreshClassesFromRemote,
+    acceptClassInvite,
+    declineClassInvite,
+    openClassInviteModal,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,
@@ -6548,34 +6708,16 @@ async function init() {
     }
     try {
       const pendingJoin = sessionStorage.getItem('vocabulum_pending_join')
+      const pendingInvite = sessionStorage.getItem('vocabulum_pending_invite') || ''
+      if (pendingInvite) sessionStorage.removeItem('vocabulum_pending_invite')
       if (state.role === 'teacher') {
         syncPublishedTeacherClasses(getTeacherClasses())
       } else if (user.email) {
-        const syncedRows = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email)
-        if (Array.isArray(syncedRows)) {
-          const validIds = new Set(syncedRows.map(r => r.id))
-          state.joinedClassIds = [...validIds]
-          state.joinedClasses = syncedRows.map(r => ({
-            id: r.id, name: r.name, code: r.join_code || '',
-            teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
-            period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
-            room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
-            roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed)
-          }))
-          const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
-          const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
-          state.assignedBooks = [...remoteBooks, ...localOnlyBooks]
-          const localOnlyWords = state.customWords.filter(w => !w.remoteClassId)
-          const remoteWords = syncedRows.flatMap(r => (Array.isArray(r.custom_words_json) ? r.custom_words_json : []).map(w => ({ ...w, remoteClassId: r.id })))
-          state.customWords = [...remoteWords, ...localOnlyWords]
-          const localOnlySets = (state.customSets || []).filter(s => !s.remoteClassId)
-          const remoteSets = syncedRows.flatMap(r => (Array.isArray(r.sets_json) ? r.sets_json : []).map(s => ({ ...s, remoteClassId: r.id, shared: true })))
-          state.customSets = [...remoteSets, ...localOnlySets]
-          if (syncedRows.length) state.schoolConnected = true
-          saveState()
-          startRealtimeClassSync()
-          renderAll()
-        }
+        const res = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email, state.declinedInviteIds || [])
+        if (res) applyStudentSyncPayload(res, { notifyNew: true, focusInviteId: pendingInvite })
+      }
+      if (!window._vocabInvitePoll) {
+        window._vocabInvitePoll = setInterval(checkPendingInvitesLive, 25000)
       }
       if (pendingJoin) {
         sessionStorage.removeItem('vocabulum_pending_join')

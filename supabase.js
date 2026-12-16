@@ -299,12 +299,15 @@ async function leaveStudentClass(remoteClassId) {
   }
 }
 
-async function syncStudentRemoteClasses(joinedClassIds, studentEmail) {
+async function syncStudentRemoteClasses(joinedClassIds, studentEmail, declinedInviteIds = []) {
   const sb = await getClient()
   if (!sb) return null
   const ids = (joinedClassIds || []).filter(Boolean)
+  const idSet = new Set(ids)
+  const declinedSet = new Set((declinedInviteIds || []).filter(Boolean))
   const email = String(studentEmail || '').trim().toLowerCase()
   const activeRows = new Map()
+  const pendingInvites = []
   try {
     if (ids.length) {
       const { data } = await sb
@@ -312,26 +315,61 @@ async function syncStudentRemoteClasses(joinedClassIds, studentEmail) {
         .select('id, join_code, name, school, books_json, custom_words_json, roster_json, sets_json')
         .in('id', ids)
       for (const row of (data || [])) {
-        // Check if teacher explicitly removed this student's email
         const roster = Array.isArray(row.roster_json) ? row.roster_json : []
-        const removed = roster.some(r => r && r.removed && String(r.email || '').toLowerCase() === email)
+        const removed = email && roster.some(r => r && r.removed && String(r.email || '').trim().toLowerCase() === email)
         if (!removed) activeRows.set(row.id, row)
       }
     }
     if (email) {
-      const { data: invited } = await sb
+      const { data: withRoster } = await sb
         .from('classes')
         .select('id, join_code, name, school, books_json, custom_words_json, roster_json, sets_json')
-        .contains('roster_json', [{ email }])
-      for (const row of (invited || [])) {
+        .not('roster_json', 'eq', '[]')
+        .limit(200)
+      for (const row of (withRoster || [])) {
+        if (idSet.has(row.id) || declinedSet.has(row.id)) continue
         const roster = Array.isArray(row.roster_json) ? row.roster_json : []
-        const entry = roster.find(r => r && String(r.email || '').toLowerCase() === email)
-        if (entry && !entry.removed) activeRows.set(row.id, row)
+        const entry = roster.find(r => r && !r.removed && String(r.email || '').trim().toLowerCase() === email)
+        if (entry) {
+          const teacherName = entry.teacherName || (Array.isArray(row.books_json) && row.books_json[0]?.teacherName) || 'Teacher'
+          pendingInvites.push({
+            id: row.id,
+            name: row.name,
+            code: row.join_code || '',
+            school: row.school || '',
+            teacherName,
+            invitedAt: entry.invitedAt || Date.now()
+          })
+        }
       }
     }
-    return [...activeRows.values()]
+    return { activeClasses: [...activeRows.values()], pendingInvites }
   } catch {
     return null
+  }
+}
+
+async function sendClassInvitePush({ email, classId, className, teacherName, joinCode }) {
+  if (!email) return { ok: false }
+  try {
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/send-reminders`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_ANON_KEY
+      },
+      body: JSON.stringify({
+        invite: true,
+        email: String(email).trim().toLowerCase(),
+        classId: classId || '',
+        className: className || 'Class',
+        teacherName: teacherName || 'Your teacher',
+        joinCode: joinCode || ''
+      })
+    })
+    return await resp.json().catch(() => ({ ok: resp.ok }))
+  } catch {
+    return { ok: false }
   }
 }
 
@@ -569,6 +607,7 @@ window.VOCABULUM_DB = {
   deleteTeacherClass,
   leaveStudentClass,
   syncStudentRemoteClasses,
+  sendClassInvitePush,
   joinClassByCode,
   subscribeToJoinedClasses,
   computeNextSrs,

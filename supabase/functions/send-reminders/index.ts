@@ -63,6 +63,50 @@ Deno.serve(async (req) => {
     try { body = await req.json() } catch {}
   }
 
+  // Class invitation push mode (teacher invited a student by email)
+  if (body && body.invite && body.email) {
+    const targetEmail = String(body.email).trim().toLowerCase()
+    const { data: profs } = await sb
+      .from('user_profiles')
+      .select('user_id')
+      .ilike('email', targetEmail)
+      .limit(5)
+    const userIds = (profs || []).map((p: { user_id?: string }) => p.user_id).filter(Boolean)
+    if (!userIds.length) {
+      return new Response(JSON.stringify({ ok: true, sent: 0, reason: 'no_user' }), {
+        headers: { ...CORS, 'Content-Type': 'application/json' }
+      })
+    }
+    const { data: userSubs } = await sb
+      .from('push_subscriptions')
+      .select('*')
+      .in('user_id', userIds)
+    const className = String(body.className || 'a class')
+    const teacherName = String(body.teacherName || 'Your teacher')
+    const payload = JSON.stringify({
+      title: `Class Invitation: ${className}`,
+      body: `${teacherName} invited you to join ${className}. Tap to accept or decline.`,
+      inviteClassId: body.classId ? String(body.classId) : null,
+      joinCode: body.joinCode ? String(body.joinCode) : null,
+      tag: 'vocabulum-invite-' + (body.classId || Date.now())
+    })
+    let sent = 0
+    for (const row of (userSubs || [])) {
+      try {
+        await webpush.sendNotification(row.subscription_json, payload)
+        sent++
+      } catch (e: unknown) {
+        const code = (e as { statusCode?: number })?.statusCode
+        if (code === 404 || code === 410) {
+          await sb.from('push_subscriptions').delete().eq('user_id', row.user_id).eq('endpoint', row.endpoint)
+        }
+      }
+    }
+    return new Response(JSON.stringify({ ok: true, sent }), {
+      headers: { ...CORS, 'Content-Type': 'application/json' }
+    })
+  }
+
   // On-demand test push mode (from Dev Tools -> Test Background Push)
   if (body && body.test && body.userId) {
     const { data: userSubs, error } = await sb

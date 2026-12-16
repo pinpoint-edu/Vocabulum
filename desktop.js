@@ -851,6 +851,23 @@ function render() {
           </div>
           <div class="dk-home-grid">
             <div style="display:flex;flex-direction:column;gap:14px">
+              ${(state.pendingInvites || []).length ? `
+                <div class="app-card trouble-card" style="display:flex;flex-direction:column;gap:12px">
+                  <div class="app-eyebrow set-label" style="color:var(--red)">${ms('mail', 'ms-xs')} Pending Class Invitations (${state.pendingInvites.length})</div>
+                  ${state.pendingInvites.map(inv => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)">
+                      <div style="min-width:0">
+                        <div class="serif" style="font-size:20px;line-height:1.2">${escapeHtml(inv.name)}</div>
+                        <div class="app-pos">Invited by ${escapeHtml(inv.teacherName || 'Teacher')}${inv.school ? ' · ' + escapeHtml(inv.school) : ''}</div>
+                      </div>
+                      <div style="display:flex;gap:8px;flex:none">
+                        <button class="app-btn" data-dk-declineinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 14px">Decline</button>
+                        <button class="app-btn p" data-dk-acceptinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 16px">${ms('check', 'ms-sm')} Accept &amp; Join</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
               ${studentClasses.length ? `
                 <div class="dk-word-grid">
                   ${studentClasses.map((c, idx) => {
@@ -1934,6 +1951,12 @@ function render() {
   })
   const dkRefCls = shell.querySelector('#dkRefreshClsBtn')
   if (dkRefCls) dkRefCls.onclick = () => deps.refreshClassesFromRemote?.()
+  shell.querySelectorAll('[data-dk-acceptinv]').forEach(btn => {
+    btn.onclick = () => deps.acceptClassInvite?.(btn.dataset.dkAcceptinv)
+  })
+  shell.querySelectorAll('[data-dk-declineinv]').forEach(btn => {
+    btn.onclick = () => deps.declineClassInvite?.(btn.dataset.dkDeclineinv)
+  })
   const dkProfCal = shell.querySelector('#dkProfCalibBtn')
   if (dkProfCal) dkProfCal.onclick = () => deps.openLevelCalibrationModal?.()
   const dkJoinInp = shell.querySelector('#dkJoinCodeInp')
