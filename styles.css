@@ -4044,18 +4044,55 @@ body.desktop-mode textarea:focus-visible {
   body > * { display: none !important; }
   #printQuizRoot {
     display: block !important;
-    font-family: Georgia, 'Libre Baskerville', serif;
-    color: #111;
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif;
+    color: #161616;
     background: #fff;
-    padding: 24px 32px;
+    padding: 20px 28px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-  .pq-header { border-bottom: 2px solid #222; padding-bottom: 10px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; }
-  .pq-title { font-size: 22px; font-weight: 700; margin: 0; }
-  .pq-meta { font-family: sans-serif; font-size: 12px; color: #555; }
-  .pq-bank { border: 1px solid #999; border-radius: 6px; padding: 10px 14px; margin-bottom: 18px; font-family: sans-serif; font-size: 13px; }
-  .pq-item { margin-bottom: 14px; page-break-inside: avoid; font-size: 14px; line-height: 1.5; }
-  .pq-blank { display: inline-block; width: 110px; border-bottom: 1px solid #222; margin-right: 8px; }
+  .pq-header { border-bottom: 2px solid #161616; padding-bottom: 12px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .pq-title { font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+  .pq-sub { font-size: 12.5px; color: #555; margin-top: 4px; }
+  .pq-fields { display: flex; gap: 18px; font-size: 12.5px; color: #222; flex-wrap: wrap; }
+  .pq-field-line { display: inline-block; border-bottom: 1.25px solid #222; min-width: 110px; height: 14px; vertical-align: bottom; }
+  .pq-field-line.short { min-width: 74px; }
+  .pq-bank { border: 1px solid #d4d4d4; background: #f8f8f8; border-radius: 8px; padding: 11px 14px; margin-bottom: 18px; font-size: 13px; line-height: 1.6; }
+  .pq-section-head { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #555; border-bottom: 1px solid #e2e2e2; padding-bottom: 5px; margin: 18px 0 12px; }
+  .pq-item { margin-bottom: 14px; page-break-inside: avoid; font-size: 13.5px; line-height: 1.5; }
+  .pq-blank { display: inline-block; width: 120px; border-bottom: 1.25px solid #222; margin-right: 8px; }
+  .pq-write-line { display: block; width: 100%; border-bottom: 1px solid #bbb; height: 22px; margin-top: 4px; }
+  .pq-mc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin: 6px 0 0 18px; font-size: 12.5px; }
   .pq-key { page-break-before: always; }
+}
+
+.unit-pill-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.unit-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: 600 12.5px 'Geist', sans-serif;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.unit-tab.on {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.unit-tab.archived {
+  opacity: .55;
+  border-style: dashed;
 }
 @keyframes vDdIn {
   from { opacity: 0; transform: translateY(-4px) scale(.97); }

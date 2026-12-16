@@ -266,6 +266,7 @@ async function publishTeacherClass(cls, books, customWords, school = '', sharedS
       custom_words_json: customWords || [],
       roster_json: Array.isArray(cls.roster) ? cls.roster : [],
       sets_json: Array.isArray(sharedSets) ? sharedSets : [],
+      units_json: Array.isArray(cls.units) ? cls.units : [],
       updated_at: new Date().toISOString()
     }
     const { error } = await sb.from('classes').upsert(payload, { onConflict: 'id' })
@@ -314,7 +315,7 @@ async function syncStudentRemoteClasses(joinedClassIds, studentEmail, declinedIn
     if (ids.length) {
       const { data } = await sb
         .from('classes')
-        .select('id, join_code, name, school, color, books_json, custom_words_json, roster_json, sets_json')
+        .select('id, join_code, name, school, color, books_json, custom_words_json, roster_json, sets_json, units_json')
         .in('id', ids)
       for (const row of (data || [])) {
         const roster = Array.isArray(row.roster_json) ? row.roster_json : []
@@ -325,7 +326,7 @@ async function syncStudentRemoteClasses(joinedClassIds, studentEmail, declinedIn
     if (email) {
       const { data: withRoster } = await sb
         .from('classes')
-        .select('id, join_code, name, school, color, books_json, custom_words_json, roster_json, sets_json')
+        .select('id, join_code, name, school, color, books_json, custom_words_json, roster_json, sets_json, units_json')
         .not('roster_json', 'eq', '[]')
         .limit(200)
       for (const row of (withRoster || [])) {

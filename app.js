@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.88'
-const APP_BUILD = 'vocabulum-pwa-v88'
+const APP_VERSION = '1.0.89'
+const APP_BUILD = 'vocabulum-pwa-v89'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -71,6 +71,7 @@ function loadState() {
 let state = loadState()
 let savedSearch = ''
 let phoneStuClassTab = 'sets'
+let phoneStuUnitTab = 'all'
 let mobTeacherClsTab = 'sets'
 let homeIndex = 0
 let currClass = 'ela'
@@ -653,7 +654,8 @@ async function joinClassFromInviteCode(rawCode) {
     teacherName: cls.teacher_name || incomingBooks[0]?.teacherName || 'Teacher',
     period: cls.period || incomingBooks[0]?.period || '',
     room: cls.room || incomingBooks[0]?.room || '',
-    roster: incomingRoster
+    roster: incomingRoster,
+    units: Array.isArray(cls.units_json) ? cls.units_json : []
   }]
   if (cls.school && !state.profile.school) state.profile.school = cls.school
   state.schoolConnected = true
@@ -685,6 +687,7 @@ function getStudentClasses() {
       room: jc.room || '',
       subject: jc.subject || '',
       roster: Array.isArray(jc.roster) ? jc.roster.filter(r => r && !r.removed) : [],
+      units: Array.isArray(jc.units) ? jc.units : [],
       sets: [],
       books: [],
       recentWords: []
@@ -714,6 +717,7 @@ function getStudentClasses() {
         room: b.room || tCls?.room || '',
         subject: b.classSubject || tCls?.subject || '',
         roster: Array.isArray(tCls?.roster) ? tCls.roster.filter(r => r && !r.removed) : [],
+        units: Array.isArray(tCls?.units) ? tCls.units : [],
         sets: [],
         books: [],
         recentWords: []
@@ -963,50 +967,266 @@ function openLevelCalibrationModal() {
   bd.classList.add('open')
 }
 
-function printVocabQuiz(title, words) {
-  const list = (Array.isArray(words) ? words : []).filter(w => w && w.word)
-  if (!list.length) { showToast('No words to print'); return }
-  let root = document.getElementById('printQuizRoot')
-  if (!root) {
-    root = document.createElement('div')
-    root.id = 'printQuizRoot'
-    document.body.appendChild(root)
+function printVocabQuiz(defaultTitle, words) {
+  const fullList = (Array.isArray(words) ? words : []).filter(w => w && w.word)
+  if (!fullList.length) { showToast('No words to print'); return }
+
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  const opts = {
+    title: defaultTitle || 'Vocabulary Quiz',
+    directions: 'Read each item carefully and write or circle the best answer.',
+    count: Math.min(fullList.length, 12),
+    shuffle: false,
+    wordBank: true,
+    answerKey: true,
+    types: { matching: true, mc: false, blank: false, shortDef: false }
   }
-  const shuffledBank = [...list].sort(() => Math.random() - 0.5)
-  const dateStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-  root.innerHTML = `
-    <div class="pq-header">
-      <div>
-        <h1 class="pq-title">${escapeHtml(title || 'Vocabulary Quiz')}</h1>
-        <div class="pq-meta">Vocabulum · ${list.length} Terms · ${escapeHtml(dateStr)}</div>
-      </div>
-      <div class="pq-meta">Name: ___________________________ &nbsp;&nbsp; Period: ______</div>
-    </div>
-    <div class="pq-bank">
-      <b>Word Bank:</b> ${shuffledBank.map(w => escapeHtml(w.word)).join(' &nbsp;·&nbsp; ')}
-    </div>
-    ${list.map((w, i) => `
-      <div class="pq-item">
-        <b>${i + 1}.</b> <span class="pq-blank"></span>
-        <span>${escapeHtml(w.def || (w.synonyms || []).join(', '))}</span>
-        ${w.pos ? `<span class="pq-meta"> (${escapeHtml(w.pos)})</span>` : ''}
-      </div>
-    `).join('')}
-    <div class="pq-key">
+
+  const buildExampleBlank = w => {
+    let text = String(w.quote || '').trim()
+    if (!text) {
+      const lower = String(w.word || '').toLowerCase()
+      const pos = String(w.pos || '').toLowerCase()
+      if (pos.startsWith('adj')) text = `Their ${lower} approach stood out immediately.`
+      else if (pos.startsWith('v')) text = `They decided to ${lower} before the deadline.`
+      else if (pos.startsWith('adv')) text = `She responded ${lower} to the question.`
+      else text = `The ${lower} became the central focus of the lesson.`
+    }
+    const esc = String(w.word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return text.replace(new RegExp(`\\b${esc}\\w*\\b`, 'gi'), '________________')
+  }
+
+  const executePrint = () => {
+    const selectedTypes = Object.entries(opts.types).filter(([, on]) => on).map(([k]) => k)
+    if (!selectedTypes.length) { showToast('Pick at least one question type'); return }
+    const n = Math.max(1, Math.min(fullList.length, Number(opts.count) || fullList.length))
+    let picked = fullList.slice(0, n)
+    if (opts.shuffle) picked = [...picked].sort(() => Math.random() - 0.5)
+
+    let root = document.getElementById('printQuizRoot')
+    if (!root) {
+      root = document.createElement('div')
+      root.id = 'printQuizRoot'
+      document.body.appendChild(root)
+    }
+
+    const bankWords = [...picked].sort(() => Math.random() - 0.5)
+    const allPool = getAllWords()
+    const letters = ['A', 'B', 'C', 'D']
+    const itemsHtml = []
+    const keyItems = []
+
+    picked.forEach((w, idx) => {
+      const qType = selectedTypes[idx % selectedTypes.length]
+      const num = idx + 1
+      if (qType === 'matching') {
+        itemsHtml.push(`
+          <div class="pq-item">
+            <b>${num}.</b> <span class="pq-blank"></span>
+            <span>${escapeHtml(w.def || (w.synonyms || []).join(', '))}</span>
+            ${w.pos ? `<span style="color:#666;font-size:12px"> (${escapeHtml(w.pos)})</span>` : ''}
+          </div>
+        `)
+        keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<i>(${escapeHtml(w.pos)})</i>` : ''} - ${escapeHtml(w.def || '')}`)
+      } else if (qType === 'blank') {
+        itemsHtml.push(`
+          <div class="pq-item">
+            <b>${num}.</b> ${escapeHtml(buildExampleBlank(w))}
+            ${w.pos ? `<span style="color:#666;font-size:12px"> (${escapeHtml(w.pos)})</span>` : ''}
+          </div>
+        `)
+        keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> (Fill in the blank)`)
+      } else if (qType === 'mc') {
+        const distractors = allPool.filter(x => x && x.id !== w.id && x.def).sort(() => Math.random() - 0.5).slice(0, 3)
+        const choices = [w, ...distractors].sort(() => Math.random() - 0.5)
+        const ansIdx = choices.findIndex(c => c.id === w.id)
+        itemsHtml.push(`
+          <div class="pq-item">
+            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:12px">(${escapeHtml(w.pos)})</span>` : ''}
+            <div class="pq-mc-opts">
+              ${choices.map((c, ci) => `<div><b>${letters[ci]}.</b> ${escapeHtml(String(c.def || '').slice(0, 95))}</div>`).join('')}
+            </div>
+          </div>
+        `)
+        keyItems.push(`<b>${num}. ${letters[Math.max(0, ansIdx)]}</b> - ${escapeHtml(w.word)}: ${escapeHtml(w.def || '')}`)
+      } else {
+        itemsHtml.push(`
+          <div class="pq-item">
+            <b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<span style="color:#666;font-size:12px">(${escapeHtml(w.pos)})</span>` : ''} - Write the definition:
+            <span class="pq-write-line"></span>
+          </div>
+        `)
+        keyItems.push(`<b>${num}. ${escapeHtml(w.word)}</b> - ${escapeHtml(w.def || '')}`)
+      }
+    })
+
+    root.innerHTML = `
       <div class="pq-header">
         <div>
-          <h1 class="pq-title">${escapeHtml(title || 'Vocabulary Quiz')} - Teacher Answer Key</h1>
-          <div class="pq-meta">${list.length} Terms · ${escapeHtml(dateStr)}</div>
+          <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Quiz')}</h1>
+          ${opts.directions ? `<div class="pq-sub">${escapeHtml(opts.directions)}</div>` : ''}
+        </div>
+        <div class="pq-fields">
+          <span>Name: <span class="pq-field-line"></span></span>
+          <span>Date: <span class="pq-field-line short"></span></span>
+          <span>Period: <span class="pq-field-line short"></span></span>
         </div>
       </div>
-      ${list.map((w, i) => `
-        <div class="pq-item">
-          <b>${i + 1}. ${escapeHtml(w.word)}</b> ${w.pos ? `<i>(${escapeHtml(w.pos)})</i>` : ''} - ${escapeHtml(w.def || '')}
+      ${opts.wordBank ? `
+        <div class="pq-bank">
+          <b>Word Bank (${picked.length}):</b> ${bankWords.map(w => escapeHtml(w.word)).join(' &nbsp;·&nbsp; ')}
         </div>
-      `).join('')}
-    </div>
-  `
-  window.print()
+      ` : ''}
+      ${itemsHtml.join('')}
+      ${opts.answerKey ? `
+        <div class="pq-key">
+          <div class="pq-header">
+            <div>
+              <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Quiz')} - Answer Key</h1>
+              <div class="pq-sub">${picked.length} Terms</div>
+            </div>
+          </div>
+          ${keyItems.map(line => `<div class="pq-item">${line}</div>`).join('')}
+        </div>
+      ` : ''}
+    `
+    closeSheet()
+    setTimeout(() => window.print(), 120)
+  }
+
+  const renderModal = () => {
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div class="app-eyebrow">PRINT WORKSHEET / QUIZ</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">Print Options</div>
+        </div>
+        <button class="sheet-icon-btn" id="pqCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="dk-modal-2col">
+        <div class="dk-modal-col">
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">PAPER TITLE</div>
+            <input class="app-input" id="pqTitleInp" value="${escapeHtml(opts.title)}" placeholder="Quiz title">
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">DIRECTIONS (OPTIONAL)</div>
+            <input class="app-input" id="pqDirInp" value="${escapeHtml(opts.directions)}" placeholder="Instructions at top of paper">
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+              <span class="app-pos">TOP # OF WORDS</span>
+              <span class="mono" style="font-size:13px;font-weight:600">${opts.count} / ${fullList.length}</span>
+            </div>
+            <input type="range" id="pqCountRange" min="1" max="${fullList.length}" value="${opts.count}" style="width:100%;accent-color:var(--red)">
+          </div>
+        </div>
+
+        <div class="dk-modal-col">
+          <div>
+            <div class="app-pos" style="margin-bottom:6px">QUESTION TYPES</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              ${[
+                ['matching', 'Matching / Bank'],
+                ['mc', 'Multiple Choice'],
+                ['blank', 'Fill in the Blank'],
+                ['shortDef', 'Write Definition']
+              ].map(([k, lbl]) => `
+                <button type="button" class="interest-box ${opts.types[k] ? 'on' : ''}" data-pq-type="${k}" style="padding:9px 8px;font-size:12.5px">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div class="app-pos">LAYOUT</div>
+            <div style="display:flex;gap:7px;flex-wrap:wrap">
+              <button type="button" class="chip-btn ${opts.wordBank ? 'on' : ''}" id="pqBankTog">${ms('list_alt', 'ms-xs')} Word Bank</button>
+              <button type="button" class="chip-btn ${opts.answerKey ? 'on' : ''}" id="pqKeyTog">${ms('key', 'ms-xs')} Answer Key</button>
+              <button type="button" class="chip-btn ${opts.shuffle ? 'on' : ''}" id="pqShufTog">${ms('shuffle', 'ms-xs')} Shuffle</button>
+            </div>
+            <div class="app-pos" style="font-size:11.5px">Header includes blank Name, Date, and Period lines in modern sans-serif print typography.</div>
+          </div>
+          <div class="app-btns" style="margin-top:auto">
+            <button type="button" class="app-btn" id="pqCancelBtn">Cancel</button>
+            <button type="button" class="app-btn p" id="pqPrintNowBtn">${ms('print', 'ms-sm')} Print Paper</button>
+          </div>
+        </div>
+      </div>
+    `
+    content.querySelector('#pqCloseBtn').onclick = closeSheet
+    content.querySelector('#pqCancelBtn').onclick = closeSheet
+    content.querySelector('#pqTitleInp').oninput = e => { opts.title = e.target.value }
+    content.querySelector('#pqDirInp').oninput = e => { opts.directions = e.target.value }
+    content.querySelector('#pqCountRange').oninput = e => { opts.count = Number(e.target.value); renderModal() }
+    content.querySelectorAll('[data-pq-type]').forEach(b => {
+      b.onclick = () => { opts.types[b.dataset.pqType] = !opts.types[b.dataset.pqType]; renderModal() }
+    })
+    content.querySelector('#pqBankTog').onclick = () => { opts.wordBank = !opts.wordBank; renderModal() }
+    content.querySelector('#pqKeyTog').onclick = () => { opts.answerKey = !opts.answerKey; renderModal() }
+    content.querySelector('#pqShufTog').onclick = () => { opts.shuffle = !opts.shuffle; renderModal() }
+    content.querySelector('#pqPrintNowBtn').onclick = executePrint
+  }
+
+  renderModal()
+  sheet.style.transform = ''
+  bd.classList.add('open')
+}
+
+function addClassUnit(classId, rawName) {
+  const name = String(rawName || '').trim()
+  if (!name) { showToast('Enter a unit or group name'); return null }
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (!cls) return null
+  if (!Array.isArray(cls.units)) cls.units = []
+  const unit = { id: 'unit-' + Date.now(), name, active: true }
+  cls.units.push(unit)
+  saveState()
+  syncPublishedTeacherClasses([cls])
+  renderAll()
+  showToast(`Added group "${name}"`)
+  return unit
+}
+
+function toggleClassUnitActive(classId, unitId) {
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (!cls || !Array.isArray(cls.units)) return
+  const u = cls.units.find(x => x.id === unitId)
+  if (!u) return
+  u.active = !u.active
+  saveState()
+  syncPublishedTeacherClasses([cls])
+  renderAll()
+  showToast(u.active ? `"${u.name}" is now visible to students` : `"${u.name}" hidden from students`)
+}
+
+function deleteClassUnit(classId, unitId) {
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (!cls || !Array.isArray(cls.units)) return
+  cls.units = cls.units.filter(x => x.id !== unitId)
+  for (const b of getAssignedBooks()) { if (b.unitId === unitId) b.unitId = '' }
+  for (const s of (state.customSets || [])) { if (s.unitId === unitId) s.unitId = '' }
+  saveState()
+  syncPublishedTeacherClasses([cls])
+  renderAll()
+  showToast('Group removed')
+}
+
+function assignItemUnit(type, itemId, unitId, classId) {
+  if (type === 'book') {
+    const b = getAssignedBooks().find(x => x.id === itemId)
+    if (b) b.unitId = unitId || ''
+  } else if (type === 'set') {
+    const s = (state.customSets || []).find(x => x.id === itemId)
+    if (s) s.unitId = unitId || ''
+  }
+  saveState()
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (cls) syncPublishedTeacherClasses([cls])
+  renderAll()
 }
 
 let seenInviteToastIds = new Set()
@@ -1084,7 +1304,8 @@ function applyStudentSyncPayload(res, { notifyNew = false, focusInviteId = '' } 
     teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
     period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
     room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
-    roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed)
+    roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed),
+    units: Array.isArray(r.units_json) ? r.units_json : []
   }))
   const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
   const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
@@ -3541,58 +3762,91 @@ function renderCurriculumPane() {
       </div>
 
       ${phoneStuClassTab === 'sets' ? `
-        ${(openCls.sets || []).length ? `
-          <div class="app-eyebrow" style="color:var(--mute)">Most Recent Sets (${openCls.sets.length})</div>
-          <div style="display:flex;flex-direction:column;gap:9px">
-            ${openCls.sets.map(s => `
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:14px">
-                <div>
-                  <div class="app-eyebrow">TEACHER SET · ${(s.words || []).length} WORD${(s.words || []).length === 1 ? '' : 'S'}</div>
-                  <div class="serif" style="font-size:19px;margin-top:2px">${escapeHtml(s.name)}</div>
-                  ${s.description ? `<div class="app-pos" style="margin-top:2px">${escapeHtml(s.description)}</div>` : ''}
-                </div>
-                ${(s.words || []).length ? `
-                  <div class="dk-syn-chips">
-                    ${s.words.slice(0, 6).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
-                  </div>
-                  <div class="app-btns" style="margin-top:0">
-                    <button class="app-btn" data-set-fc="${escapeHtml(s.id)}">${ms('style', 'ms-sm')} Flashcards</button>
-                    <button class="app-btn p" data-set-qz="${escapeHtml(s.id)}">${ms('quiz', 'ms-sm')} Quiz</button>
-                  </div>
-                ` : ''}
+        ${(() => {
+          const allUnits = Array.isArray(openCls.units) ? openCls.units : []
+          const activeUnits = allUnits.filter(u => u.active)
+          const useCustomUnits = allUnits.length > 0
+          const activeIds = new Set(activeUnits.map(u => u.id))
+          const autoBookTabs = !useCustomUnits && openCls.books.length > 1
+            ? openCls.books.map(b => ({ id: 'bk:' + b.id, name: b.title }))
+            : []
+          const stuTabs = useCustomUnits ? activeUnits : autoBookTabs
+          if (phoneStuUnitTab !== 'all' && !stuTabs.some(t => t.id === phoneStuUnitTab)) phoneStuUnitTab = 'all'
+          let visSets = openCls.sets || []
+          let visBooks = openCls.books || []
+          if (useCustomUnits) {
+            visSets = visSets.filter(s => !s.unitId || activeIds.has(s.unitId))
+            visBooks = visBooks.filter(b => !b.unitId || activeIds.has(b.unitId))
+            if (phoneStuUnitTab !== 'all') {
+              visSets = visSets.filter(s => s.unitId === phoneStuUnitTab)
+              visBooks = visBooks.filter(b => b.unitId === phoneStuUnitTab)
+            }
+          } else if (phoneStuUnitTab.startsWith('bk:')) {
+            const bid = phoneStuUnitTab.slice(3)
+            visBooks = visBooks.filter(b => b.id === bid)
+            visSets = []
+          }
+          return `
+            ${stuTabs.length ? `
+              <div class="unit-pill-bar">
+                <button class="unit-tab ${phoneStuUnitTab === 'all' ? 'on' : ''}" data-pcls-unit="all">All</button>
+                ${stuTabs.map(t => `<button class="unit-tab ${phoneStuUnitTab === t.id ? 'on' : ''}" data-pcls-unit="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button>`).join('')}
               </div>
-            `).join('')}
-          </div>
-        ` : ''}
-
-        ${openCls.books.length ? `
-          <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openCls.name)} (${openCls.books.length})</div>
-          <div class="cls-hscroll-row">
-            ${openCls.books.map(b => `
-              <div class="app-card cls-hbook-card">
-                <div class="curr-book-top">
-                  ${b.cover
-                    ? `<img class="curr-cover" src="${b.cover}" alt="">`
-                    : `<div class="book-placeholder"><div class="serif" style="font-size:13px;line-height:1.15">${escapeHtml(b.title)}</div></div>`}
-                  <div style="min-width:0;flex:1">
-                    <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
-                    <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
-                    <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
-                    ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(formatDueDate(b.dueDate))}</div>` : ''}
+            ` : ''}
+            ${visSets.length ? `
+              <div class="app-eyebrow" style="color:var(--mute)">Most Recent Sets (${visSets.length})</div>
+              <div style="display:flex;flex-direction:column;gap:9px">
+                ${visSets.map(s => `
+                  <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:14px">
+                    <div>
+                      <div class="app-eyebrow">TEACHER SET · ${(s.words || []).length} WORD${(s.words || []).length === 1 ? '' : 'S'}</div>
+                      <div class="serif" style="font-size:19px;margin-top:2px">${escapeHtml(s.name)}</div>
+                      ${s.description ? `<div class="app-pos" style="margin-top:2px">${escapeHtml(s.description)}</div>` : ''}
+                    </div>
+                    ${(s.words || []).length ? `
+                      <div class="dk-syn-chips">
+                        ${s.words.slice(0, 6).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                      </div>
+                      <div class="app-btns" style="margin-top:0">
+                        <button class="app-btn" data-set-fc="${escapeHtml(s.id)}">${ms('style', 'ms-sm')} Flashcards</button>
+                        <button class="app-btn p" data-set-qz="${escapeHtml(s.id)}">${ms('quiz', 'ms-sm')} Quiz</button>
+                      </div>
+                    ` : ''}
                   </div>
-                </div>
-                ${(b.words || []).length ? `
-                  <div class="app-btns" style="margin-top:0">
-                    <button class="app-btn" data-bk-fc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
-                    <button class="app-btn p" data-bk-qz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
-                  </div>
-                ` : ''}
+                `).join('')}
               </div>
-            `).join('')}
-          </div>
-        ` : ''}
+            ` : ''}
 
-        ${!(openCls.sets || []).length && !openCls.books.length ? `<div class="app-card"><div class="app-pos">No sets or books posted in this class yet.</div></div>` : ''}
+            ${visBooks.length ? `
+              <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openCls.name)} (${visBooks.length})</div>
+              <div class="cls-hscroll-row">
+                ${visBooks.map(b => `
+                  <div class="app-card cls-hbook-card">
+                    <div class="curr-book-top">
+                      ${b.cover
+                        ? `<img class="curr-cover" src="${b.cover}" alt="">`
+                        : `<div class="book-placeholder"><div class="serif" style="font-size:13px;line-height:1.15">${escapeHtml(b.title)}</div></div>`}
+                      <div style="min-width:0;flex:1">
+                        <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
+                        <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
+                        <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                        ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(formatDueDate(b.dueDate))}</div>` : ''}
+                      </div>
+                    </div>
+                    ${(b.words || []).length ? `
+                      <div class="app-btns" style="margin-top:0">
+                        <button class="app-btn" data-bk-fc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
+                        <button class="app-btn p" data-bk-qz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${!visSets.length && !visBooks.length ? `<div class="app-card"><div class="app-pos">No sets or books in this section yet.</div></div>` : ''}
+          `
+        })()}
       ` : phoneStuClassTab === 'words' ? `
         ${openCls.recentWords.length ? `
           <div class="app-list">
@@ -3640,6 +3894,9 @@ function renderCurriculumPane() {
     pane.querySelector('#stuBackClasses').onclick = () => { openStudentClassId = null; phoneStuClassTab = 'sets'; renderCurriculumPane() }
     pane.querySelectorAll('[data-pcls-tab]').forEach(btn => {
       btn.onclick = () => { phoneStuClassTab = btn.dataset.pclsTab; renderCurriculumPane() }
+    })
+    pane.querySelectorAll('[data-pcls-unit]').forEach(btn => {
+      btn.onclick = () => { phoneStuUnitTab = btn.dataset.pclsUnit; renderCurriculumPane() }
     })
     pane.querySelectorAll('[data-set-fc]').forEach(btn => {
       btn.onclick = () => {
@@ -4397,6 +4654,20 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
             <button class="app-btn" id="csAddWordBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} ${busyMsg === 'add' ? 'Checking...' : 'Add'}</button>
           </div>
 
+          ${(() => {
+            const curSet = new Set(draftWords.map(w => String(w.word || '').toLowerCase()))
+            const availSaved = state.savedIds.map(id => getWordById(id)).filter(w => w && !curSet.has(String(w.word || '').toLowerCase()))
+            return availSaved.length ? `
+              <div>
+                <div class="app-pos" style="margin-bottom:5px">ADD FROM SAVED WORDS</div>
+                <select class="app-select" id="csPickSavedSel">
+                  <option value="">Pick a saved word to add...</option>
+                  ${availSaved.map(w => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.word)} (${escapeHtml(getCollectionName(w))})</option>`).join('')}
+                </select>
+              </div>
+            ` : ''
+          })()}
+
           ${isTeacher && tClasses.length ? `
             <div>
               <div class="app-pos" style="margin-bottom:5px">SHARE WITH CLASS (TEACHER ONLY)</div>
@@ -4529,6 +4800,24 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
     }
     content.querySelector('#csAddWordBtn').onclick = runAddWords
     addInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runAddWords() } }
+    const pickSavedSel = content.querySelector('#csPickSavedSel')
+    if (pickSavedSel) {
+      pickSavedSel.onchange = e => {
+        const w = getWordById(e.target.value)
+        if (!w) return
+        if (!draftWords.some(x => x.word.toLowerCase() === w.word.toLowerCase())) {
+          draftWords.push({
+            word: w.word,
+            pos: w.pos || 'word',
+            pron: w.pron || '',
+            def: w.def || '',
+            synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
+            found: true
+          })
+        }
+        renderBuilder()
+      }
+    }
 
     content.querySelector('#csSaveBtn').onclick = () => {
       const name = draftName.trim()
@@ -6898,6 +7187,10 @@ async function init() {
     acceptClassInvite,
     declineClassInvite,
     openClassInviteModal,
+    addClassUnit,
+    toggleClassUnitActive,
+    deleteClassUnit,
+    assignItemUnit,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,
