@@ -228,15 +228,15 @@ function render() {
     return
   }
 
+  const validSavedCount = state.savedIds.filter(id => getAllWords().some(w => w.id === id)).length
+
   // Sidebar nav items
   const navItems = isTeacher ? [
     { id: 'classes', icon: 'groups', label: 'Classes' },
-    { id: 'books', icon: 'menu_book', label: 'Class Books' },
-    { id: 'add', icon: 'add_circle', label: 'Add Book' },
-    { id: 'words', icon: 'spellcheck', label: 'Words' }
+    { id: 'add', icon: 'add_circle', label: 'Assign' }
   ] : [
     { id: 'home', icon: 'home', label: 'Home' },
-    { id: 'saved', icon: 'bookmark', label: 'Saved', badge: state.savedIds.length || '' },
+    { id: 'saved', icon: 'bookmark', label: 'Saved', badge: validSavedCount || '' },
     { id: 'curriculum', icon: 'groups', label: 'Classes' },
     { id: 'profile', icon: 'person', label: 'Profile' }
   ]
@@ -444,8 +444,16 @@ function render() {
       mainHtml = `
         <div class="dk-top">
           <div>
-            <div class="app-eyebrow">${escapeHtml(meta.label)} · WORD ${curPos} OF ${feed.length}</div>
             <h1 class="dk-h1">Today's Words</h1>
+            <div class="dk-inline-stats">
+              <span><b>${validSavedCount}</b> Saved</span>
+              <span>·</span>
+              <span><b>${state.recalledIds.length}</b> Mastered</span>
+              <span>·</span>
+              <span><b>${streakDays}d</b> Streak</span>
+              <span>·</span>
+              <span>${escapeHtml(meta.label)} (${curPos}/${feed.length})</span>
+            </div>
           </div>
           <div style="display:flex;align-items:center;gap:10px">
             <div class="class-wrap">
@@ -475,25 +483,6 @@ function render() {
           </button>
         ` : ''}
 
-        <div class="dk-stats-bar">
-          <div class="dk-stat-tile">
-            <span class="dk-stat-ic">${ms('bookmark', 'ms-sm')}</span>
-            <div><b>${state.savedIds.length}</b><small>Saved Words</small></div>
-          </div>
-          <div class="dk-stat-tile">
-            <span class="dk-stat-ic">${ms('verified', 'ms-sm')}</span>
-            <div><b>${state.recalledIds.length}</b><small>Mastered</small></div>
-          </div>
-          <div class="dk-stat-tile">
-            <span class="dk-stat-ic">${ms('local_fire_department', 'ms-sm')}</span>
-            <div><b>${streakDays} day${streakDays === 1 ? '' : 's'}</b><small>Study Streak</small></div>
-          </div>
-          <div class="dk-stat-tile">
-            <span class="dk-stat-ic">${ms('notifications_active', 'ms-sm')}</span>
-            <div><b>${activeRems}x / day</b><small>Daily Alerts</small></div>
-          </div>
-        </div>
-
         <div class="dk-home-grid">
           <div class="app-card dk-hero-card">
             <div class="dk-hero-top">
@@ -505,8 +494,10 @@ function render() {
                 </div>
               </div>
               <div class="dk-hero-top-actions">
-                <button class="app-btn ${saved ? 'saved' : 'p'}" data-dk-save="${mainW.id}" style="flex:none;padding:8px 14px">${ms(saved ? 'bookmark_added' : 'bookmark', 'ms-sm')} ${saved ? 'Saved' : 'Save Word'}</button>
-                <button class="app-btn" id="dkNextWordBtn" style="flex:none;padding:8px 14px">${ms('arrow_forward', 'ms-sm')} Next Word</button>
+                <button class="app-btn ${saved ? 'saved' : 'p'}" data-dk-save="${mainW.id}" style="flex:none;padding:8px 14px">${ms(saved ? 'bookmark_added' : 'bookmark', 'ms-sm')} ${saved ? 'Saved' : 'Save'}</button>
+                <button class="app-btn" id="dkNextWordBtn" style="flex:none;padding:8px 14px">${ms('arrow_forward', 'ms-sm')} Next</button>
+                <button class="icon-sq-btn" id="dkRemindersBtn" title="Daily Reminders (${activeRems}x / day)" aria-label="Daily Reminders">${ms('notifications_active', 'ms-sm')}</button>
+                <button class="icon-sq-btn" id="dkKbdHelpBtn" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">${ms('help_outline', 'ms-sm')}</button>
               </div>
             </div>
 
@@ -546,44 +537,24 @@ function render() {
                 </div>
               `
             })()}
-            <div class="app-btns" style="margin-top:8px">
-              <button class="app-btn" data-dk-recall="${mainW.id}">${ms('quiz', 'ms-sm')} Test Recall</button>
-              <button class="app-btn" id="dkFeedFcBtn">${ms('style', 'ms-sm')} Flashcards</button>
-              <button class="app-btn" id="dkFeedQzBtn">${ms('fact_check', 'ms-sm')} Quick Quiz</button>
-              <button class="app-btn" id="dkRemindersBtn">${ms('notifications_active', 'ms-sm')} ${activeRems}x / day</button>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+              <button class="app-btn p" id="dkHeroPracticeBtn" style="flex:none;padding:10px 22px">${ms('school', 'ms-sm')} Practice</button>
+              <button class="app-btn" data-dk-recall="${mainW.id}" style="flex:none;padding:10px 16px">${ms('quiz', 'ms-sm')} Test This Word</button>
             </div>
-            <div class="dk-kbd-hint">Shortcuts: <kbd>→</kbd> Next · <kbd>←</kbd> Prev · <kbd>S</kbd> Save · <kbd>Space</kbd> Listen · <kbd>1-4</kbd> Quiz</div>
           </div>
 
-          <div class="dk-upnext-col" style="display:flex;flex-direction:column;gap:14px">
-            <div>
-              <div class="app-eyebrow" style="color:var(--mute);margin-bottom:8px">Up Next (${upNext.length})</div>
-              <div class="app-list dk-upnext-list" style="max-height:360px">
-                ${upNext.map((w, i) => `
-                  <button class="app-item dk-pick-word" data-dk-word="${w.id}" style="text-align:left">
-                    <div style="min-width:0">
-                      <div class="w" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos" style="font-size:11.5px;font-weight:400">${escapeHtml(w.pos || '')}</span></div>
-                      <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
-                    </div>
-                    <span class="tag">${escapeHtml(getScheduledSlotLabel(i))}</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-            <div class="app-card" style="display:flex;flex-direction:column;gap:8px;padding:14px 16px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <div class="app-eyebrow set-label">${ms('notifications_active', 'ms-xs')} Daily Reminders (${activeRems})</div>
-                <button class="chip-btn" id="dkManageRemInline">Manage</button>
-              </div>
-              ${state.reminders.length ? state.reminders.slice(0, 4).map(r => `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)">
-                  <div style="min-width:0">
-                    <div style="font-weight:600;font-size:13.5px">${escapeHtml(r.time)}</div>
-                    <div class="app-pos" style="font-size:11.5px">${escapeHtml(deps.describeReminderRule ? deps.describeReminderRule(r) : 'All topics')}</div>
+          <div class="dk-upnext-col" style="display:flex;flex-direction:column;gap:8px">
+            <div class="app-eyebrow" style="color:var(--mute)">Up Next (${upNext.length})</div>
+            <div class="dk-flat-list dk-upnext-list" style="max-height:500px">
+              ${upNext.map((w, i) => `
+                <button class="dk-flat-row ${w.id === mainW.id ? 'on' : ''}" data-dk-word="${w.id}">
+                  <div style="min-width:0;flex:1">
+                    <div class="w" style="font-size:15.5px">${escapeHtml(w.word)} <span class="app-pos" style="font-size:11.5px;font-weight:400">${escapeHtml(w.pos || '')}</span></div>
+                    <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
                   </div>
-                  <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-dk-remtog="${r.id}" aria-label="Toggle reminder"></button>
-                </div>
-              `).join('') : `<div class="app-pos">No reminders scheduled yet.</div>`}
+                  <span class="tag">${escapeHtml(getScheduledSlotLabel(i))}</span>
+                </button>
+              `).join('')}
             </div>
           </div>
         </div>
@@ -651,128 +622,95 @@ function render() {
       } else {
         mainHtml = `
           <div class="dk-top">
-            <div>
-              <div class="app-eyebrow">${savedWords.length} SAVED WORDS · ${groupList.length} SETS</div>
+            <div style="min-width:0">
               <h1 class="dk-h1">Saved Sets</h1>
+              <div class="dk-slim-progress-row">
+                <span class="app-pos">${savedWords.length} word${savedWords.length === 1 ? '' : 's'} · ${groupList.length} set${groupList.length === 1 ? '' : 's'} · <b>${masteryPct}% mastered</b> (${masteredCount}/${savedWords.length})</span>
+                <div class="dk-slim-bar"><i style="width:${masteryPct}%"></i></div>
+              </div>
             </div>
-            <div style="display:flex;gap:10px;align-items:center">
-              <input class="app-input" id="dkSavedSearch" placeholder="Search saved..." value="${escapeHtml(dSavedSearch)}" style="width:220px">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <input class="app-input" id="dkSavedSearch" placeholder="Search saved..." value="${escapeHtml(dSavedSearch)}" style="width:190px">
+              <select class="app-select" id="dkSavedSortSel" style="width:auto;min-width:130px;padding:8px 28px 8px 12px;font-size:13px">
+                <option value="recent" ${dSavedWordSort === 'recent' ? 'selected' : ''}>Sort: Recent</option>
+                <option value="az" ${dSavedWordSort === 'az' ? 'selected' : ''}>Sort: A-Z</option>
+                <option value="review" ${dSavedWordSort === 'review' ? 'selected' : ''}>Sort: Needs Review</option>
+              </select>
+              <button class="app-btn" id="dkOpenLookupModal" style="flex:none;padding:9px 14px">${ms('add', 'ms-sm')} Look Up Word</button>
               ${savedWords.length ? `
-                <button class="app-btn" id="dkSavedFc" style="flex:none;padding:9px 14px">${ms('style', 'ms-sm')} Flashcards</button>
-                <button class="app-btn p" id="dkSavedQz" style="flex:none;padding:9px 14px">${ms('quiz', 'ms-sm')} Quiz All</button>
+                <button class="app-btn p" id="dkSavedPracAll" style="flex:none;padding:9px 15px">${ms('school', 'ms-sm')} Practice All</button>
               ` : ''}
             </div>
           </div>
-          <div class="dk-home-grid">
-            <div style="display:flex;flex-direction:column;gap:18px">
-              ${groupList.length ? `
-                <div style="display:flex;flex-direction:column;gap:10px">
-                  ${groupList.map(g => `
-                    <div class="saved-coll-row" data-dk-opencoll="${escapeHtml(g.name)}">
-                      <div class="saved-coll-left">
-                        ${g.cover ? `<img class="saved-coll-thumb" src="${g.cover}" alt="">` : ''}
-                        <div style="min-width:0">
-                          <div class="saved-coll-name">${escapeHtml(g.name)}</div>
-                          <div class="app-pos" style="font-size:11.5px">${g.words.length} word${g.words.length === 1 ? '' : 's'}</div>
-                        </div>
-                      </div>
-                      <div class="saved-coll-pills-wrap">
-                        <div class="saved-coll-pills">
-                          ${g.words.slice(0, 8).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
-                        </div>
-                        <span class="saved-coll-fade" aria-hidden="true"></span>
-                      </div>
-                      <button class="saved-coll-open" data-dk-opencoll="${escapeHtml(g.name)}">Open</button>
-                    </div>
-                  `).join('')}
-                </div>
-              ` : `<div class="app-card" style="text-align:center;color:var(--mute);padding:32px">No saved words yet. Save words from Home or Classes to build your sets.</div>`}
 
-              ${filtered.length ? `
-                ${(() => {
-                  const gridWords = dSavedMasteryFilter === 'mastered'
-                    ? filtered.filter(w => state.recalledIds.includes(w.id))
-                    : dSavedMasteryFilter === 'learning'
-                      ? filtered.filter(w => !state.recalledIds.includes(w.id))
-                      : filtered
-                  return `
-                    <div>
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
-                        <div class="app-eyebrow" style="color:var(--mute)">All Saved Words (${gridWords.length})</div>
-                        <div style="display:flex;gap:6px">
-                          <button class="chip-btn ${dSavedMasteryFilter === 'all' ? 'on' : ''}" data-dk-mfilt="all">All</button>
-                          <button class="chip-btn ${dSavedMasteryFilter === 'learning' ? 'on' : ''}" data-dk-mfilt="learning">Still Learning</button>
-                          <button class="chip-btn ${dSavedMasteryFilter === 'mastered' ? 'on' : ''}" data-dk-mfilt="mastered">Mastered</button>
-                        </div>
+          <div style="display:flex;flex-direction:column;gap:20px">
+            ${groupList.length ? `
+              <div class="dk-sets-grid">
+                ${groupList.map(g => `
+                  <div class="saved-coll-row" data-dk-opencoll="${escapeHtml(g.name)}">
+                    <div class="saved-coll-left">
+                      ${g.cover ? `<img class="saved-coll-thumb" src="${g.cover}" alt="">` : ''}
+                      <div style="min-width:0">
+                        <div class="saved-coll-name">${escapeHtml(g.name)}</div>
+                        <div class="app-pos" style="font-size:11.5px">${g.words.length} word${g.words.length === 1 ? '' : 's'}</div>
                       </div>
-                      ${gridWords.length ? `
-                        <div class="dk-word-grid">
-                          ${gridWords.map(w => {
-                            const mastered = state.recalledIds.includes(w.id)
-                            return `
-                              <div class="app-card" style="display:flex;flex-direction:column;gap:8px;cursor:pointer" data-dk-open="${w.id}">
-                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                                  <div style="display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap">
-                                    <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
-                                    <span class="app-pill ${mastered ? '' : 'red'}" style="font-size:10.5px;padding:2px 8px">${mastered ? 'Mastered' : 'Learning'}</span>
-                                  </div>
-                                  <div style="display:flex;gap:6px;align-items:center;flex:none">
-                                    <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-                                    <button class="sq-del-btn" data-dk-unsave="${w.id}" style="padding:5px 8px" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
-                                  </div>
-                                </div>
-                                <div class="app-pos">${escapeHtml(w.pos || '')} · ${escapeHtml(getCollectionName(w))}</div>
-                                <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
-                                ${(w.synonyms || []).length ? `<div class="app-pos"><b>Simpler:</b> ${escapeHtml(w.synonyms.slice(0, 3).join(', '))}</div>` : ''}
-                              </div>
-                            `
-                          }).join('')}
-                        </div>
-                      ` : `<div class="app-card" style="color:var(--mute);text-align:center;padding:22px">No words match this filter yet.</div>`}
                     </div>
-                  `
-                })()}
-              ` : ''}
-            </div>
-            <div style="display:flex;flex-direction:column;gap:14px">
-              <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
-                <div class="app-eyebrow set-label">${ms('dictionary', 'ms-xs')} Look Up &amp; Save Any Word</div>
-                <div class="app-pos">Saw a word in a book or article? Look it up and save it to your personal set.</div>
-                <div style="display:flex;gap:8px">
-                  <input class="app-input" id="dkLookupInp" placeholder="Type any English word...">
-                  <button class="app-btn p" id="dkLookupBtn" style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} Save</button>
-                </div>
-              </div>
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Mastery Progress</div>
-                <div style="display:flex;justify-content:space-between;align-items:baseline">
-                  <div class="serif" style="font-size:28px">${masteryPct}%</div>
-                  <div class="app-pos">${masteredCount} of ${savedWords.length} mastered</div>
-                </div>
-                <div style="height:8px;border-radius:99px;background:var(--inset);overflow:hidden;border:1px solid var(--line)">
-                  <div style="height:100%;width:${masteryPct}%;background:var(--red);border-radius:99px;transition:width .25s ease"></div>
-                </div>
-              </div>
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow set-label">${ms('sort', 'ms-xs')} Sort &amp; Organize</div>
-                <div>
-                  <div class="app-pos" style="margin-bottom:5px">WORDS ORDER</div>
-                  <div class="app-seg">
-                    <button class="${dSavedWordSort === 'recent' ? 'on' : ''}" data-dk-wsort="recent">Recent</button>
-                    <button class="${dSavedWordSort === 'az' ? 'on' : ''}" data-dk-wsort="az">A-Z</button>
-                    <button class="${dSavedWordSort === 'review' ? 'on' : ''}" data-dk-wsort="review">Review</button>
+                    <div class="saved-coll-pills-wrap">
+                      <div class="saved-coll-pills">
+                        ${g.words.slice(0, 6).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                      </div>
+                      <span class="saved-coll-fade" aria-hidden="true"></span>
+                    </div>
+                    <button class="saved-coll-open" data-dk-opencoll="${escapeHtml(g.name)}">Open</button>
                   </div>
-                </div>
-                <div>
-                  <div class="app-pos" style="margin-bottom:5px">SETS ORDER</div>
-                  <div class="app-seg">
-                    <button class="${dSavedCollSort === 'default' ? 'on' : ''}" data-dk-csort="default">Default</button>
-                    <button class="${dSavedCollSort === 'count' ? 'on' : ''}" data-dk-csort="count">Most</button>
-                    <button class="${dSavedCollSort === 'az' ? 'on' : ''}" data-dk-csort="az">A-Z</button>
-                  </div>
-                </div>
+                `).join('')}
               </div>
-            </div>
+            ` : `<div class="dk-empty-box" style="padding:36px"><div class="app-eyebrow">NO SAVED WORDS YET</div><div class="app-pos">Save words from Home or Classes, or click <b>+ Look Up Word</b> above to add any English word.</div></div>`}
+
+            ${filtered.length ? `
+              ${(() => {
+                const gridWords = dSavedMasteryFilter === 'mastered'
+                  ? filtered.filter(w => state.recalledIds.includes(w.id))
+                  : dSavedMasteryFilter === 'learning'
+                    ? filtered.filter(w => !state.recalledIds.includes(w.id))
+                    : filtered
+                return `
+                  <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+                      <div class="app-eyebrow" style="color:var(--mute)">All Saved Words (${gridWords.length})</div>
+                      <div style="display:flex;gap:6px">
+                        <button class="chip-btn ${dSavedMasteryFilter === 'all' ? 'on' : ''}" data-dk-mfilt="all">All</button>
+                        <button class="chip-btn ${dSavedMasteryFilter === 'learning' ? 'on' : ''}" data-dk-mfilt="learning">Still Learning</button>
+                        <button class="chip-btn ${dSavedMasteryFilter === 'mastered' ? 'on' : ''}" data-dk-mfilt="mastered">Mastered</button>
+                      </div>
+                    </div>
+                    ${gridWords.length ? `
+                      <div class="dk-flat-list">
+                        ${gridWords.map(w => {
+                          const mastered = state.recalledIds.includes(w.id)
+                          return `
+                            <div class="dk-flat-word-row" data-dk-open="${w.id}">
+                              <div style="min-width:0;flex:1">
+                                <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+                                  <span class="serif" style="font-size:19px;font-weight:600">${escapeHtml(w.word)}</span>
+                                  <span class="app-pos" style="font-size:12px">${escapeHtml(w.pos || '')} · ${escapeHtml(getCollectionName(w))}</span>
+                                  <span class="app-pill ${mastered ? '' : 'red'}" style="font-size:10px;padding:2px 7px">${mastered ? 'Mastered' : 'Learning'}</span>
+                                </div>
+                                <div style="font-size:13.5px;color:var(--ink-2);margin-top:2px;line-height:1.4">${escapeHtml(w.def || '')}</div>
+                              </div>
+                              <div style="display:flex;gap:6px;align-items:center;flex:none">
+                                <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                                <button class="sq-del-btn" data-dk-unsave="${w.id}" style="padding:5px 8px" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
+                              </div>
+                            </div>
+                          `
+                        }).join('')}
+                      </div>
+                    ` : `<div class="app-pos" style="padding:18px 0">No words match this filter yet.</div>`}
+                  </div>
+                `
+              })()}
+            ` : ''}
           </div>
         `
       }
@@ -853,6 +791,7 @@ function render() {
                   ]
               const clsMastered = visWords.filter(w => state.recalledIds.includes(w.id)).length
               const clsPct = visWords.length ? Math.round((clsMastered / visWords.length) * 100) : 0
+              const isAllEmpty = !visSets.length && !visBooks.length && !visWords.length
               return `
                 ${stuTabs.length ? `
                   <div class="unit-pill-bar">
@@ -860,8 +799,20 @@ function render() {
                     ${stuTabs.map(t => `<button class="unit-tab ${dStuUnitTab === t.id ? 'on' : ''}" data-dk-stuunit="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button>`).join('')}
                   </div>
                 ` : ''}
+                ${isAllEmpty ? `
+                  <div class="dk-empty-box" style="padding:48px 28px;text-align:center;align-items:center">
+                    <div class="app-eyebrow set-label">${ms('auto_stories', 'ms-xs')} Nothing Assigned Yet</div>
+                    <div class="serif" style="font-size:24px;line-height:1.2">Your teacher hasn't posted any sets or books yet</div>
+                    <div class="app-pos" style="max-width:440px;line-height:1.5">Sets, reading units, and vocabulary from ${escapeHtml(openStuCls.teacherName || 'your teacher')} will appear here as soon as they're assigned.</div>
+                    <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;justify-content:center">
+                      <button class="app-btn" id="dkClsBrowseLib" style="flex:none;padding:9px 16px">${ms('local_library', 'ms-sm')} Browse Classics Library</button>
+                      <button class="app-btn p" id="dkClsPracSaved" style="flex:none;padding:9px 16px">${ms('style', 'ms-sm')} Practice Saved Words</button>
+                    </div>
+                  </div>
+                ` : `
                 <div class="dk-home-grid">
                   <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+                    ${visSets.length ? `
                     <div>
                       <div class="cls-hscroll-head">
                         <div class="app-eyebrow" style="color:var(--mute)">Most Recent Sets (${visSets.length})</div>
@@ -872,7 +823,6 @@ function render() {
                           </div>
                         ` : ''}
                       </div>
-                      ${visSets.length ? `
                         <div class="cls-hscroll-row" id="dkStuSetsRow">
                           ${visSets.map(s => `
                             <div class="app-card cls-hbook-card" style="display:flex;flex-direction:column;gap:10px">
@@ -893,15 +843,10 @@ function render() {
                             </div>
                           `).join('')}
                         </div>
-                      ` : `
-                        <div class="dk-empty-box">
-                          <div class="app-eyebrow set-label">${ms('library_books', 'ms-xs')} No Teacher Sets Here</div>
-                          <div class="app-pos">When ${escapeHtml(openStuCls.teacherName || 'your teacher')} shares a study set in this section, it will appear here.</div>
-                          <button class="app-btn" id="dkClsCreatePersonalSet" style="flex:none;padding:8px 14px">${ms('add', 'ms-sm')} Create Personal Set</button>
-                        </div>
-                      `}
                     </div>
+                    ` : ''}
 
+                    ${visBooks.length ? `
                     <div>
                       <div class="cls-hscroll-head">
                         <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openStuCls.name)} (${visBooks.length})</div>
@@ -912,7 +857,6 @@ function render() {
                           </div>
                         ` : ''}
                       </div>
-                      ${visBooks.length ? `
                         <div class="cls-hscroll-row" id="dkStuBooksRow">
                           ${visBooks.map(b => `
                             <div class="app-card cls-hbook-card">
@@ -934,26 +878,18 @@ function render() {
                             </div>
                           `).join('')}
                         </div>
-                      ` : `
-                        <div class="dk-empty-box">
-                          <div class="app-eyebrow set-label">${ms('menu_book', 'ms-xs')} No Books in This Section</div>
-                          <div class="app-pos">Your teacher has not assigned a reading unit here yet. You can preview classic novels from the built-in library while you wait.</div>
-                          <button class="app-btn" id="dkClsBrowseLib" style="flex:none;padding:8px 14px">${ms('local_library', 'ms-sm')} Browse Classics Library</button>
-                        </div>
-                      `}
                     </div>
+                    ` : ''}
                   </div>
 
                   <div style="display:flex;flex-direction:column;gap:14px">
-                    <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                    <div class="dk-flat-panel">
                       <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Class Mastery</div>
                       <div style="display:flex;justify-content:space-between;align-items:baseline">
-                        <div class="serif" style="font-size:30px">${clsPct}%</div>
+                        <div class="serif" style="font-size:28px">${clsPct}%</div>
                         <div class="app-pos">${clsMastered} of ${openStuCls.recentWords.length} mastered</div>
                       </div>
-                      <div style="height:8px;border-radius:99px;background:var(--inset);overflow:hidden;border:1px solid var(--line)">
-                        <div style="height:100%;width:${clsPct}%;background:var(--red);border-radius:99px;transition:width .25s ease"></div>
-                      </div>
+                      <div class="dk-slim-bar" style="width:100%"><i style="width:${clsPct}%"></i></div>
                       ${clsWordIds.length ? `
                         <div class="app-btns" style="margin-top:4px">
                           <button class="app-btn" data-dk-cls-sidefc="1">${ms('style', 'ms-sm')} Flashcards</button>
@@ -962,7 +898,7 @@ function render() {
                       ` : ''}
                     </div>
 
-                    <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+                    <div class="dk-flat-panel">
                       <div class="app-eyebrow set-label">${ms('info', 'ms-xs')} Class Info</div>
                       <div class="prof-info-row"><span class="k">${ms('person', 'ms-xs')} Teacher</span><span class="v">${escapeHtml(openStuCls.teacherName || 'Teacher')}</span></div>
                       ${openStuCls.period ? `<div class="prof-info-row"><span class="k">${ms('schedule', 'ms-xs')} Period</span><span class="v">${escapeHtml(openStuCls.period)}</span></div>` : ''}
@@ -973,6 +909,7 @@ function render() {
                   </div>
                 </div>
 
+                ${visWords.length ? `
                 <div style="margin-top:4px">
                   <div class="cls-hscroll-head">
                     <div class="app-eyebrow" style="color:var(--mute)">Recent Class Words (${visWords.length})</div>
@@ -983,7 +920,6 @@ function render() {
                       </div>
                     ` : ''}
                   </div>
-                  ${visWords.length ? `
                     <div class="cls-hscroll-row" id="dkStuWordsRow">
                       ${visWords.map(w => {
                         const wCover = getCoverForWord(w)
@@ -1005,14 +941,9 @@ function render() {
                         `
                       }).join('')}
                     </div>
-                  ` : `
-                    <div class="dk-empty-box">
-                      <div class="app-eyebrow set-label">${ms('spellcheck', 'ms-xs')} No Class Words Posted Yet</div>
-                      <div class="app-pos">Words from your teacher's books and sets will sync here. Practice your saved words in the meantime.</div>
-                      <button class="app-btn p" id="dkClsPracSaved" style="flex:none;padding:8px 14px">${ms('style', 'ms-sm')} Practice Saved Words</button>
-                    </div>
-                  `}
                 </div>
+                ` : ''}
+                `}
               `
             })()}
           ` : dStuClassSubTab === 'words' ? `
@@ -1071,134 +1002,119 @@ function render() {
         mainHtml = `
           <div class="dk-top">
             <div>
-              <div class="app-eyebrow">${state.profile.school ? escapeHtml(state.profile.school) : 'YOUR CLASSROOMS'}</div>
               <h1 class="dk-h1">Classes</h1>
+              <div class="dk-inline-stats">
+                <span>${state.profile.school ? escapeHtml(state.profile.school) : 'Independent Learner'}</span>
+                <span>·</span>
+                <button type="button" class="dk-inline-link" id="dkCurrChangeSchool">${state.profile.school ? 'Change School' : 'Connect School'}</button>
+              </div>
             </div>
-            <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh Classes</button>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
+              <button class="app-btn p" id="dkOpenJoinClassModal" style="flex:none;padding:9px 16px">${ms('add', 'ms-sm')} Join Class</button>
+            </div>
           </div>
-          <div class="dk-home-grid">
-            <div style="display:flex;flex-direction:column;gap:14px">
-              ${(state.pendingInvites || []).length ? `
-                <div class="app-card trouble-card" style="display:flex;flex-direction:column;gap:12px">
-                  <div class="app-eyebrow set-label" style="color:var(--red)">${ms('mail', 'ms-xs')} Pending Class Invitations (${state.pendingInvites.length})</div>
-                  ${state.pendingInvites.map(inv => `
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)">
-                      <div style="min-width:0">
-                        <div class="serif" style="font-size:20px;line-height:1.2">${escapeHtml(inv.name)}</div>
-                        <div class="app-pos">Invited by ${escapeHtml(inv.teacherName || 'Teacher')}${inv.school ? ' · ' + escapeHtml(inv.school) : ''}</div>
-                      </div>
-                      <div style="display:flex;gap:8px;flex:none">
-                        <button class="app-btn" data-dk-declineinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 14px">Decline</button>
-                        <button class="app-btn p" data-dk-acceptinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 16px">${ms('check', 'ms-sm')} Accept &amp; Join</button>
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-              ` : ''}
-              ${studentClasses.length ? `
-                <div class="dk-word-grid">
-                  ${studentClasses.map((c, idx) => {
-                    const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
-                    return `
-                      <div class="dk-gc-card" data-dk-openscls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
-                        <div class="dk-gc-card-head ${escapeHtml(c.color || gcThemes[idx % gcThemes.length])}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-                          <div style="min-width:0">
-                            <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
-                            <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
-                          </div>
-                          <div class="cls-dots-wrap">
-                            <button class="cls-dots-btn on-dark" data-dk-clsmenu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
-                            <div class="cls-dots-menu" data-dk-clsmenu="${escapeHtml(c.id)}">
-                              <button type="button" class="danger" data-dk-leavescls="${escapeHtml(c.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
-                            </div>
-                          </div>
-                        </div>
-                        <div class="dk-gc-card-body">
-                          <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} recent word${c.recentWords.length === 1 ? '' : 's'}</div>
-                          ${c.recentWords.length ? `
-                            <div class="dk-syn-chips">
-                              ${c.recentWords.slice(0, 4).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
-                            </div>
-                          ` : ''}
-                          <button class="app-btn p" style="align-self:flex-start;padding:7px 14px;font-size:13px;margin-top:4px">Open Class →</button>
-                        </div>
-                      </div>
-                    `
-                  }).join('')}
-                </div>
-              ` : `
-                <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:28px">
-                  <div class="app-eyebrow">${state.schoolConnected ? escapeHtml(state.profile.school || 'School Connected') : 'NO CLASSES YET'}</div>
-                  <div class="serif" style="font-size:24px">${state.schoolConnected ? 'No classes joined yet' : escapeHtml(getIndependentLabel())}</div>
-                  <div class="app-pos">Enter a teacher's class join code on the right, or open an invite link from your teacher.</div>
-                </div>
-              `}
 
-              ${(() => {
-                const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK : []
-                const shown = dLibExpanded ? pack : pack.slice(0, 6)
-                return pack.length ? `
-                  <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-                      <div>
-                        <div class="app-eyebrow set-label">${ms('local_library', 'ms-xs')} Built-In Classics Library (${pack.length} Books)</div>
-                        <div class="app-pos" style="font-size:12.5px;margin-top:2px">Click any classic to preview vocabulary straight from the text.</div>
-                      </div>
-                      <button class="chip-btn" id="dkToggleLibBtn">${dLibExpanded ? 'Show Less' : `View All ${pack.length}`}</button>
+          <div style="display:flex;flex-direction:column;gap:20px">
+            ${(state.pendingInvites || []).length ? `
+              <div class="app-card trouble-card" style="display:flex;flex-direction:column;gap:12px">
+                <div class="app-eyebrow set-label" style="color:var(--red)">${ms('mail', 'ms-xs')} Pending Class Invitations (${state.pendingInvites.length})</div>
+                ${state.pendingInvites.map(inv => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)">
+                    <div style="min-width:0">
+                      <div class="serif" style="font-size:20px;line-height:1.2">${escapeHtml(inv.name)}</div>
+                      <div class="app-pos">Invited by ${escapeHtml(inv.teacherName || 'Teacher')}${inv.school ? ' · ' + escapeHtml(inv.school) : ''}</div>
                     </div>
-                    <div class="dk-lib-grid">
-                      ${shown.map(b => `
-                        <button class="dk-lib-card" data-dk-libbook="${escapeHtml(b.id)}">
-                          <img src="${escapeHtml(b.cover)}" alt="" loading="lazy">
-                          <div style="min-width:0;flex:1">
-                            <div class="app-eyebrow" style="font-size:10px">${escapeHtml(b.subject || 'Classic')}</div>
-                            <div class="serif" style="font-size:15px;line-height:1.2;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
-                            <div class="app-pos" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
-                          </div>
-                        </button>
-                      `).join('')}
+                    <div style="display:flex;gap:8px;flex:none">
+                      <button class="app-btn" data-dk-declineinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 14px">Decline</button>
+                      <button class="app-btn p" data-dk-acceptinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 16px">${ms('check', 'ms-sm')} Accept &amp; Join</button>
                     </div>
                   </div>
-                ` : ''
-              })()}
-            </div>
-            <div style="display:flex;flex-direction:column;gap:14px">
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow set-label">${ms('key', 'ms-xs')} Join a Teacher's Class</div>
-                <div class="app-pos">Enter a 6-character join code from your teacher to sync books &amp; words live.</div>
-                <div style="display:flex;gap:8px">
-                  <input class="app-input mono" id="dkJoinCodeInp" maxlength="14" placeholder="e.g. ELA94K" style="text-transform:uppercase">
-                  <button class="app-btn p" id="dkJoinCodeBtn" style="flex:none;padding:0 16px">Join</button>
-                </div>
-                ${joinedCodes.length ? `
-                  <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">
-                    <div class="app-pos">JOINED CLASSES (${joinedCodes.length})</div>
-                    ${joinedCodes.map(jc => `
-                      <div class="about-row">
-                        <span><b>${escapeHtml(jc.name || 'Class')}</b></span>
-                        <span class="app-pos" style="font-size:12px">Joined</span>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div class="dk-classes-grid-3">
+              ${studentClasses.map((c, idx) => {
+                const metaBits = [c.teacherName, c.period, c.room].filter(Boolean).join(' · ')
+                return `
+                  <div class="dk-gc-card" data-dk-openscls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
+                    <div class="dk-gc-card-head ${escapeHtml(c.color || gcThemes[idx % gcThemes.length])}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                      <div style="min-width:0">
+                        <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
+                        <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
                       </div>
+                      <div class="cls-dots-wrap">
+                        <button class="cls-dots-btn on-dark" data-dk-clsmenu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                        <div class="cls-dots-menu" data-dk-clsmenu="${escapeHtml(c.id)}">
+                          <button type="button" class="danger" data-dk-leavescls="${escapeHtml(c.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="dk-gc-card-body">
+                      <div class="app-pos">${c.books.length} book${c.books.length === 1 ? '' : 's'} · ${c.recentWords.length} word${c.recentWords.length === 1 ? '' : 's'}</div>
+                      ${c.recentWords.length ? `
+                        <div class="dk-syn-chips">
+                          ${c.recentWords.slice(0, 4).map(w => `<span class="prof-tag">${escapeHtml(w.word)}</span>`).join('')}
+                        </div>
+                      ` : ''}
+                      <button class="app-btn p" style="align-self:flex-start;padding:7px 14px;font-size:13px;margin-top:auto">Open Class →</button>
+                    </div>
+                  </div>
+                `
+              }).join('')}
+              <button type="button" class="dk-join-dashed-card" id="dkJoinDashedBtn">
+                ${ms('add_circle_outline', 'ms-md')}
+                <span class="serif" style="font-size:18px">${studentClasses.length ? 'Join another class' : 'Join your first class'}</span>
+                <span class="app-pos" style="font-size:12px">Enter a 6-character code from your teacher</span>
+              </button>
+            </div>
+
+            ${(() => {
+              const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK : []
+              const shown = dLibExpanded ? pack : pack.slice(0, 6)
+              return pack.length ? `
+                <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                    <div>
+                      <div class="app-eyebrow set-label">${ms('local_library', 'ms-xs')} Built-In Classics Library (${pack.length} Books)</div>
+                      <div class="app-pos" style="font-size:12.5px;margin-top:2px">Click any classic to preview vocabulary straight from the text.</div>
+                    </div>
+                    <button class="chip-btn" id="dkToggleLibBtn">${dLibExpanded ? 'Show Less' : `View All ${pack.length}`}</button>
+                  </div>
+                  <div class="dk-lib-grid">
+                    ${shown.map(b => `
+                      <button class="dk-lib-card" data-dk-libbook="${escapeHtml(b.id)}">
+                        <img src="${escapeHtml(b.cover)}" alt="" loading="lazy">
+                        <div style="min-width:0;flex:1">
+                          <div class="app-eyebrow" style="font-size:10px">${escapeHtml(b.subject || 'Classic')}</div>
+                          <div class="serif" style="font-size:15px;line-height:1.2;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
+                          <div class="app-pos" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
+                        </div>
+                      </button>
                     `).join('')}
                   </div>
-                ` : ''}
-              </div>
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} Connected School</div>
-                <div class="serif" style="font-size:19px">${state.profile.school ? escapeHtml(state.profile.school) : 'Not connected'}</div>
-                ${state.profile.schoolCity ? `<div class="app-pos">${escapeHtml(state.profile.schoolCity)}</div>` : ''}
-                <button class="app-btn" id="dkCurrChangeSchool" style="width:100%">${ms('search', 'ms-sm')} ${state.profile.school ? 'Change School' : 'Find School'}</button>
-              </div>
-            </div>
+                </div>
+              ` : ''
+            })()}
           </div>
         `
       }
     } else {
       const chosenIds = Array.isArray(state.profile.interests) ? state.profile.interests : []
       const classBooks = state.schoolConnected ? getAssignedBooks() : []
+      const profMeta = [
+        state.profile.username ? '@' + state.profile.username : '',
+        state.profile.school || 'Independent',
+        state.profile.ageGroup || 'Intermediate'
+      ].filter(Boolean).join(' · ')
       mainHtml = `
         <div class="dk-top">
           <h1 class="dk-h1">Profile</h1>
-          <button class="app-btn" id="dkEditProfBtn" style="flex:none;padding:9px 15px">${ms('edit', 'ms-sm')} Edit Profile</button>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button class="app-btn" id="dkProfCalibBtn" style="flex:none;padding:9px 14px">${ms('speed', 'ms-sm')} Placement Quiz</button>
+            <button class="app-btn" id="dkEditProfBtn" style="flex:none;padding:9px 15px">${ms('edit', 'ms-sm')} Edit Profile</button>
+          </div>
         </div>
         <div class="dk-prof-grid">
           <div class="dk-prof-banner">
@@ -1208,63 +1124,42 @@ function render() {
               </div>
               <div style="min-width:0">
                 <div class="serif" style="font-size:34px;line-height:1.1">${escapeHtml(getDisplayName())}</div>
-                ${state.profile.username ? `<div class="app-pos" style="font-size:15px;margin-top:4px">@${escapeHtml(state.profile.username)}</div>` : ''}
+                <div class="app-pos" style="font-size:14.5px;margin-top:4px">${escapeHtml(profMeta)}</div>
               </div>
             </div>
             <div class="dk-prof-stats">
-              <div class="dk-prof-stat"><b>${state.savedIds.length}</b><small>Saved</small></div>
+              <div class="dk-prof-stat"><b>${validSavedCount}</b><small>Saved</small></div>
               <div class="dk-prof-stat"><b>${state.recalledIds.length}</b><small>Mastered</small></div>
-              <div class="dk-prof-stat"><b>${state.reminders.filter(r => r.enabled).length}</b><small>Daily Reminders</small></div>
+              <div class="dk-prof-stat"><b>${deps.getStreakCount ? deps.getStreakCount() : 0}d</b><small>Streak</small></div>
             </div>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:14px">
-            <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <div class="app-eyebrow set-label">${ms('school', 'ms-xs')} Academic Info</div>
-                <button class="chip-btn" id="dkProfCalibBtn">${ms('speed', 'ms-xs')} Check Level</button>
-              </div>
-              <div class="prof-info-row"><span class="k">${ms('account_balance', 'ms-xs')} School</span><span class="v">${state.profile.school ? escapeHtml(state.profile.school) : 'Independent'}</span></div>
-              <div class="prof-info-row"><span class="k">${ms('school', 'ms-xs')} Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'Intermediate')}</span></div>
+          <div class="dk-flat-panel" style="grid-column:1 / -1">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="app-eyebrow set-label">${ms('interests', 'ms-xs')} Interests (${chosenIds.length} Selected)</div>
+              <span class="app-pos" style="font-size:12px">Tap any topic to tailor your daily words</span>
             </div>
-            <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <div class="app-eyebrow set-label">${ms('notifications_active', 'ms-xs')} Daily Schedule</div>
-                <button class="chip-btn" id="dkProfRemBtn">Edit</button>
-              </div>
-              ${state.reminders.length ? state.reminders.map(r => `
-                <div class="about-row">
-                  <span><b>${escapeHtml(r.time)}</b> <small style="color:var(--mute)">${escapeHtml(deps.describeReminderRule ? deps.describeReminderRule(r) : '')}</small></span>
-                  <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-dk-remtog="${r.id}" aria-label="Toggle reminder"></button>
-                </div>
-              `).join('') : `<div class="app-pos">No reminders configured yet.</div>`}
+            <div class="dk-pill-cloud">
+              ${INTEREST_OPTIONS.map(opt => `
+                <button class="dk-int-pill ${chosenIds.includes(opt.id) ? 'on' : ''}" data-dk-profint="${opt.id}">${escapeHtml(opt.label)}</button>
+              `).join('')}
             </div>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:14px">
-            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('interests', 'ms-xs')} Interests (Click to Toggle · ${chosenIds.length} Selected)</div>
-              <div class="dk-int-grid" style="grid-template-columns:repeat(3,1fr)">
-                ${INTEREST_OPTIONS.map(opt => `
-                  <button class="interest-box ${chosenIds.includes(opt.id) ? 'on' : ''}" data-dk-profint="${opt.id}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(opt.label)}</button>
+          ${classBooks.length ? `
+            <div class="dk-flat-panel" style="grid-column:1 / -1">
+              <div class="app-eyebrow set-label">${ms('menu_book', 'ms-xs')} Reading in Class</div>
+              <div class="prof-books">
+                ${classBooks.map(b => `
+                  <button class="prof-book-card" data-dk-pbook="${b.id}">
+                    ${b.cover ? `<img src="${b.cover}" alt="">` : ''}
+                    <span class="bs">${escapeHtml(b.subject)}</span>
+                    <span class="bt">${escapeHtml(b.title)}</span>
+                  </button>
                 `).join('')}
               </div>
             </div>
-            ${classBooks.length ? `
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow set-label">${ms('menu_book', 'ms-xs')} Reading in Class</div>
-                <div class="prof-books">
-                  ${classBooks.map(b => `
-                    <button class="prof-book-card" data-dk-pbook="${b.id}">
-                      ${b.cover ? `<img src="${b.cover}" alt="">` : ''}
-                      <span class="bs">${escapeHtml(b.subject)}</span>
-                      <span class="bt">${escapeHtml(b.title)}</span>
-                    </button>
-                  `).join('')}
-                </div>
-              </div>
-            ` : ''}
-          </div>
+          ` : ''}
 
           ${(() => {
             const streakDays = deps.getStreakCount ? deps.getStreakCount() : 0
@@ -1691,25 +1586,27 @@ function render() {
             <div>
               ${state.profile.school ? `<div class="app-eyebrow">${escapeHtml(state.profile.school)}</div>` : ''}
               <h1 class="dk-h1">Your Classrooms</h1>
+              <div class="dk-inline-stats">
+                <span><b>${tClasses.length}</b> Class${tClasses.length === 1 ? '' : 'es'}</span>
+                <span>·</span>
+                <span><b>${books.length}</b> Book${books.length === 1 ? '' : 's'}</span>
+                <span>·</span>
+                <span><b>${totalWords}</b> Word${totalWords === 1 ? '' : 's'}</span>
+                <span>·</span>
+                <span>${state.districtPlan ? 'District Plan' : 'Free Teacher Plan'}</span>
+              </div>
             </div>
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-              <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:10px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
-              ${state.districtPlan ? `<button class="app-btn" id="dkGcImportBtn" style="flex:none;padding:10px 16px">${ms('download', 'ms-sm')} ${deps.DB?.getGoogleToken?.() ? 'Import from Google Classroom' : 'Connect Google Classroom'}</button>` : ''}
-              <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:10px 18px">${ms('add_circle', 'ms-sm')} Add Class</button>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
+              <button class="app-btn" id="dkAddClsBtn" style="flex:none;padding:9px 15px">${ms('add_circle', 'ms-sm')} Add Class</button>
+              <button class="app-btn p" id="dkTeacherAssignQuickBtn" style="flex:none;padding:9px 17px">${ms('menu_book', 'ms-sm')} Assign Words</button>
             </div>
-          </div>
-          <div class="dk-stats-bar">
-            <div class="dk-stat-tile"><span class="dk-stat-ic">${ms('groups', 'ms-sm')}</span><div><b>${tClasses.length}</b><small>Active Classes</small></div></div>
-            <div class="dk-stat-tile"><span class="dk-stat-ic">${ms('menu_book', 'ms-sm')}</span><div><b>${books.length}</b><small>Assigned Books</small></div></div>
-            <div class="dk-stat-tile"><span class="dk-stat-ic">${ms('spellcheck', 'ms-sm')}</span><div><b>${totalWords}</b><small>Class Words</small></div></div>
-            <div class="dk-stat-tile"><span class="dk-stat-ic">${ms(state.districtPlan ? 'verified' : 'lock', 'ms-sm')}</span><div><b>${state.districtPlan ? 'District' : 'Free'}</b><small>${state.districtPlan ? 'Full Text + Sync' : 'Manual Quotes'}</small></div></div>
           </div>
           <div class="dk-home-grid">
             ${tClasses.length ? `
               <div class="dk-word-grid">
                 ${tClasses.map((c, idx) => {
                   const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name)
-                  const cWords = cBooks.reduce((n, b) => n + (b.words || []).length, 0) + state.customWords.filter(w => w.classId === c.id || w.source === c.name).length
                   const peers = getSyncedClasses(c.id).length - 1
                   const theme = c.color || gcThemes[idx % gcThemes.length]
                   return `
@@ -1724,6 +1621,7 @@ function render() {
                           <div class="cls-dots-menu" data-dk-tclsmenu="${escapeHtml(c.id)}">
                             <button type="button" data-dk-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Invite Link</button>
                             <button type="button" data-dk-regencode="${escapeHtml(c.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
+                            ${state.districtPlan ? `<button type="button" data-dk-opensync="${escapeHtml(c.id)}">${ms('sync', 'ms-xs')} ${peers > 0 ? `Synced (${peers})` : 'Sync Books'}</button>` : ''}
                             <button type="button" data-dk-editcls="${escapeHtml(c.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
                             <button type="button" class="danger" data-dk-delcls="${escapeHtml(c.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
                           </div>
@@ -1731,16 +1629,11 @@ function render() {
                       </div>
                       <div class="dk-gc-card-body">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                          <div style="display:flex;align-items:center;gap:6px">
-                            <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
-                              <span>${escapeHtml(c.joinCode || '')}</span>
-                              ${ms('fullscreen', 'ms-xs')}
-                            </button>
-                          </div>
-                          ${state.districtPlan ? `<button class="chip-btn ${peers > 0 ? 'on' : ''}" data-dk-opensync="${c.id}" style="font-size:11px">${peers > 0 ? `Synced (${peers})` : 'Sync'}</button>` : ''}
-                        </div>
-                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px">
-                          <button class="app-btn p" data-dk-opencls="${c.id}" style="padding:8px 14px;font-size:13px">Open Class →</button>
+                          <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
+                            <span>${escapeHtml(c.joinCode || '')}</span>
+                            ${ms('fullscreen', 'ms-xs')}
+                          </button>
+                          <button class="app-btn p" data-dk-opencls="${c.id}" style="flex:none;padding:7px 14px;font-size:13px">Open Class →</button>
                         </div>
                       </div>
                     </div>
@@ -1748,15 +1641,15 @@ function render() {
                 }).join('')}
               </div>
             ` : `
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:30px">
+              <div class="dk-empty-box" style="padding:42px 26px;align-items:flex-start">
                 <div class="app-eyebrow">0 CLASSROOMS</div>
                 <div class="serif" style="font-size:24px">No classrooms yet</div>
-                <div class="app-pos">Create your first class with <b>+ Add Class</b> above, or import your classes directly from Google Classroom.</div>
+                <div class="app-pos">Create your first class with <b>+ Add Class</b> above (or import from Google Classroom inside Add Class).</div>
               </div>
             `}
-            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div class="dk-flat-panel">
               <div style="display:flex;justify-content:space-between;align-items:center">
-                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Live Class Mastery Analytics</div>
+                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Live Class Mastery</div>
                 <div style="display:flex;gap:6px">
                   ${mRows.length ? `<button class="chip-btn" id="dkExportCsvBtn">${ms('download', 'ms-xs')} CSV</button>` : ''}
                   <button class="chip-btn" id="dkRefMasteryBtn">${mLoading ? 'Loading…' : 'Refresh'}</button>
@@ -1769,7 +1662,7 @@ function render() {
                     <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered · ${r.missPct}% missed</span>
                   </div>
                 `).join('')
-                : `<div class="app-pos">Signed in &amp; connected. Click Refresh once students complete quizzes to see real class mastery stats.</div>`}
+                : `<div class="app-pos">Click Refresh once students complete quizzes to see real class mastery stats.</div>`}
             </div>
           </div>
         `
@@ -2317,6 +2210,167 @@ function render() {
   if (dkCreateSetOpt) dkCreateSetOpt.onclick = e => { e.stopPropagation(); dkCreateMenu?.classList.remove('open'); deps.openCreateSetModal?.() }
   const dkRem = shell.querySelector('#dkRemindersBtn')
   if (dkRem) dkRem.onclick = openRemindersModal
+  const dkHeroPrac = shell.querySelector('#dkHeroPracticeBtn')
+  if (dkHeroPrac) dkHeroPrac.onclick = () => {
+    const feed = getFeedWords()
+    if (feed.length) openPracticeMenu(feed.map(w => w.id), "Today's Words")
+  }
+  const dkKbdHelp = shell.querySelector('#dkKbdHelpBtn')
+  if (dkKbdHelp) dkKbdHelp.onclick = () => {
+    const sh = document.getElementById('sheet')
+    const bd = document.getElementById('sheetBackdrop')
+    const ct = document.getElementById('sheetContent')
+    sh.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+    bd.classList.remove('fullscreen-mode')
+    ct.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="serif" style="font-size:22px">Keyboard Shortcuts</div>
+        <button class="sheet-icon-btn" id="kbdHelpClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="about-row"><span>Next / Previous Word</span><span class="mono">→ / ←</span></div>
+      <div class="about-row"><span>Save Current Word</span><span class="mono">S</span></div>
+      <div class="about-row"><span>Pronounce / Flip Flashcard</span><span class="mono">Space</span></div>
+      <div class="about-row"><span>Grade Flashcard</span><span class="mono">← / →</span></div>
+      <div class="about-row"><span>Pick Quiz Answer</span><span class="mono">1 · 2 · 3 · 4</span></div>
+    `
+    ct.querySelector('#kbdHelpClose').onclick = () => bd.classList.remove('open')
+    sh.style.transform = ''
+    bd.classList.add('open')
+  }
+  const dkSavedSortSel = shell.querySelector('#dkSavedSortSel')
+  if (dkSavedSortSel) dkSavedSortSel.onchange = e => { dSavedWordSort = e.target.value; render() }
+  const dkSavedPracAll = shell.querySelector('#dkSavedPracAll')
+  if (dkSavedPracAll) dkSavedPracAll.onclick = () => {
+    const ids = state.savedIds.filter(id => getAllWords().some(w => w.id === id))
+    if (ids.length) openPracticeMenu(ids, 'All Saved Words')
+  }
+  const openQuickLookup = () => {
+    const sh = document.getElementById('sheet')
+    const bd = document.getElementById('sheetBackdrop')
+    const ct = document.getElementById('sheetContent')
+    sh.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+    bd.classList.remove('fullscreen-mode')
+    ct.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="app-eyebrow">DICTIONARY LOOKUP</div>
+          <div class="serif" style="font-size:22px">Look Up &amp; Save Word</div>
+        </div>
+        <button class="sheet-icon-btn" id="qlClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="app-pos">Type any English word to pull its definition, part of speech, and synonyms straight into your personal set.</div>
+      <div style="display:flex;gap:8px">
+        <input class="app-input" id="qlWordInp" placeholder="e.g. Ubiquitous" style="flex:1">
+        <button class="app-btn p" id="qlSaveBtn" style="flex:none;padding:0 18px">${ms('add', 'ms-sm')} Save</button>
+      </div>
+    `
+    const closeQ = () => bd.classList.remove('open')
+    ct.querySelector('#qlClose').onclick = closeQ
+    const inp = ct.querySelector('#qlWordInp')
+    const btn = ct.querySelector('#qlSaveBtn')
+    const run = async () => {
+      const raw = (inp.value || '').trim()
+      if (!raw || !deps.lookupAndSavePersonalWord) return
+      btn.disabled = true
+      showToast(`Looking up "${raw}"…`)
+      const w = await deps.lookupAndSavePersonalWord(raw)
+      btn.disabled = false
+      if (w) { closeQ(); renderAll(); showToast(`Saved "${w.word}"`) }
+    }
+    btn.onclick = run
+    inp.onkeydown = e => { if (e.key === 'Enter') run() }
+    sh.style.transform = ''
+    bd.classList.add('open')
+    requestAnimationFrame(() => inp.focus())
+  }
+  const dkOpenLook = shell.querySelector('#dkOpenLookupModal')
+  if (dkOpenLook) dkOpenLook.onclick = openQuickLookup
+
+  const openQuickJoinClass = () => {
+    if (state.role === 'teacher') return showToast("Teachers can't join classes as students")
+    const sh = document.getElementById('sheet')
+    const bd = document.getElementById('sheetBackdrop')
+    const ct = document.getElementById('sheetContent')
+    sh.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+    bd.classList.remove('fullscreen-mode')
+    ct.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="app-eyebrow">STUDENT CLASSROOM</div>
+          <div class="serif" style="font-size:22px">Join a Class</div>
+        </div>
+        <button class="sheet-icon-btn" id="qjClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="app-pos">Enter the 6-character join code your teacher shared to sync class books, sets, and vocabulary.</div>
+      <div style="display:flex;gap:8px">
+        <input class="app-input mono" id="qjCodeInp" maxlength="14" placeholder="e.g. ELA94K" style="text-transform:uppercase;flex:1">
+        <button class="app-btn p" id="qjJoinBtn" style="flex:none;padding:0 18px">Join</button>
+      </div>
+    `
+    const closeQ = () => bd.classList.remove('open')
+    ct.querySelector('#qjClose').onclick = closeQ
+    const inp = ct.querySelector('#qjCodeInp')
+    const btn = ct.querySelector('#qjJoinBtn')
+    const run = async () => {
+      const code = (inp.value || '').trim().toUpperCase()
+      if (code.length < 4) return showToast('Enter a class join code')
+      const alreadyByCode = (state.joinedClasses || []).find(x => String(x.code || '').trim().toUpperCase() === code)
+      if (alreadyByCode) return showToast(`You're already in ${alreadyByCode.name || 'this class'}`)
+      btn.disabled = true
+      const { cls, error } = (await deps.DB?.joinClassByCode?.(code)) || {}
+      btn.disabled = false
+      if (error || !cls) return showToast(error || 'Class not found')
+      if ((state.joinedClassIds || []).includes(cls.id) || (state.joinedClasses || []).some(x => x.id === cls.id)) {
+        return showToast(`You're already in ${cls.name || 'this class'}`)
+      }
+      const incomingBooks = (Array.isArray(cls.books_json) ? cls.books_json : []).map(b => ({ ...b, remoteClassId: cls.id }))
+      const incomingWords = (Array.isArray(cls.custom_words_json) ? cls.custom_words_json : []).map(w => ({ ...w, remoteClassId: cls.id }))
+      const incomingSets = (Array.isArray(cls.sets_json) ? cls.sets_json : []).map(s => ({ ...s, remoteClassId: cls.id, shared: true }))
+      const incomingRoster = (Array.isArray(cls.roster_json) ? cls.roster_json : []).filter(r => r && !r.removed)
+      state.joinedClasses = [...(state.joinedClasses || []).filter(x => x.id !== cls.id), {
+        id: cls.id, name: cls.name, code: cls.join_code || code,
+        color: cls.color || 'terracotta',
+        teacherName: cls.teacher_name || incomingBooks[0]?.teacherName || 'Teacher',
+        period: cls.period || incomingBooks[0]?.period || '',
+        room: cls.room || incomingBooks[0]?.room || '',
+        roster: incomingRoster,
+        units: Array.isArray(cls.units_json) ? cls.units_json : []
+      }]
+      if (!Array.isArray(state.joinedClassIds)) state.joinedClassIds = []
+      if (!state.joinedClassIds.includes(cls.id)) state.joinedClassIds.push(cls.id)
+      if (incomingBooks.length) {
+        const existingIds = new Set(getAssignedBooks().map(b => b.id))
+        const fresh = incomingBooks.filter(b => !existingIds.has(b.id))
+        if (fresh.length) state.assignedBooks = [...fresh, ...getAssignedBooks()]
+      }
+      if (incomingWords.length) {
+        const wIds = new Set(state.customWords.map(w => w.id))
+        const freshW = incomingWords.filter(w => !wIds.has(w.id))
+        if (freshW.length) state.customWords = [...freshW, ...state.customWords]
+      }
+      if (incomingSets.length) {
+        const otherSets = (state.customSets || []).filter(s => s.remoteClassId !== cls.id)
+        state.customSets = [...incomingSets, ...otherSets]
+      }
+      state.schoolConnected = true
+      saveState()
+      deps.startRealtimeClassSync?.()
+      closeQ()
+      renderAll()
+      showToast(`Joined ${cls.name}`)
+    }
+    btn.onclick = run
+    inp.onkeydown = e => { if (e.key === 'Enter') run() }
+    sh.style.transform = ''
+    bd.classList.add('open')
+    requestAnimationFrame(() => inp.focus())
+  }
+  const dkOpenJoin = shell.querySelector('#dkOpenJoinClassModal')
+  if (dkOpenJoin) dkOpenJoin.onclick = openQuickJoinClass
+  const dkJoinDashed = shell.querySelector('#dkJoinDashedBtn')
+  if (dkJoinDashed) dkJoinDashed.onclick = openQuickJoinClass
+  const dkAssignQuick = shell.querySelector('#dkTeacherAssignQuickBtn')
+  if (dkAssignQuick) dkAssignQuick.onclick = () => { state._deskTeacherTab = 'add'; saveState(); render() }
   const dkDue = shell.querySelector('#dkDueReviewBtn')
   if (dkDue) dkDue.onclick = () => {
     const due = deps.getDueReviewIds ? deps.getDueReviewIds() : []

@@ -4307,3 +4307,186 @@ body.desktop-mode textarea:focus-visible {
 }
 .cls-dots-menu button:hover { background: var(--inset); }
 .cls-dots-menu button.danger { color: var(--red); }
+
+/* ---------- v1.1.0 Editorial De-Clutter & Flat Layout System ---------- */
+.dk-inline-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.dk-inline-stats b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.dk-inline-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--red);
+  font: 600 13.5px 'Geist', sans-serif;
+  cursor: pointer;
+}
+.dk-inline-link:hover { text-decoration: underline; }
+
+.dk-slim-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.dk-slim-bar {
+  width: 140px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  flex: none;
+}
+.dk-slim-bar i {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  border-radius: 99px;
+  transition: width .25s ease;
+}
+
+.icon-sq-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+  transition: background .15s ease, border-color .15s ease;
+}
+.icon-sq-btn:hover {
+  background: var(--paper-2);
+  border-color: var(--ink);
+}
+
+.dk-flat-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  overflow-y: auto;
+}
+.dk-flat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  border-radius: 0;
+  transition: background .12s ease;
+}
+.dk-flat-row:hover { background: var(--paper-2); }
+.dk-flat-row.on {
+  background: var(--red-soft);
+}
+.dk-flat-row .w { font-weight: 600; color: var(--ink); }
+.dk-flat-row .s { font-size: 12.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-flat-row .tag { font: 600 11px 'JetBrains Mono', monospace; color: var(--mute); flex: none; }
+
+.dk-flat-word-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 10px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+  transition: background .12s ease;
+}
+.dk-flat-word-row:hover { background: var(--paper-2); }
+
+.dk-flat-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.dk-sets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+}
+
+.dk-classes-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1120px) {
+  .dk-classes-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.dk-join-dashed-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 175px;
+  padding: 22px;
+  border-radius: 20px;
+  border: 1.5px dashed var(--line);
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.dk-join-dashed-card:hover {
+  border-color: var(--red);
+  color: var(--ink);
+  background: var(--paper-2);
+}
+
+.dk-pill-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dk-int-pill {
+  padding: 7px 14px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: 500 13px 'Geist', sans-serif;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.dk-int-pill:hover {
+  border-color: var(--red);
+  background: var(--paper-2);
+}
+.dk-int-pill.on {
+  background: var(--red-soft);
+  border-color: var(--red);
+  color: var(--red);
+  font-weight: 600;
+}
+
+.dk-gc-banner {
+  padding: 18px 24px 16px !important;
+}

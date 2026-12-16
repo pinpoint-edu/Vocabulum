@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.98'
-const APP_BUILD = 'vocabulum-pwa-v98'
+const APP_VERSION = '1.1.0'
+const APP_BUILD = 'vocabulum-pwa-v110'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -5143,6 +5143,9 @@ function openAddClassWizard() {
       panel = `
         <div class="serif" style="font-size:26px;line-height:1.15">What is this class called?</div>
         <div class="app-pos">Give your classroom a clear name, subject, and banner color.</div>
+        ${state.districtPlan ? `
+          <button type="button" class="app-btn" id="wizGcImportBtn" style="width:100%">${ms('download', 'ms-sm')} Import from Google Classroom Instead</button>
+        ` : ''}
         <input class="app-input" id="wizClsName" placeholder="e.g. Honors ELA 11" value="${escapeHtml(draft.name)}" style="font-size:16px;padding:12px 14px">
         <div>
           <div class="app-pos" style="margin-bottom:6px">BANNER &amp; ACCENT COLOR</div>
@@ -5222,6 +5225,8 @@ function openAddClassWizard() {
     `
 
     content.querySelector('#wizCloseBtn').onclick = closeSheet
+    const wizGcBtn = content.querySelector('#wizGcImportBtn')
+    if (wizGcBtn) wizGcBtn.onclick = () => { closeSheet(); openGoogleClassroomImportModal() }
     const nInp = content.querySelector('#wizClsName')
     if (nInp) {
       nInp.focus()
