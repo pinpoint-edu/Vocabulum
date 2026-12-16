@@ -792,7 +792,7 @@ button, input, select, textarea { font-family: inherit; }
 .sheet-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 42;
+  z-index: 60;
   background: rgba(42, 32, 24, .38);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);

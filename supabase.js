@@ -334,6 +334,20 @@ async function fetchClassRoster(remoteClassId) {
   }
 }
 
+async function isUsernameAvailable(username) {
+  const clean = String(username || '').trim().replace(/^@+/, '').toLowerCase()
+  if (!clean || clean.length < 2) return false
+  const sb = await getClient()
+  if (!sb) return true
+  try {
+    const { data, error } = await sb.rpc('is_username_available', { p_username: clean })
+    if (error) return true
+    return Boolean(data)
+  } catch {
+    return true
+  }
+}
+
 async function lookupStudentByIdentifier(query) {
   const sb = await getClient()
   const clean = String(query || '').trim()
@@ -684,6 +698,7 @@ window.VOCABULUM_DB = {
   sendClassInvitePush,
   fetchClassRoster,
   lookupStudentByIdentifier,
+  isUsernameAvailable,
   joinClassByCode,
   subscribeToJoinedClasses,
   computeNextSrs,

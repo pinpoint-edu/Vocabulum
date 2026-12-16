@@ -5,7 +5,7 @@ function init(d) {
   deps = d || {}
 }
 
-function openLevelCalibrationModal() {
+function openLevelCalibrationModal(onComplete) {
   if (!deps) return
   const { getState, saveState, renderAll, closeSheet, ICONS, escapeHtml } = deps
   const state = getState()
@@ -17,29 +17,35 @@ function openLevelCalibrationModal() {
 
   const checks = [
     { level: 'Foundational', word: 'Curious', q: 'Eager to know or learn something new', opts: ['Eager to know or learn something new', 'Very tired after a long trip', 'Moving slowly without sound', 'Refusing to share with others'] },
+    { level: 'Foundational', word: 'Generous', q: 'Willing to give and share freely with others', opts: ['Willing to give and share freely with others', 'Afraid of speaking in public', 'Always arriving late to events', 'Quick to get angry over small things'] },
     { level: 'Developing', word: 'Resilient', q: 'Able to recover quickly from difficulties', opts: ['Able to recover quickly from difficulties', 'Speaking in a very quiet voice', 'Easy to break under pressure', 'Happening only once a year'] },
+    { level: 'Developing', word: 'Abundant', q: 'Existing in large amounts; more than enough', opts: ['Existing in large amounts; more than enough', 'Extremely rare and hard to find', 'Made of heavy stone or metal', 'Forgotten after a short time'] },
     { level: 'Intermediate', word: 'Pragmatic', q: 'Focused on practical results over theory', opts: ['Focused on practical results over theory', 'Overly emotional in an argument', 'Impossible to see clearly', 'Strictly following old traditions'] },
+    { level: 'Intermediate', word: 'Candid', q: 'Truthful, direct, and open in speech', opts: ['Truthful, direct, and open in speech', 'Carefully hiding the real facts', 'Polite but overly formal', 'Confused by simple instructions'] },
     { level: 'Proficient', word: 'Ubiquitous', q: 'Present or found everywhere at once', opts: ['Present or found everywhere at once', 'Hidden deep underground', 'Lasting only a few seconds', 'Impossible to understand'] },
+    { level: 'Proficient', word: 'Mitigate', q: 'To make something less severe or painful', opts: ['To make something less severe or painful', 'To argue loudly in a courtroom', 'To copy someone else\'s work', 'To speed up a slow process'] },
     { level: 'Advanced', word: 'Ephemeral', q: 'Lasting for a very short time', opts: ['Lasting for a very short time', 'Completely permanent and unchanging', 'Causing loud disagreement', 'Relating to ancient history'] },
     { level: 'Mastery', word: 'Perspicacious', q: 'Having sharp insight and quick understanding', opts: ['Having sharp insight and quick understanding', 'Stubbornly refusing to compromise', 'Extremely generous with money', 'Uncertain about what to do next'] }
   ]
   let idx = 0
   let correct = 0
+  let skipped = 0
 
   const renderStep = () => {
     if (idx >= checks.length) {
-      const tier = correct <= 1 ? 'Foundational' : correct === 2 ? 'Developing' : correct === 3 ? 'Intermediate' : correct === 4 ? 'Proficient' : correct === 5 ? 'Advanced' : 'Mastery'
+      const tier = correct <= 1 ? 'Foundational' : correct <= 3 ? 'Developing' : correct <= 5 ? 'Intermediate' : correct <= 7 ? 'Proficient' : correct <= 9 ? 'Advanced' : 'Mastery'
       state.profile.ageGroup = tier
       saveState()
       renderAll()
+      if (typeof onComplete === 'function') onComplete(tier)
       content.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div class="app-eyebrow">CALIBRATION COMPLETE</div>
+          <div class="app-eyebrow">PLACEMENT COMPLETE</div>
           <button class="sheet-icon-btn confirm" id="calDoneBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
         </div>
-        <div class="serif" style="font-size:28px;line-height:1.15">Recommended Level: ${escapeHtml(tier)}</div>
-        <div class="app-pos" style="line-height:1.5">You answered ${correct} of ${checks.length} right. Your word feed is now calibrated to <b>${escapeHtml(tier)}</b> (you can change this anytime in Settings).</div>
-        <button class="app-btn p" id="calFinishBtn" style="width:100%">Start Learning</button>
+        <div class="serif" style="font-size:28px;line-height:1.15">Placed at: ${escapeHtml(tier)}</div>
+        <div class="app-pos" style="line-height:1.5">You answered ${correct} of ${checks.length} right${skipped ? ` (${skipped} marked "I don't know")` : ''}. Your English level is now set to <b>${escapeHtml(tier)}</b>.</div>
+        <button class="app-btn p" id="calFinishBtn" style="width:100%">Continue</button>
       `
       content.querySelector('#calDoneBtn').onclick = closeSheet
       content.querySelector('#calFinishBtn').onclick = closeSheet
@@ -51,16 +57,22 @@ function openLevelCalibrationModal() {
     content.innerHTML = `
       <div class="prac-bar"><i style="width:${pct}%"></i></div>
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="app-eyebrow">30-SECOND LEVEL CHECK · ${idx + 1} / ${checks.length}</div>
+        <div class="app-eyebrow">ENGLISH PLACEMENT QUIZ · ${idx + 1} / ${checks.length}</div>
         <button class="sheet-icon-btn" id="calCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
       <div class="serif" style="font-size:30px;line-height:1.15">${escapeHtml(item.word)}</div>
-      <div class="app-pos">Pick the closest meaning:</div>
+      <div class="app-pos">Pick the closest meaning (don't guess, tap "I don't know" if unsure):</div>
       <div style="display:flex;flex-direction:column;gap:8px">
         ${shuffled.map((o, i) => `<button class="quiz-opt" data-cal-opt="${i}" style="text-align:left">${escapeHtml(o)}</button>`).join('')}
+        <button class="app-btn" id="calIdkBtn" type="button" style="width:100%;margin-top:2px;color:var(--mute)">I don't know</button>
       </div>
     `
     content.querySelector('#calCloseBtn').onclick = closeSheet
+    content.querySelector('#calIdkBtn').onclick = () => {
+      skipped++
+      idx++
+      renderStep()
+    }
     content.querySelectorAll('[data-cal-opt]').forEach(btn => {
       btn.onclick = () => {
         const picked = shuffled[Number(btn.dataset.calOpt)]

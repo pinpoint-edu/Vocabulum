@@ -3269,7 +3269,7 @@ function renderDesktopEntry(shell) {
                 <button class="app-btn" id="dkObRandUser" style="flex:none;padding:0 14px;height:44px" title="Randomize username">${ms('casino', 'ms-sm')} Randomize</button>
               </div>
             </div>
-            <div class="app-pos" style="font-size:12px">First initial + last name + number, or type your own.</div>
+            <div id="dkObUserStatus" class="app-pos" style="font-size:12px;min-height:16px">First initial + last name + number, or type your own.</div>
           </div>
         </div>
       `
@@ -3293,11 +3293,14 @@ function renderDesktopEntry(shell) {
         </div>
       ` : `
         <div class="dk-ob-head">
-          <h2 class="serif" style="font-size:32px;margin:0">Pick your level &amp; interests</h2>
-          <div class="app-pos" style="font-size:14px">Vocabulum matches your daily words to your reading stage and topics you care about.</div>
+          <h2 class="serif" style="font-size:32px;margin:0">How well do you speak English?</h2>
+          <div class="app-pos" style="font-size:14px">Vocabulum matches your daily words to your English level and interests.</div>
         </div>
         <div>
-          <div class="app-pos" style="margin-bottom:8px">GRADE / STAGE</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap">
+            <div class="app-pos">ENGLISH PROFICIENCY</div>
+            <button class="app-btn" id="dkObPlaceQuizBtn" type="button" style="flex:none;padding:6px 12px;font-size:12.5px">${ms('quiz', 'ms-xs')} Not sure? Take a 10-question placement quiz</button>
+          </div>
           <div class="dk-stage-row">
             ${STAGES.map(st => `<button class="stage-opt ${state.profile.ageGroup === st ? 'on' : ''}" data-dk-stage="${st}" style="padding:12px 10px;font-size:14px">${st}</button>`).join('')}
           </div>
@@ -3476,6 +3479,24 @@ function renderDesktopEntry(shell) {
     shell.querySelectorAll('[data-dk-role]').forEach(b => {
       b.onclick = () => { state.role = b.dataset.dkRole; saveState(); render() }
     })
+    const uStatus = shell.querySelector('#dkObUserStatus')
+    let dkUserTimer = null
+    const checkDkUser = async (val) => {
+      const clean = cleanUsername(val)
+      if (!clean) {
+        if (uStatus) { uStatus.style.color = ''; uStatus.textContent = 'First initial + last name + number, or type your own.' }
+        return true
+      }
+      if (uStatus) { uStatus.style.color = 'var(--mute)'; uStatus.textContent = 'Checking availability...' }
+      const avail = await DB.isUsernameAvailable(clean)
+      if (uInp && cleanUsername(uInp.value) !== clean) return avail
+      if (uStatus) {
+        uStatus.style.color = avail ? 'var(--green)' : 'var(--red)'
+        uStatus.textContent = avail ? `@${clean} is available` : `@${clean} is already taken`
+      }
+      return avail
+    }
+
     const syncAutoUser = () => {
       if (dUserManualEdit) return
       if (state.profile.firstName || state.profile.lastName) {
@@ -3494,14 +3515,24 @@ function renderDesktopEntry(shell) {
       state.profile.username = cleanUsername(e.target.value)
       e.target.value = state.profile.username
       saveState()
+      clearTimeout(dkUserTimer)
+      dkUserTimer = setTimeout(() => checkDkUser(state.profile.username), 300)
     }
     const randU = shell.querySelector('#dkObRandUser')
-    if (randU) randU.onclick = () => {
+    if (randU) randU.onclick = async () => {
       dUserManualEdit = false
-      state.profile.username = generateUsername(state.profile.firstName, state.profile.lastName)
+      let picked = generateUsername(state.profile.firstName, state.profile.lastName)
+      for (let i = 0; i < 5; i++) {
+        const cand = generateUsername(state.profile.firstName, state.profile.lastName)
+        if (await DB.isUsernameAvailable(cand)) { picked = cand; break }
+      }
+      state.profile.username = picked
       if (uInp) uInp.value = state.profile.username
       saveState()
+      checkDkUser(state.profile.username)
     }
+    const dkPlaceBtn = shell.querySelector('#dkObPlaceQuizBtn')
+    if (dkPlaceBtn) dkPlaceBtn.onclick = () => deps.openLevelCalibrationModal?.(() => render())
 
     shell.querySelectorAll('[data-dk-stage]').forEach(b => {
       b.onclick = () => { state.profile.ageGroup = b.dataset.dkStage; saveState(); render() }
@@ -3535,7 +3566,14 @@ function renderDesktopEntry(shell) {
       if (dSetupStep === 0) { dEntryMode = 'login'; pushDesktopUrl('/login'); render() }
       else { dSetupStep--; render() }
     }
-    shell.querySelector('#dkObNext').onclick = () => {
+    shell.querySelector('#dkObNext').onclick = async () => {
+      if (dSetupStep === 0 && state.profile.username) {
+        const avail = await checkDkUser(state.profile.username)
+        if (!avail) {
+          showToast(`@${state.profile.username} is already taken`)
+          return
+        }
+      }
       if (dSetupStep < 2) { dSetupStep++; render() }
       else {
         state.onboarded = true; dForceEntry = false; saveState()

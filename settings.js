@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.93'
-const APP_BUILD = 'vocabulum-pwa-v93'
+const APP_VERSION = '1.0.94'
+const APP_BUILD = 'vocabulum-pwa-v94'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
@@ -199,9 +199,9 @@ function render() {
             </div>
           </div>
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} Vocabulary Level</div>
+            <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} ${state.role === 'teacher' ? 'Grade Level Taught' : 'English Level'}</div>
             <select class="app-select" id="setStageSel">
-              ${STAGES.map(s => `<option value="${s}" ${(state.profile.ageGroup || 'Intermediate') === s ? 'selected' : ''}>${s}</option>`).join('')}
+              ${(state.role === 'teacher' ? ['Elementary', 'Middle School', 'High School', 'College'] : STAGES).map(s => `<option value="${s}" ${(state.profile.ageGroup || (state.role === 'teacher' ? 'High School' : 'Intermediate')) === s ? 'selected' : ''}>${s}</option>`).join('')}
             </select>
           </div>
         </div>

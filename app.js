@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.93'
-const APP_BUILD = 'vocabulum-pwa-v93'
+const APP_VERSION = '1.0.94'
+const APP_BUILD = 'vocabulum-pwa-v94'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -937,8 +937,17 @@ function getRelatedWordsByRoot(w, limit = 5) {
   return out
 }
 
-function openLevelCalibrationModal() {
-  window.VOCABULUM_MODALS?.openLevelCalibrationModal?.()
+function openLevelCalibrationModal(onComplete) {
+  window.VOCABULUM_MODALS?.openLevelCalibrationModal?.(onComplete)
+}
+
+async function findAvailableUsername(first, last) {
+  for (let i = 0; i < 5; i++) {
+    const cand = generateUsername(first, last)
+    const avail = await DB.isUsernameAvailable(cand)
+    if (avail) return cand
+  }
+  return generateUsername(first, last)
 }
 
 function printVocabQuiz(defaultTitle, words) {
@@ -2310,6 +2319,7 @@ function openEditProfileSheet() {
             </div>
             <button class="app-btn" id="epRandUser" style="flex:none;padding:0 12px;height:42px" aria-label="Randomize username">${ms('casino', 'ms-sm')}</button>
           </div>
+          <div id="epUserStatus" class="app-pos" style="font-size:12px;margin-top:4px;min-height:16px"></div>
         </div>
 
         <div class="name-row">
@@ -2324,9 +2334,9 @@ function openEditProfileSheet() {
         </div>
 
         <div>
-          <div class="app-pos set-label" style="margin-bottom:5px">${ms('school', 'ms-xs')} GRADE / LEVEL</div>
+          <div class="app-pos set-label" style="margin-bottom:5px">${ms('school', 'ms-xs')} ${state.role === 'teacher' ? 'GRADE LEVEL TAUGHT' : 'ENGLISH LEVEL'}</div>
           <select class="app-select" id="epStageSel">
-            ${STAGES.map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
+            ${(state.role === 'teacher' ? ['Elementary', 'Middle School', 'High School', 'College'] : STAGES).map(g => `<option value="${g}" ${state.profile.ageGroup === g ? 'selected' : ''}>${g}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -2336,20 +2346,54 @@ function openEditProfileSheet() {
   sheet.style.transform = ''
   bd.classList.add('open')
 
-  content.querySelector('#closeEditProfBtn').onclick = closeSheet
-  content.querySelector('#epAvatarPreview').onclick = () => { closeSheet(); triggerAvatarUpload() }
-  content.querySelector('#epUsername').oninput = e => {
-    state.profile.username = cleanUsername(e.target.value)
-    e.target.value = state.profile.username
-    saveState()
-    renderProfilePane()
+  let epUserValid = true
+  let epCheckTimer = null
+  const epUserInp = content.querySelector('#epUsername')
+  const epUserStatus = content.querySelector('#epUserStatus')
+  const checkEpUser = async (val) => {
+    const clean = cleanUsername(val)
+    if (!clean) {
+      epUserValid = true
+      if (epUserStatus) epUserStatus.textContent = ''
+      return true
+    }
+    if (epUserStatus) { epUserStatus.style.color = 'var(--mute)'; epUserStatus.textContent = 'Checking availability...' }
+    const avail = await DB.isUsernameAvailable(clean)
+    if (cleanUsername(epUserInp.value) !== clean) return avail
+    epUserValid = avail
+    if (avail) {
+      state.profile.username = clean
+      saveState()
+      renderProfilePane()
+      if (epUserStatus) { epUserStatus.style.color = 'var(--green)'; epUserStatus.textContent = `@${clean} is available` }
+    } else {
+      if (epUserStatus) { epUserStatus.style.color = 'var(--red)'; epUserStatus.textContent = `@${clean} is already taken` }
+    }
+    return avail
   }
-  content.querySelector('#epRandUser').onclick = () => {
-    state.profile.username = generateUsername(state.profile.firstName, state.profile.lastName)
-    const inp = content.querySelector('#epUsername')
-    if (inp) inp.value = state.profile.username
-    saveState()
-    renderProfilePane()
+
+  content.querySelector('#closeEditProfBtn').onclick = async () => {
+    const typed = cleanUsername(epUserInp.value)
+    if (typed && typed !== state.profile.username) {
+      const ok = await checkEpUser(typed)
+      if (!ok) { showToast(`@${typed} is already taken`); return }
+    } else if (!epUserValid) {
+      showToast('Pick an available username first')
+      return
+    }
+    closeSheet()
+  }
+  content.querySelector('#epAvatarPreview').onclick = () => { closeSheet(); triggerAvatarUpload() }
+  epUserInp.oninput = e => {
+    const clean = cleanUsername(e.target.value)
+    e.target.value = clean
+    clearTimeout(epCheckTimer)
+    epCheckTimer = setTimeout(() => checkEpUser(clean), 300)
+  }
+  content.querySelector('#epRandUser').onclick = async () => {
+    const next = await findAvailableUsername(state.profile.firstName, state.profile.lastName)
+    epUserInp.value = next
+    await checkEpUser(next)
   }
   content.querySelector('#epFirst').oninput = e => { state.profile.firstName = e.target.value; saveState(); renderProfilePane() }
   content.querySelector('#epLast').oninput = e => { state.profile.lastName = e.target.value; saveState(); renderProfilePane() }
@@ -3090,22 +3134,24 @@ function renderOnboarding() {
             </div>
             <button class="app-btn" id="obRandUser" style="flex:none;padding:0 12px;height:42px" aria-label="Randomize username">${ms('casino', 'ms-sm')}</button>
           </div>
+          <div id="obUserStatus" class="app-pos" style="font-size:12px;margin-top:4px;min-height:16px"></div>
         </div>
       </div>
     `
   } else if (onboardStep === 1) {
     bodyHtml = isTeacherRole ? `
-      <div class="serif" style="font-size:28px;line-height:1.15">What level do you teach?</div>
+      <div class="serif" style="font-size:28px;line-height:1.15">What grade level do you teach?</div>
       <p class="onboard-desc">Select the primary grade level for your classrooms.</p>
       <div class="stage-grid">
         ${teacherStages.map(st => `<button class="stage-opt ${state.profile.ageGroup === st ? 'on' : ''}" data-obstage="${st}">${st}</button>`).join('')}
       </div>
     ` : `
-      <div class="serif" style="font-size:28px;line-height:1.15">Where are you at?</div>
-      <p class="onboard-desc">Pick your stage so your words match your level.</p>
+      <div class="serif" style="font-size:28px;line-height:1.15">How well do you speak English?</div>
+      <p class="onboard-desc">Pick your English level so your daily words fit just right.</p>
       <div class="stage-grid">
         ${STAGES.map(st => `<button class="stage-opt ${state.profile.ageGroup === st ? 'on' : ''}" data-obstage="${st}">${st}</button>`).join('')}
       </div>
+      <button class="app-btn" id="obPlaceQuizBtn" type="button" style="width:100%;margin-top:4px">${ms('quiz', 'ms-sm')} Not sure? Take a 10-question placement quiz</button>
     `
   } else if (onboardStep === 2) {
     bodyHtml = isTeacherRole ? `
@@ -3188,6 +3234,24 @@ function renderOnboarding() {
     </div>
   `
 
+  const obUserStatus = el.querySelector('#obUserStatus')
+  let obUserTimer = null
+  const checkObUser = async (val) => {
+    const clean = cleanUsername(val)
+    if (!clean) {
+      if (obUserStatus) obUserStatus.textContent = ''
+      return true
+    }
+    if (obUserStatus) { obUserStatus.style.color = 'var(--mute)'; obUserStatus.textContent = 'Checking...' }
+    const avail = await DB.isUsernameAvailable(clean)
+    if (userInp && cleanUsername(userInp.value) !== clean) return avail
+    if (obUserStatus) {
+      obUserStatus.style.color = avail ? 'var(--green)' : 'var(--red)'
+      obUserStatus.textContent = avail ? `@${clean} is available` : `@${clean} is already taken`
+    }
+    return avail
+  }
+
   const autoFillObUsername = () => {
     if (usernameEditedManually) return
     if (state.profile.firstName || state.profile.lastName) {
@@ -3206,14 +3270,19 @@ function renderOnboarding() {
     state.profile.username = cleanUsername(e.target.value)
     e.target.value = state.profile.username
     saveState()
+    clearTimeout(obUserTimer)
+    obUserTimer = setTimeout(() => checkObUser(state.profile.username), 300)
   }
   const randBtn = el.querySelector('#obRandUser')
-  if (randBtn) randBtn.onclick = () => {
+  if (randBtn) randBtn.onclick = async () => {
     usernameEditedManually = false
-    state.profile.username = generateUsername(state.profile.firstName, state.profile.lastName)
+    state.profile.username = await findAvailableUsername(state.profile.firstName, state.profile.lastName)
     if (userInp) userInp.value = state.profile.username
     saveState()
+    checkObUser(state.profile.username)
   }
+  const obPlaceBtn = el.querySelector('#obPlaceQuizBtn')
+  if (obPlaceBtn) obPlaceBtn.onclick = () => openLevelCalibrationModal(() => renderOnboarding())
 
   el.querySelectorAll('[data-obrole]').forEach(btn => {
     btn.onclick = () => {
@@ -3256,7 +3325,14 @@ function renderOnboarding() {
   el.querySelector('#obBack').onclick = () => {
     if (onboardStep > -1) { onboardStep--; renderOnboarding() }
   }
-  el.querySelector('#obNext').onclick = () => {
+  el.querySelector('#obNext').onclick = async () => {
+    if (onboardStep === 0 && state.profile.username) {
+      const avail = await checkObUser(state.profile.username)
+      if (!avail) {
+        showToast(`@${state.profile.username} is already taken`)
+        return
+      }
+    }
     if (onboardStep < totalSteps - 1) {
       onboardStep++
       renderOnboarding()
