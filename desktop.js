@@ -249,7 +249,7 @@ function render() {
       const saved = isSaved(mainW.id)
       const cover = meta.cover || getCoverForWord(mainW)
       const activeRems = state.reminders.filter(r => r.enabled).length
-      const upNext = feed.filter(w => w.id !== mainW.id).slice(0, 14)
+      const upNext = feed.slice(0, 14)
       const isMastered = state.recalledIds.includes(mainW.id)
       const curPos = Math.max(1, feed.findIndex(w => w.id === mainW.id) + 1)
       const streakDays = deps.getStreakCount ? deps.getStreakCount() : 0
@@ -361,7 +361,7 @@ function render() {
                       <div class="w" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos" style="font-size:11.5px;font-weight:400">${escapeHtml(w.pos || '')}</span></div>
                       <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
                     </div>
-                    <span class="tag">${escapeHtml(getScheduledSlotLabel(i + 1))}</span>
+                    <span class="tag">${escapeHtml(getScheduledSlotLabel(i))}</span>
                   </button>
                 `).join('')}
               </div>

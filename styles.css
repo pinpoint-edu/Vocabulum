@@ -2592,6 +2592,12 @@ body.desktop-mode .interest-grid {
 body.desktop-mode .sheet .rem-list-scroll {
   max-height: 360px;
 }
+body.desktop-mode .topic-strip {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  justify-content: flex-start;
+  gap: 7px;
+}
 
 /* ---------- Desktop Web Entry / Landing + Auth Screen ---------- */
 .dk-landing {

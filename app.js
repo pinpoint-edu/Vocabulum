@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.80'
-const APP_BUILD = 'vocabulum-pwa-v80'
+const APP_VERSION = '1.0.81'
+const APP_BUILD = 'vocabulum-pwa-v81'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -129,6 +129,7 @@ let remHour = 4
 let remMin = 0
 let remAmpm = 'PM'
 let remTopics = ['all'] // ['all'] or array of interest IDs / 'school'
+let remWordId = '' // optional pinned word ID for new reminder
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
@@ -318,6 +319,10 @@ function getWordsForTopics(topics) {
 }
 
 function pickWordForReminder(rem) {
+  if (rem?.wordId) {
+    const pinned = getWordById(rem.wordId)
+    if (pinned) return pinned
+  }
   const pool = getWordsForTopics(rem?.topics)
   if (!pool.length) return null
 
@@ -944,6 +949,10 @@ function formatTime(h, m, ap) {
 }
 
 function describeReminderRule(r) {
+  if (r?.wordId) {
+    const w = getWordById(r.wordId)
+    return `Word: ${w?.word || r.wordLabel || 'Custom Word'}`
+  }
   const topics = Array.isArray(r.topics) ? r.topics : ['all']
   if (topics.includes('all')) return 'All your topics'
   const labels = topics.map(t => {
@@ -1553,9 +1562,14 @@ function openRemindersModal() {
     ...(state.schoolConnected && getActiveBook() ? [{ id: 'school', label: getActiveBook().title }] : []),
     ...INTEREST_OPTIONS
   ]
+  const savedPool = state.savedIds.map(id => getWordById(id)).filter(Boolean)
+  if (remWordId && !savedPool.some(w => w.id === remWordId)) {
+    const extra = getWordById(remWordId)
+    if (extra) savedPool.unshift(extra)
+  }
 
   sheet.classList.add('tall', 'fixed-scroll')
-  sheet.classList.remove('lock-scroll')
+  sheet.classList.remove('lock-scroll', 'fullscreen')
 
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex:none">
@@ -1566,59 +1580,76 @@ function openRemindersModal() {
     ${perm === 'needs-install' ? `<div class="notif-status" style="flex:none"><b>iOS Alerts:</b> Share → <b>Add to Home Screen</b>, then open from your Home Screen.</div>` : ''}
     ${perm === 'default' ? `<button class="app-btn p" id="enableNotifBtn" style="width:100%;flex:none">${isDesk ? 'Enable Browser Notifications' : 'Enable iOS Notifications'}</button>` : ''}
 
-    <div class="rem-composer" style="flex:none">
-      <div class="rem-composer-top">
-        ${!remWheelOpen ? `
-          <button class="rem-time-pill" id="openTimeEditBtn">
-            <b>${formatTime(remHour, remMin, remAmpm)}</b>
-            <small>Edit</small>
-          </button>
-        ` : `
-          <div class="rem-time-edit">
-            <input class="rem-time-input" id="remTimeInput" inputmode="numeric" maxlength="5" value="${remHour}:${String(remMin).padStart(2, '0')}" aria-label="Time">
-            <button class="ampm-btn" id="ampmToggleBtn" type="button">${remAmpm}</button>
-            <button class="sheet-icon-btn confirm" id="saveTypedTimeBtn" style="width:28px;height:28px" aria-label="Save time"><span class="ic" style="height:12px">${ICONS.checkmark}</span></button>
+    <div class="dk-modal-2col" style="min-height:0">
+      <div class="dk-modal-col">
+        <div class="rem-composer" style="flex:none">
+          <div class="rem-composer-top">
+            ${!remWheelOpen ? `
+              <button class="rem-time-pill" id="openTimeEditBtn">
+                <b>${formatTime(remHour, remMin, remAmpm)}</b>
+                <small>Edit</small>
+              </button>
+            ` : `
+              <div class="rem-time-edit">
+                <input class="rem-time-input" id="remTimeInput" inputmode="numeric" maxlength="5" value="${remHour}:${String(remMin).padStart(2, '0')}" aria-label="Time">
+                <button class="ampm-btn" id="ampmToggleBtn" type="button">${remAmpm}</button>
+                <button class="sheet-icon-btn confirm" id="saveTypedTimeBtn" style="width:28px;height:28px" aria-label="Save time"><span class="ic" style="height:12px">${ICONS.checkmark}</span></button>
+              </div>
+            `}
+            <button class="app-btn p" id="addRemBtn" style="padding:10px 18px;border-radius:14px">+ Add</button>
           </div>
-        `}
-        <button class="app-btn p" id="addRemBtn" style="padding:10px 18px;border-radius:14px">+ Add</button>
-      </div>
 
-      <div>
-        <div class="app-pos" style="margin-bottom:6px;text-align:center">TOPICS</div>
-        <div class="topic-strip">
-          ${topicChoices.map(t => `
-            <button class="subset-chip ${remTopics.includes(t.id) ? 'on' : ''}" data-rtopic="${t.id}">${escapeHtml(t.label)}</button>
-          `).join('')}
-        </div>
-      </div>
-    </div>
-
-    <div class="app-pos" style="flex:none">ACTIVE (${state.reminders.length})</div>
-    <div class="rem-list-scroll" id="remListScroll">
-      ${state.reminders.length ? state.reminders.map((r, idx) => isDesk ? `
-        <div class="rem-row" style="margin-bottom:8px">
           <div>
-            <div class="rtime">${escapeHtml(r.time)}</div>
-            <div class="rmeta">${escapeHtml(describeReminderRule(r))}</div>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-toggle-rem="${r.id}" aria-label="Toggle reminder"></button>
-            <button class="sq-del-btn" data-del-rem="${r.id}" aria-label="Delete reminder">${ms('delete', 'ms-xs')} Delete</button>
-          </div>
-        </div>
-      ` : `
-        <div class="rem-swipe-wrap ${showHint && idx === 0 ? 'hint-demo' : ''}" data-remwrap="${r.id}">
-          <div class="rem-delete-bg">Delete</div>
-          <div class="rem-row">
-            <div>
-              <div class="rtime">${escapeHtml(r.time)}</div>
-              <div class="rmeta">${escapeHtml(describeReminderRule(r))}</div>
+            <div class="app-pos" style="margin-bottom:6px;text-align:${isDesk ? 'left' : 'center'}">TOPICS</div>
+            <div class="topic-strip">
+              ${topicChoices.map(t => `
+                <button class="subset-chip ${!remWordId && remTopics.includes(t.id) ? 'on' : ''}" data-rtopic="${t.id}">${escapeHtml(t.label)}</button>
+              `).join('')}
             </div>
-            <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-toggle-rem="${r.id}" aria-label="Toggle reminder"></button>
           </div>
-          ${showHint && idx === 0 ? '<span class="rem-finger-dot" aria-hidden="true"></span>' : ''}
+
+          <div>
+            <div class="app-pos" style="margin-bottom:6px">ASSIGN SPECIFIC WORD (OPTIONAL)</div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <select class="app-select" id="remWordSel" style="flex:1">
+                <option value="">Random from selected topics</option>
+                ${savedPool.map(w => `<option value="${escapeHtml(w.id)}" ${remWordId === w.id ? 'selected' : ''}>${escapeHtml(w.word)} (${escapeHtml(getCollectionName(w))})</option>`).join('')}
+              </select>
+              <button class="app-btn" id="remCreateWordBtn" type="button" style="flex:none;padding:0 12px;height:42px">${ms('add', 'ms-sm')} New Word</button>
+            </div>
+          </div>
         </div>
-      `).join('') : `<div class="app-pos" style="text-align:center;padding:12px">No reminders yet</div>`}
+      </div>
+
+      <div class="dk-modal-col" style="min-height:0">
+        <div class="app-pos" style="flex:none">ACTIVE (${state.reminders.length})</div>
+        <div class="rem-list-scroll" id="remListScroll">
+          ${state.reminders.length ? state.reminders.map((r, idx) => isDesk ? `
+            <div class="rem-row" style="margin-bottom:8px">
+              <div>
+                <div class="rtime">${escapeHtml(r.time)}</div>
+                <div class="rmeta">${escapeHtml(describeReminderRule(r))}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-toggle-rem="${r.id}" aria-label="Toggle reminder"></button>
+                <button class="sq-del-btn" data-del-rem="${r.id}" aria-label="Delete reminder">${ms('delete', 'ms-xs')} Delete</button>
+              </div>
+            </div>
+          ` : `
+            <div class="rem-swipe-wrap ${showHint && idx === 0 ? 'hint-demo' : ''}" data-remwrap="${r.id}">
+              <div class="rem-delete-bg">Delete</div>
+              <div class="rem-row">
+                <div>
+                  <div class="rtime">${escapeHtml(r.time)}</div>
+                  <div class="rmeta">${escapeHtml(describeReminderRule(r))}</div>
+                </div>
+                <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-toggle-rem="${r.id}" aria-label="Toggle reminder"></button>
+              </div>
+              ${showHint && idx === 0 ? '<span class="rem-finger-dot" aria-hidden="true"></span>' : ''}
+            </div>
+          `).join('') : `<div class="app-pos" style="text-align:center;padding:12px">No reminders yet</div>`}
+        </div>
+      </div>
     </div>
   `
 
@@ -1670,6 +1701,9 @@ function openRemindersModal() {
 
   content.querySelectorAll('[data-rtopic]').forEach(btn => {
     btn.onclick = () => {
+      remWordId = ''
+      const wordSel = content.querySelector('#remWordSel')
+      if (wordSel) wordSel.value = ''
       const id = btn.dataset.rtopic
       if (id === 'all') {
         remTopics = ['all']
@@ -1689,20 +1723,43 @@ function openRemindersModal() {
     }
   })
 
+  const remWordSel = content.querySelector('#remWordSel')
+  if (remWordSel) {
+    remWordSel.onchange = e => {
+      remWordId = e.target.value || ''
+      content.querySelectorAll('[data-rtopic]').forEach(b => {
+        b.classList.toggle('on', !remWordId && remTopics.includes(b.dataset.rtopic))
+      })
+    }
+  }
+  const remCreateWordBtn = content.querySelector('#remCreateWordBtn')
+  if (remCreateWordBtn) {
+    remCreateWordBtn.onclick = () => {
+      openCreateWordModal('', createdWord => {
+        if (createdWord?.id) remWordId = createdWord.id
+        openRemindersModal()
+      })
+    }
+  }
+
   const addBtn = content.querySelector('#addRemBtn')
   if (addBtn) {
     addBtn.onclick = () => {
       const inp = content.querySelector('#remTimeInput')
       if (inp) parseTypedTime(inp.value)
+      const pinned = remWordId ? getWordById(remWordId) : null
       state.reminders = [
         ...state.reminders,
         {
           id: 'r-' + Date.now(),
           time: formatTime(remHour, remMin, remAmpm),
           topics: [...remTopics],
+          wordId: pinned ? pinned.id : '',
+          wordLabel: pinned ? pinned.word : '',
           enabled: true
         }
       ]
+      remWordId = ''
       remWheelOpen = false
       saveState()
       renderAll()
@@ -2703,7 +2760,7 @@ function renderHomePane() {
   const prevW = feed[(homeIndex - 1 + feed.length) % feed.length]
   const nextW = feed[(homeIndex + 1) % feed.length]
   const upNextLimit = cls === 'all' ? 16 : 4
-  const upNext = feed.filter((_, i) => i !== homeIndex).slice(0, upNextLimit)
+  const upNext = feed.slice(0, upNextLimit)
   const saved = isSaved(main.id)
   const activeRems = state.reminders.filter(r => r.enabled).length
 
@@ -2771,7 +2828,7 @@ function renderHomePane() {
     <div class="app-eyebrow" style="color:var(--mute)">${cls === 'ela' || cls === 'bio' ? 'Next 48 Hours' : 'Up Next'}</div>
     <div class="app-list ${cls === 'all' ? 'up-next-scroll' : ''}" id="upNextList">
       ${upNext.map((w, i) => {
-        const slot = getScheduledSlotLabel(i + 1)
+        const slot = getScheduledSlotLabel(i)
         return cls === 'all' ? `
           <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(slot)}" style="padding:10px 14px">
             <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
@@ -3647,7 +3704,7 @@ function deleteCustomSet(setId) {
   showToast(`Deleted set "${existing.name}"`)
 }
 
-function openCreateWordModal(defaultSetId = '') {
+function openCreateWordModal(defaultSetId = '', onCreated = null) {
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
   const editableSets = (state.customSets || []).filter(s => !s.remoteClassId)
@@ -3709,8 +3766,12 @@ function openCreateWordModal(defaultSetId = '') {
     alertEl.textContent = msg || ''
   }
 
-  content.querySelector('#cwCloseBtn').onclick = closeSheet
-  content.querySelector('#cwCancelBtn').onclick = closeSheet
+  const dismissModal = () => {
+    if (typeof onCreated === 'function') { openRemindersModal(); return }
+    closeSheet()
+  }
+  content.querySelector('#cwCloseBtn').onclick = dismissModal
+  content.querySelector('#cwCancelBtn').onclick = dismissModal
 
   const runLookup = async () => {
     const raw = (wordInp?.value || '').trim()
@@ -3799,6 +3860,13 @@ function openCreateWordModal(defaultSetId = '') {
     }
     if (!state.savedIds.includes(wObj.id)) state.savedIds = [wObj.id, ...state.savedIds]
     saveState()
+    if (typeof onCreated === 'function') {
+      renderAll()
+      showToast(`Created "${wObj.word}" for reminder`)
+      onCreated(wObj)
+      setTimeout(() => generateWordAudio(wObj.word), 200)
+      return
+    }
     closeSheet()
     renderAll()
     showToast(targetSet ? `Added "${wObj.word}" to ${targetSet.name}` : `Saved "${wObj.word}"`)
@@ -6217,6 +6285,13 @@ function initCustomDropdowns() {
     if (!e.target.closest('.cls-dots-wrap')) {
       document.querySelectorAll('.cls-dots-menu.open').forEach(m => m.classList.remove('open'))
     }
+  })
+  document.addEventListener('mousedown', e => {
+    if (!activeOverlay) return
+    const ov = document.getElementById('overlayView')
+    if (!ov || !ov.classList.contains('open')) return
+    if (e.target.closest('#overlayView') || e.target.closest('.sheet-backdrop') || e.target.closest('[data-dk-open]') || e.target.closest('[data-action="open-word"]')) return
+    closeOverlay()
   })
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu() })
   window.addEventListener('resize', closeMenu)
