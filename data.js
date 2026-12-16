@@ -486,11 +486,51 @@ const WORD_META = {
   'history-anachronism': { pron: 'uh-NAK-ruh-niz-um', root: 'Greek ana- ("against") + chronos ("time")' }
 }
 
+const COMMON_ROOTS = [
+  { key: 'bene', label: 'bene-', meaning: 'good, well', match: /^(bene|beni)/i },
+  { key: 'mal', label: 'mal-', meaning: 'bad, ill', match: /^mal(?!l)/i },
+  { key: 'cred', label: 'cred', meaning: 'believe, trust', match: /cred/i },
+  { key: 'dict', label: 'dict', meaning: 'say, speak', match: /dict/i },
+  { key: 'duc', label: 'duc / duct', meaning: 'lead, guide', match: /(duc|duct)/i },
+  { key: 'fac', label: 'fac / fect', meaning: 'make, do', match: /(fact|fect|fic)/i },
+  { key: 'fer', label: 'fer', meaning: 'carry, bring', match: /fer(?!t)/i },
+  { key: 'fid', label: 'fid', meaning: 'faith, trust', match: /fid/i },
+  { key: 'fin', label: 'fin', meaning: 'end, limit', match: /(^fin|fin[iea])/i },
+  { key: 'gen', label: 'gen', meaning: 'birth, kind', match: /gen/i },
+  { key: 'grad', label: 'grad / gress', meaning: 'step, go', match: /(grad|gress)/i },
+  { key: 'graph', label: 'graph / gram', meaning: 'write, draw', match: /(graph|gram)/i },
+  { key: 'ject', label: 'ject', meaning: 'throw, cast', match: /ject/i },
+  { key: 'log', label: 'log / loqu', meaning: 'word, speak', match: /(log|loqu|locut)/i },
+  { key: 'luc', label: 'luc / lum', meaning: 'light, clear', match: /(luc|lum)/i },
+  { key: 'mit', label: 'mit / miss', meaning: 'send', match: /(mit|miss)/i },
+  { key: 'mut', label: 'mut', meaning: 'change', match: /mut/i },
+  { key: 'omni', label: 'omni-', meaning: 'all, every', match: /^omni/i },
+  { key: 'path', label: 'path', meaning: 'feeling, suffer', match: /path/i },
+  { key: 'pend', label: 'pend / pens', meaning: 'hang, weigh', match: /(pend|pens)/i },
+  { key: 'port', label: 'port', meaning: 'carry', match: /port/i },
+  { key: 'pos', label: 'pos / pon', meaning: 'place, put', match: /(pos|pon)/i },
+  { key: 'scrib', label: 'scrib / script', meaning: 'write', match: /(scrib|script)/i },
+  { key: 'sens', label: 'sens / sent', meaning: 'feel, sense', match: /(sens|sent)/i },
+  { key: 'spec', label: 'spec / spic', meaning: 'look, see', match: /(spec|spic)/i },
+  { key: 'struct', label: 'struct', meaning: 'build', match: /struct/i },
+  { key: 'tang', label: 'tact / tang / tig', meaning: 'touch', match: /(tact|tang|tig)/i },
+  { key: 'temp', label: 'temp', meaning: 'time', match: /temp/i },
+  { key: 'ten', label: 'ten / tain', meaning: 'hold', match: /(tain|tent|tenac)/i },
+  { key: 'tract', label: 'tract', meaning: 'pull, draw', match: /tract/i },
+  { key: 'ver', label: 'ver', meaning: 'truth', match: /^ver[aiy]/i },
+  { key: 'vis', label: 'vid / vis', meaning: 'see', match: /(vid|vis)/i },
+  { key: 'voc', label: 'voc / vok', meaning: 'call, voice', match: /(voc|vok)/i },
+  { key: 'contra', label: 'contra- / counter-', meaning: 'against', match: /^(contra|counter)/i },
+  { key: 'equi', label: 'equi- / equa-', meaning: 'equal, even', match: /^equ[ai]/i },
+  { key: 'super', label: 'super-', meaning: 'above, over', match: /^super/i },
+  { key: 'trans', label: 'trans-', meaning: 'across, beyond', match: /^trans/i }
+]
+
 const TEACHER_SUBJECTS = [
   'English / ELA', 'AP Literature', 'History', 'Biology / Science',
   'Psychology', 'Creative Writing', 'SAT / ACT Prep', 'ESL / ELL',
   'Philosophy', 'Civics & Law', 'Humanities', 'Other'
 ]
 
-window.VOCABULUM_DATA = { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS, TEACHER_SUBJECTS }
+window.VOCABULUM_DATA = { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS, TEACHER_SUBJECTS, COMMON_ROOTS }
 })()

@@ -1,5 +1,5 @@
 ;(() => {
-const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS, TEACHER_SUBJECTS } = window.VOCABULUM_DATA
+const { BOOK_LIBRARY, INDEPENDENT_TRACKS, LEVEL_WORDS, SAMPLE_STUDENTS, DEFAULT_STATE, WORD_META, INTEREST_OPTIONS, TEACHER_SUBJECTS, COMMON_ROOTS } = window.VOCABULUM_DATA
 const { CUSTOM_AUDIO_CACHE, PIPER_MODEL_CACHE, getVoiceStatus, loadCachedPiperIndex, getPiperSession, generateWordAudio, speakWord } = window.VOCABULUM_AUDIO
 const { searchSchools } = window.VOCABULUM_SCHOOLS
 const QUIZ = window.VOCABULUM_QUIZ
@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.0.82'
-const APP_BUILD = 'vocabulum-pwa-v82'
+const APP_VERSION = '1.0.83'
+const APP_BUILD = 'vocabulum-pwa-v83'
 
 // Capture ?join=CODE immediately before desktop router replaces URL
 try {
@@ -840,6 +840,191 @@ function getWordMeta(id) {
   return (WORD_META && WORD_META[id]) || { pron: '', root: '' }
 }
 
+function getWordRoots(w) {
+  const txt = String(w?.word || '').trim()
+  if (!txt || !Array.isArray(COMMON_ROOTS)) return []
+  const hits = []
+  for (const r of COMMON_ROOTS) {
+    if (r.match.test(txt)) hits.push(r)
+    if (hits.length >= 2) break
+  }
+  return hits
+}
+
+function getRelatedWordsByRoot(w, limit = 5) {
+  const roots = getWordRoots(w)
+  if (!roots.length) return []
+  const keys = new Set(roots.map(r => r.key))
+  const out = []
+  const seen = new Set([w.id])
+  for (const cand of getAllWords()) {
+    if (!cand || seen.has(cand.id)) continue
+    const cRoots = getWordRoots(cand)
+    if (cRoots.some(r => keys.has(r.key))) {
+      seen.add(cand.id)
+      out.push(cand)
+      if (out.length >= limit) break
+    }
+  }
+  return out
+}
+
+function openLevelCalibrationModal() {
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  const checks = [
+    { level: 'Elementary', word: 'Curious', q: 'Eager to know or learn something new', opts: ['Eager to know or learn something new', 'Very tired after a long trip', 'Moving slowly without sound', 'Refusing to share with others'] },
+    { level: 'Middle School', word: 'Resilient', q: 'Able to recover quickly from difficulties', opts: ['Able to recover quickly from difficulties', 'Speaking in a very quiet voice', 'Easy to break under pressure', 'Happening only once a year'] },
+    { level: 'High School', word: 'Pragmatic', q: 'Focused on practical results over theory', opts: ['Focused on practical results over theory', 'Overly emotional in an argument', 'Impossible to see clearly', 'Strictly following old traditions'] },
+    { level: 'High School', word: 'Ubiquitous', q: 'Present or found everywhere at once', opts: ['Present or found everywhere at once', 'Hidden deep underground', 'Lasting only a few seconds', 'Impossible to understand'] },
+    { level: 'College', word: 'Ephemeral', q: 'Lasting for a very short time', opts: ['Lasting for a very short time', 'Completely permanent and unchanging', 'Causing loud disagreement', 'Relating to ancient history'] },
+    { level: 'Adult', word: 'Perspicacious', q: 'Having sharp insight and quick understanding', opts: ['Having sharp insight and quick understanding', 'Stubbornly refusing to compromise', 'Extremely generous with money', 'Uncertain about what to do next'] }
+  ]
+  let idx = 0
+  let correct = 0
+
+  const renderStep = () => {
+    if (idx >= checks.length) {
+      const tier = correct <= 1 ? 'Elementary' : correct === 2 ? 'Middle School' : correct <= 4 ? 'High School' : correct === 5 ? 'College' : 'Adult'
+      state.profile.ageGroup = tier
+      saveState()
+      renderAll()
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="app-eyebrow">CALIBRATION COMPLETE</div>
+          <button class="sheet-icon-btn confirm" id="calDoneBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
+        </div>
+        <div class="serif" style="font-size:28px;line-height:1.15">Recommended Level: ${escapeHtml(tier)}</div>
+        <div class="app-pos" style="line-height:1.5">You answered ${correct} of ${checks.length} right. Your word feed is now calibrated to <b>${escapeHtml(tier)}</b> (you can change this anytime in Edit Profile).</div>
+        <button class="app-btn p" id="calFinishBtn" style="width:100%">Start Learning</button>
+      `
+      content.querySelector('#calDoneBtn').onclick = closeSheet
+      content.querySelector('#calFinishBtn').onclick = closeSheet
+      return
+    }
+    const item = checks[idx]
+    const shuffled = [...item.opts].sort(() => Math.random() - 0.5)
+    const pct = Math.round((idx / checks.length) * 100)
+    content.innerHTML = `
+      <div class="prac-bar"><i style="width:${pct}%"></i></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="app-eyebrow">30-SECOND LEVEL CHECK · ${idx + 1} / ${checks.length}</div>
+        <button class="sheet-icon-btn" id="calCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="serif" style="font-size:30px;line-height:1.15">${escapeHtml(item.word)}</div>
+      <div class="app-pos">Pick the closest meaning:</div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${shuffled.map((o, i) => `<button class="quiz-opt" data-cal-opt="${i}" style="text-align:left">${escapeHtml(o)}</button>`).join('')}
+      </div>
+    `
+    content.querySelector('#calCloseBtn').onclick = closeSheet
+    content.querySelectorAll('[data-cal-opt]').forEach(btn => {
+      btn.onclick = () => {
+        const picked = shuffled[Number(btn.dataset.calOpt)]
+        if (picked === item.q) correct++
+        idx++
+        renderStep()
+      }
+    })
+  }
+
+  renderStep()
+  sheet.style.transform = ''
+  bd.classList.add('open')
+}
+
+function printVocabQuiz(title, words) {
+  const list = (Array.isArray(words) ? words : []).filter(w => w && w.word)
+  if (!list.length) { showToast('No words to print'); return }
+  let root = document.getElementById('printQuizRoot')
+  if (!root) {
+    root = document.createElement('div')
+    root.id = 'printQuizRoot'
+    document.body.appendChild(root)
+  }
+  const shuffledBank = [...list].sort(() => Math.random() - 0.5)
+  const dateStr = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+  root.innerHTML = `
+    <div class="pq-header">
+      <div>
+        <h1 class="pq-title">${escapeHtml(title || 'Vocabulary Quiz')}</h1>
+        <div class="pq-meta">Vocabulum · ${list.length} Terms · ${escapeHtml(dateStr)}</div>
+      </div>
+      <div class="pq-meta">Name: ___________________________ &nbsp;&nbsp; Period: ______</div>
+    </div>
+    <div class="pq-bank">
+      <b>Word Bank:</b> ${shuffledBank.map(w => escapeHtml(w.word)).join(' &nbsp;·&nbsp; ')}
+    </div>
+    ${list.map((w, i) => `
+      <div class="pq-item">
+        <b>${i + 1}.</b> <span class="pq-blank"></span>
+        <span>${escapeHtml(w.def || (w.synonyms || []).join(', '))}</span>
+        ${w.pos ? `<span class="pq-meta"> (${escapeHtml(w.pos)})</span>` : ''}
+      </div>
+    `).join('')}
+    <div class="pq-key">
+      <div class="pq-header">
+        <div>
+          <h1 class="pq-title">${escapeHtml(title || 'Vocabulary Quiz')} - Teacher Answer Key</h1>
+          <div class="pq-meta">${list.length} Terms · ${escapeHtml(dateStr)}</div>
+        </div>
+      </div>
+      ${list.map((w, i) => `
+        <div class="pq-item">
+          <b>${i + 1}. ${escapeHtml(w.word)}</b> ${w.pos ? `<i>(${escapeHtml(w.pos)})</i>` : ''} - ${escapeHtml(w.def || '')}
+        </div>
+      `).join('')}
+    </div>
+  `
+  window.print()
+}
+
+async function refreshClassesFromRemote() {
+  const user = DB?.getUser?.()
+  if (!user) { showToast('Sign in to sync classes'); return false }
+  showToast('Refreshing classes...')
+  try {
+    if (state.role === 'teacher') {
+      syncPublishedTeacherClasses(getTeacherClasses())
+      await refreshTeacherMastery()
+      showToast('Classes synced')
+      return true
+    }
+    const syncedRows = await DB.syncStudentRemoteClasses(state.joinedClassIds || [], user.email)
+    if (Array.isArray(syncedRows)) {
+      const validIds = new Set(syncedRows.map(r => r.id))
+      state.joinedClassIds = [...validIds]
+      state.joinedClasses = syncedRows.map(r => ({
+        id: r.id, name: r.name, code: r.join_code || '',
+        teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
+        period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
+        room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
+        roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed)
+      }))
+      const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
+      const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
+      state.assignedBooks = [...remoteBooks, ...localOnlyBooks]
+      const localOnlyWords = state.customWords.filter(w => !w.remoteClassId)
+      const remoteWords = syncedRows.flatMap(r => (Array.isArray(r.custom_words_json) ? r.custom_words_json : []).map(w => ({ ...w, remoteClassId: r.id })))
+      state.customWords = [...remoteWords, ...localOnlyWords]
+      const localOnlySets = (state.customSets || []).filter(s => !s.remoteClassId)
+      const remoteSets = syncedRows.flatMap(r => (Array.isArray(r.sets_json) ? r.sets_json : []).map(s => ({ ...s, remoteClassId: r.id, shared: true })))
+      state.customSets = [...remoteSets, ...localOnlySets]
+      if (syncedRows.length) state.schoolConnected = true
+      saveState()
+      renderAll()
+      showToast('Classes refreshed')
+      return true
+    }
+  } catch {}
+  showToast('Could not refresh classes')
+  return false
+}
+
 function isSaved(id) {
   return state.savedIds.includes(id)
 }
@@ -1046,6 +1231,24 @@ function renderOverlay() {
         ${item.quote ? `<div class="quote-box"><i>"${escapeHtml(item.quote)}"</i></div>` : ''}
         <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>
         ${m.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(m.root)}</div>` : ''}
+        ${(() => {
+          const roots = getWordRoots(item)
+          const related = getRelatedWordsByRoot(item, 4)
+          if (!roots.length) return ''
+          return `
+            <div style="margin-top:8px;display:flex;flex-direction:column;gap:7px">
+              <div class="root-chip-row">
+                ${roots.map(r => `<span class="root-chip"><b>${escapeHtml(r.label)}</b> ${escapeHtml(r.meaning)}</span>`).join('')}
+              </div>
+              ${related.length ? `
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span class="app-pos" style="font-size:11.5px">Same root:</span>
+                  ${related.map(rw => `<button class="chip-btn" data-root-jump="${escapeHtml(rw.id)}" style="font-size:11.5px;padding:3px 9px">${escapeHtml(rw.word)}</button>`).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `
+        })()}
       `
     }
 
@@ -1082,6 +1285,13 @@ function renderOverlay() {
       activeOverlay = { type: 'detail', wordId: nextW.id, listIds }
       renderOverlay()
     }
+    el.querySelectorAll('[data-root-jump]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation()
+        activeOverlay = { type: 'detail', wordId: btn.dataset.rootJump, listIds }
+        renderOverlay()
+      }
+    })
     attachDetailDeckSwipe(el.querySelector('#detailSwipeDeck'), listIds.length > 1, dir => {
       activeOverlay = { type: 'detail', wordId: dir > 0 ? nextW.id : prevW.id, listIds }
       renderOverlay()
@@ -2995,6 +3205,15 @@ function renderSavedPane() {
           <button class="app-btn" id="collFcBtn">${ms('style', 'ms-sm')} Flashcards</button>
           <button class="app-btn p" id="collQzBtn">${ms('quiz', 'ms-sm')} Quiz</button>
         </div>
+        ${(() => {
+          const customMatch = (state.customSets || []).find(s => !s.remoteClassId && s.name === openColl.name)
+          return customMatch ? `
+            <div class="app-btns" style="margin-top:0">
+              <button class="app-btn" id="collEditSetBtn" data-edit-set="${escapeHtml(customMatch.id)}">${ms('edit', 'ms-sm')} Edit Set</button>
+              <button class="app-btn" id="collPrintBtn">${ms('print', 'ms-sm')} Print Quiz</button>
+            </div>
+          ` : ''
+        })()}
       </div>
       <div class="app-list">
         ${openColl.words.map(w => {
@@ -3017,6 +3236,10 @@ function renderSavedPane() {
     pane.querySelector('#savedBackColls').onclick = () => { openSavedCollName = null; renderSavedPane() }
     pane.querySelector('#collFcBtn').onclick = () => openFlashcards(openColl.words.map(x => x.id), openColl.name, 0, 0)
     pane.querySelector('#collQzBtn').onclick = () => openMixedQuiz(openColl.words.map(x => x.id), openColl.name, 0, 0)
+    const editSetBtn = pane.querySelector('#collEditSetBtn')
+    if (editSetBtn) editSetBtn.onclick = () => openCreateSetModal('', editSetBtn.dataset.editSet)
+    const printSetBtn = pane.querySelector('#collPrintBtn')
+    if (printSetBtn) printSetBtn.onclick = () => printVocabQuiz(openColl.name, openColl.words)
     pane.querySelectorAll('[data-action="open-word"]').forEach(el => {
       el.onclick = () => {
         if (Date.now() < suppressClickUntil) return
@@ -3327,7 +3550,10 @@ function renderCurriculumPane() {
   pane.innerHTML = `
     <div class="app-head">
       <div class="app-brand">Classes</div>
-      <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.profile.school ? escapeHtml(schoolAbbrev(state.profile.school)) : (studentClasses.length ? `${studentClasses.length} JOINED` : 'JOIN')}</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="gear-btn" id="phoneRefreshClsBtn" aria-label="Refresh classes" style="width:34px;height:34px">${ms('refresh', 'ms-sm')}</button>
+        <div class="app-pill ${state.schoolConnected ? '' : 'red'}">${state.profile.school ? escapeHtml(schoolAbbrev(state.profile.school)) : (studentClasses.length ? `${studentClasses.length} JOINED` : 'JOIN')}</div>
+      </div>
     </div>
 
     ${studentClasses.length ? `
@@ -3372,7 +3598,90 @@ function renderCurriculumPane() {
       </div>
       ${!state.schoolConnected ? `<button class="app-btn" data-action="find-school" style="width:100%">Find &amp; Connect School</button>` : ''}
     </div>
+
+    ${(() => {
+      const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK.slice(0, 6) : []
+      return pack.length ? `
+        <div class="app-eyebrow set-label" style="color:var(--mute);margin-top:4px">${ms('local_library', 'ms-xs')} Built-In Classics Library</div>
+        <div class="cls-hscroll-row">
+          ${pack.map(b => `
+            <button class="dk-lib-card" data-phone-libbook="${escapeHtml(b.id)}" style="flex:0 0 215px">
+              <img src="${escapeHtml(b.cover)}" alt="" loading="lazy">
+              <div style="min-width:0;flex:1">
+                <div class="app-eyebrow" style="font-size:10px">${escapeHtml(b.subject || 'Classic')}</div>
+                <div class="serif" style="font-size:14.5px;line-height:1.2;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
+                <div class="app-pos" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
+              </div>
+            </button>
+          `).join('')}
+        </div>
+      ` : ''
+    })()}
   `
+  const pRefCls = pane.querySelector('#phoneRefreshClsBtn')
+  if (pRefCls) pRefCls.onclick = () => refreshClassesFromRemote()
+  pane.querySelectorAll('[data-phone-libbook]').forEach(btn => {
+    btn.onclick = async () => {
+      const book = (BOOKS?.PUBLIC_DOMAIN_PACK || []).find(b => b.id === btn.dataset.phoneLibbook)
+      if (!book) return
+      const sheet = document.getElementById('sheet')
+      const content = document.getElementById('sheetContent')
+      const bd = document.getElementById('sheetBackdrop')
+      sheet.classList.remove('tall', 'full', 'fullscreen')
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0">
+            <img src="${escapeHtml(book.cover)}" style="width:38px;height:54px;object-fit:cover;border-radius:7px;border:1px solid var(--line)" alt="">
+            <div style="min-width:0">
+              <div class="app-eyebrow">${escapeHtml(book.subject || 'CLASSIC')}</div>
+              <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(book.title)}</div>
+            </div>
+          </div>
+          <button class="sheet-icon-btn" id="pLibClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        </div>
+        <div id="pLibBody" class="app-pos" style="padding:14px 0;text-align:center">Loading vocabulary from Chapter 1...</div>
+      `
+      sheet.style.transform = ''
+      bd.classList.add('open')
+      content.querySelector('#pLibClose').onclick = closeSheet
+      try {
+        const chapters = await BOOKS.loadBookChapters(book.id)
+        const ch = chapters[0]
+        const words = ch ? await BOOKS.generateVocabFromText(ch.text, { bookTitle: book.title, chapterLabel: ch.label, limit: 6 }) : []
+        const body = content.querySelector('#pLibBody')
+        if (!body) return
+        if (!words.length) { body.textContent = 'Could not load preview words.'; return }
+        body.style.textAlign = 'left'; body.style.padding = '0'
+        body.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:50dvh;overflow-y:auto">
+            ${words.map((w, idx) => `
+              <div style="padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div><b class="serif" style="font-size:15.5px">${escapeHtml(w.word)}</b> <span class="app-pos">${escapeHtml(w.pos || '')}</span></div>
+                  <button class="chip-btn" data-plib-save="${idx}">${ms('bookmark', 'ms-xs')} Save</button>
+                </div>
+                <div style="font-size:13px;line-height:1.4">${escapeHtml(w.def || '')}</div>
+              </div>
+            `).join('')}
+          </div>
+        `
+        body.querySelectorAll('[data-plib-save]').forEach(sb => {
+          sb.onclick = () => {
+            const w = words[Number(sb.dataset.plibSave)]
+            if (!w) return
+            if (!state.personalWords) state.personalWords = []
+            if (!state.personalWords.some(x => x.id === w.id)) state.personalWords.unshift(w)
+            if (!state.savedIds.includes(w.id)) state.savedIds.unshift(w.id)
+            saveState(); sb.textContent = 'Saved'; sb.disabled = true; renderAll()
+            showToast(`Saved "${w.word}"`)
+          }
+        })
+      } catch {
+        const body = content.querySelector('#pLibBody')
+        if (body) body.textContent = 'Could not load preview words.'
+      }
+    }
+  })
   pane.querySelectorAll('[data-open-scls]').forEach(card => {
     card.onclick = e => {
       if (e.target.closest('.cls-dots-wrap')) return
@@ -3479,6 +3788,7 @@ function renderProfilePane() {
         <span class="k">${ms('school', 'ms-xs')} Level</span>
         <span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span>
       </div>
+      <button class="app-btn" id="phoneCalibBtn" style="width:100%;margin-top:4px">${ms('speed', 'ms-sm')} 30-Second Level Check</button>
     </div>
 
     ${classBooks.length ? `
@@ -3502,6 +3812,8 @@ function renderProfilePane() {
     ` : ''}
   `
 
+  const pCalBtn = pane.querySelector('#phoneCalibBtn')
+  if (pCalBtn) pCalBtn.onclick = () => openLevelCalibrationModal()
   pane.querySelector('#editProfileBtn').onclick = openEditProfileSheet
   pane.querySelector('#openSettingsBtn').onclick = openSettingsSheet
   pane.querySelector('#avatarUploadBtn').onclick = triggerAvatarUpload
@@ -3740,7 +4052,13 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
     if (!alertEl) return
     alertEl.style.display = msg ? 'block' : 'none'
     alertEl.textContent = msg || ''
+    if (msg) {
+      alertEl.classList.remove('alert-shake')
+      void alertEl.offsetWidth
+      alertEl.classList.add('alert-shake')
+    }
   }
+  setTimeout(() => wordInp?.focus(), 60)
 
   const dismissModal = () => {
     if (typeof onCreated === 'function') { openRemindersModal(); return }
@@ -3805,7 +4123,6 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
       defInp.style.borderColor = 'var(--red)'
       const msg = `"${raw}" is not in the dictionary. Add a definition manually before saving.`
       showWarn(msg)
-      alert(msg)
       defInp.focus()
       return
     }
@@ -3852,17 +4169,20 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
   wordInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runLookup() } }
 }
 
-function openCreateSetModal(defaultClassId = '') {
+function openCreateSetModal(defaultClassId = '', editSetId = '') {
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
   const isTeacher = state.role === 'teacher'
   const tClasses = isTeacher ? getTeacherClasses() : []
+  const editingSet = editSetId ? (state.customSets || []).find(s => s.id === editSetId) : null
   sheet.classList.remove('tall', 'full', 'fullscreen')
 
-  let draftName = ''
-  let draftDesc = ''
-  let draftClassId = isTeacher ? defaultClassId : ''
-  let draftWords = [] // { word, pos, pron, def, synonyms, found }
+  let draftName = editingSet ? (editingSet.name || '') : ''
+  let draftDesc = editingSet ? (editingSet.description || '') : ''
+  let draftClassId = editingSet ? (editingSet.classId || '') : (isTeacher ? defaultClassId : '')
+  let draftWords = editingSet
+    ? (editingSet.words || []).map(w => ({ word: w.word, pos: w.pos || 'word', pron: w.pron || '', def: w.def || '', synonyms: Array.isArray(w.synonyms) ? w.synonyms : [], found: true }))
+    : []
   let draftWarn = ''
   let busyMsg = ''
 
@@ -3870,13 +4190,13 @@ function openCreateSetModal(defaultClassId = '') {
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">CREATE STUDY SET</div>
-          <div class="serif" style="font-size:24px;line-height:1.15">New Study Set</div>
+          <div class="app-eyebrow">${editingSet ? 'EDIT STUDY SET' : 'CREATE STUDY SET'}</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">${editingSet ? escapeHtml(editingSet.name) : 'New Study Set'}</div>
         </div>
         <button class="sheet-icon-btn" id="csCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
 
-      ${draftWarn ? `<div style="padding:10px 12px;border-radius:12px;background:rgba(184,74,54,.12);border:1px solid var(--red);color:var(--red);font-size:13px;line-height:1.4">${escapeHtml(draftWarn)}</div>` : ''}
+      ${draftWarn ? `<div class="alert-shake" style="padding:10px 12px;border-radius:12px;background:rgba(184,74,54,.12);border:1px solid var(--red);color:var(--red);font-size:13px;line-height:1.4">${escapeHtml(draftWarn)}</div>` : ''}
 
       <div class="dk-modal-2col">
         <div class="dk-modal-col">
@@ -3905,7 +4225,7 @@ function openCreateSetModal(defaultClassId = '') {
 
           <div class="app-btns" style="margin-top:4px">
             <button class="app-btn" id="csCancelBtn" type="button">Cancel</button>
-            <button class="app-btn p" id="csSaveBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('library_books', 'ms-sm')} Create Set</button>
+            <button class="app-btn p" id="csSaveBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('library_books', 'ms-sm')} ${editingSet ? 'Save Changes' : 'Create Set'}</button>
           </div>
         </div>
 
@@ -4018,7 +4338,6 @@ function openCreateSetModal(defaultClassId = '') {
       busyMsg = ''
       if (notFound.length) {
         draftWarn = `Not in dictionary: ${notFound.join(', ')}. Enter a definition manually for ${notFound.length === 1 ? 'this word' : 'these words'} before saving.`
-        alert(draftWarn)
       }
       renderBuilder()
     }
@@ -4029,14 +4348,13 @@ function openCreateSetModal(defaultClassId = '') {
       const name = draftName.trim()
       if (!name) { showToast('Enter a name for this set'); nameInp.focus(); return }
       if (!draftWords.length) {
-        draftWarn = 'Add at least one word or click Generate Words.'
+        draftWarn = 'Add at least one word or click Generate.'
         renderBuilder()
         return
       }
       const missing = draftWords.filter(w => !String(w.def || '').trim())
       if (missing.length) {
         draftWarn = `Definition required for: ${missing.map(w => w.word).join(', ')}. Enter a definition manually before saving.`
-        alert(draftWarn)
         renderBuilder()
         return
       }
@@ -4056,6 +4374,25 @@ function openCreateSetModal(defaultClassId = '') {
         schedule: 'SAVED',
         track: 'everyday'
       }))
+      if (editingSet) {
+        const oldIds = new Set((editingSet.words || []).map(w => w.id))
+        editingSet.name = name
+        editingSet.description = desc
+        editingSet.words = editingSet.classId ? builtWords.map(w => ({ ...w, classId: editingSet.classId })) : builtWords
+        editingSet.updatedAt = now
+        if (!editingSet.shared) {
+          state.savedIds = [...builtWords.map(w => w.id), ...state.savedIds.filter(id => !oldIds.has(id))]
+        } else if (editingSet.classId && isTeacher) {
+          const cls = getTeacherClasses().find(c => c.id === editingSet.classId)
+          if (cls) syncPublishedTeacherClasses([cls])
+        }
+        if (openSavedCollName) openSavedCollName = name
+        saveState()
+        closeSheet()
+        renderAll()
+        showToast(`Updated set "${name}"`)
+        return
+      }
       if (isTeacher && draftClassId) {
         const targets = getSyncedClasses(draftClassId)
         const list = targets.length ? targets : getTeacherClasses().filter(c => c.id === draftClassId)
@@ -4101,6 +4438,7 @@ function openCreateSetModal(defaultClassId = '') {
   renderBuilder()
   sheet.style.transform = ''
   document.getElementById('sheetBackdrop').classList.add('open')
+  setTimeout(() => content.querySelector('#csNameInp')?.focus(), 60)
 }
 
 function getSyncedClasses(classId) {
@@ -4772,9 +5110,22 @@ function renderTeacherShell() {
       `
     }
   } else if (teacherTab === 'books') {
+    const dedupMap = new Map()
+    for (const b of visibleBooks) {
+      const k = `${String(b.title || '').trim().toLowerCase()}|${String(b.author || '').trim().toLowerCase()}`
+      if (!dedupMap.has(k)) {
+        dedupMap.set(k, { ...b, allIds: [b.id], subjects: [b.subject || 'Class'] })
+      } else {
+        const g = dedupMap.get(k)
+        g.allIds.push(b.id)
+        if (b.subject && !g.subjects.includes(b.subject)) g.subjects.push(b.subject)
+      }
+    }
+    const dedupBooks = [...dedupMap.values()]
+    const sharedSets = (state.customSets || []).filter(s => s.shared && (tFilterClassId === 'all' || s.classId === tFilterClassId))
     bodyHtml = `
       <div class="app-head">
-        <div class="app-brand" style="font-size:26px">Class Books</div>
+        <div class="app-brand" style="font-size:26px">Books &amp; Sets</div>
         <div style="display:flex;align-items:center;gap:8px">
           <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:12.5px">
             <span>${tFilterClassId === 'all' ? 'All Classes' : escapeHtml(tClasses.find(c => c.id === tFilterClassId)?.name || 'Class')}</span>
@@ -4786,16 +5137,34 @@ function renderTeacherShell() {
           </div>
         </div>
       </div>
-      ${visibleBooks.length ? `
-        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('auto_stories', 'ms-xs')} Assigned (${visibleBooks.length}) · swipe to delete</div>
+      <button class="app-btn p" id="tMobCreateSetBtn" style="width:100%">${ms('library_books', 'ms-sm')} Create &amp; Share Study Set</button>
+      ${sharedSets.length ? `
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('library_books', 'ms-xs')} Shared Sets (${sharedSets.length})</div>
+        <div class="app-list">
+          ${sharedSets.map(s => `
+            <div class="app-item" style="cursor:default">
+              <div style="min-width:0">
+                <div class="w" style="font-size:16px">${escapeHtml(s.name)}</div>
+                <div class="s">${(s.words || []).length} word${(s.words || []).length === 1 ? '' : 's'}</div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="chip-btn" data-mob-editset="${escapeHtml(s.id)}">Edit</button>
+                <button class="chip-btn" data-mob-delset="${escapeHtml(s.id)}" style="color:var(--red)">Delete</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      ${dedupBooks.length ? `
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('auto_stories', 'ms-xs')} Assigned Books (${dedupBooks.length}) · swipe to delete</div>
         <div class="app-list" id="tAssignedBooksList">
-          ${visibleBooks.map(b => `
+          ${dedupBooks.map(b => `
             <div class="swipe-del-wrap" data-swipe-id="${b.id}">
               <div class="swipe-del-bg" data-del-btn="${b.id}">Delete</div>
               <div class="book-pick-row swipe-del-fg" style="cursor:default">
                 ${b.cover ? `<img src="${b.cover}" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
                 <div style="flex:1;min-width:0">
-                  <div class="app-eyebrow">${escapeHtml(b.subject || 'Class')} · ${(b.words || []).length} words${b.syncKey ? ' · SYNCED' : ''}</div>
+                  <div class="app-eyebrow">${escapeHtml(b.subjects.join(', '))} · ${(b.words || []).length} words${b.syncKey ? ' · SYNCED' : ''}</div>
                   <div class="w" style="font-size:16px;font-weight:600;margin-top:1px">${escapeHtml(b.title)}</div>
                   <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
                 </div>
@@ -5036,6 +5405,14 @@ function renderTeacherShell() {
   // Books tab filter + synced delete
   const filterSel = shell.querySelector('#tFilterClassSel')
   if (filterSel) filterSel.onchange = e => { tFilterClassId = e.target.value; renderTeacherShell() }
+  const mobCreateSet = shell.querySelector('#tMobCreateSetBtn')
+  if (mobCreateSet) mobCreateSet.onclick = () => openCreateSetModal(tFilterClassId !== 'all' ? tFilterClassId : '')
+  shell.querySelectorAll('[data-mob-editset]').forEach(btn => {
+    btn.onclick = () => openCreateSetModal('', btn.dataset.mobEditset)
+  })
+  shell.querySelectorAll('[data-mob-delset]').forEach(btn => {
+    btn.onclick = () => deleteCustomSet(btn.dataset.mobDelset)
+  })
 
   attachSwipeToDelete(shell.querySelector('#tAssignedBooksList'), id => {
     const target = getAssignedBooks().find(b => b.id === id)
@@ -6067,6 +6444,11 @@ async function init() {
     openCreateWordModal,
     openCreateSetModal,
     deleteCustomSet,
+    getWordRoots,
+    getRelatedWordsByRoot,
+    openLevelCalibrationModal,
+    printVocabQuiz,
+    refreshClassesFromRemote,
     STAGES,
     INTEREST_OPTIONS,
     ICONS,

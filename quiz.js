@@ -127,7 +127,7 @@ function openPracticeMenu(wordIds, title = 'Saved Words') {
       <button class="mode-card" id="pickQuiz">
         <div class="app-eyebrow set-label">${ms('quiz', 'ms-xs')} MULTIPLE CHOICE</div>
         <div class="mc-title">Quiz</div>
-        <div class="mc-sub">Mix of meanings, synonyms &amp; reverse match</div>
+        <div class="mc-sub">Meanings, synonyms, fill-in-the-blank &amp; reverse match</div>
       </button>
     </div>
   `
@@ -338,7 +338,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
   const pool = getAllWords().filter(x => x.id !== w.id)
   const distractors = pool.sort(() => Math.random() - 0.5).slice(0, 3)
   const options = [w, ...distractors].sort(() => Math.random() - 0.5)
-  const qTypes = ['syn', 'def', 'rev']
+  const qTypes = ['syn', 'blank', 'def', 'rev']
   const qType = qTypes[idx % qTypes.length]
   const pct = Math.round((idx / words.length) * 100)
 
@@ -349,7 +349,12 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
 
   const letters = ['A', 'B', 'C', 'D']
   const trimDef = s => s.length > 64 ? s.slice(0, 61).trim() + '…' : s
-  if (qType === 'def') {
+  if (qType === 'blank') {
+    promptLabel = 'FILL IN THE BLANK'
+    headline = `"${escapeHtml(getExampleSentence(w, true))}"`
+    sub = `${escapeHtml(w.pos || 'word')}${w.source ? ' · ' + escapeHtml(w.source) : ''}`
+    optLabel = opt => `<span class="serif" style="font-size:18px">${escapeHtml(opt.word)}</span><span class="mono" style="font-size:11px;color:var(--mute);margin-top:3px">${escapeHtml(opt.pos || '')}</span>`
+  } else if (qType === 'def') {
     promptLabel = 'WHAT DOES IT MEAN?'
     optLabel = opt => escapeHtml(trimDef(opt.def))
   } else if (qType === 'rev') {
@@ -364,13 +369,13 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0) {
     <div style="display:flex;justify-content:space-between;align-items:center">
       <div class="app-eyebrow">${escapeHtml(title)} · ${idx + 1} / ${words.length}</div>
       <div style="display:flex;gap:8px;align-items:center">
-        ${qType !== 'rev' ? `<button class="speak-btn" id="deckSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>` : ''}
+        ${qType !== 'rev' && qType !== 'blank' ? `<button class="speak-btn" id="deckSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>` : ''}
         <button class="sheet-icon-btn" id="qzExitBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
       </div>
     </div>
     <div class="prac-stage" style="display:flex;flex-direction:column;gap:10px">
       <div class="app-pos">${promptLabel}</div>
-      <div class="sheet-title" style="font-size:${qType === 'rev' ? '22px' : '34px'};margin:0">${headline}</div>
+      <div class="sheet-title" style="font-size:${qType === 'rev' || qType === 'blank' ? '21px' : '34px'};line-height:1.3;margin:0">${headline}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <div class="app-pos" style="line-height:1.4">${sub}</div>
         <button class="example-btn" id="qzExampleBtn" style="flex:none">${ms('format_quote', 'ms-sm')} Example</button>

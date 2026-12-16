@@ -18,6 +18,7 @@ let dFilterClassId = 'all'
 let dSavedSearch = ''
 let dSavedWordSort = 'recent' // 'recent' | 'az' | 'review'
 let dSavedCollSort = 'default' // 'default' | 'count' | 'az'
+let dSavedMasteryFilter = 'all' // 'all' | 'learning' | 'mastered'
 let dOpenSavedColl = null
 let dEntryMode = 'home'  // 'home' | 'login' | 'setup' | 'terms' | 'privacy'
 let dSetupStep = 0       // 0 = Name/Role, 1 = Stage & Interests, 2 = School
@@ -342,6 +343,24 @@ function render() {
               </div>
             </div>
             ${wm.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
+            ${(() => {
+              const roots = deps.getWordRoots ? deps.getWordRoots(mainW) : []
+              const related = deps.getRelatedWordsByRoot ? deps.getRelatedWordsByRoot(mainW, 5) : []
+              if (!roots.length) return ''
+              return `
+                <div style="display:flex;flex-direction:column;gap:7px">
+                  <div class="root-chip-row">
+                    ${roots.map(r => `<span class="root-chip"><b>${escapeHtml(r.label)}</b> ${escapeHtml(r.meaning)}</span>`).join('')}
+                  </div>
+                  ${related.length ? `
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span class="app-pos" style="font-size:11.5px">Same root:</span>
+                      ${related.map(rw => `<button class="chip-btn" data-dk-open="${escapeHtml(rw.id)}" style="font-size:11.5px;padding:3px 9px">${escapeHtml(rw.word)}</button>`).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              `
+            })()}
             <div class="app-btns" style="margin-top:8px">
               <button class="app-btn" data-dk-recall="${mainW.id}">${ms('quiz', 'ms-sm')} Test Recall</button>
               <button class="app-btn" id="dkFeedFcBtn">${ms('style', 'ms-sm')} Flashcards</button>
@@ -417,7 +436,12 @@ function render() {
                 <h1 class="dk-h1" style="font-size:28px">${escapeHtml(openColl.name)}</h1>
               </div>
             </div>
-            <div style="display:flex;gap:10px;align-items:center">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              ${(() => {
+                const cm = (state.customSets || []).find(s => !s.remoteClassId && s.name === openColl.name)
+                return cm ? `<button class="app-btn" id="dkOpenCollEdit" data-dk-editset="${escapeHtml(cm.id)}" style="flex:none;padding:9px 14px">${ms('edit', 'ms-sm')} Edit Set</button>` : ''
+              })()}
+              <button class="app-btn" id="dkOpenCollPrint" style="flex:none;padding:9px 14px">${ms('print', 'ms-sm')} Print Quiz</button>
               <button class="app-btn" id="dkOpenCollFc" style="flex:none;padding:9px 15px">${ms('style', 'ms-sm')} Flashcards</button>
               <button class="app-btn p" id="dkOpenCollQz" style="flex:none;padding:9px 15px">${ms('quiz', 'ms-sm')} Quiz</button>
             </div>
@@ -480,31 +504,49 @@ function render() {
               ` : `<div class="app-card" style="text-align:center;color:var(--mute);padding:32px">No saved words yet. Save words from Home or Classes to build your sets.</div>`}
 
               ${filtered.length ? `
-                <div>
-                  <div class="app-eyebrow" style="color:var(--mute);margin-bottom:10px">All Saved Words (${filtered.length})</div>
-                  <div class="dk-word-grid">
-                    ${filtered.map(w => {
-                      const mastered = state.recalledIds.includes(w.id)
-                      return `
-                        <div class="app-card" style="display:flex;flex-direction:column;gap:8px;cursor:pointer" data-dk-open="${w.id}">
-                          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                            <div style="display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap">
-                              <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
-                              <span class="app-pill ${mastered ? '' : 'red'}" style="font-size:10.5px;padding:2px 8px">${mastered ? 'Mastered' : 'Learning'}</span>
-                            </div>
-                            <div style="display:flex;gap:6px;align-items:center;flex:none">
-                              <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-                              <button class="sq-del-btn" data-dk-unsave="${w.id}" style="padding:5px 8px" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
-                            </div>
-                          </div>
-                          <div class="app-pos">${escapeHtml(w.pos || '')} · ${escapeHtml(getCollectionName(w))}</div>
-                          <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
-                          ${(w.synonyms || []).length ? `<div class="app-pos"><b>Simpler:</b> ${escapeHtml(w.synonyms.slice(0, 3).join(', '))}</div>` : ''}
+                ${(() => {
+                  const gridWords = dSavedMasteryFilter === 'mastered'
+                    ? filtered.filter(w => state.recalledIds.includes(w.id))
+                    : dSavedMasteryFilter === 'learning'
+                      ? filtered.filter(w => !state.recalledIds.includes(w.id))
+                      : filtered
+                  return `
+                    <div>
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+                        <div class="app-eyebrow" style="color:var(--mute)">All Saved Words (${gridWords.length})</div>
+                        <div style="display:flex;gap:6px">
+                          <button class="chip-btn ${dSavedMasteryFilter === 'all' ? 'on' : ''}" data-dk-mfilt="all">All</button>
+                          <button class="chip-btn ${dSavedMasteryFilter === 'learning' ? 'on' : ''}" data-dk-mfilt="learning">Still Learning</button>
+                          <button class="chip-btn ${dSavedMasteryFilter === 'mastered' ? 'on' : ''}" data-dk-mfilt="mastered">Mastered</button>
                         </div>
-                      `
-                    }).join('')}
-                  </div>
-                </div>
+                      </div>
+                      ${gridWords.length ? `
+                        <div class="dk-word-grid">
+                          ${gridWords.map(w => {
+                            const mastered = state.recalledIds.includes(w.id)
+                            return `
+                              <div class="app-card" style="display:flex;flex-direction:column;gap:8px;cursor:pointer" data-dk-open="${w.id}">
+                                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                                  <div style="display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap">
+                                    <div class="serif" style="font-size:20px;line-height:1.15">${escapeHtml(w.word)}</div>
+                                    <span class="app-pill ${mastered ? '' : 'red'}" style="font-size:10.5px;padding:2px 8px">${mastered ? 'Mastered' : 'Learning'}</span>
+                                  </div>
+                                  <div style="display:flex;gap:6px;align-items:center;flex:none">
+                                    <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                                    <button class="sq-del-btn" data-dk-unsave="${w.id}" style="padding:5px 8px" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
+                                  </div>
+                                </div>
+                                <div class="app-pos">${escapeHtml(w.pos || '')} · ${escapeHtml(getCollectionName(w))}</div>
+                                <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
+                                ${(w.synonyms || []).length ? `<div class="app-pos"><b>Simpler:</b> ${escapeHtml(w.synonyms.slice(0, 3).join(', '))}</div>` : ''}
+                              </div>
+                            `
+                          }).join('')}
+                        </div>
+                      ` : `<div class="app-card" style="color:var(--mute);text-align:center;padding:22px">No words match this filter yet.</div>`}
+                    </div>
+                  `
+                })()}
               ` : ''}
             </div>
             <div style="display:flex;flex-direction:column;gap:14px">
@@ -805,6 +847,7 @@ function render() {
               <div class="app-eyebrow">${state.profile.school ? escapeHtml(state.profile.school) : 'YOUR CLASSROOMS'}</div>
               <h1 class="dk-h1">Classes</h1>
             </div>
+            <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh Classes</button>
           </div>
           <div class="dk-home-grid">
             <div style="display:flex;flex-direction:column;gap:14px">
@@ -933,7 +976,10 @@ function render() {
 
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-              <div class="app-eyebrow set-label">${ms('school', 'ms-xs')} Academic Info</div>
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="app-eyebrow set-label">${ms('school', 'ms-xs')} Academic Info</div>
+                <button class="chip-btn" id="dkProfCalibBtn">${ms('speed', 'ms-xs')} Check Level</button>
+              </div>
               <div class="prof-info-row"><span class="k">${ms('account_balance', 'ms-xs')} School</span><span class="v">${state.profile.school ? escapeHtml(state.profile.school) : 'Independent'}</span></div>
               <div class="prof-info-row"><span class="k">${ms('school', 'ms-xs')} Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'High School')}</span></div>
             </div>
@@ -1161,7 +1207,9 @@ function render() {
                         ${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
                       </div>
                     ` : ''}
-                    <div style="display:flex;justify-content:flex-end;margin-top:auto">
+                    <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:auto">
+                      <button class="chip-btn" data-dk-printset="${escapeHtml(s.id)}">${ms('print', 'ms-xs')} Print</button>
+                      <button class="chip-btn" data-dk-editset="${escapeHtml(s.id)}">${ms('edit', 'ms-xs')} Edit</button>
                       <button class="sq-del-btn" data-dk-delset="${escapeHtml(s.id)}" aria-label="Delete set">${ms('delete', 'ms-xs')} Delete</button>
                     </div>
                   </div>
@@ -1285,6 +1333,23 @@ function render() {
               </div>
             </div>
           ` : `
+            ${(() => {
+              const trouble = mRows.filter(r => r.missPct > 0).sort((a, b) => b.missPct - a.missPct).slice(0, 3)
+              return trouble.length ? `
+                <div class="app-card trouble-card" style="display:flex;flex-direction:column;gap:10px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                    <div>
+                      <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Class Trouble Words</div>
+                      <div class="app-pos" style="margin-top:2px">Top most-missed words in ${escapeHtml(openCls.name)}.</div>
+                    </div>
+                    <button class="app-btn p" id="dkAssignTroubleBtn" style="flex:none;padding:8px 14px">${ms('replay', 'ms-sm')} Re-assign as Review Set</button>
+                  </div>
+                  <div class="dk-syn-chips">
+                    ${trouble.map(r => `<span class="root-chip"><b>${escapeHtml(r.word)}</b> ${r.missPct}% missed</span>`).join('')}
+                  </div>
+                </div>
+              ` : ''
+            })()}
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
                 <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} ${escapeHtml(openCls.name)} · Live Mastery &amp; Grades</div>
@@ -1313,6 +1378,7 @@ function render() {
               <h1 class="dk-h1">Your Classrooms</h1>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:10px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
               ${state.districtPlan ? `<button class="app-btn" id="dkGcImportBtn" style="flex:none;padding:10px 16px">${ms('school', 'ms-sm')} ${deps.DB?.getGoogleToken?.() ? 'Import from Google Classroom' : 'Connect Google Classroom'}</button>` : ''}
               <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:10px 18px">${ms('add_circle', 'ms-sm')} Add Class</button>
             </div>
@@ -1453,7 +1519,10 @@ function render() {
                         <div class="serif" style="font-size:22px;line-height:1.18;margin-top:2px">${escapeHtml(g.title)}</div>
                         <div class="app-pos" style="margin-top:2px">${escapeHtml(g.author)}${g.chapters.length ? ' · ' + escapeHtml(g.chapters.slice(0, 3).join(', ')) : ''}</div>
                       </div>
-                      <button class="sq-del-btn" data-dk-delbookgroup="${escapeHtml(g.bookIds.join(','))}" aria-label="Remove book">${ms('delete', 'ms-xs')} Remove</button>
+                      <div style="display:flex;gap:6px;flex:none">
+                        <button class="chip-btn" data-dk-printbook="${escapeHtml(g.primaryId)}">${ms('print', 'ms-xs')} Print Quiz</button>
+                        <button class="sq-del-btn" data-dk-delbookgroup="${escapeHtml(g.bookIds.join(','))}" aria-label="Remove book">${ms('delete', 'ms-xs')} Remove</button>
+                      </div>
                     </div>
                     ${g.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(g.dueDate) : g.dueDate)}</div>` : ''}
                     <div class="dk-syn-chips" style="margin-top:2px">
@@ -1860,6 +1929,15 @@ function render() {
   shell.querySelectorAll('[data-dk-csort]').forEach(btn => {
     btn.onclick = () => { dSavedCollSort = btn.dataset.dkCsort; render() }
   })
+  shell.querySelectorAll('[data-dk-mfilt]').forEach(btn => {
+    btn.onclick = () => { dSavedMasteryFilter = btn.dataset.dkMfilt; render() }
+  })
+  const dkRefCls = shell.querySelector('#dkRefreshClsBtn')
+  if (dkRefCls) dkRefCls.onclick = () => deps.refreshClassesFromRemote?.()
+  const dkProfCal = shell.querySelector('#dkProfCalibBtn')
+  if (dkProfCal) dkProfCal.onclick = () => deps.openLevelCalibrationModal?.()
+  const dkJoinInp = shell.querySelector('#dkJoinCodeInp')
+  if (dkJoinInp) dkJoinInp.onkeydown = e => { if (e.key === 'Enter') shell.querySelector('#dkJoinCodeBtn')?.click() }
   shell.querySelectorAll('[data-dk-profint]').forEach(btn => {
     btn.onclick = () => { deps.toggleInterest(btn.dataset.dkProfint); render() }
   })
@@ -2093,6 +2171,51 @@ function render() {
   })
   const dkBackColl = shell.querySelector('#dkSavedBackColls')
   if (dkBackColl) dkBackColl.onclick = () => { dOpenSavedColl = null; render() }
+  const dkOpenPrint = shell.querySelector('#dkOpenCollPrint')
+  if (dkOpenPrint && dOpenSavedColl) dkOpenPrint.onclick = () => {
+    const words = state.savedIds.map(id => getAllWords().find(x => x.id === id)).filter(w => w && getCollectionName(w) === dOpenSavedColl)
+    deps.printVocabQuiz?.(dOpenSavedColl, words)
+  }
+  shell.querySelectorAll('[data-dk-editset]').forEach(btn => {
+    btn.onclick = () => deps.openCreateSetModal?.('', btn.dataset.dkEditset)
+  })
+  shell.querySelectorAll('[data-dk-printset]').forEach(btn => {
+    btn.onclick = () => {
+      const s = (state.customSets || []).find(x => x.id === btn.dataset.dkPrintset)
+      if (s) deps.printVocabQuiz?.(s.name, s.words || [])
+    }
+  })
+  shell.querySelectorAll('[data-dk-printbook]').forEach(btn => {
+    btn.onclick = () => {
+      const b = getAssignedBooks().find(x => x.id === btn.dataset.dkPrintbook)
+      if (b) deps.printVocabQuiz?.(b.title, b.words || [])
+    }
+  })
+  const dkTroubleBtn = shell.querySelector('#dkAssignTroubleBtn')
+  if (dkTroubleBtn && dOpenClassId) dkTroubleBtn.onclick = () => {
+    const cls = getTeacherClasses().find(c => c.id === dOpenClassId)
+    const rows = (deps.getMasteryRows?.() || []).filter(r => r.missPct > 0).sort((a, b) => b.missPct - a.missPct).slice(0, 5)
+    if (!cls || !rows.length) return
+    const allW = getAllWords()
+    const picked = rows.map(r => allW.find(w => w.word.toLowerCase() === String(r.word || '').toLowerCase())).filter(Boolean)
+    if (!picked.length) return showToast('Could not match trouble words')
+    const now = Date.now()
+    const setObj = {
+      id: 'cset-' + now + '-rev',
+      name: `${cls.name} Review Set`,
+      description: `Targeted review for most-missed words`,
+      words: picked.map(w => ({ ...w, classId: cls.id })),
+      classId: cls.id,
+      shared: true,
+      createdAt: now
+    }
+    state.customSets = [setObj, ...(state.customSets || [])]
+    saveState()
+    deps.syncPublishedTeacherClasses?.([cls])
+    dClassSubTab = 'books'
+    renderAll()
+    showToast(`Shared "${setObj.name}" (${picked.length} words) with ${cls.name}`)
+  }
   const dkOpenFc = shell.querySelector('#dkOpenCollFc')
   if (dkOpenFc && dOpenSavedColl) dkOpenFc.onclick = () => {
     const ids = state.savedIds.filter(id => { const w = getAllWords().find(x => x.id === id); return w && getCollectionName(w) === dOpenSavedColl })
