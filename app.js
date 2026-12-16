@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.1'
-const APP_BUILD = 'vocabulum-pwa-v111'
+const APP_VERSION = '1.1.2'
+const APP_BUILD = 'vocabulum-pwa-v112'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -7581,7 +7581,10 @@ function initCustomDropdowns() {
   })
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu() })
   window.addEventListener('resize', closeMenu)
-  window.addEventListener('scroll', closeMenu, true)
+  window.addEventListener('scroll', e => {
+    if (openMenu && (e.target === openMenu || openMenu.contains(e.target))) return
+    closeMenu()
+  }, true)
 }
 
 init()

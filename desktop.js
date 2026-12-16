@@ -1064,7 +1064,7 @@ function render() {
 
             ${(() => {
               const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK : []
-              const shown = dLibExpanded ? pack : pack.slice(0, 6)
+              const shown = dLibExpanded ? pack : pack.slice(0, 12)
               return pack.length ? `
                 <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
@@ -1074,7 +1074,7 @@ function render() {
                     </div>
                     <button class="chip-btn" id="dkToggleLibBtn">${dLibExpanded ? 'Show Less' : `View All ${pack.length}`}</button>
                   </div>
-                  <div class="dk-lib-grid">
+                  <div class="dk-lib-grid ${dLibExpanded ? 'expanded' : 'cls-lib-clamp'}">
                     ${shown.map(b => `
                       <button class="dk-lib-card" data-dk-libbook="${escapeHtml(b.id)}">
                         <img src="${escapeHtml(b.cover)}" alt="" loading="lazy">
@@ -1990,14 +1990,17 @@ function render() {
       </nav>
 
       <div class="dk-side-foot">
-        <button class="dk-nav-btn" id="dkThemeCycleBtn" data-tip="Theme: ${themeLabel}">
-          ${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}
-          <span class="dk-nav-label">Theme: ${themeLabel}</span>
-        </button>
-        <button class="dk-nav-btn ${inSettings ? 'on' : ''}" id="dkSettingsBtn" data-tip="Quick Settings">
-          ${ms('settings', 'ms-sm')}
-          <span class="dk-nav-label">Quick Settings</span>
-        </button>
+        <div class="dk-side-foot-row">
+          <button class="dk-foot-sq" id="dkThemeCycleBtn" title="Theme: ${themeLabel}" data-tip="Theme: ${themeLabel}" aria-label="Switch theme">
+            ${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}
+          </button>
+          <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
+            ${ms('settings', 'ms-sm')}
+          </button>
+          <button class="dk-foot-sq danger" id="dkSideLogoutBtn" title="Sign Out" data-tip="Sign Out" aria-label="Sign Out">
+            ${ms('logout', 'ms-sm')}
+          </button>
+        </div>
       </div>
     </aside>
     <main class="dk-main">
@@ -2075,6 +2078,12 @@ function render() {
   if (dkSetSync) dkSetSync.onclick = async () => {
     await deps.DB?.pushUserState?.(state)
     await deps.refreshClassesFromRemote?.()
+  }
+  const dkSideOut = shell.querySelector('#dkSideLogoutBtn')
+  if (dkSideOut) dkSideOut.onclick = async () => {
+    await deps.DB?.signOut?.()
+    onSignOut()
+    showToast('Signed out')
   }
   const dkSetOut = shell.querySelector('#dkSetSignOutBtn')
   if (dkSetOut) dkSetOut.onclick = async () => {
@@ -2536,17 +2545,17 @@ function render() {
     sh.style.transform = ''
     bd.classList.add('open')
   }
-  // Clamp class card word pills cleanly to at most 2 rows (stop before a 3rd row forms)
+  // Clamp class card word pills & collapsed 24-book library cleanly to at most 2 rows (stop before a 3rd row forms)
   requestAnimationFrame(() => {
-    shell.querySelectorAll('.cls-card-words').forEach(box => {
-      const chips = [...box.children]
-      if (!chips.length) return
-      let rowTops = []
-      for (const ch of chips) {
-        const top = ch.offsetTop
-        if (!rowTops.includes(top)) {
+    shell.querySelectorAll('.cls-card-words, .cls-lib-clamp').forEach(box => {
+      const items = [...box.children]
+      if (!items.length) return
+      const rowTops = []
+      for (const el of items) {
+        const top = el.offsetTop
+        if (!rowTops.some(t => Math.abs(t - top) <= 4)) {
           if (rowTops.length >= 2) {
-            ch.remove()
+            el.remove()
             continue
           }
           rowTops.push(top)

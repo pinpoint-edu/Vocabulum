@@ -4490,3 +4490,44 @@ body.desktop-mode textarea:focus-visible {
 .dk-gc-banner {
   padding: 18px 24px 16px !important;
 }
+
+/* ---------- Desktop Sidebar Footer 3-Squircle Action Row ---------- */
+.dk-side-foot-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.dk-foot-sq {
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.dk-foot-sq:hover {
+  background: var(--paper-2);
+  border-color: var(--ink);
+}
+.dk-foot-sq.on {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.dk-foot-sq.danger:hover {
+  border-color: var(--red);
+  color: var(--red);
+  background: var(--red-soft);
+}
+.dk-sidebar.collapsed .dk-side-foot-row {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.dk-sidebar.collapsed .dk-foot-sq {
+  width: 40px;
+  margin: 0 auto;
+}
