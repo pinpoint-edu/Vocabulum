@@ -147,6 +147,13 @@ function init(d) {
       }
       return
     }
+    if (e.key === 'Escape') {
+      const ov = document.getElementById('overlayView')
+      if (ov && ov.classList.contains('open')) {
+        ov.querySelector('.detail-back')?.click()
+        return
+      }
+    }
     const st = deps.getState()
     if (!isDesktopAuthed() || !st.onboarded || st.role === 'teacher' || (st.tab || 'home') !== 'home') return
     if (e.key === 'ArrowRight') {
@@ -1703,8 +1710,13 @@ function render() {
   shell.querySelectorAll('[data-dk-word]').forEach(btn => {
     btn.onclick = () => { activeDetailId = btn.dataset.dkWord; render() }
   })
-  shell.querySelectorAll('[data-dk-open]').forEach(el => {
-    el.onclick = () => { state.tab = 'home'; activeDetailId = el.dataset.dkOpen; render() }
+  const openEls = [...shell.querySelectorAll('[data-dk-open]')]
+  const visibleListIds = [...new Set(openEls.map(x => x.dataset.dkOpen).filter(Boolean))]
+  openEls.forEach(el => {
+    el.onclick = e => {
+      if (e.target.closest('button')) return
+      openOverlay({ type: 'detail', wordId: el.dataset.dkOpen, listIds: visibleListIds.length ? visibleListIds : undefined })
+    }
   })
 
   // Student specific bindings
