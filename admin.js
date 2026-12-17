@@ -343,44 +343,63 @@ function render() {
   else if (activeTab === 'dev') bodyHtml = renderDevTab()
   else bodyHtml = renderSchoolOverviewTab()
 
-  root.innerHTML = `
-    <div class="desktop-shell active">
-      <aside class="dk-sidebar">
-        <div class="dk-brand">
-          <a class="dk-logo-btn" href="${backUrl}" style="text-decoration:none">
-            <img src="assets/logos/seal/${state.appIcon || 'mesa'}/vocabulum-${state.appIcon || 'mesa'}-192.png?v=140" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
-          </a>
-          <div class="dk-brand-text">
-            <div class="serif" style="font-size:20px;line-height:1.1">Vocabulum</div>
-            <div class="app-pos" style="font-size:11px">${status.isPlatformAdmin ? 'Owner Console' : 'District Console'}</div>
-          </div>
-        </div>
-        <nav class="dk-nav">
-          ${tabs.map(t => `
-            <button type="button" class="dk-nav-btn ${activeTab === t.id ? 'on' : ''}" data-atab="${t.id}">
-              ${ms(t.icon, 'ms-sm')}
-              <span class="dk-nav-label" style="flex:1;text-align:left">${t.label}</span>
-            </button>
-          `).join('')}
-          <div class="dk-side-divider"></div>
-          <a class="dk-nav-btn" href="/settings" style="text-decoration:none">${ms('settings', 'ms-sm')}<span class="dk-nav-label">Settings</span></a>
-          <a class="dk-nav-btn" href="${backUrl}" style="text-decoration:none">${ms('arrow_back', 'ms-sm')}<span class="dk-nav-label">Back to App</span></a>
-        </nav>
-      </aside>
-      <main class="dk-main">
-        <div class="dk-inner">
-          <div class="dk-top">
-            <div>
-              <div class="app-eyebrow">${status.isPlatformAdmin ? 'PLATFORM ADMIN' : 'DISTRICT ADMIN'}</div>
-              <h1 class="dk-h1">${escapeHtml(tabs.find(t => t.id === activeTab)?.label || 'Console')}</h1>
+  const isDesk = window.innerWidth >= 860 && !(window.navigator.standalone === true)
+  document.body.classList.toggle('desktop-mode', isDesk)
+
+  if (isDesk) {
+    root.innerHTML = `
+      <div class="desktop-shell active">
+        <aside class="dk-sidebar">
+          <div class="dk-brand">
+            <a class="dk-logo-btn" href="${backUrl}" style="text-decoration:none">
+              <img src="assets/logos/seal/${state.appIcon || 'mesa'}/vocabulum-${state.appIcon || 'mesa'}-192.png?v=141" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
+            </a>
+            <div class="dk-brand-text">
+              <div class="serif" style="font-size:20px;line-height:1.1">Vocabulum</div>
+              <div class="app-pos" style="font-size:11px">${status.isPlatformAdmin ? 'Owner Console' : 'District Console'}</div>
             </div>
-            <a class="app-btn" href="${backUrl}" style="flex:none;padding:9px 15px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
           </div>
-          ${bodyHtml}
+          <nav class="dk-nav">
+            ${tabs.map(t => `
+              <button type="button" class="dk-nav-btn ${activeTab === t.id ? 'on' : ''}" data-atab="${t.id}">
+                ${ms(t.icon, 'ms-sm')}
+                <span class="dk-nav-label" style="flex:1;text-align:left">${t.label}</span>
+              </button>
+            `).join('')}
+            <div class="dk-side-divider"></div>
+            <a class="dk-nav-btn" href="/settings" style="text-decoration:none">${ms('settings', 'ms-sm')}<span class="dk-nav-label">Settings</span></a>
+            <a class="dk-nav-btn" href="${backUrl}" style="text-decoration:none">${ms('arrow_back', 'ms-sm')}<span class="dk-nav-label">Back to App</span></a>
+          </nav>
+        </aside>
+        <main class="dk-main">
+          <div class="dk-inner">
+            <div class="dk-top">
+              <div>
+                <div class="app-eyebrow">${status.isPlatformAdmin ? 'PLATFORM ADMIN' : 'DISTRICT ADMIN'}</div>
+                <h1 class="dk-h1">${escapeHtml(tabs.find(t => t.id === activeTab)?.label || 'Console')}</h1>
+              </div>
+              <a class="app-btn" href="${backUrl}" style="flex:none;padding:9px 15px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
+            </div>
+            ${bodyHtml}
+          </div>
+        </main>
+      </div>
+    `
+  } else {
+    root.innerHTML = `
+      <div class="mob-set-shell">
+        <div class="mob-set-head">
+          <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
+          <div class="app-brand" style="font-size:20px">${status.isPlatformAdmin ? 'Admin' : 'District'}</div>
+          <a class="gear-btn" href="/settings" style="width:34px;height:34px;text-decoration:none" aria-label="Settings">${ms('settings', 'ms-sm')}</a>
         </div>
-      </main>
-    </div>
-  `
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${tabs.map(t => `<button type="button" class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-atab="${t.id}">${ms(t.icon, 'ms-xs')} ${t.label}</button>`).join('')}
+        </div>
+        <div class="mob-set-body">${bodyHtml}</div>
+      </div>
+    `
+  }
 
   bindEvents(root)
 }
@@ -533,6 +552,11 @@ async function boot() {
     status = { loaded: true, isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
     render()
   }
+  let lastDesk = window.innerWidth >= 860 && !(window.navigator.standalone === true)
+  window.addEventListener('resize', () => {
+    const nowDesk = window.innerWidth >= 860 && !(window.navigator.standalone === true)
+    if (nowDesk !== lastDesk) { lastDesk = nowDesk; render() }
+  })
 }
 
 boot()
