@@ -5089,9 +5089,25 @@ body.desktop-mode textarea:focus-visible {
   font-size: 12px !important;
   border-radius: 10px !important;
 }
+.settings-page-body .dk-main {
+  display: flex;
+  flex-direction: column;
+}
+.settings-page-body .dk-inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 56px);
+}
+.mob-set-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
 .set-legal-foot {
-  margin-top: 22px;
-  padding-top: 14px;
+  margin-top: auto;
+  padding-top: 24px;
+  padding-bottom: 6px;
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
