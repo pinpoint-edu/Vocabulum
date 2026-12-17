@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.7'
-const APP_BUILD = 'vocabulum-pwa-v147'
+const APP_VERSION = '1.2.8'
+const APP_BUILD = 'vocabulum-pwa-v148'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -142,6 +142,8 @@ let openTeacherClassId = null
 let tFilterClassId = 'all'
 let tTargetClassId = ''
 let tBookQuery = ''
+let tExtBooks = []
+let tExtTimer = null
 let tBookResults = null
 let tBookSearching = false
 let tSelectedBook = null
@@ -6368,7 +6370,7 @@ function renderTeacherShell() {
   const visibleBooks = tFilterClassId === 'all'
     ? books
     : books.filter(b => b.classId === tFilterClassId || b.subject === tClasses.find(c => c.id === tFilterClassId)?.name)
-  const displayResults = BOOKS.searchBooks(tBookQuery)
+  const displayResults = [...BOOKS.searchBooks(tBookQuery), ...(tBookQuery.trim().length >= 2 ? tExtBooks : [])]
   const syncGroups = ['', 'Group 1', 'Group 2', 'Group 3']
 
   const renderReaderHtml = () => {
@@ -6773,7 +6775,7 @@ function renderTeacherShell() {
           <button class="app-btn saved" id="tAssignBookBtn" style="width:100%">${ms('check_circle', 'ms-sm')} Assign to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')} (${tSelectedWordIds.size})</button>
         ` : ''}
       ` : `
-        <input class="app-input" id="tBookSearchInp" placeholder="Filter 24 full-text public domain classics..." value="${escapeHtml(tBookQuery)}">
+        <input class="app-input" id="tBookSearchInp" placeholder="Search 70,000+ classics & Open Library books..." value="${escapeHtml(tBookQuery)}">
         <div class="app-eyebrow" style="color:var(--mute)">Public Domain Classics (${displayResults.length})</div>
         <div class="app-list">
           ${displayResults.length ? displayResults.map((b, i) => `
@@ -7050,6 +7052,20 @@ function renderTeacherShell() {
   if (bsInp) {
     bsInp.oninput = e => {
       tBookQuery = e.target.value
+      clearTimeout(tExtTimer)
+      const q = tBookQuery.trim()
+      if (q.length < 2) {
+        tExtBooks = []
+      } else {
+        tExtTimer = setTimeout(async () => {
+          const hits = await BOOKS.searchExternalBooks(q)
+          if (tBookQuery.trim() !== q) return
+          tExtBooks = hits
+          renderTeacherShell()
+          const ni = document.getElementById('tBookSearchInp')
+          if (ni) { ni.focus(); ni.selectionStart = ni.selectionEnd = ni.value.length }
+        }, 360)
+      }
       renderTeacherShell()
       const n = document.getElementById('tBookSearchInp')
       if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }

@@ -2,6 +2,9 @@
 let deps = null
 let activeDetailId = null
 let desktopBookQuery = ''
+let dExtBooks = []
+let dExtBusy = false
+let dExtTimer = null
 let dSelectedBook = null
 let dChapters = []
 let dChapterIdx = 0
@@ -1878,7 +1881,7 @@ function render() {
         </div>
       `
     } else if (activeTab === 'add') {
-      const results = BOOKS.searchBooks(desktopBookQuery)
+      const results = [...BOOKS.searchBooks(desktopBookQuery), ...(desktopBookQuery.trim().length >= 2 ? dExtBooks : [])]
       const renderReader = () => dParagraphs.slice(0, 24).map(p => {
         const body = p.text.split(/(\b[A-Za-z]{4,}\b)/g).map(tok => {
           if (!/^[A-Za-z]{4,}$/.test(tok)) return escapeHtml(tok)
@@ -1981,19 +1984,20 @@ function render() {
       ` : `
         <div class="dk-top">
           <div>
-            <div class="app-eyebrow">24 FULL-TEXT PUBLIC DOMAIN CLASSICS</div>
+            <div class="app-eyebrow">70,000+ PUBLIC DOMAIN CLASSICS &amp; MODERN BOOK COVERS</div>
             <h1 class="dk-h1">Add Book</h1>
           </div>
-          <input class="app-input" id="dkBookSearch" placeholder="Filter by title, author, or grade..." value="${escapeHtml(desktopBookQuery)}" style="width:280px">
+          <input class="app-input" id="dkBookSearch" placeholder="Search any book or author (Gutendex + Open Library)..." value="${escapeHtml(desktopBookQuery)}" style="width:340px">
         </div>
+        ${dExtBusy ? `<div class="app-pos" style="font-size:12.5px">Searching 70,000+ public domain classics &amp; Open Library...</div>` : ''}
         <div class="dk-word-grid">
           ${results.map((b, i) => `
             <button class="book-pick-row" data-dk-bpick="${i}">
               ${b.cover ? `<img src="${b.cover}" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
               <div style="flex:1;min-width:0">
-                <div class="app-eyebrow">${escapeHtml(b.subject)} · FULL TEXT</div>
+                <div class="app-eyebrow">${escapeHtml(b.subject || 'Book')} · ${b.hasFullText ? 'FULL TEXT' : 'COVER & MANUAL WORDS'}</div>
                 <div class="w" style="font-size:16px;font-weight:600;margin-top:2px">${escapeHtml(b.title)}</div>
-                <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author)}</div>
+                <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author)}${b.year ? ` · ${b.year}` : ''}</div>
               </div>
             </button>
           `).join('')}
@@ -3225,7 +3229,26 @@ function render() {
   })
   const dkBS = shell.querySelector('#dkBookSearch')
   if (dkBS) dkBS.oninput = e => {
-    desktopBookQuery = e.target.value; render()
+    desktopBookQuery = e.target.value
+    clearTimeout(dExtTimer)
+    const q = desktopBookQuery.trim()
+    if (q.length < 2) {
+      dExtBooks = []
+      dExtBusy = false
+      render()
+    } else {
+      dExtBusy = true
+      render()
+      dExtTimer = setTimeout(async () => {
+        const hits = await BOOKS.searchExternalBooks(q)
+        if (desktopBookQuery.trim() !== q) return
+        dExtBooks = hits
+        dExtBusy = false
+        render()
+        const n = document.getElementById('dkBookSearch')
+        if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
+      }, 360)
+    }
     const n = document.getElementById('dkBookSearch')
     if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
   }
@@ -3237,10 +3260,15 @@ function render() {
   }
   shell.querySelectorAll('[data-dk-bpick]').forEach(btn => {
     btn.onclick = async () => {
-      const list = BOOKS.searchBooks(desktopBookQuery)
+      const list = [...BOOKS.searchBooks(desktopBookQuery), ...(desktopBookQuery.trim().length >= 2 ? dExtBooks : [])]
       dSelectedBook = list[Number(btn.dataset.dkBpick)]
       if (!dSelectedBook) return
-      dChapters = await BOOKS.loadBookChapters(dSelectedBook.id)
+      if (dSelectedBook.hasFullText) {
+        showToast(`Loading ${dSelectedBook.title}...`)
+        dChapters = await BOOKS.loadBookChapters(dSelectedBook.id)
+      } else {
+        dChapters = []
+      }
       dChapterIdx = 0; dParaIdx = -1; dGenWords = []; dSelWordIds = new Set()
       loadDeskCh(0); render()
     }

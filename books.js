@@ -30,7 +30,10 @@ const COMMON_WORDS = new Set((
   'about above across after again against almost alone along already although always among another answer appear around asked asking away became because become before began begin behind being believe below beside between beyond brought building business called cannot carried certain change children coming common country course covered created different difficult dinner direction distance doctor doesn doing door down during earlier early earth easily either else enough entered evening everyone everything example except family father feeling felt finally found friend friends front further gave general getting given giving going gotten great ground group happened happening happy having heard heart heavy herself himself history holding hours house however human hundred idea immediately important indeed inside instead interest itself kept kitchen knew knowing knowledge known large later laugh laughed laughing learn learned least leave leaving letter letters light likely listen listened little lived living longer looked looking lookingly lying making manner matter maybe meaning meant might million minutes moment money month months morning mother mountain moved movement moving myself natural nearly necessary neither never night nothing notice noticed number object office often older once order other others ought outside paper parents particular passed passing past people perhaps person personal picture place placed plain plan played playing please point pointed poor possible power present pretty probably problem promise public pulled pulling purpose pushed putting question questions quickly quiet quite rather reached reaching reading ready really reason received recently recognize remember remembered replied reply report return returned right river room round running saying school science second seemed seeming seems sense sentence separate several shall shape shared short should shoulder shoulders showed showing shown side sight silence silent silver simple simply since single sister sitting situation sixth sleep sleeping slowly small smile smiled smiling social society something sometimes somewhere sound sounded speak speaking special speech spend spent spirit spoke spoken spread spring square stage stand standing start started starting state statement station stayed staying still stood stopped stopping story straight strange street strength strong struck student students study stuff subject suddenly suffered summer sunlight suppose supposed sure surface surprise surprised sweet system table taken taking talked talking teacher telling terrible thank themselves there therefore these thing things think thinking third those though thought thousand three through throughout throw thrown tight times today together tomorrow tonight touch touched toward towards town trade train travel treated trees tried trouble true truly trust truth trying turned turning twelve twenty twice under understand understood united unless until upper usually valley value various village visit voice waited waiting walked walking walls wanted wanting warm watch watched watching water weather weeks weight welcome western whatever where whether which while white whole whose wicked widely wife wild window winter wished within without woman women wonder wondered wonderful wooden words worked working world worried worse worst worth would write writing written wrong wrote years yellow yesterday young yourself'
 ).split(' '))
 
+const BOOK_PROXY_URL = 'https://yfgrhoshcsmelzbhmxhp.supabase.co/functions/v1/book-proxy'
 const chapterCache = new Map()
+const extSearchCache = new Map()
+const BUNDLED_IDS = new Set(PUBLIC_DOMAIN_PACK.map(b => b.id))
 
 // Instant synchronous search across 100% full-text public-domain library (0ms!)
 function searchBooks(query) {
@@ -43,10 +46,82 @@ function searchBooks(query) {
   })
 }
 
+async function searchExternalBooks(query) {
+  const q = String(query || '').trim()
+  if (q.length < 2) return []
+  const key = q.toLowerCase()
+  if (extSearchCache.has(key)) return extSearchCache.get(key)
+
+  const [gutenRes, olRes] = await Promise.all([
+    fetch(`https://gutendex.com/books/?search=${encodeURIComponent(q)}&languages=en`)
+      .then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=10&fields=key,title,author_name,first_publish_year,cover_i`)
+      .then(r => r.ok ? r.json() : null).catch(() => null)
+  ])
+
+  const out = []
+  const seenTitles = new Set(PUBLIC_DOMAIN_PACK.map(b => b.title.toLowerCase()))
+
+  // 1. Gutendex (70,000+ legal public domain full-text classics)
+  for (const item of (gutenRes?.results || []).slice(0, 10)) {
+    const pgId = Number(item?.id || 0)
+    const title = String(item?.title || '').trim()
+    if (!pgId || !title) continue
+    const id = `pg-${pgId}`
+    if (BUNDLED_IDS.has(id)) continue
+    const author = Array.isArray(item.authors) && item.authors[0]?.name
+      ? item.authors[0].name.split(',').reverse().map(s => s.trim()).join(' ').trim()
+      : 'Classic Author'
+    const cover = item.formats?.['image/jpeg'] || `https://www.gutenberg.org/cache/epub/${pgId}/pg${pgId}.cover.medium.jpg`
+    seenTitles.add(title.toLowerCase())
+    out.push({
+      id,
+      pgId,
+      title,
+      author,
+      year: '',
+      subject: 'Public Domain',
+      cover,
+      hasFullText: true,
+      catalog: 'gutenberg'
+    })
+  }
+
+  // 2. Open Library (millions of modern books: legal covers & metadata for custom vocab lists)
+  for (const doc of (olRes?.docs || []).slice(0, 10)) {
+    const title = String(doc?.title || '').trim()
+    if (!title || seenTitles.has(title.toLowerCase())) continue
+    seenTitles.add(title.toLowerCase())
+    const olKey = String(doc.key || '').replace(/^\/works\//, '') || String(Math.random()).slice(2, 10)
+    const author = Array.isArray(doc.author_name) && doc.author_name[0] ? doc.author_name[0] : 'Author'
+    const cover = doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : ''
+    out.push({
+      id: `ol-${olKey}`,
+      pgId: 0,
+      title,
+      author,
+      year: doc.first_publish_year || '',
+      subject: 'Modern Book',
+      cover,
+      hasFullText: false,
+      catalog: 'openlibrary'
+    })
+  }
+
+  extSearchCache.set(key, out)
+  return out
+}
+
 async function loadBookChapters(bookId) {
   if (chapterCache.has(bookId)) return chapterCache.get(bookId)
-  const resp = await fetch(`./assets/books/${bookId}.txt`)
-  if (!resp.ok) return []
+  let resp = null
+  if (BUNDLED_IDS.has(bookId)) {
+    resp = await fetch(`./assets/books/${bookId}.txt`).catch(() => null)
+  } else if (String(bookId || '').startsWith('pg-')) {
+    const pgId = String(bookId).replace(/^pg-/, '')
+    resp = await fetch(`${BOOK_PROXY_URL}?pgId=${encodeURIComponent(pgId)}`).catch(() => null)
+  }
+  if (!resp || !resp.ok) return []
   const txt = await resp.text()
 
   const re = /(?:^|\n)[ \t]*(?:CHAPTER|LETTER|ACT|BOOK|STAVE)\s+([IVXLCDM0-9]+)\b[^\n]*|(?:^|\n)[ \t]{2,}([IVXLCDM]{1,5})[ \t]*(?=\n\s*\n)/g
@@ -304,6 +379,7 @@ async function generateVocabFromText(text, { bookTitle = 'Class Reading', chapte
 window.VOCABULUM_BOOKS = {
   PUBLIC_DOMAIN_PACK,
   searchBooks,
+  searchExternalBooks,
   loadBookChapters,
   splitChapterParagraphs,
   extractVocabCandidates,
