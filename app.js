@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.25'
-const APP_BUILD = 'vocabulum-pwa-v135'
+const APP_VERSION = '1.2.0'
+const APP_BUILD = 'vocabulum-pwa-v140'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -131,6 +131,7 @@ try { lastNotifSlot = localStorage.getItem(NOTIF_SLOT_KEY) || '' } catch {}
 let updateStatus = ''
 let updateAvailable = false
 let devUnlocked = false
+let adminStatus = { isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
 let versionTapCount = 0
 let versionTapTimer = null
 let returnToSettings = false
@@ -207,7 +208,13 @@ function updateStatusBarColor(hex) {
 function applyTheme() {
   const pref = state.theme || 'system'
   const resolved = pref === 'system' ? (darkMediaQuery.matches ? 'dark' : 'light') : pref
-  document.documentElement.dataset.theme = resolved
+  const doc = document.documentElement
+  doc.dataset.theme = resolved
+  doc.dataset.dyslexia = state.dyslexiaMode ? '1' : '0'
+  doc.dataset.fontScale = String(state.fontScale || 100)
+  doc.dataset.highContrast = state.highContrast ? '1' : '0'
+  doc.dataset.reducedMotion = state.reducedMotion ? '1' : '0'
+  window.VOCABULUM_AUDIO?.setSlowMode?.(Boolean(state.slowAudio))
   updateStatusBarColor(resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf'))
 }
 darkMediaQuery.addEventListener?.('change', () => {
@@ -217,11 +224,11 @@ applyTheme()
 
 function getAppIconUrl(size = 192) {
   const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
-  return `assets/icon-${id}-${size}.png?v=129`
+  return `assets/icon-${id}-${size}.png?v=140`
 }
 function getSealLogoUrl(size = 192) {
   const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
-  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=129`
+  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=140`
 }
 function applyAppIcon() {
   const apple = document.querySelector('link[rel="apple-touch-icon"]')
@@ -2877,7 +2884,7 @@ function openSettingsSheet() {
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
               <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
-                <img src="assets/icon-${ic.id}-192.png?v=129" alt="${ic.label}">
+                <img src="assets/icon-${ic.id}-192.png?v=140" alt="${ic.label}">
                 <span>${ic.label}</span>
               </button>
             `).join('')}
@@ -2895,7 +2902,10 @@ function openSettingsSheet() {
           <button class="app-btn" id="qsEditProfBtn" style="width:100%;margin-top:8px">${ms('edit', 'ms-sm')} Edit Profile</button>
         </div>
         <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
-          <div class="app-pos" style="font-size:12px">Account, password, classes, updates &amp; delete account:</div>
+          ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
+            <a class="app-btn" href="/admin" style="width:100%;text-decoration:none;color:var(--red);border-color:var(--red)">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'District Console'}</a>
+          ` : ''}
+          <div class="app-pos" style="font-size:12px">Account, security, accessibility, offline downloads &amp; more:</div>
           <button class="app-btn p" id="qsOpenFullBtn" style="width:100%">${ms('settings', 'ms-sm')} Open Full Settings →</button>
         </div>
       </div>
@@ -5383,6 +5393,14 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
             <button class="app-btn" id="csAddWordBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} ${busyMsg === 'add' ? 'Checking...' : 'Add'}</button>
           </div>
 
+          <details style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--inset)">
+            <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink)">${ms('content_paste', 'ms-xs')} Paste List (Quizlet / CSV)</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+              <textarea class="app-input" id="csPasteInp" rows="4" placeholder="Paste one per line:&#10;Pragmatic - Dealing with things sensibly&#10;Eloquent	Fluent or persuasive in speaking" style="padding:8px 10px;font-size:12.5px;resize:vertical"></textarea>
+              <button class="app-btn" id="csImportPasteBtn" type="button" style="align-self:flex-start;padding:7px 12px;font-size:12.5px">${ms('download', 'ms-xs')} Import Lines</button>
+            </div>
+          </details>
+
           ${(() => {
             const curSet = new Set(draftWords.map(w => String(w.word || '').toLowerCase()))
             const availSaved = state.savedIds.map(id => getWordById(id)).filter(w => w && !curSet.has(String(w.word || '').toLowerCase()))
@@ -5529,6 +5547,38 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
     }
     content.querySelector('#csAddWordBtn').onclick = runAddWords
     addInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runAddWords() } }
+    const impPasteBtn = content.querySelector('#csImportPasteBtn')
+    if (impPasteBtn) impPasteBtn.onclick = () => {
+      const raw = (content.querySelector('#csPasteInp')?.value || '').trim()
+      if (!raw) return showToast('Paste word - definition lines first')
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+      const existing = new Set(draftWords.map(w => String(w.word || '').toLowerCase()))
+      let added = 0
+      for (const line of lines) {
+        let parts = line.split('\t')
+        if (parts.length < 2) parts = line.split(/\s+[-:]\s+/)
+        if (parts.length < 2 && line.includes(',')) {
+          const idx = line.indexOf(',')
+          parts = [line.slice(0, idx), line.slice(idx + 1)]
+        }
+        const rawW = String(parts[0] || '').replace(/^["']|["']$/g, '').trim()
+        const rawD = String(parts.slice(1).join(' - ') || '').replace(/^["']|["']$/g, '').trim()
+        if (!rawW || existing.has(rawW.toLowerCase())) continue
+        existing.add(rawW.toLowerCase())
+        draftWords.push({
+          word: rawW[0].toUpperCase() + rawW.slice(1),
+          pos: 'word',
+          pron: '',
+          def: rawD,
+          synonyms: [],
+          found: Boolean(rawD)
+        })
+        added++
+      }
+      if (!added) return showToast('No new words found in pasted text')
+      renderBuilder()
+      showToast(`Imported ${added} word${added === 1 ? '' : 's'}`)
+    }
     const pickSavedSel = content.querySelector('#csPickSavedSel')
     if (pickSavedSel) {
       pickSavedSel.onchange = e => {
@@ -7854,6 +7904,97 @@ document.getElementById('avatarFileInput').onchange = e => {
   handleAvatarFile(e.target.files?.[0])
 }
 
+function readCardAloud(wordObj, btn) {
+  window.VOCABULUM_AUDIO?.readCardAloud?.(wordObj, btn)
+}
+
+function toggleSlowAudio() {
+  state.slowAudio = !state.slowAudio
+  window.VOCABULUM_AUDIO?.setSlowMode?.(Boolean(state.slowAudio))
+  saveState()
+  renderAll()
+  showToast(state.slowAudio ? 'Slow pronunciation (0.75x) ON' : 'Normal pronunciation speed')
+}
+
+async function toggleClassJoinLock(clsId) {
+  const tClasses = getTeacherClasses()
+  const cls = tClasses.find(c => c.id === clsId)
+  if (!cls) return
+  cls.joinLocked = !cls.joinLocked
+  saveState()
+  const books = getAssignedBooks().filter(b => b.classId === cls.id || b.subject === cls.name)
+  const customWords = state.customWords.filter(w => w.classId === cls.id || w.source === cls.name)
+  const sharedSets = (state.customSets || []).filter(s => s.shared && s.classId === cls.id)
+  await DB?.publishTeacherClass?.(cls, books, customWords, state.profile.school || '', sharedSets)
+  renderAll()
+  showToast(cls.joinLocked ? `Locked joining for ${cls.name}` : `Unlocked joining for ${cls.name}`)
+}
+
+function openSmartboardWordModal(words, startIdx = 0) {
+  const list = Array.isArray(words) ? words.filter(Boolean) : []
+  if (!list.length) return showToast('No words to project')
+  let idx = Math.max(0, Math.min(list.length - 1, Number(startIdx) || 0))
+  let showDef = false
+
+  const overlay = document.createElement('div')
+  overlay.className = 'dk-code-fs'
+  overlay.id = 'smartboardWordOverlay'
+
+  const renderSlide = () => {
+    const w = list[idx]
+    overlay.innerHTML = `
+      <div class="dk-code-fs-top">
+        <div>
+          <div class="app-eyebrow" style="color:var(--red)">BELL RINGER · WORD ${idx + 1} OF ${list.length}</div>
+          <div class="app-pos">${escapeHtml(w.source || 'Vocabulary')}</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="app-btn ${state.slowAudio ? 'p' : ''}" id="sbSlowBtn" style="flex:none;padding:9px 13px">0.75x</button>
+          <button type="button" class="app-btn" id="sbCloseBtn" style="flex:none;padding:9px 16px">${ms('close', 'ms-sm')} Close (Esc)</button>
+        </div>
+      </div>
+      <div class="dk-code-fs-center" style="max-width:900px;margin:0 auto">
+        <div class="serif" style="font-size:clamp(44px, 7.5vw, 96px);line-height:1.05;color:var(--ink)">${escapeHtml(w.word)}</div>
+        <div class="app-pos" style="font-size:clamp(16px, 2vw, 24px);margin-top:6px">${escapeHtml(w.pos || '')}${w.pron ? ' · ' + escapeHtml(w.pron) : ''}</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:16px">
+          <button type="button" class="app-btn p" id="sbSpeakBtn" style="flex:none;padding:12px 22px;font-size:15px">${ms('volume_up', 'ms-sm')} Pronounce</button>
+          <button type="button" class="app-btn" id="sbToggleDefBtn" style="flex:none;padding:12px 22px;font-size:15px">${ms(showDef ? 'visibility_off' : 'visibility', 'ms-sm')} ${showDef ? 'Hide Definition' : 'Reveal Definition (Space)'}</button>
+        </div>
+        ${showDef ? `
+          <div class="app-card" style="margin-top:18px;padding:24px 28px;max-width:760px;width:100%;text-align:left">
+            <div style="font-size:clamp(19px, 2.2vw, 26px);line-height:1.45;color:var(--ink)">${escapeHtml(w.def || 'No definition set.')}</div>
+            ${w.example ? `<div class="app-pos" style="font-size:16px;margin-top:12px;font-style:italic">"${escapeHtml(w.example)}"</div>` : ''}
+          </div>
+        ` : ''}
+        <div style="display:flex;gap:12px;margin-top:20px">
+          <button type="button" class="app-btn" id="sbPrevBtn" style="flex:none;padding:10px 18px">← Prev</button>
+          <button type="button" class="app-btn" id="sbNextBtn" style="flex:none;padding:10px 18px">Next →</button>
+        </div>
+      </div>
+    `
+    overlay.querySelector('#sbCloseBtn').onclick = cleanup
+    overlay.querySelector('#sbSlowBtn').onclick = () => { toggleSlowAudio(); renderSlide() }
+    overlay.querySelector('#sbSpeakBtn').onclick = e => speakWord(w.word, e.currentTarget)
+    overlay.querySelector('#sbToggleDefBtn').onclick = () => { showDef = !showDef; renderSlide() }
+    overlay.querySelector('#sbPrevBtn').onclick = () => { idx = (idx - 1 + list.length) % list.length; showDef = false; renderSlide() }
+    overlay.querySelector('#sbNextBtn').onclick = () => { idx = (idx + 1) % list.length; showDef = false; renderSlide() }
+  }
+
+  const onKey = e => {
+    if (e.key === 'Escape') { e.preventDefault(); cleanup() }
+    else if (e.key === ' ') { e.preventDefault(); showDef = !showDef; renderSlide() }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); idx = (idx + 1) % list.length; showDef = false; renderSlide() }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); idx = (idx - 1 + list.length) % list.length; showDef = false; renderSlide() }
+  }
+  const cleanup = () => {
+    window.removeEventListener('keydown', onKey)
+    overlay.remove()
+  }
+  window.addEventListener('keydown', onKey)
+  renderSlide()
+  document.body.appendChild(overlay)
+}
+
 /* ---------- Boot ---------- */
 async function init() {
   window.VOCABULUM_AUDIO.configure({ showToast })
@@ -7984,9 +8125,11 @@ async function init() {
     checkForAppUpdate,
     applyAppUpdate,
     getUpdateInfo: () => ({ updateAvailable, updateStatus }),
-    getDevUnlocked: () => devUnlocked,
-    unlockDevTools: () => { devUnlocked = true },
-    hideDevTools: () => { devUnlocked = false },
+    getAdminStatus: () => adminStatus,
+    readCardAloud,
+    toggleSlowAudio,
+    openSmartboardWordModal,
+    toggleClassJoinLock,
     getNotifState,
     requestNotifPermission,
     getVoiceStatus,
@@ -8053,6 +8196,20 @@ async function init() {
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
 
+  // Shared Device Mode idle auto-lock watcher
+  let lastUserActionAt = Date.now()
+  const bumpActivity = () => { lastUserActionAt = Date.now() }
+  window.addEventListener('pointerdown', bumpActivity, { passive: true })
+  window.addEventListener('keydown', bumpActivity, { passive: true })
+  setInterval(async () => {
+    const mins = Number(state.idleLockMin || 0)
+    if (mins > 0 && DB?.getUser?.() && (Date.now() - lastUserActionAt) >= mins * 60000) {
+      lastUserActionAt = Date.now()
+      await DB.signOut()
+      showToast('Signed out due to inactivity (Shared Device Mode)')
+    }
+  }, 15000)
+
   // Warm up Piper neural voice + cached slug index + Supabase auth + Realtime + Web Push in background
   loadCachedPiperIndex()
   setTimeout(() => getPiperSession(false), 1500)
@@ -8062,6 +8219,7 @@ async function init() {
   })
   DB?.initAuth(async user => {
     if (!user) {
+      adminStatus = { isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
       returnToSettings = false
       closeSheet()
       closeOverlay()
@@ -8089,6 +8247,9 @@ async function init() {
       startRealtimeClassSync()
     }
     if (user.email) {
+      DB.getAdminStatus?.().then(st => {
+        if (st) { adminStatus = st; renderAll() }
+      }).catch(() => {})
       DB.rememberKnownAccount?.({
         email: user.email,
         name: getDisplayName(),

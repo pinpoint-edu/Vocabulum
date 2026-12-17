@@ -4,8 +4,10 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.25'
-const APP_BUILD = 'vocabulum-pwa-v135'
+const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
+const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
+const APP_VERSION = '1.2.0'
+const APP_BUILD = 'vocabulum-pwa-v140'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -14,13 +16,13 @@ const APP_ICONS = [
   { id: 'classic', label: 'Ink' },
   { id: 'terracotta', label: 'Terracotta' }
 ]
-const VALID_TABS = ['account', 'auth', 'personalization', 'notifications', 'classes', 'about']
+const VALID_TABS = ['account', 'auth', 'personalization', 'accessibility', 'notifications', 'classes', 'about']
 
 let state = loadState()
 const initParams = new URLSearchParams(window.location.search)
 const rawTabParam = (initParams.get('tab') || '').toLowerCase()
 let activeTab = VALID_TABS.includes(rawTabParam) ? rawTabParam : 'account'
-let mobSection = VALID_TABS.includes(rawTabParam) ? rawTabParam : '' // '' = iOS-style grouped home list on phone
+let mobSection = VALID_TABS.includes(rawTabParam) ? rawTabParam : ''
 const linkedProviderParam = initParams.get('linked') || ''
 if (linkedProviderParam) {
   history.replaceState(null, '', `/settings?tab=${activeTab}`)
@@ -29,9 +31,10 @@ if (linkedProviderParam) {
 let lastIsDesk = null
 let updateStatus = ''
 let updateAvailable = false
-let devTapCount = 0
-let devUnlocked = false
-let legalView = '' // '' | 'privacy' | 'terms'
+let legalView = ''
+let adminStatus = { isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
+let secEvents = []
+let offlinePacks = loadOfflinePacks()
 let authState = {
   loaded: false,
   loading: false,
@@ -82,17 +85,41 @@ function loadState() {
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
+  try {
+    localStorage.setItem('vocabulum_shared_device', Number(state.idleLockMin || 0) > 0 ? '1' : '0')
+  } catch {}
   if (DB?.getUser?.()) DB.pushUserState(state)
+}
+
+function loadOfflinePacks() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OFFLINE_PACKS_KEY) || '[]')
+    return Array.isArray(raw) ? raw : []
+  } catch {
+    return []
+  }
+}
+
+function saveOfflinePacks() {
+  try { localStorage.setItem(OFFLINE_PACKS_KEY, JSON.stringify(offlinePacks)) } catch {}
 }
 
 function getAppIconUrl(size = 192) {
   const id = state.appIcon || 'mesa'
-  return `assets/icon-${id}-${size}.png?v=129`
+  return `assets/icon-${id}-${size}.png?v=140`
 }
 
 function getSealLogoUrl(size = 192) {
   const id = state.appIcon || 'mesa'
-  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=129`
+  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=140`
+}
+
+function applyAccessibility() {
+  const doc = document.documentElement
+  doc.dataset.dyslexia = state.dyslexiaMode ? '1' : '0'
+  doc.dataset.fontScale = String(state.fontScale || 100)
+  doc.dataset.highContrast = state.highContrast ? '1' : '0'
+  doc.dataset.reducedMotion = state.reducedMotion ? '1' : '0'
 }
 
 function applyTheme() {
@@ -106,6 +133,7 @@ function applyTheme() {
   document.body.style.backgroundColor = hex
   const fav = document.querySelector('link[rel="icon"]')
   if (fav) fav.href = getAppIconUrl(192)
+  applyAccessibility()
 }
 
 function getDisplayName() {
@@ -133,8 +161,12 @@ async function refreshAuthMethods(silent = false) {
   if (authState.loading) return
   authState.loading = true
   try {
-    const info = await DB.getAuthMethods()
+    const [info, events] = await Promise.all([
+      DB.getAuthMethods(),
+      DB.getSecurityEvents ? DB.getSecurityEvents(15) : Promise.resolve([])
+    ])
     authState = { ...info, loaded: true, loading: false }
+    secEvents = Array.isArray(events) ? events : []
     if (!silent) render()
   } catch {
     authState.loading = false
@@ -168,8 +200,11 @@ function renderAccountTab(user) {
           </div>
         </div>
         <div class="set-profile-actions">
-          <button class="app-btn" id="setSyncNowBtn">${ms('sync', 'ms-sm')} Sync Now</button>
-          <button class="app-btn" id="setSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
+          ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
+            <a class="app-btn p" href="/admin" style="text-decoration:none">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Admin Console' : 'District Console'}</a>
+          ` : ''}
+          <button type="button" class="app-btn" id="setSyncNowBtn">${ms('sync', 'ms-sm')} Sync Now</button>
+          <button type="button" class="app-btn" id="setSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
         </div>
       </div>
 
@@ -194,28 +229,32 @@ function renderAccountTab(user) {
             </div>
             <small id="setUserStatus" class="app-pos" style="font-size:11.5px;min-height:15px"></small>
           </label>
-          <button class="app-btn p" id="setSaveProfileBtn" style="align-self:flex-start;padding:9px 18px">${ms('check', 'ms-sm')} Save Profile</button>
+          <button type="button" class="app-btn p" id="setSaveProfileBtn" style="align-self:flex-start;padding:9px 18px">${ms('check', 'ms-sm')} Save Profile</button>
         </div>
 
-        <div class="app-card set-card">
-          <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} Email Address</div>
-          <div class="app-pos" style="line-height:1.5">Current email: <b>${escapeHtml(user.email || '')}</b>. Changing your email sends a confirmation link to both your old and new address.</div>
-          <input class="app-input" id="setNewEmailInp" type="email" placeholder="New email address">
-          <button class="app-btn" id="setSaveEmailBtn" style="align-self:flex-start;padding:9px 16px">${ms('mark_email_unread', 'ms-sm')} Update Email</button>
+        <div class="set-stack">
+          <div class="app-card set-card">
+            <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} Email Address</div>
+            <div class="app-pos" style="line-height:1.5">Current email: <b>${escapeHtml(user.email || '')}</b>. Changing your email sends a confirmation link to both addresses.</div>
+            <input class="app-input" id="setNewEmailInp" type="email" placeholder="New email address">
+            <button type="button" class="app-btn" id="setSaveEmailBtn" style="align-self:flex-start;padding:9px 16px">${ms('mark_email_unread', 'ms-sm')} Update Email</button>
+          </div>
+
+          <div class="app-card set-card">
+            <div class="app-eyebrow set-label">${ms('download', 'ms-xs')} Your Data (FERPA / COPPA)</div>
+            <div class="app-pos" style="line-height:1.45">Download a complete copy of your profile, saved words, study progress, sets, and joined classes as JSON.</div>
+            <button type="button" class="app-btn" id="setExportDataBtn" style="align-self:flex-start;padding:9px 16px">${ms('file_download', 'ms-sm')} Download My Data</button>
+          </div>
         </div>
       </div>
 
       <div class="app-card danger-zone-card set-card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
-          <div>
-            <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Danger Zone</div>
-            <div class="serif" style="font-size:20px;line-height:1.2;margin-top:2px">Delete Account</div>
-          </div>
-        </div>
-        <div class="app-pos" style="line-height:1.5">Permanently deletes your account, saved sets, progress, passkeys, and <b>every class you created as a teacher</b>. Students will immediately stop seeing deleted classes.</div>
+        <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Danger Zone</div>
+        <div class="serif" style="font-size:20px;line-height:1.2">Delete Account</div>
+        <div class="app-pos" style="line-height:1.5">Permanently deletes your account, saved sets, progress, passkeys, and <b>every class you created as a teacher</b>.</div>
         <div class="set-danger-row">
           <input class="app-input" id="setDelAcctInp" placeholder="Type DELETE to confirm">
-          <button class="app-btn" id="setDelAcctBtn" style="color:var(--red);border-color:var(--red);flex:none;padding:10px 18px">${ms('delete_forever', 'ms-sm')} Delete Account</button>
+          <button type="button" class="app-btn" id="setDelAcctBtn" style="color:var(--red);border-color:var(--red);flex:none;padding:10px 18px">${ms('delete_forever', 'ms-sm')} Delete Account</button>
         </div>
       </div>
     </div>
@@ -236,9 +275,9 @@ function renderAuthTab(user) {
   const hasGoogle = authState.hasGoogle
   const hasEmail = authState.hasEmailIdentity
   const pkCount = authState.passkeys.length
-  const totalMethods = (hasGoogle ? 1 : 0) + (hasEmail ? 1 : 0) + (pkCount > 0 ? 1 : 0) + 1 // +1 for Email OTP
   const canUnlinkGoogle = hasGoogle && (hasEmail || pkCount > 0)
   const googleEmail = authState.googleIdentity?.identity_data?.email || user.email || ''
+  const idleMin = Number(state.idleLockMin || 0)
 
   return `
     <div class="set-stack">
@@ -265,9 +304,9 @@ function renderAuthTab(user) {
                 </div>
               </div>
               ${hasGoogle ? `
-                <button class="app-btn" id="setUnlinkGoogleBtn" style="flex:none;padding:7px 12px;font-size:12.5px;${canUnlinkGoogle ? 'color:var(--red)' : ''}" ${canUnlinkGoogle ? '' : 'disabled title="Set a password or add a passkey before unlinking Google"'}>Unlink</button>
+                <button type="button" class="app-btn" id="setUnlinkGoogleBtn" style="flex:none;padding:7px 12px;font-size:12.5px;${canUnlinkGoogle ? 'color:var(--red)' : ''}" ${canUnlinkGoogle ? '' : 'disabled title="Set a password or add a passkey before unlinking Google"'}>Unlink</button>
               ` : `
-                <button class="app-btn p" id="setLinkGoogleBtn" style="flex:none;padding:8px 14px;font-size:12.5px">Connect</button>
+                <button type="button" class="app-btn p" id="setLinkGoogleBtn" style="flex:none;padding:8px 14px;font-size:12.5px">Connect</button>
               `}
             </div>
             ${hasGoogle && !canUnlinkGoogle ? `<div class="app-pos" style="font-size:11.5px">Set a password or add a passkey before unlinking Google so you never get locked out.</div>` : ''}
@@ -275,21 +314,35 @@ function renderAuthTab(user) {
 
           <div class="app-card set-card">
             <div class="set-card-head">
-              <div class="app-eyebrow set-label">${ms('pin', 'ms-xs')} Email One-Time Code</div>
-              <span class="app-pill" style="font-size:11px">Active</span>
+              <div class="app-eyebrow set-label">${ms('lock', 'ms-xs')} ${hasEmail ? 'Update Password' : 'Set a Password'}</div>
+              <span class="app-pill ${hasEmail ? '' : 'red'}" style="font-size:11px">${hasEmail ? 'Set' : 'Not Set'}</span>
             </div>
-            <div class="app-pos" style="line-height:1.5">Passwordless 6-digit sign-in codes are always enabled for <b>${escapeHtml(user.email || '')}</b>. Choose <b>Email Code</b> on the sign-in screen whenever you don't want to type a password.</div>
+            <div class="app-pos" style="line-height:1.45">${hasEmail ? 'Change your Vocabulum password (minimum 6 characters).' : 'Add a password so you can also sign in with email and password.'}</div>
+            <input class="app-input" id="setNewPassInp" type="password" autocomplete="new-password" placeholder="New password (6+ characters)">
+            <input class="app-input" id="setConfPassInp" type="password" autocomplete="new-password" placeholder="Confirm new password">
+            <button type="button" class="app-btn p" id="setSavePassBtn" style="align-self:flex-start;padding:9px 18px">${ms('key', 'ms-sm')} ${hasEmail ? 'Update Password' : 'Set Password'}</button>
           </div>
 
           <div class="app-card set-card">
             <div class="set-card-head">
-              <div class="app-eyebrow set-label">${ms('lock', 'ms-xs')} ${hasEmail ? 'Update Password' : 'Set a Password'}</div>
-              <span class="app-pill ${hasEmail ? '' : 'red'}" style="font-size:11px">${hasEmail ? 'Set' : 'Not Set'}</span>
+              <div class="app-eyebrow set-label">${ms('devices', 'ms-xs')} Sessions &amp; Shared Devices</div>
             </div>
-            <div class="app-pos" style="line-height:1.45">${hasEmail ? 'Change your Vocabulum password (minimum 6 characters). A security alert will be sent to your email.' : 'Add a password so you can also sign in with your email and password anytime.'}</div>
-            <input class="app-input" id="setNewPassInp" type="password" autocomplete="new-password" placeholder="New password (6+ characters)">
-            <input class="app-input" id="setConfPassInp" type="password" autocomplete="new-password" placeholder="Confirm new password">
-            <button class="app-btn p" id="setSavePassBtn" style="align-self:flex-start;padding:9px 18px">${ms('key', 'ms-sm')} ${hasEmail ? 'Update Password' : 'Set Password'}</button>
+            <div class="set-method-row">
+              <div class="set-method-left">
+                <div class="set-method-icon">${ms('laptop_chromebook', 'ms-sm')}</div>
+                <div>
+                  <div style="font-weight:600;font-size:13.5px">This Device (${escapeHtml(DB?.getDeviceLabel?.() || 'Browser')})</div>
+                  <div class="app-pos" style="font-size:11.5px">Active now</div>
+                </div>
+              </div>
+              <button type="button" class="app-btn" id="setSignOutOthersBtn" style="flex:none;padding:7px 12px;font-size:12px">Sign Out Others</button>
+            </div>
+            <div class="app-pos" style="font-size:12px;line-height:1.45"><b>Shared Chromebook Auto-Lock:</b> Automatically signs you out after inactivity and skips saving your account to this device.</div>
+            <div class="app-seg">
+              <button type="button" class="${idleMin === 0 ? 'on' : ''}" data-set-idle="0">Off</button>
+              <button type="button" class="${idleMin === 15 ? 'on' : ''}" data-set-idle="15">15 min</button>
+              <button type="button" class="${idleMin === 30 ? 'on' : ''}" data-set-idle="30">30 min</button>
+            </div>
           </div>
         </div>
 
@@ -311,14 +364,30 @@ function renderAuthTab(user) {
                         <div class="app-pos" style="font-size:11.5px">Added ${new Date(pk.created_at).toLocaleDateString()}${pk.last_used_at ? ` · Last used ${new Date(pk.last_used_at).toLocaleDateString()}` : ''}</div>
                       </div>
                     </div>
-                    <button class="sq-del-btn icon-only" data-set-delpk="${escapeHtml(pk.id)}" title="Remove passkey" aria-label="Remove passkey">${ms('delete', 'ms-xs')}</button>
+                    <button type="button" class="sq-del-btn icon-only" data-set-delpk="${escapeHtml(pk.id)}" title="Remove passkey" aria-label="Remove passkey">${ms('delete', 'ms-xs')}</button>
                   </div>
                 `).join('')}
               </div>
             ` : ''}
             ${DB?.isPasskeySupported?.() ? `
-              <button class="app-btn p" id="setAddPasskeyBtn" style="align-self:flex-start;padding:9px 16px">${ms('fingerprint', 'ms-sm')} Add Passkey</button>
+              <button type="button" class="app-btn p" id="setAddPasskeyBtn" style="align-self:flex-start;padding:9px 16px">${ms('fingerprint', 'ms-sm')} Add Passkey</button>
             ` : `<div class="app-pos" style="font-size:12px">Passkeys are not supported in this browser.</div>`}
+          </div>
+
+          <div class="app-card set-card">
+            <div class="set-card-head">
+              <div class="app-eyebrow set-label">${ms('history', 'ms-xs')} Security Activity Log</div>
+            </div>
+            ${secEvents.length ? `
+              <div class="set-pk-list">
+                ${secEvents.slice(0, 8).map(ev => `
+                  <div class="about-row" style="font-size:12.5px">
+                    <span style="min-width:0"><b>${escapeHtml(ev.detail || ev.event_type)}</b> <small style="color:var(--mute)">· ${escapeHtml(ev.device || 'Web')}</small></span>
+                    <span class="mono" style="font-size:11px;color:var(--mute);flex:none">${new Date(ev.created_at).toLocaleDateString()}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div class="app-pos" style="font-size:12.5px">Recent sign-ins, password changes, passkey updates, and session revocations appear here.</div>`}
           </div>
         </div>
       </div>
@@ -349,7 +418,7 @@ function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
               <button type="button" class="icon-opt ${activeIcon === ic.id ? 'on' : ''}" data-set-icon="${ic.id}">
-                <img src="assets/icon-${ic.id}-192.png?v=129" alt="${ic.label}">
+                <img src="assets/icon-${ic.id}-192.png?v=140" alt="${ic.label}">
                 <span>${ic.label}</span>
               </button>
             `).join('')}
@@ -374,6 +443,50 @@ function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
             <button type="button" class="dk-int-pill ${chosenIds.includes(opt.id) ? 'on' : ''}" data-set-int="${opt.id}">${escapeHtml(opt.label)}</button>
           `).join('')}
         </div>
+      </div>
+    </div>
+  `
+}
+
+function renderAccessibilityTab() {
+  const scale = Number(state.fontScale || 100)
+  return `
+    <div class="set-grid-2">
+      <div class="set-stack">
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('format_size', 'ms-xs')} Text Size</div>
+          <div class="app-pos" style="font-size:12.5px">Scale text across word cards, quizzes, and book chapters.</div>
+          <div class="app-seg">
+            <button type="button" class="${scale === 100 ? 'on' : ''}" data-set-scale="100">100%</button>
+            <button type="button" class="${scale === 115 ? 'on' : ''}" data-set-scale="115">115%</button>
+            <button type="button" class="${scale === 130 ? 'on' : ''}" data-set-scale="130">130%</button>
+          </div>
+        </div>
+
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('accessibility_new', 'ms-xs')} Reading &amp; Visual</div>
+          <div class="about-row">
+            <span><b>Dyslexia-Friendly Reading</b><br><small style="color:var(--mute)">Wider letter &amp; line spacing for easier tracking</small></span>
+            <button type="button" class="sq-toggle ${state.dyslexiaMode ? 'on' : ''}" id="setDyslexiaTog" aria-label="Toggle dyslexia-friendly mode"></button>
+          </div>
+          <div class="about-row">
+            <span><b>High-Contrast Mode</b><br><small style="color:var(--mute)">WCAG AAA borders and stronger text contrast</small></span>
+            <button type="button" class="sq-toggle ${state.highContrast ? 'on' : ''}" id="setContrastTog" aria-label="Toggle high contrast"></button>
+          </div>
+          <div class="about-row">
+            <span><b>Reduced Motion</b><br><small style="color:var(--mute)">Disables card flips and slide animations</small></span>
+            <button type="button" class="sq-toggle ${state.reducedMotion ? 'on' : ''}" id="setMotionTog" aria-label="Toggle reduced motion"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-card set-card" style="align-self:start">
+        <div class="app-eyebrow set-label">${ms('record_voice_over', 'ms-xs')} Audio &amp; Speech</div>
+        <div class="about-row">
+          <span><b>Slow Pronunciation (0.75x)</b><br><small style="color:var(--mute)">Speaks words and definitions more slowly</small></span>
+          <button type="button" class="sq-toggle ${state.slowAudio ? 'on' : ''}" id="setSlowAudioTog" aria-label="Toggle slow pronunciation"></button>
+        </div>
+        <div class="app-pos" style="font-size:12.5px;line-height:1.5">Vocabulum also supports full keyboard navigation (Tab, Enter, Space, Arrow keys, 1-4 in quizzes) and screen-reader announcements.</div>
       </div>
     </div>
   `
@@ -413,24 +526,47 @@ function renderNotificationsTab(perm) {
 }
 
 function renderClassesTab(isTeacher) {
+  const totalSaved = Array.isArray(state.savedIds) ? state.savedIds.length : 0
+  const joinedCount = Array.isArray(state.joinedClasses) ? state.joinedClasses.length : 0
   return `
     <div class="set-grid-2">
       <div class="app-card set-card">
         <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School &amp; Role</div>
         <div class="prof-info-row"><span class="k">School</span><span class="v">${escapeHtml(state.profile.school || 'Not connected')}</span></div>
         <div class="prof-info-row"><span class="k">Account Role</span><span class="v" style="text-transform:capitalize">${escapeHtml(state.role || 'student')}</span></div>
-        <div class="prof-info-row"><span class="k">${isTeacher ? 'Active Classes' : 'Joined Classes'}</span><span class="v">${isTeacher ? (state.teacherClasses || []).length : (state.joinedClasses || []).length}</span></div>
+        <div class="prof-info-row"><span class="k">${isTeacher ? 'Active Classes' : 'Joined Classes'}</span><span class="v">${isTeacher ? (state.teacherClasses || []).length : joinedCount}</span></div>
         <a class="app-btn p" href="${isTeacher ? '/teacher' : '/app/classes'}" style="text-decoration:none;align-self:flex-start;padding:9px 16px">${ms('groups', 'ms-sm')} Open Classes</a>
       </div>
+
       <div class="app-card set-card">
-        <div class="app-eyebrow set-label">${ms('sync', 'ms-xs')} Live Class Sync</div>
-        <div class="app-pos" style="line-height:1.5">Books, sets, syllabus groups, and rosters sync with Supabase in real time. If a teacher removes you from a class or deletes their account, those classes are automatically cleared from your account.</div>
+        <div class="set-card-head">
+          <div class="app-eyebrow set-label">${ms('offline_pin', 'ms-xs')} Offline Downloads</div>
+          <span class="app-pill" style="font-size:11px">${offlinePacks.length} Pack${offlinePacks.length === 1 ? '' : 's'}</span>
+        </div>
+        <div class="app-pos" style="line-height:1.45">Save your study sets and class words to this device for studying without Wi-Fi.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="app-btn p" id="setDlOfflineBtn" style="flex:none;padding:8px 14px">${ms('download', 'ms-sm')} Download Current Words (${totalSaved} saved)</button>
+          ${offlinePacks.length ? `<button type="button" class="app-btn" id="setClearOfflineBtn" style="flex:none;padding:8px 12px;color:var(--red)">Clear All</button>` : ''}
+        </div>
+        ${offlinePacks.length ? `
+          <div class="set-pk-list" style="margin-top:4px">
+            ${offlinePacks.map(pk => `
+              <div class="set-method-row">
+                <div style="min-width:0">
+                  <div style="font-weight:600;font-size:13.5px">${escapeHtml(pk.title)}</div>
+                  <div class="app-pos" style="font-size:11.5px">${pk.wordCount} words · ${pk.sizeKb} KB · ${new Date(pk.downloadedAt).toLocaleDateString()}</div>
+                </div>
+                <button type="button" class="sq-del-btn icon-only" data-del-pack="${escapeHtml(pk.id)}" title="Delete download" aria-label="Delete download">${ms('delete', 'ms-xs')}</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div class="app-pos" style="font-size:12px">No offline packs saved on this device yet.</div>`}
       </div>
     </div>
   `
 }
 
-function renderAboutTab(isTeacher) {
+function renderAboutTab() {
   return `
     <div class="set-stack">
       <div class="set-grid-2">
@@ -442,7 +578,7 @@ function renderAboutTab(isTeacher) {
               <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
             </div>
           </div>
-          <div class="about-row" id="setVerRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
+          <div class="about-row"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
           <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
           <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
           ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
@@ -452,21 +588,10 @@ function renderAboutTab(isTeacher) {
           </div>
         </div>
 
-        ${devUnlocked ? `
-          <div class="app-card set-card">
-            <div class="set-card-head">
-              <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev Tools</div>
-              <button type="button" class="chip-btn" id="setHideDevBtn">Hide</button>
-            </div>
-            <button type="button" class="app-btn p" id="setSwitchRoleBtn" style="width:100%">${ms(isTeacher ? 'school' : 'co_present', 'ms-sm')} Switch to ${isTeacher ? 'Student' : 'Teacher'} UI</button>
-            ${isTeacher ? `<button type="button" class="app-btn ${state.districtPlan ? 'saved' : ''}" id="setDistPlanBtn" style="width:100%">District Plan: ${state.districtPlan ? 'ON' : 'OFF'}</button>` : ''}
-          </div>
-        ` : `
-          <div class="app-card set-card" style="justify-content:center">
-            <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Zero-Bloat Learning</div>
-            <div class="app-pos" style="line-height:1.5">Vocabulum is free for teachers and students, with zero ads and U.S. student privacy compliance (FERPA / COPPA).</div>
-          </div>
-        `}
+        <div class="app-card set-card" style="justify-content:center">
+          <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Zero-Bloat Learning</div>
+          <div class="app-pos" style="line-height:1.5">Vocabulum is free for teachers and students, with zero ads and U.S. student privacy compliance (FERPA / COPPA).</div>
+        </div>
       </div>
 
       <div class="set-about-legal-row">
@@ -504,8 +629,9 @@ function render() {
     { id: 'account', icon: 'person', label: 'Account' },
     { id: 'auth', icon: 'passkey', label: 'Sign-in & Security' },
     { id: 'personalization', icon: 'palette', label: 'Personalization' },
+    { id: 'accessibility', icon: 'accessibility_new', label: 'Accessibility' },
     { id: 'notifications', icon: 'notifications_active', label: 'Notifications' },
-    { id: 'classes', icon: 'groups', label: 'Classes & School' },
+    { id: 'classes', icon: 'groups', label: 'Classes & Offline' },
     { id: 'about', icon: 'info', label: 'About & Legal' }
   ]
 
@@ -513,8 +639,9 @@ function render() {
     account: ['ACCOUNT', 'Account & Profile'],
     auth: ['SIGN-IN & SECURITY', 'Sign-in Methods'],
     personalization: ['PERSONALIZATION', 'Appearance'],
+    accessibility: ['ACCESSIBILITY', 'Reading & Audio'],
     notifications: ['NOTIFICATIONS', 'Alerts'],
-    classes: ['CLASSES & SCHOOL', 'School & Sync'],
+    classes: ['CLASSES & OFFLINE', 'School & Downloads'],
     about: ['ABOUT & LEGAL', 'About']
   }
   const [eyebrow, title] = titles[activeTab] || titles.account
@@ -538,12 +665,14 @@ function render() {
     bodyHtml = renderAuthTab(user)
   } else if (activeTab === 'personalization') {
     bodyHtml = renderPersonalizationTab(isDesk, isTeacher, chosenIds)
+  } else if (activeTab === 'accessibility') {
+    bodyHtml = renderAccessibilityTab()
   } else if (activeTab === 'notifications') {
     bodyHtml = renderNotificationsTab(perm)
   } else if (activeTab === 'classes') {
     bodyHtml = renderClassesTab(isTeacher)
   } else {
-    bodyHtml = renderAboutTab(isTeacher)
+    bodyHtml = renderAboutTab()
   }
 
   const legalFooterHtml = !legalView ? `
@@ -576,6 +705,12 @@ function render() {
                 <span class="dk-nav-label" style="flex:1;text-align:left">${l.label}</span>
               </a>
             `).join('')}
+            ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
+              <a class="dk-nav-btn" href="/admin" style="text-decoration:none;color:var(--red)">
+                ${ms('admin_panel_settings', 'ms-sm')}
+                <span class="dk-nav-label" style="flex:1;text-align:left">${adminStatus.isPlatformAdmin ? 'Admin Console' : 'District Console'}</span>
+              </a>
+            ` : ''}
             <div class="dk-side-divider"></div>
             <div class="dk-side-subhead">Settings</div>
             ${setTabs.map(t => `
@@ -629,15 +764,30 @@ function render() {
             <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
           </button>
 
+          ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
+            <div class="mob-set-group">
+              <a class="mob-set-row" href="/admin" style="text-decoration:none">
+                <span class="mob-set-ic">${ms('admin_panel_settings', 'ms-sm')}</span>
+                <span class="mob-set-txt"><b>${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'District Console'}</b><small>${adminStatus.isPlatformAdmin ? 'Mail, District Admins & Dev' : escapeHtml(adminStatus.districtSchool || 'School overview')}</small></span>
+                <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+              </a>
+            </div>
+          ` : ''}
+
           <div class="mob-set-group">
             <button type="button" class="mob-set-row" data-mob-sec="auth">
               <span class="mob-set-ic">${ms('passkey', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Sign-in &amp; Security</b><small>Google, Passkeys, Password</small></span>
+              <span class="mob-set-txt"><b>Sign-in &amp; Security</b><small>Google, Passkeys, Sessions</small></span>
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="personalization">
               <span class="mob-set-ic">${ms('palette', 'ms-sm')}</span>
               <span class="mob-set-txt"><b>Appearance</b><small>${escapeHtml(themeLabel)} · ${escapeHtml(iconLabel)} icon</small></span>
+              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+            </button>
+            <button type="button" class="mob-set-row" data-mob-sec="accessibility">
+              <span class="mob-set-ic">${ms('accessibility_new', 'ms-sm')}</span>
+              <span class="mob-set-txt"><b>Accessibility</b><small>Dyslexia, Text size, Slow audio</small></span>
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="notifications">
@@ -647,7 +797,7 @@ function render() {
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="classes">
               <span class="mob-set-ic">${ms('groups', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>School &amp; Classes</b><small>${escapeHtml(state.profile.school || 'Independent')}</small></span>
+              <span class="mob-set-txt"><b>Classes &amp; Offline</b><small>${offlinePacks.length} offline pack${offlinePacks.length === 1 ? '' : 's'}</small></span>
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
           </div>
@@ -731,6 +881,33 @@ function bindEvents(root) {
   if (outBtn) outBtn.onclick = async () => {
     await DB?.signOut?.()
     window.location.href = '/'
+  }
+
+  const exportBtn = root.querySelector('#setExportDataBtn')
+  if (exportBtn) exportBtn.onclick = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      appVersion: APP_VERSION,
+      email: DB?.getUser?.()?.email || '',
+      role: state.role,
+      profile: state.profile,
+      savedIds: state.savedIds,
+      recalledIds: state.recalledIds,
+      wordProgress: state.wordProgress,
+      wordNotes: state.wordNotes,
+      customWords: state.customWords,
+      customSets: state.customSets,
+      joinedClasses: state.joinedClasses,
+      streak: state.streak
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `vocabulum-my-data-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    showToast('Personal data exported (JSON)')
   }
 
   const userInp = root.querySelector('#setUserInp')
@@ -826,9 +1003,29 @@ function bindEvents(root) {
       unlinkGBtn.disabled = false; unlinkGBtn.textContent = 'Unlink'
       return showToast(res.error)
     }
+    await DB.logSecurityEvent?.('google_unlinked', 'Unlinked Google sign-in')
     await refreshAuthMethods()
     showToast('Google account unlinked')
   }
+
+  const outOthersBtn = root.querySelector('#setSignOutOthersBtn')
+  if (outOthersBtn) outOthersBtn.onclick = async () => {
+    outOthersBtn.disabled = true; outOthersBtn.textContent = 'Signing out...'
+    const res = await DB.signOutOtherDevices()
+    outOthersBtn.disabled = false; outOthersBtn.textContent = 'Sign Out Others'
+    if (res?.error) return showToast(res.error)
+    await refreshAuthMethods()
+    showToast('Signed out all other devices')
+  }
+
+  root.querySelectorAll('[data-set-idle]').forEach(btn => {
+    btn.onclick = () => {
+      state.idleLockMin = Number(btn.dataset.setIdle || 0)
+      saveState()
+      render()
+      showToast(state.idleLockMin ? `Shared Device Auto-Lock: ${state.idleLockMin} min` : 'Auto-Lock turned off')
+    }
+  })
 
   const passBtn = root.querySelector('#setSavePassBtn')
   const confPassInp = root.querySelector('#setConfPassInp')
@@ -845,6 +1042,7 @@ function bindEvents(root) {
     if (res?.error) return showToast(res.error)
     if (root.querySelector('#setNewPassInp')) root.querySelector('#setNewPassInp').value = ''
     if (root.querySelector('#setConfPassInp')) root.querySelector('#setConfPassInp').value = ''
+    await DB.logSecurityEvent?.('password_changed', 'Updated account password')
     await refreshAuthMethods()
     showToast('Password saved! Security alert sent to your email')
   }
@@ -855,6 +1053,7 @@ function bindEvents(root) {
     const res = await DB.registerPasskey()
     addPkBtn.disabled = false
     if (res?.error) return showToast(res.error)
+    await DB.logSecurityEvent?.('passkey_added', 'Added a device passkey')
     await refreshAuthMethods()
     showToast('Passkey added! Security alert sent to your email')
   }
@@ -864,6 +1063,7 @@ function bindEvents(root) {
       btn.disabled = true
       const res = await DB.deletePasskey(btn.dataset.setDelpk)
       if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      await DB.logSecurityEvent?.('passkey_removed', 'Removed a device passkey')
       await refreshAuthMethods()
       showToast('Passkey removed')
     }
@@ -886,6 +1086,19 @@ function bindEvents(root) {
       saveState(); render()
     }
   })
+
+  // Accessibility tab
+  root.querySelectorAll('[data-set-scale]').forEach(btn => {
+    btn.onclick = () => { state.fontScale = Number(btn.dataset.setScale || 100); saveState(); render() }
+  })
+  const dys = root.querySelector('#setDyslexiaTog')
+  if (dys) dys.onclick = () => { state.dyslexiaMode = !state.dyslexiaMode; saveState(); render() }
+  const hc = root.querySelector('#setContrastTog')
+  if (hc) hc.onclick = () => { state.highContrast = !state.highContrast; saveState(); render() }
+  const rm = root.querySelector('#setMotionTog')
+  if (rm) rm.onclick = () => { state.reducedMotion = !state.reducedMotion; saveState(); render() }
+  const sa = root.querySelector('#setSlowAudioTog')
+  if (sa) sa.onclick = () => { state.slowAudio = !state.slowAudio; saveState(); render() }
 
   // Notifications tab
   root.querySelectorAll('[data-set-remtog]').forEach(btn => {
@@ -923,6 +1136,63 @@ function bindEvents(root) {
     testPush.disabled = false
     showToast(res?.ok ? 'Test push notification sent!' : (res?.error || 'Could not send test push'))
   }
+
+  // Offline Downloads Manager
+  const dlOffBtn = root.querySelector('#setDlOfflineBtn')
+  if (dlOffBtn) dlOffBtn.onclick = async () => {
+    dlOffBtn.disabled = true; dlOffBtn.textContent = 'Downloading...'
+    try {
+      const packId = `pack-${Date.now()}`
+      const savedList = (state.savedIds || []).length
+      const classWords = (state.joinedClasses || []).reduce((acc, c) => acc + (c.words?.length || 0), 0)
+      const packData = {
+        savedIds: state.savedIds || [],
+        customWords: state.customWords || [],
+        customSets: state.customSets || [],
+        joinedClasses: state.joinedClasses || []
+      }
+      const jsonStr = JSON.stringify(packData)
+      if ('caches' in window) {
+        const cache = await caches.open(OFFLINE_CACHE_NAME)
+        await cache.put(`/offline-pack/${packId}.json`, new Response(jsonStr, { headers: { 'Content-Type': 'application/json' } }))
+      }
+      const wordCount = savedList + classWords + (state.customWords || []).length
+      offlinePacks.unshift({
+        id: packId,
+        title: `Study Pack (${new Date().toLocaleDateString()})`,
+        wordCount,
+        sizeKb: Math.max(1, Math.round(jsonStr.length / 1024)),
+        downloadedAt: Date.now()
+      })
+      saveOfflinePacks()
+      showToast('Study pack downloaded for offline use')
+    } catch {
+      showToast('Offline download failed')
+    }
+    dlOffBtn.disabled = false
+    render()
+  }
+  const clrOffBtn = root.querySelector('#setClearOfflineBtn')
+  if (clrOffBtn) clrOffBtn.onclick = async () => {
+    if ('caches' in window) await caches.delete(OFFLINE_CACHE_NAME).catch(() => {})
+    offlinePacks = []
+    saveOfflinePacks()
+    render()
+    showToast('Offline downloads cleared')
+  }
+  root.querySelectorAll('[data-del-pack]').forEach(btn => {
+    btn.onclick = async () => {
+      const id = btn.dataset.delPack
+      if ('caches' in window) {
+        const cache = await caches.open(OFFLINE_CACHE_NAME).catch(() => null)
+        if (cache) await cache.delete(`/offline-pack/${id}.json`).catch(() => {})
+      }
+      offlinePacks = offlinePacks.filter(p => p.id !== id)
+      saveOfflinePacks()
+      render()
+      showToast('Download removed')
+    }
+  })
 
   // About & Legal tab
   const chkUpd = root.querySelector('#setChkUpdBtn')
@@ -973,21 +1243,6 @@ function bindEvents(root) {
   root.querySelectorAll('[data-set-legal]').forEach(btn => {
     btn.onclick = () => { legalView = btn.dataset.setLegal; render() }
   })
-  const vRow = root.querySelector('#setVerRow')
-  if (vRow) vRow.onclick = () => {
-    devTapCount++
-    if (devTapCount >= 5) { devTapCount = 0; devUnlocked = true; showToast('Dev Tools unlocked'); render() }
-  }
-  const hDev = root.querySelector('#setHideDevBtn')
-  if (hDev) hDev.onclick = () => { devUnlocked = false; render() }
-  const swRole = root.querySelector('#setSwitchRoleBtn')
-  if (swRole) swRole.onclick = () => {
-    state.role = state.role === 'teacher' ? 'student' : 'teacher'
-    saveState()
-    window.location.href = state.role === 'teacher' ? '/teacher' : '/app'
-  }
-  const dPlan = root.querySelector('#setDistPlanBtn')
-  if (dPlan) dPlan.onclick = () => { state.districtPlan = !state.districtPlan; saveState(); render() }
 }
 
 async function boot() {
@@ -1000,14 +1255,21 @@ async function boot() {
     })
   }
   if (DB?.getUser?.()) {
-    const remote = await DB.pullUserState?.()
+    const [remote, adm] = await Promise.all([
+      DB.pullUserState?.().catch(() => null),
+      DB.getAdminStatus?.().catch(() => ({ isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }))
+    ])
     if (remote && remote.profile) {
       state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
     }
+    if (adm) adminStatus = adm
     await refreshAuthMethods(true)
     render()
-    if (linkedProviderParam === 'google') showToast('Google account connected!')
+    if (linkedProviderParam === 'google') {
+      await DB.logSecurityEvent?.('google_linked', 'Connected Google sign-in')
+      showToast('Google account connected!')
+    }
   }
   window.addEventListener('resize', () => {
     const nowDesk = isDesktopLayout()

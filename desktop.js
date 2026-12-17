@@ -360,7 +360,7 @@ function render() {
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
                   <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
-                    <img src="assets/icon-${ic.id}-192.png?v=129" alt="${ic.label}">
+                    <img src="assets/icon-${ic.id}-192.png?v=140" alt="${ic.label}">
                     <span>${ic.label}</span>
                   </button>
                 `).join('')}
@@ -548,7 +548,11 @@ function render() {
                 <div class="app-pos" style="font-size:14px">${escapeHtml(mainW.pos)}</div>
                 <span class="app-pill ${isMastered ? '' : 'red'}" style="font-size:11px;padding:3px 9px">${isMastered ? 'Mastered' : 'Learning'}</span>
               </div>
-              <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+              <div style="display:flex;align-items:center;gap:6px;flex:none">
+                <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:5px 9px;font-size:11.5px;font-weight:700">0.75x</button>
+                <button class="chip-btn" id="dkReadCardBtn" title="Read whole card aloud" style="padding:5px 9px;font-size:11.5px">${ms('record_voice_over', 'ms-xs')} Read</button>
+                <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+              </div>
             </div>
             ${wm.pron ? `<div class="app-pos">/${escapeHtml(wm.pron)}/</div>` : ''}
             <div class="app-def" style="font-size:17px;line-height:1.55">${escapeHtml(mainW.def)}</div>
@@ -1499,13 +1503,44 @@ function render() {
 
             <div class="cls-hscroll-head" style="margin-top:6px">
               <div class="app-eyebrow" style="color:var(--mute)">Class Words (${clsWords.length})</div>
-              ${clsWords.length > 2 ? `
-                <div class="cls-hscroll-arrows">
-                  <button class="cls-arrow-btn" data-hscroll-prev="dkTClsWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
-                  <button class="cls-arrow-btn" data-hscroll-next="dkTClsWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
-                </div>
-              ` : ''}
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <button class="chip-btn ${openCls.joinLocked ? 'on' : ''}" id="dkToggleLockCls" title="Lock or unlock new students from joining by code">${ms(openCls.joinLocked ? 'lock' : 'lock_open', 'ms-xs')} ${openCls.joinLocked ? 'Join Locked' : 'Lock Join'}</button>
+                ${clsWords.length ? `<button class="chip-btn" id="dkSmartboardBtn" title="Project words fullscreen for smartboard">${ms('cast', 'ms-xs')} Smartboard</button>` : ''}
+                ${clsWords.length > 2 ? `
+                  <div class="cls-hscroll-arrows">
+                    <button class="cls-arrow-btn" data-hscroll-prev="dkTClsWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
+                    <button class="cls-arrow-btn" data-hscroll-next="dkTClsWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
+                  </div>
+                ` : ''}
+              </div>
             </div>
+            ${(() => {
+              const mRows = (deps.getMasteryRows ? deps.getMasteryRows() : []).filter(r => r && Number(r.attempts || 0) > 0)
+              const byWord = new Map()
+              for (const r of mRows) {
+                const k = String(r.word || '').toLowerCase()
+                if (!k) continue
+                const cur = byWord.get(k) || { word: r.word, attempts: 0, correct: 0 }
+                cur.attempts += Number(r.attempts || 0)
+                cur.correct += Number(r.correct || 0)
+                byWord.set(k, cur)
+              }
+              const trouble = [...byWord.values()]
+                .map(x => ({ ...x, acc: Math.round((x.correct / Math.max(1, x.attempts)) * 100) }))
+                .filter(x => x.acc < 80)
+                .sort((a, b) => a.acc - b.acc)
+                .slice(0, 3)
+              if (!trouble.length) return ''
+              return `
+                <div class="app-card" style="padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span class="app-eyebrow" style="color:var(--red)">${ms('warning', 'ms-xs')} Class Trouble Words:</span>
+                    ${trouble.map(t => `<span class="app-pill red" style="font-size:11.5px">${escapeHtml(t.word)} (${t.acc}%)</span>`).join('')}
+                  </div>
+                  <button class="chip-btn" id="dkProjectTroubleBtn">${ms('cast', 'ms-xs')} Project Trouble Words</button>
+                </div>
+              `
+            })()}
             ${clsWords.length ? `
               <div class="cls-hscroll-row" id="dkTClsWordsRow">
                 ${clsWords.map(w => {
@@ -2031,6 +2066,16 @@ function render() {
             ${n.badge ? `<span class="dk-badge">${n.badge}</span>` : ''}
           </button>
         `).join('')}
+        ${(() => {
+          const adm = deps.getAdminStatus ? deps.getAdminStatus() : null
+          if (!adm || (!adm.isPlatformAdmin && !adm.isDistrictAdmin)) return ''
+          return `
+            <a class="dk-nav-btn" href="/admin" style="text-decoration:none;color:var(--red)" data-tip="${adm.isPlatformAdmin ? 'Admin Console' : 'District Console'}">
+              ${ms('admin_panel_settings', 'ms-sm')}
+              <span class="dk-nav-label" style="flex:1;text-align:left">${adm.isPlatformAdmin ? 'Admin Console' : 'District Console'}</span>
+            </a>
+          `
+        })()}
         ${inSettings ? `
           <div class="dk-side-divider"></div>
           <div class="dk-side-subhead">Settings</div>
@@ -2253,6 +2298,53 @@ function render() {
   shell.querySelectorAll('[data-dk-speak]').forEach(btn => {
     btn.onclick = e => { e.stopPropagation(); speakWord(btn.dataset.dkSpeak, btn) }
   })
+  const dkSlowBtn = shell.querySelector('#dkSlowAudioBtn')
+  if (dkSlowBtn) dkSlowBtn.onclick = () => deps.toggleSlowAudio?.()
+  const dkReadBtn = shell.querySelector('#dkReadCardBtn')
+  if (dkReadBtn) dkReadBtn.onclick = () => {
+    const f = getFeedWords()
+    const curW = f.find(w => w.id === activeDetailId) || f[0]
+    if (curW) deps.readCardAloud?.(curW, dkReadBtn)
+  }
+  const dkLockCls = shell.querySelector('#dkToggleLockCls')
+  if (dkLockCls && dOpenClassId) dkLockCls.onclick = () => deps.toggleClassJoinLock?.(dOpenClassId)
+  const dkSbBtn = shell.querySelector('#dkSmartboardBtn')
+  if (dkSbBtn && dOpenClassId) dkSbBtn.onclick = () => {
+    const tCls = getTeacherClasses().find(c => c.id === dOpenClassId)
+    if (!tCls) return
+    const books = getAssignedBooks().filter(b => b.classId === tCls.id || b.subject === tCls.name)
+    const sets = (state.customSets || []).filter(s => s.shared && s.classId === tCls.id)
+    const words = [
+      ...sets.flatMap(s => s.words || []),
+      ...state.customWords.filter(w => w.classId === tCls.id || w.source === tCls.name),
+      ...books.flatMap(b => b.words || [])
+    ]
+    deps.openSmartboardWordModal?.(words, 0)
+  }
+  const dkTrBtn = shell.querySelector('#dkProjectTroubleBtn')
+  if (dkTrBtn && dOpenClassId) dkTrBtn.onclick = () => {
+    const tCls = getTeacherClasses().find(c => c.id === dOpenClassId)
+    if (!tCls) return
+    const allW = getAllWords()
+    const mRows = (deps.getMasteryRows ? deps.getMasteryRows() : []).filter(r => r && Number(r.attempts || 0) > 0)
+    const byWord = new Map()
+    for (const r of mRows) {
+      const k = String(r.word || '').toLowerCase()
+      if (!k) continue
+      const cur = byWord.get(k) || { word: r.word, attempts: 0, correct: 0 }
+      cur.attempts += Number(r.attempts || 0)
+      cur.correct += Number(r.correct || 0)
+      byWord.set(k, cur)
+    }
+    const troubleNames = [...byWord.values()]
+      .map(x => ({ ...x, acc: x.correct / Math.max(1, x.attempts) }))
+      .filter(x => x.acc < 0.8)
+      .sort((a, b) => a.acc - b.acc)
+      .slice(0, 3)
+      .map(x => x.word.toLowerCase())
+    const words = troubleNames.map(n => allW.find(w => (w.word || '').toLowerCase() === n) || { word: n, def: '' })
+    deps.openSmartboardWordModal?.(words, 0)
+  }
   shell.querySelectorAll('[data-dk-save]').forEach(btn => {
     btn.onclick = () => { toggleSave(btn.dataset.dkSave); render() }
   })

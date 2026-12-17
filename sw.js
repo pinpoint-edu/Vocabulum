@@ -1,8 +1,9 @@
-const CACHE_NAME = 'vocabulum-pwa-v135'
+const CACHE_NAME = 'vocabulum-pwa-v140'
 const ASSETS = [
   './',
   './index.html',
   './settings.html',
+  './admin.html',
   './styles.css',
   './data.js',
   './supabase.js',
@@ -14,6 +15,7 @@ const ASSETS = [
   './classroom.js',
   './modals.js',
   './settings.js',
+  './admin.js',
   './desktop.js',
   './app.js',
   './manifest.webmanifest',
@@ -36,7 +38,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME && k !== 'vocabulum-piper-audio-v2' && k !== 'vocabulum-piper-model-v1').map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME && k !== 'vocabulum-piper-audio-v2' && k !== 'vocabulum-piper-model-v1' && k !== 'vocabulum-offline-packs-v1').map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   )
 })
@@ -52,7 +54,9 @@ self.addEventListener('fetch', event => {
   }
 
   if (event.request.mode === 'navigate') {
-    const fallbackDoc = url.pathname.startsWith('/settings') ? './settings.html' : './index.html'
+    const fallbackDoc = url.pathname.startsWith('/settings')
+      ? './settings.html'
+      : (url.pathname.startsWith('/admin') ? './admin.html' : './index.html')
     event.respondWith(
       fetch(event.request, { cache: 'no-cache' })
         .then(resp => {

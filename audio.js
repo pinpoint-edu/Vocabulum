@@ -13,6 +13,11 @@ let piperSession = null
 let piperLoading = null
 let piperStatus = 'Idle'
 let toastFn = () => {}
+let slowMode = false
+
+function setSlowMode(on) {
+  slowMode = Boolean(on)
+}
 
 // Pre-warm iOS speechSynthesis voice list
 if ('speechSynthesis' in window) {
@@ -280,14 +285,14 @@ function speakSystem(word, btn) {
     if (best) u.voice = best
     u.lang = best?.lang || 'en-US'
     u.volume = 1.0
-    u.rate = 0.94
+    u.rate = slowMode ? 0.72 : 0.94
     u.pitch = 1.0
     if (btn) {
       btn.classList.add('speaking')
       const done = () => btn.classList.remove('speaking')
       u.onend = done
       u.onerror = done
-      setTimeout(done, 3500)
+      setTimeout(done, Math.max(3500, String(word || '').length * 85))
     }
     synth.speak(u)
   } catch {
@@ -343,15 +348,31 @@ function speakWord(word, btn) {
   })()
 }
 
+function readCardAloud(wordObj, btn) {
+  if (!wordObj) return
+  const parts = [
+    wordObj.word || '',
+    wordObj.pos ? `${wordObj.pos}.` : '',
+    wordObj.def || '',
+    wordObj.example ? `Example: ${wordObj.example}` : ''
+  ].filter(Boolean)
+  const text = parts.join(' ')
+  if (!text) return
+  stopAllAudio()
+  speakSystem(text, btn)
+}
+
 window.VOCABULUM_AUDIO = {
   CUSTOM_AUDIO_CACHE,
   PIPER_MODEL_CACHE,
   configure,
+  setSlowMode,
   getVoiceStatus,
   stopAllAudio,
   loadCachedPiperIndex,
   getPiperSession,
   generateWordAudio,
-  speakWord
+  speakWord,
+  readCardAloud
 }
 })()

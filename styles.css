@@ -5129,6 +5129,47 @@ body.desktop-mode textarea:focus-visible {
   color: var(--ink);
   text-decoration: underline;
 }
+
+/* ---------- Accessibility Modes & Focus Rings (v1.2.0) ---------- */
+:focus-visible {
+  outline: 2.5px solid var(--red);
+  outline-offset: 2px;
+}
+:root[data-dyslexia="1"] body,
+:root[data-dyslexia="1"] .app-def,
+:root[data-dyslexia="1"] .app-pos,
+:root[data-dyslexia="1"] .cr-para {
+  font-family: 'Verdana', 'Arial', sans-serif !important;
+  letter-spacing: 0.04em !important;
+  word-spacing: 0.12em !important;
+  line-height: 1.68 !important;
+}
+:root[data-font-scale="115"] { font-size: 115%; }
+:root[data-font-scale="115"] .app-def { font-size: 18px !important; }
+:root[data-font-scale="115"] .app-pos { font-size: 14px !important; }
+:root[data-font-scale="130"] { font-size: 130%; }
+:root[data-font-scale="130"] .app-def { font-size: 20px !important; }
+:root[data-font-scale="130"] .app-pos { font-size: 15.5px !important; }
+:root[data-high-contrast="1"] {
+  --line: var(--ink);
+  --mute: var(--ink);
+}
+:root[data-high-contrast="1"] .app-card,
+:root[data-high-contrast="1"] .app-btn,
+:root[data-high-contrast="1"] .app-input {
+  border-width: 2px !important;
+}
+:root[data-reduced-motion="1"] *,
+:root[data-reduced-motion="1"] *::before,
+:root[data-reduced-motion="1"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .acct-switch-ring { animation-duration: 2s; }
+}
 @media (max-width: 600px) {
   .set-field-row {
     grid-template-columns: 1fr;

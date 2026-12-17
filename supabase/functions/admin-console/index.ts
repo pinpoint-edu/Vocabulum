@@ -1,0 +1,314 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+}
+
+const OWNER_EMAIL = 'w.crew.belknap@gmail.com'
+const ALLOWED_FROM = [
+  'Vocabulum <noreply@v.demopendium.org>',
+  'Wyatt · Vocabulum <wyatt@v.demopendium.org>',
+  'Vocabulum Support <support@v.demopendium.org>',
+  'Vocabulum Districts <districts@v.demopendium.org>'
+]
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json' }
+  })
+}
+
+function escapeHtml(s: string) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m] || m))
+}
+
+function buildBrandedEmailHtml(subject: string, bodyText: string) {
+  const paras = String(bodyText || '')
+    .split(/\n{2,}/)
+    .map(p => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#2a2018">${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
+    .join('')
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background-color:#e6dbc0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2a2018"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#e6dbc0;padding:28px 14px"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#fffdf7;border:1px solid #d9cbb0;border-radius:20px;overflow:hidden"><tr><td style="padding:18px 28px;background-color:#f7f0de;border-bottom:1px solid #e6dbc0"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:10px;vertical-align:middle"><img src="https://v.demopendium.org/assets/logos/seal/mesa/vocabulum-mesa-192.png" width="38" height="38" alt="Vocabulum" style="display:block;border:none"></td><td style="vertical-align:middle;font-size:19px;font-weight:700;color:#2a2018;letter-spacing:-0.02em;font-family:Georgia,'Times New Roman',serif">Vocabulum</td></tr></table></td></tr><tr><td style="padding:28px 28px 24px;background-color:#8a3122;color:#ffffff"><div style="font-size:24px;font-weight:700;line-height:1.2;font-family:Georgia,'Times New Roman',serif;color:#ffffff">${escapeHtml(subject)}</div></td></tr><tr><td style="padding:28px">${paras}</td></tr><tr><td style="padding:18px 28px;background-color:#f7f0de;border-top:1px solid #e6dbc0;font-size:12px;line-height:1.6;color:#7a6856"><div style="margin-bottom:4px"><a href="https://v.demopendium.org" style="color:#2a2018;font-weight:600;text-decoration:none">Vocabulum</a>&nbsp;·&nbsp;<a href="https://v.demopendium.org/privacy" style="color:#7a6856;text-decoration:none">Privacy Policy</a>&nbsp;·&nbsp;<a href="https://v.demopendium.org/terms" style="color:#7a6856;text-decoration:none">Terms of Service</a></div><div>© 2026 Vocabulum</div></td></tr></table></td></tr></table></body></html>`
+}
+
+async function sendViaResend(from: string, to: string, subject: string, text: string, branded = true) {
+  const apiKey = Deno.env.get('RESEND_API_KEY')
+  if (!apiKey) return { error: 'RESEND_API_KEY secret is not configured.' }
+  const payload: Record<string, unknown> = {
+    from,
+    to: [to],
+    subject,
+    text
+  }
+  if (branded) payload.html = buildBrandedEmailHtml(subject, text)
+  const resp = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(payload)
+  })
+  const out = await resp.json().catch(() => ({}))
+  if (!resp.ok) return { error: out?.message || out?.name || 'Resend API failed.' }
+  return { id: out?.id || '' }
+}
+
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL')!
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+  const admin = createClient(supabaseUrl, serviceKey)
+
+  const authHeader = req.headers.get('Authorization') || ''
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim()
+  if (!token) return json({ error: 'Unauthorized' }, 401)
+  const { data: uData, error: uErr } = await admin.auth.getUser(token)
+  if (uErr || !uData?.user?.email) return json({ error: 'Invalid session' }, 401)
+
+  const callerEmail = uData.user.email.toLowerCase()
+  const callerId = uData.user.id
+
+  const [{ data: paRow }, { data: daRow }] = await Promise.all([
+    admin.from('platform_admins').select('*').ilike('email', callerEmail).maybeSingle(),
+    admin.from('district_admins').select('*').ilike('email', callerEmail).eq('active', true).maybeSingle()
+  ])
+  const isOwner = callerEmail === OWNER_EMAIL
+  const isPlatformAdmin = isOwner || Boolean(paRow)
+  const isDistrictAdmin = Boolean(daRow)
+
+  let body: Record<string, unknown> = {}
+  try { body = await req.json() } catch { return json({ error: 'Invalid JSON' }, 400) }
+  const action = String(body.action || '')
+
+  if (action === 'status') {
+    return json({
+      isOwner,
+      isPlatformAdmin,
+      isDistrictAdmin,
+      districtSchool: daRow?.school_name || '',
+      planTier: daRow?.plan_tier || ''
+    })
+  }
+
+  // District Admin scoped overview (also accessible to Platform Admins for any school)
+  if (action === 'district-overview') {
+    if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
+    const school = isPlatformAdmin && body.school ? String(body.school) : (daRow?.school_name || '')
+    if (!school) return json({ school: '', classes: [], teachersCount: 0, studentsCount: 0, totalWords: 0 })
+    const { data: classes } = await admin
+      .from('classes')
+      .select('id, name, join_code, teacher_id, school, join_locked, books_json, custom_words_json, updated_at')
+      .ilike('school', school)
+      .order('updated_at', { ascending: false })
+    const clsList = classes || []
+    const clsIds = clsList.map(c => c.id)
+    let studentsCount = 0
+    if (clsIds.length) {
+      const { count } = await admin
+        .from('class_memberships')
+        .select('id', { count: 'exact', head: true })
+        .in('class_id', clsIds)
+      studentsCount = count || 0
+    }
+    const teacherIds = new Set(clsList.map(c => c.teacher_id).filter(Boolean))
+    const totalWords = clsList.reduce((acc, c) => {
+      const bw = Array.isArray(c.books_json) ? c.books_json.reduce((s: number, b: Record<string, unknown>) => s + (Array.isArray(b.words) ? b.words.length : 0), 0) : 0
+      const cw = Array.isArray(c.custom_words_json) ? c.custom_words_json.length : 0
+      return acc + bw + cw
+    }, 0)
+    return json({
+      school,
+      classes: clsList.map(c => ({
+        id: c.id,
+        name: c.name,
+        join_code: c.join_code,
+        join_locked: Boolean(c.join_locked),
+        booksCount: Array.isArray(c.books_json) ? c.books_json.length : 0,
+        wordsCount: (Array.isArray(c.custom_words_json) ? c.custom_words_json.length : 0) + (Array.isArray(c.books_json) ? c.books_json.reduce((s: number, b: Record<string, unknown>) => s + (Array.isArray(b.words) ? b.words.length : 0), 0) : 0),
+        updated_at: c.updated_at
+      })),
+      teachersCount: teacherIds.size,
+      studentsCount,
+      totalWords
+    })
+  }
+
+  if (action === 'district-toggle-lock') {
+    if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
+    const classId = String(body.classId || '')
+    const locked = Boolean(body.locked)
+    if (!classId) return json({ error: 'Missing classId' }, 400)
+    const { data: cls } = await admin.from('classes').select('id, school').eq('id', classId).maybeSingle()
+    if (!cls) return json({ error: 'Class not found' }, 404)
+    if (!isPlatformAdmin && (cls.school || '').toLowerCase() !== (daRow?.school_name || '').toLowerCase()) {
+      return json({ error: 'Class is outside your district.' }, 403)
+    }
+    const { error } = await admin.from('classes').update({ join_locked: locked }).eq('id', classId)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true, join_locked: locked })
+  }
+
+  // Everything below requires Platform Admin
+  if (!isPlatformAdmin) return json({ error: 'Platform admin access required.' }, 403)
+
+  if (action === 'list-admins') {
+    const { data } = await admin.from('platform_admins').select('*').order('created_at', { ascending: true })
+    return json({ admins: data || [] })
+  }
+
+  if (action === 'add-admin') {
+    const email = String(body.email || '').trim().toLowerCase()
+    if (!email || !email.includes('@')) return json({ error: 'Enter a valid email.' }, 400)
+    const { error } = await admin.from('platform_admins').upsert({
+      email,
+      is_owner: email === OWNER_EMAIL,
+      added_by: callerEmail
+    }, { onConflict: 'email' })
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true })
+  }
+
+  if (action === 'remove-admin') {
+    const email = String(body.email || '').trim().toLowerCase()
+    if (!email || email === OWNER_EMAIL) return json({ error: 'Cannot remove owner admin.' }, 400)
+    const { error } = await admin.from('platform_admins').delete().ilike('email', email)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true })
+  }
+
+  if (action === 'list-district-admins') {
+    const { data } = await admin.from('district_admins').select('*').order('created_at', { ascending: false })
+    return json({ districtAdmins: data || [] })
+  }
+
+  if (action === 'provision-district-admin') {
+    const email = String(body.email || '').trim().toLowerCase()
+    const password = String(body.password || '').trim()
+    const schoolName = String(body.schoolName || '').trim()
+    const sendEmail = Boolean(body.sendEmail)
+    if (!email || !email.includes('@')) return json({ error: 'Enter a valid admin email.' }, 400)
+    if (password.length < 8) return json({ error: 'Password must be at least 8 characters.' }, 400)
+    if (!schoolName) return json({ error: 'Enter the school or district name.' }, 400)
+
+    let targetUserId = ''
+    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { role: 'district_admin', school: schoolName }
+    })
+    if (created?.user?.id) {
+      targetUserId = created.user.id
+    } else {
+      // User already exists: find and update password
+      const { data: listData } = await admin.auth.admin.listUsers({ page: 1, perPage: 500 })
+      const existing = (listData?.users || []).find(u => (u.email || '').toLowerCase() === email)
+      if (!existing) return json({ error: createErr?.message || 'Could not create district admin user.' }, 500)
+      targetUserId = existing.id
+      const { error: updErr } = await admin.auth.admin.updateUserById(targetUserId, {
+        password,
+        email_confirm: true,
+        user_metadata: { ...(existing.user_metadata || {}), role: 'district_admin', school: schoolName }
+      })
+      if (updErr) return json({ error: updErr.message }, 500)
+    }
+
+    await admin.from('district_admins').upsert({
+      user_id: targetUserId,
+      email,
+      school_name: schoolName,
+      plan_tier: 'district',
+      approved_by: callerEmail,
+      active: true
+    }, { onConflict: 'email' })
+
+    await admin.from('user_profiles').upsert({
+      user_id: targetUserId,
+      email,
+      role: 'district_admin',
+      school: schoolName,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' })
+
+    if (sendEmail) {
+      const subj = `Your Vocabulum District Admin Access (${schoolName})`
+      const text = `Hello,\n\nYour District Administrator account for ${schoolName} has been approved on Vocabulum.\n\nSign in at: https://v.demopendium.org/login\nEmail: ${email}\nTemporary Password: ${password}\n\nPlease change your password or add a Passkey in Settings -> Sign-in & Security after signing in.\n\nVocabulum Team`
+      const sent = await sendViaResend(ALLOWED_FROM[3], email, subj, text, true)
+      if (!sent.error) {
+        await admin.from('admin_mail_log').insert({
+          sent_by: callerEmail,
+          from_addr: ALLOWED_FROM[3],
+          to_addr: email,
+          subject: subj,
+          body_text: text,
+          resend_id: sent.id || ''
+        })
+      }
+    }
+
+    return json({ ok: true, userId: targetUserId })
+  }
+
+  if (action === 'revoke-district-admin') {
+    const id = String(body.id || '')
+    if (!id) return json({ error: 'Missing id' }, 400)
+    const { error } = await admin.from('district_admins').update({ active: false }).eq('id', id)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true })
+  }
+
+  if (action === 'send-mail') {
+    const fromIdx = Number(body.fromIdx || 0)
+    const fromAddr = ALLOWED_FROM[fromIdx] || ALLOWED_FROM[0]
+    const to = String(body.to || '').trim()
+    const subject = String(body.subject || '').trim()
+    const text = String(body.text || '').trim()
+    const branded = body.branded !== false
+    if (!to || !to.includes('@')) return json({ error: 'Enter a valid recipient email.' }, 400)
+    if (!subject || !text) return json({ error: 'Subject and message are required.' }, 400)
+    const res = await sendViaResend(fromAddr, to, subject, text, branded)
+    if (res.error) return json({ error: res.error }, 500)
+    await admin.from('admin_mail_log').insert({
+      sent_by: callerEmail,
+      from_addr: fromAddr,
+      to_addr: to,
+      subject,
+      body_text: text,
+      resend_id: res.id || ''
+    })
+    return json({ ok: true, id: res.id || '' })
+  }
+
+  if (action === 'list-mail') {
+    const { data: logs } = await admin
+      .from('admin_mail_log')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(40)
+    let resendRecent: unknown[] = []
+    const apiKey = Deno.env.get('RESEND_API_KEY')
+    if (apiKey) {
+      try {
+        const r = await fetch('https://api.resend.com/emails?limit=25', {
+          headers: { Authorization: `Bearer ${apiKey}` }
+        })
+        if (r.ok) {
+          const d = await r.json()
+          resendRecent = Array.isArray(d?.data) ? d.data : []
+        }
+      } catch {}
+    }
+    return json({
+      fromOptions: ALLOWED_FROM,
+      logs: logs || [],
+      resendRecent
+    })
+  }
+
+  return json({ error: `Unknown action: ${action}` }, 400)
+})

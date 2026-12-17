@@ -692,6 +692,7 @@ async function pruneExpiredVaultAccounts() {
 
 async function saveCurrentSessionToVault() {
   try {
+    if (localStorage.getItem('vocabulum_shared_device') === '1') return false
     const sb = await getClient()
     if (!sb) return false
     const { data } = await sb.auth.getSession()
@@ -895,6 +896,7 @@ async function publishTeacherClass(cls, books, customWords, school = '', sharedS
       roster_json: Array.isArray(cls.roster) ? cls.roster : [],
       sets_json: Array.isArray(sharedSets) ? sharedSets : [],
       units_json: Array.isArray(cls.units) ? cls.units : [],
+      join_locked: Boolean(cls.joinLocked),
       updated_at: new Date().toISOString()
     }
     const { error } = await sb.from('classes').upsert(payload, { onConflict: 'id' })
@@ -1071,11 +1073,12 @@ async function joinClassByCode(rawCode) {
   try {
     const { data, error } = await sb
       .from('classes')
-      .select('id, join_code, name, school, color, books_json, custom_words_json, roster_json, sets_json')
+      .select('id, join_code, name, school, color, join_locked, books_json, custom_words_json, roster_json, sets_json')
       .eq('join_code', code)
       .maybeSingle()
     if (error) return { error: error.message }
     if (!data) return { error: `No class found for code "${code}".` }
+    if (data.join_locked) return { error: 'This class is currently locked by the teacher.' }
     if (currentUser) {
       try {
         await sb.from('class_memberships')
@@ -1300,6 +1303,99 @@ async function sendTestBackgroundPush(wordObj) {
   }
 }
 
+function getDeviceLabel() {
+  const ua = navigator.userAgent || ''
+  if (/iPhone/i.test(ua)) return 'iPhone'
+  if (/iPad/i.test(ua)) return 'iPad'
+  if (/CrOS/i.test(ua)) return 'Chromebook'
+  if (/Mac/i.test(ua)) return 'Mac'
+  if (/Win/i.test(ua)) return 'Windows PC'
+  return 'Web Browser'
+}
+
+async function logSecurityEvent(eventType, detail = '') {
+  const sb = await getClient()
+  if (!sb || !currentUser) return
+  try {
+    await sb.from('security_events').insert({
+      user_id: currentUser.id,
+      event_type: String(eventType || 'activity'),
+      detail: String(detail || ''),
+      device: getDeviceLabel()
+    })
+  } catch {}
+}
+
+async function getSecurityEvents(limit = 20) {
+  const sb = await getClient()
+  if (!sb || !currentUser) return []
+  try {
+    const { data } = await sb
+      .from('security_events')
+      .select('id, event_type, detail, device, created_at')
+      .eq('user_id', currentUser.id)
+      .order('created_at', { ascending: false })
+      .limit(limit)
+    return Array.isArray(data) ? data : []
+  } catch {
+    return []
+  }
+}
+
+async function signOutOtherDevices() {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { error: 'Sign in first.' }
+  try {
+    const { error } = await sb.auth.signOut({ scope: 'others' })
+    if (error) return { error: error.message }
+    await logSecurityEvent('sign_out_others', 'Signed out all other devices')
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+let cachedAdminStatus = null
+let cachedAdminEmail = ''
+
+async function callAdminConsole(payload) {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { error: 'Sign in first.' }
+  try {
+    const { data: sess } = await sb.auth.getSession()
+    const token = sess?.session?.access_token
+    if (!token) return { error: 'Sign in first.' }
+    const resp = await fetch(`${SUPABASE_URL}/functions/v1/admin-console`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(payload || {})
+    })
+    const out = await resp.json().catch(() => ({}))
+    if (!resp.ok) return { error: out?.error || 'Admin request failed.' }
+    return out
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function getAdminStatus(force = false) {
+  const email = (currentUser?.email || '').toLowerCase()
+  if (!email) return { isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
+  if (!force && cachedAdminStatus && cachedAdminEmail === email) return cachedAdminStatus
+  const res = await callAdminConsole({ action: 'status' })
+  if (res?.error) {
+    const fallback = { isOwner: email === 'w.crew.belknap@gmail.com', isPlatformAdmin: email === 'w.crew.belknap@gmail.com', isDistrictAdmin: false, districtSchool: '' }
+    cachedAdminStatus = fallback; cachedAdminEmail = email
+    return fallback
+  }
+  cachedAdminStatus = res
+  cachedAdminEmail = email
+  return res
+}
+
 window.VOCABULUM_DB = {
   SUPABASE_URL,
   VAPID_PUBLIC_KEY,
@@ -1317,6 +1413,12 @@ window.VOCABULUM_DB = {
   updateEmail,
   updatePassword,
   sendSecurityNotification,
+  logSecurityEvent,
+  getSecurityEvents,
+  signOutOtherDevices,
+  callAdminConsole,
+  getAdminStatus,
+  getDeviceLabel,
   getMfaStatus,
   isPasskeySupported,
   listPasskeys,
