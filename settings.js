@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.18'
-const APP_BUILD = 'vocabulum-pwa-v128'
+const APP_VERSION = '1.1.19'
+const APP_BUILD = 'vocabulum-pwa-v129'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -86,12 +86,12 @@ function saveState() {
 
 function getAppIconUrl(size = 192) {
   const id = state.appIcon || 'mesa'
-  return `assets/icon-${id}-${size}.png?v=127`
+  return `assets/icon-${id}-${size}.png?v=129`
 }
 
 function getSealLogoUrl(size = 192) {
   const id = state.appIcon || 'mesa'
-  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=127`
+  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=129`
 }
 
 function applyTheme() {
@@ -347,7 +347,7 @@ function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
               <button type="button" class="icon-opt ${activeIcon === ic.id ? 'on' : ''}" data-set-icon="${ic.id}">
-                <img src="assets/icon-${ic.id}-192.png?v=127" alt="${ic.label}">
+                <img src="assets/icon-${ic.id}-192.png?v=129" alt="${ic.label}">
                 <span>${ic.label}</span>
               </button>
             `).join('')}
