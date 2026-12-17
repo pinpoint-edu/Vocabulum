@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.17'
-const APP_BUILD = 'vocabulum-pwa-v127'
+const APP_VERSION = '1.1.18'
+const APP_BUILD = 'vocabulum-pwa-v128'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1787,9 +1787,18 @@ function switchTab(tabName) {
 
 /* ---------- Overlay (Word Detail / Teacher / School Finder) ---------- */
 function openOverlay(spec) {
+  const el = document.getElementById('overlayView')
+  if (
+    spec?.type === 'detail' &&
+    activeOverlay?.type === 'detail' &&
+    activeOverlay.wordId === spec.wordId &&
+    el?.classList.contains('open')
+  ) {
+    closeOverlay()
+    return
+  }
   activeOverlay = spec
   renderOverlay()
-  const el = document.getElementById('overlayView')
   el.style.transform = ''
   requestAnimationFrame(() => el.classList.add('open'))
 }
@@ -3923,7 +3932,7 @@ function renderHomePane() {
       </div>
     </div>
     <div class="app-head">
-      <div class="app-brand">Vocabulum</div>
+      <div class="app-brand app-brand-logo"><img src="${getSealLogoUrl(192)}" alt="" class="app-brand-seal"><span>Vocabulum</span></div>
       <div style="display:flex;align-items:center;gap:8px">
         <div class="class-wrap">
           <span>${escapeHtml(meta.label)}</span>
@@ -6379,9 +6388,12 @@ function renderTeacherShell() {
     } else {
       bodyHtml = `
         <div class="app-head">
-          <div>
-            ${state.profile.school ? `<div class="app-eyebrow">${escapeHtml(state.profile.school)}</div>` : ''}
-            <div class="app-brand" style="font-size:26px">Classes</div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <img src="${getSealLogoUrl(192)}" alt="" class="app-brand-seal" style="width:32px;height:32px">
+            <div>
+              ${state.profile.school ? `<div class="app-eyebrow">${escapeHtml(state.profile.school)}</div>` : ''}
+              <div class="app-brand" style="font-size:25px;line-height:1.1">Classes</div>
+            </div>
           </div>
           <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
         </div>
@@ -6669,21 +6681,63 @@ function renderTeacherShell() {
     `
   }
 
+  const T_TABS = ['classes', 'books', 'add', 'words']
+  const tDockIdx = Math.max(0, T_TABS.indexOf(teacherTab))
   shell.innerHTML = `
     <div class="teacher-body">${bodyHtml}</div>
-    <nav class="teacher-dock" aria-label="Teacher Navigation">
-      <button class="t-dock-btn ${teacherTab === 'classes' ? 'on' : ''}" data-ttab="classes">${ms('groups', 'ms-sm')}<span>Classes</span></button>
-      <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books">${ms('menu_book', 'ms-sm')}<span>Books</span></button>
-      <button class="t-dock-btn ${teacherTab === 'add' ? 'on' : ''}" data-ttab="add">${ms('add_circle', 'ms-sm')}<span>Add Book</span></button>
-      <button class="t-dock-btn ${teacherTab === 'words' ? 'on' : ''}" data-ttab="words">${ms('spellcheck', 'ms-sm')}<span>Words</span></button>
+    <nav class="teacher-dock" id="teacherDock" aria-label="Teacher Navigation">
+      <div class="dock-pill" id="teacherDockPill" aria-hidden="true" style="transform:translateX(${tDockIdx * 100}%)"></div>
+      <button class="t-dock-btn ${teacherTab === 'classes' ? 'on' : ''}" data-ttab="classes" data-tidx="0">${ms('groups', 'ms-sm')}<span>Classes</span></button>
+      <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books" data-tidx="1">${ms('menu_book', 'ms-sm')}<span>Books</span></button>
+      <button class="t-dock-btn ${teacherTab === 'add' ? 'on' : ''}" data-ttab="add" data-tidx="2">${ms('add_circle', 'ms-sm')}<span>Add Book</span></button>
+      <button class="t-dock-btn ${teacherTab === 'words' ? 'on' : ''}" data-ttab="words" data-tidx="3">${ms('spellcheck', 'ms-sm')}<span>Words</span></button>
     </nav>
   `
 
   const tSetBtn = shell.querySelector('#tOpenSettingsBtn')
   if (tSetBtn) tSetBtn.onclick = openSettingsSheet
-  shell.querySelectorAll('[data-ttab]').forEach(btn => {
-    btn.onclick = () => { teacherTab = btn.dataset.ttab; renderTeacherShell() }
-  })
+
+  // Draggable Liquid Glass Pill Slider for Teacher Dock (matches Student Dock!)
+  const tDock = shell.querySelector('#teacherDock')
+  const tPill = shell.querySelector('#teacherDockPill')
+  if (tDock && tPill) {
+    let tdActive = false
+    let tdTargetIdx = tDockIdx
+    const updateTeacherDockDrag = clientX => {
+      const rect = tDock.getBoundingClientRect()
+      const innerW = rect.width - 10
+      const slotW = innerW / 4
+      const relX = Math.max(0, Math.min(innerW - slotW, clientX - rect.left - 5 - slotW / 2))
+      const frac = relX / slotW
+      tPill.style.transform = `translateX(${frac * 100}%) scale(1.12, 1.14)`
+      tdTargetIdx = Math.max(0, Math.min(3, Math.round(frac)))
+      tDock.querySelectorAll('.t-dock-btn').forEach((b, i) => b.classList.toggle('on', i === tdTargetIdx))
+    }
+    tDock.addEventListener('pointerdown', e => {
+      tdActive = true
+      tdTargetIdx = tDockIdx
+      tDock.setPointerCapture?.(e.pointerId)
+      tPill.classList.add('dragging')
+      updateTeacherDockDrag(e.clientX)
+    })
+    tDock.addEventListener('pointermove', e => {
+      if (!tdActive) return
+      updateTeacherDockDrag(e.clientX)
+    })
+    const finishTeacherDock = () => {
+      if (!tdActive) return
+      tdActive = false
+      tPill.classList.remove('dragging')
+      tPill.style.transform = `translateX(${tdTargetIdx * 100}%)`
+      const nextTab = T_TABS[tdTargetIdx] || 'classes'
+      if (nextTab !== teacherTab) {
+        teacherTab = nextTab
+        renderTeacherShell()
+      }
+    }
+    tDock.addEventListener('pointerup', finishTeacherDock)
+    tDock.addEventListener('pointercancel', finishTeacherDock)
+  }
   const emptyAdd = shell.querySelector('#tEmptyAddBtn')
   if (emptyAdd) emptyAdd.onclick = () => { teacherTab = 'add'; renderTeacherShell() }
 
