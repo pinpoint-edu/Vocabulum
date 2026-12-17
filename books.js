@@ -46,6 +46,15 @@ function searchBooks(query) {
   })
 }
 
+function fetchJsonWithTimeout(url, ms = 3500) {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), ms)
+  return fetch(url, { signal: ctrl.signal })
+    .then(r => (r.ok ? r.json() : null))
+    .catch(() => null)
+    .finally(() => clearTimeout(t))
+}
+
 async function searchExternalBooks(query) {
   const q = String(query || '').trim()
   if (q.length < 2) return []
@@ -53,10 +62,8 @@ async function searchExternalBooks(query) {
   if (extSearchCache.has(key)) return extSearchCache.get(key)
 
   const [gutenRes, olRes] = await Promise.all([
-    fetch(`https://gutendex.com/books/?search=${encodeURIComponent(q)}&languages=en`)
-      .then(r => r.ok ? r.json() : null).catch(() => null),
-    fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=10&fields=key,title,author_name,first_publish_year,cover_i`)
-      .then(r => r.ok ? r.json() : null).catch(() => null)
+    fetchJsonWithTimeout(`https://gutendex.com/books/?search=${encodeURIComponent(q)}&languages=en`, 3500),
+    fetchJsonWithTimeout(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=10&fields=key,title,author_name,first_publish_year,cover_i`, 3500)
   ])
 
   const out = []
@@ -119,7 +126,11 @@ async function loadBookChapters(bookId) {
     resp = await fetch(`./assets/books/${bookId}.txt`).catch(() => null)
   } else if (String(bookId || '').startsWith('pg-')) {
     const pgId = String(bookId).replace(/^pg-/, '')
-    resp = await fetch(`${BOOK_PROXY_URL}?pgId=${encodeURIComponent(pgId)}`).catch(() => null)
+    const ctrl = new AbortController()
+    const t = setTimeout(() => ctrl.abort(), 7000)
+    resp = await fetch(`${BOOK_PROXY_URL}?pgId=${encodeURIComponent(pgId)}`, { signal: ctrl.signal })
+      .catch(() => null)
+      .finally(() => clearTimeout(t))
   }
   if (!resp || !resp.ok) return []
   const txt = await resp.text()
