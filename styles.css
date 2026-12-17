@@ -4501,12 +4501,15 @@ body.desktop-mode textarea:focus-visible {
 
 /* ---------- Desktop Sidebar Footer 3-Squircle Action Row ---------- */
 .dk-side-foot-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 .dk-foot-sq {
+  width: 40px;
   height: 40px;
+  padding: 0;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--card);
@@ -4515,7 +4518,15 @@ body.desktop-mode textarea:focus-visible {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex: none;
+  overflow: hidden;
   transition: background .14s ease, border-color .14s ease, color .14s ease;
+}
+.dk-foot-sq img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .dk-foot-sq:hover {
   background: var(--paper-2);
@@ -4526,18 +4537,9 @@ body.desktop-mode textarea:focus-visible {
   border-color: var(--red);
   color: #fff;
 }
-.dk-foot-sq.danger:hover {
-  border-color: var(--red);
-  color: var(--red);
-  background: var(--red-soft);
-}
 .dk-sidebar.collapsed .dk-side-foot-row {
-  grid-template-columns: 1fr;
+  flex-direction: column;
   gap: 6px;
-}
-.dk-sidebar.collapsed .dk-foot-sq {
-  width: 40px;
-  margin: 0 auto;
 }
 
 /* ---------- Personal Word Notes & Desktop Command Palette (v1.1.4) ---------- */

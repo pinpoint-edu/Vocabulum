@@ -15,6 +15,9 @@ try { gcToken = sessionStorage.getItem('vocabulum_gc_token') || '' } catch {}
 let lastSyncAt = 0
 let syncTimer = null
 let onAuthChangeCb = null
+let onRecoveryCb = null
+let recoveryPending = false
+const KNOWN_ACCOUNTS_KEY = 'vocabulum_known_accounts_v1'
 let realtimeChannel = null
 let teacherRosterChannel = null
 
@@ -38,13 +41,17 @@ async function getClient() {
         try { sessionStorage.setItem('vocabulum_gc_token', gcToken) } catch {}
       }
       authReady = true
-      client.auth.onAuthStateChange((_event, session) => {
+      client.auth.onAuthStateChange((event, session) => {
         currentUser = session?.user || null
         if (session?.provider_token) {
           gcToken = session.provider_token
           try { sessionStorage.setItem('vocabulum_gc_token', gcToken) } catch {}
         }
         authReady = true
+        if (event === 'PASSWORD_RECOVERY') {
+          recoveryPending = true
+          if (typeof onRecoveryCb === 'function') onRecoveryCb(currentUser)
+        }
         if (typeof onAuthChangeCb === 'function') onAuthChangeCb(currentUser)
       })
       return client
@@ -172,7 +179,82 @@ async function updatePassword(newPassword) {
   if (!newPassword || newPassword.length < 6) return { error: 'Password must be at least 6 characters.' }
   const { error } = await sb.auth.updateUser({ password: newPassword })
   if (error) return { error: error.message }
+  recoveryPending = false
   return { ok: true }
+}
+
+async function sendPasswordResetCode(email) {
+  const sb = await getClient()
+  const clean = String(email || '').trim().toLowerCase()
+  if (!clean || !clean.includes('@')) return { error: 'Enter a valid email address.' }
+  if (!sb) return { error: 'Offline - cannot reach Supabase.' }
+  try {
+    const redirectTo = `${window.location.origin}/login`
+    const { error } = await sb.auth.resetPasswordForEmail(clean, { redirectTo })
+    if (error) return { error: error.message }
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function verifyResetCodeAndSetPassword(email, code, newPassword) {
+  const sb = await getClient()
+  const cleanEmail = String(email || '').trim().toLowerCase()
+  const cleanCode = String(code || '').replace(/\s+/g, '').trim()
+  if (!cleanEmail || !cleanCode) return { error: 'Enter your email and reset code.' }
+  if (!newPassword || newPassword.length < 6) return { error: 'Password must be at least 6 characters.' }
+  if (!sb) return { error: 'Offline - cannot reach Supabase.' }
+  try {
+    const { data, error } = await sb.auth.verifyOtp({ email: cleanEmail, token: cleanCode, type: 'recovery' })
+    if (error) return { error: error.message }
+    currentUser = data?.user || data?.session?.user || currentUser
+    const upd = await sb.auth.updateUser({ password: newPassword })
+    if (upd.error) return { error: upd.error.message }
+    recoveryPending = false
+    return { ok: true, user: currentUser }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+function onPasswordRecovery(cb) {
+  onRecoveryCb = cb
+  if (recoveryPending && typeof cb === 'function') cb(currentUser)
+}
+
+// Non-sensitive local account list (email + display metadata only; NEVER stores passwords or tokens)
+function getKnownAccounts() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KNOWN_ACCOUNTS_KEY) || '[]')
+    return Array.isArray(raw) ? raw.filter(a => a && a.email) : []
+  } catch {
+    return []
+  }
+}
+
+function rememberKnownAccount(info) {
+  const email = String(info?.email || '').trim().toLowerCase()
+  if (!email) return
+  try {
+    const list = getKnownAccounts().filter(a => a.email !== email)
+    list.unshift({
+      email,
+      name: String(info?.name || '').trim(),
+      username: String(info?.username || '').trim(),
+      avatar: String(info?.avatar || ''),
+      lastUsedAt: Date.now()
+    })
+    localStorage.setItem(KNOWN_ACCOUNTS_KEY, JSON.stringify(list.slice(0, 6)))
+  } catch {}
+}
+
+function forgetKnownAccount(email) {
+  const clean = String(email || '').trim().toLowerCase()
+  try {
+    const list = getKnownAccounts().filter(a => a.email !== clean)
+    localStorage.setItem(KNOWN_ACCOUNTS_KEY, JSON.stringify(list))
+  } catch {}
 }
 
 async function deleteAccount() {
@@ -707,6 +789,12 @@ window.VOCABULUM_DB = {
   initAuth,
   signInWithGoogle,
   updatePassword,
+  sendPasswordResetCode,
+  verifyResetCodeAndSetPassword,
+  onPasswordRecovery,
+  getKnownAccounts,
+  rememberKnownAccount,
+  forgetKnownAccount,
   deleteAccount,
   connectGoogleClassroom,
   getGoogleToken,

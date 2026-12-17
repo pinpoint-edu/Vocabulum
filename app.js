@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.6'
-const APP_BUILD = 'vocabulum-pwa-v116'
+const APP_VERSION = '1.1.7'
+const APP_BUILD = 'vocabulum-pwa-v117'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -673,6 +673,133 @@ function resumeStreakPause(silent = false) {
     showToast(`Streak resumed at ${resumedCount} day${resumedCount === 1 ? '' : 's'}`)
   }
   return true
+}
+
+function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
+  const bd = document.getElementById('sheetBackdrop')
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  let step = directSetOnly ? 2 : 0
+  let email = String(prefillEmail || '').trim()
+
+  const renderReset = () => {
+    if (step === 0) {
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <div class="app-eyebrow">ACCOUNT RECOVERY</div>
+            <div class="serif" style="font-size:24px;line-height:1.15">Reset Password</div>
+          </div>
+          <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        </div>
+        <div class="app-pos" style="line-height:1.5">Enter your account email and we'll send a one-time recovery code (and link) to reset your password securely.</div>
+        <input class="app-input" id="fpEmailInp" type="email" placeholder="Email address" value="${escapeHtml(email)}" autocomplete="email">
+        <div class="app-btns" style="margin-top:4px">
+          <button type="button" class="app-btn" id="fpHaveCodeBtn">I Have a Code</button>
+          <button type="button" class="app-btn p" id="fpSendCodeBtn">${ms('mail', 'ms-sm')} Send Reset Code</button>
+        </div>
+      `
+      content.querySelector('#fpCloseBtn').onclick = closeSheet
+      const inp = content.querySelector('#fpEmailInp')
+      content.querySelector('#fpHaveCodeBtn').onclick = () => {
+        email = (inp.value || '').trim()
+        step = 1
+        renderReset()
+      }
+      content.querySelector('#fpSendCodeBtn').onclick = async e => {
+        email = (inp.value || '').trim()
+        if (!email || !email.includes('@')) { showToast('Enter a valid email address'); return }
+        e.currentTarget.disabled = true
+        const res = await DB.sendPasswordResetCode(email)
+        e.currentTarget.disabled = false
+        if (res.error) { showToast(res.error); return }
+        showToast('Reset code sent! Check your email')
+        step = 1
+        renderReset()
+      }
+      requestAnimationFrame(() => inp.focus())
+    } else if (step === 1) {
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <div class="app-eyebrow">VERIFY CODE</div>
+            <div class="serif" style="font-size:24px;line-height:1.15">Enter Reset Code</div>
+          </div>
+          <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        </div>
+        <div class="app-pos" style="line-height:1.45">Enter the recovery code from your email and choose a new password (6+ characters).</div>
+        <input class="app-input" id="fpEmail2Inp" type="email" placeholder="Email address" value="${escapeHtml(email)}">
+        <input class="app-input mono" id="fpCodeInp" inputmode="numeric" maxlength="10" placeholder="6-digit recovery code">
+        <input class="app-input" id="fpNewPassInp" type="password" placeholder="New password (6+ chars)" autocomplete="new-password">
+        <input class="app-input" id="fpConfPassInp" type="password" placeholder="Confirm new password" autocomplete="new-password">
+        <div class="app-btns" style="margin-top:4px">
+          <button type="button" class="app-btn" id="fpResendBtn">Resend Code</button>
+          <button type="button" class="app-btn p" id="fpVerifyBtn">${ms('lock_reset', 'ms-sm')} Reset Password</button>
+        </div>
+      `
+      content.querySelector('#fpCloseBtn').onclick = closeSheet
+      content.querySelector('#fpResendBtn').onclick = async e => {
+        const em = (content.querySelector('#fpEmail2Inp')?.value || '').trim()
+        if (!em) { showToast('Enter your email first'); return }
+        e.currentTarget.disabled = true
+        const res = await DB.sendPasswordResetCode(em)
+        e.currentTarget.disabled = false
+        if (res.error) showToast(res.error)
+        else showToast('New code sent to your email')
+      }
+      content.querySelector('#fpVerifyBtn').onclick = async e => {
+        const em = (content.querySelector('#fpEmail2Inp')?.value || '').trim()
+        const code = (content.querySelector('#fpCodeInp')?.value || '').trim()
+        const p1 = content.querySelector('#fpNewPassInp')?.value || ''
+        const p2 = content.querySelector('#fpConfPassInp')?.value || ''
+        if (!em || !code) { showToast('Enter email and reset code'); return }
+        if (p1.length < 6) { showToast('Password must be 6+ characters'); return }
+        if (p1 !== p2) { showToast('Passwords do not match'); return }
+        e.currentTarget.disabled = true
+        const res = await DB.verifyResetCodeAndSetPassword(em, code, p1)
+        e.currentTarget.disabled = false
+        if (res.error) { showToast(res.error); return }
+        closeSheet()
+        showToast('Password updated! You are signed in')
+        renderAll()
+      }
+      requestAnimationFrame(() => content.querySelector('#fpCodeInp')?.focus())
+    } else {
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <div class="app-eyebrow">PASSWORD RECOVERY</div>
+            <div class="serif" style="font-size:24px;line-height:1.15">Set New Password</div>
+          </div>
+          <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        </div>
+        <div class="app-pos">Your recovery link was verified. Choose a new password below.</div>
+        <input class="app-input" id="fpNewPassInp" type="password" placeholder="New password (6+ chars)" autocomplete="new-password">
+        <input class="app-input" id="fpConfPassInp" type="password" placeholder="Confirm new password" autocomplete="new-password">
+        <button type="button" class="app-btn p" id="fpSaveNewBtn" style="width:100%">${ms('key', 'ms-sm')} Save New Password</button>
+      `
+      content.querySelector('#fpCloseBtn').onclick = closeSheet
+      content.querySelector('#fpSaveNewBtn').onclick = async e => {
+        const p1 = content.querySelector('#fpNewPassInp')?.value || ''
+        const p2 = content.querySelector('#fpConfPassInp')?.value || ''
+        if (p1.length < 6) { showToast('Password must be 6+ characters'); return }
+        if (p1 !== p2) { showToast('Passwords do not match'); return }
+        e.currentTarget.disabled = true
+        const res = await DB.updatePassword(p1)
+        e.currentTarget.disabled = false
+        if (res.error) { showToast(res.error); return }
+        closeSheet()
+        showToast('Password updated!')
+      }
+    }
+  }
+
+  renderReset()
+  sheet.style.transform = ''
+  bd.classList.add('open')
 }
 
 function openStreakPauseModal() {
@@ -3221,6 +3348,7 @@ function renderOnboarding() {
               </div>
               <input class="app-input" id="preEmailInp" type="email" placeholder="Email address" autocomplete="email">
               <input class="app-input" id="prePassInp" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+              <button type="button" class="dk-inline-link" id="preForgotBtn" style="align-self:flex-end;font-size:12.5px">Forgot password?</button>
               <div class="app-btns" style="margin-top:2px">
                 <button class="app-btn p" id="preEmailSignIn">${ms('login', 'ms-sm')} Sign In</button>
                 <button class="app-btn" id="preEmailSignUp">${ms('person_add', 'ms-sm')} Sign Up</button>
@@ -3248,6 +3376,13 @@ function renderOnboarding() {
       el.querySelector('#preEmailClose').onclick = () => { preEmailModalOpen = false; renderOnboarding() }
       el.querySelector('#preEmailModalBd').onclick = e => {
         if (e.target.id === 'preEmailModalBd') { preEmailModalOpen = false; renderOnboarding() }
+      }
+      const preForgot = el.querySelector('#preForgotBtn')
+      if (preForgot) preForgot.onclick = () => {
+        const em = (el.querySelector('#preEmailInp')?.value || '').trim()
+        preEmailModalOpen = false
+        renderOnboarding()
+        openForgotPasswordModal(em)
       }
       el.querySelector('#preEmailSignIn').onclick = async e => {
         const email = (el.querySelector('#preEmailInp')?.value || '').trim()
@@ -7499,6 +7634,7 @@ async function init() {
     getStreakCount,
     getStreakPauseInfo,
     openStreakPauseModal,
+    openForgotPasswordModal,
     setWordNote,
     getDueReviewIds,
     lookupAndSavePersonalWord,
@@ -7618,6 +7754,9 @@ async function init() {
   loadCachedPiperIndex()
   setTimeout(() => getPiperSession(false), 1500)
   startRealtimeClassSync()
+  DB?.onPasswordRecovery?.(() => {
+    openForgotPasswordModal('', true)
+  })
   DB?.initAuth(async user => {
     if (!user) {
       returnToSettings = false
@@ -7645,6 +7784,14 @@ async function init() {
       applyAppIcon()
       syncDockAvatar()
       startRealtimeClassSync()
+    }
+    if (user.email) {
+      DB.rememberKnownAccount?.({
+        email: user.email,
+        name: getDisplayName(),
+        username: state.profile.username || '',
+        avatar: state.profile.avatar || ''
+      })
     }
     if (!state.onboarded && onboardStep < 0) onboardStep = 0
     renderOnboarding()

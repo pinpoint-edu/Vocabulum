@@ -2022,8 +2022,8 @@ function render() {
           <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
             ${ms('settings', 'ms-sm')}
           </button>
-          <button class="dk-foot-sq danger" id="dkSideLogoutBtn" title="Sign Out" data-tip="Sign Out" aria-label="Sign Out">
-            ${ms('logout', 'ms-sm')}
+          <button class="dk-foot-sq dk-foot-avatar" id="dkSideAccountBtn" title="${escapeHtml(getDisplayName())}" data-tip="Account &amp; Switch" aria-label="Account menu">
+            ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
           </button>
         </div>
       </div>
@@ -2104,12 +2104,8 @@ function render() {
     await deps.DB?.pushUserState?.(state)
     await deps.refreshClassesFromRemote?.()
   }
-  const dkSideOut = shell.querySelector('#dkSideLogoutBtn')
-  if (dkSideOut) dkSideOut.onclick = async () => {
-    await deps.DB?.signOut?.()
-    onSignOut()
-    showToast('Signed out')
-  }
+  const dkSideAcct = shell.querySelector('#dkSideAccountBtn')
+  if (dkSideAcct) dkSideAcct.onclick = () => openAccountSwitcherModal()
   const dkSetOut = shell.querySelector('#dkSetSignOutBtn')
   if (dkSetOut) dkSetOut.onclick = async () => {
     await deps.DB?.signOut?.()
@@ -3370,8 +3366,9 @@ function renderDesktopEntry(shell) {
             Continue with Google
           </button>
           <div class="dk-divider"><span>or with email</span></div>
-          <input class="app-input" id="dkEntEmail" type="email" placeholder="Email address">
+          <input class="app-input" id="dkEntEmail" type="email" placeholder="Email address" value="${escapeHtml(dPrefillLoginEmail)}">
           <input class="app-input" id="dkEntPass" type="password" placeholder="Password (6+ characters)">
+          <button type="button" class="dk-inline-link" id="dkEntForgotBtn" style="align-self:flex-end;font-size:12.5px">Forgot password?</button>
           <div class="app-btns" style="margin-top:2px">
             <button class="app-btn p" id="dkEntSignIn">${ms('login', 'ms-sm')} Sign In</button>
             <button class="app-btn" id="dkEntSignUp">${ms('person_add', 'ms-sm')} Create Account</button>
@@ -3625,6 +3622,11 @@ function renderDesktopEntry(shell) {
         showToast('Account created. Finish setup')
       }
     }
+    const forgotBtn = shell.querySelector('#dkEntForgotBtn')
+    if (forgotBtn) forgotBtn.onclick = () => {
+      const em = (shell.querySelector('#dkEntEmail')?.value || '').trim()
+      deps.openForgotPasswordModal?.(em)
+    }
     shell.querySelector('#dkEntGuest').onclick = e => {
       e.preventDefault()
       dEntryMode = 'home'; dForceEntry = false; pushDesktopUrl('/'); render()
@@ -3737,6 +3739,120 @@ function renderDesktopEntry(shell) {
       }
     }
   }
+}
+
+let dPrefillLoginEmail = ''
+
+function openAccountSwitcherModal() {
+  if (!deps) return
+  const { getState, getDisplayName, DB, ICONS, ms, escapeHtml, showToast } = deps
+  const state = getState()
+  const curUser = DB?.getUser?.()
+  const curEmail = String(curUser?.email || '').toLowerCase()
+  if (curEmail) {
+    DB?.rememberKnownAccount?.({
+      email: curEmail,
+      name: getDisplayName(),
+      username: state.profile.username || '',
+      avatar: state.profile.avatar || ''
+    })
+  }
+  const sh = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const ct = document.getElementById('sheetContent')
+  sh.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  const renderMenu = () => {
+    const known = (DB?.getKnownAccounts?.() || []).filter(a => a.email !== curEmail)
+    ct.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div class="app-eyebrow">ACCOUNTS</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">Switch or Manage Account</div>
+        </div>
+        <button class="sheet-icon-btn" id="acctSwClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="app-card" style="display:flex;align-items:center;gap:12px;padding:12px 14px">
+        <div class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" style="width:44px;height:44px;flex:none;cursor:default">
+          ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
+        </div>
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(getDisplayName())}</div>
+          <div class="app-pos" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${state.profile.username ? '@' + escapeHtml(state.profile.username) + ' · ' : ''}${escapeHtml(curEmail || 'Signed in')}</div>
+        </div>
+        <span class="app-pill" style="font-size:11px;flex:none">Active</span>
+      </div>
+      ${known.length ? `
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div class="app-pos">SWITCH ACCOUNT (REQUIRES SIGN-IN)</div>
+          ${known.map(a => `
+            <div class="app-item" data-sw-acct="${escapeHtml(a.email)}" style="padding:10px 12px">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                <div class="avatar-btn ${a.avatar ? 'has-photo' : ''}" style="width:34px;height:34px;flex:none;cursor:default">
+                  ${a.avatar ? `<img src="${escapeHtml(a.avatar)}" alt="">` : ms('person', 'ms-xs')}
+                </div>
+                <div style="min-width:0">
+                  <div class="w" style="font-size:14.5px">${escapeHtml(a.name || a.email)}</div>
+                  <div class="s" style="font-size:12px">${a.username ? '@' + escapeHtml(a.username) + ' · ' : ''}${escapeHtml(a.email)}</div>
+                </div>
+              </div>
+              <button type="button" class="sq-del-btn icon-only" data-forget-acct="${escapeHtml(a.email)}" title="Remove from this device" aria-label="Remove account">${ms('close', 'ms-xs')}</button>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      <div class="app-pos" style="font-size:11.5px;line-height:1.45">For security, passwords and session tokens are never stored locally. Switching accounts signs out your current session and prompts for verification.</div>
+      <div class="app-btns" style="margin-top:2px">
+        <button type="button" class="app-btn" id="acctAddBtn">${ms('person_add', 'ms-sm')} Add Account</button>
+        <button type="button" class="app-btn" id="acctSignOutBtn" style="color:var(--red);border-color:rgba(184,74,54,.35)">${ms('logout', 'ms-sm')} Sign Out</button>
+      </div>
+    `
+    const closeM = () => bd.classList.remove('open')
+    ct.querySelector('#acctSwClose').onclick = closeM
+    ct.querySelectorAll('[data-forget-acct]').forEach(btn => {
+      btn.onclick = e => {
+        e.stopPropagation()
+        DB?.forgetKnownAccount?.(btn.dataset.forgetAcct)
+        renderMenu()
+      }
+    })
+    ct.querySelectorAll('[data-sw-acct]').forEach(row => {
+      row.onclick = async e => {
+        if (e.target.closest('[data-forget-acct]')) return
+        const targetEmail = row.dataset.swAcct
+        closeM()
+        dPrefillLoginEmail = targetEmail
+        await DB?.signOut?.()
+        dEntryMode = 'login'
+        dForceEntry = true
+        pushDesktopUrl('/login')
+        render()
+        showToast(`Sign in as ${targetEmail}`)
+      }
+    })
+    ct.querySelector('#acctAddBtn').onclick = async () => {
+      closeM()
+      dPrefillLoginEmail = ''
+      await DB?.signOut?.()
+      dEntryMode = 'login'
+      dForceEntry = true
+      pushDesktopUrl('/login')
+      render()
+      showToast('Sign in or create a new account')
+    }
+    ct.querySelector('#acctSignOutBtn').onclick = async () => {
+      closeM()
+      dPrefillLoginEmail = ''
+      await DB?.signOut?.()
+      onSignOut()
+      showToast('Signed out')
+    }
+  }
+
+  renderMenu()
+  sh.style.transform = ''
+  bd.classList.add('open')
 }
 
 function openCommandPalette() {
