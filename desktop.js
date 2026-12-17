@@ -213,7 +213,7 @@ function render() {
   if (!shell) return
 
   const {
-    getState, saveState, renderAll, getAppIconUrl, getDisplayName, getEffectiveClass,
+    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, getDisplayName, getEffectiveClass,
     getClassMeta, getFeedWords, getAllWords, getWordById, getWordMeta, getCoverForWord,
     getCollectionName, getAssignedBooks, getCurriculumClasses, getTeacherClasses, getSyncedClasses,
     getIndependentLabel, getScheduledSlotLabel, isSaved, toggleSave, schoolAbbrev,
@@ -395,7 +395,7 @@ function render() {
         <div class="dk-home-grid">
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
             <div style="display:flex;align-items:center;gap:12px">
-              <img src="${getAppIconUrl(192)}" alt="Vocabulum" style="width:46px;height:46px;border-radius:12px;border:1px solid var(--line)">
+              <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="width:48px;height:48px;border:none;border-radius:0;background:transparent">
               <div>
                 <div class="serif" style="font-size:20px;line-height:1.15">Vocabulum</div>
                 <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
@@ -1980,11 +1980,11 @@ function render() {
       <div class="dk-brand">
         ${inSettings ? `
           <div class="dk-logo-btn" style="cursor:default">
-            <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+            <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
           </div>
         ` : `
           <button class="dk-logo-btn" id="dkSidebarToggle" data-tip="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}" aria-label="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}">
-            <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+            <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
             <span class="dk-logo-overlay">${ms(collapsed ? 'left_panel_open' : 'left_panel_close', 'ms-sm')}</span>
           </button>
         `}
@@ -3254,7 +3254,7 @@ function render() {
 
 function renderDesktopEntry(shell) {
   const {
-    getState, saveState, renderAll, getAppIconUrl, applyTheme, cleanUsername,
+    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, applyTheme, cleanUsername,
     generateUsername, toggleInterest, STAGES, INTEREST_OPTIONS, ICONS, ms, escapeHtml, showToast,
     speakWord, DB, SCHOOLS
   } = deps
@@ -3516,7 +3516,7 @@ function renderDesktopEntry(shell) {
     <div class="dk-landing">
       <header class="dk-land-nav">
         <a href="/" class="dk-land-brand" id="dkLandHomeLogo" style="text-decoration:none;color:inherit">
-          <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+          <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
           <span class="serif" style="font-size:22px">Vocabulum</span>
         </a>
         <div style="display:flex;align-items:center;gap:10px">

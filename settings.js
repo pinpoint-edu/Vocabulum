@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.9'
-const APP_BUILD = 'vocabulum-pwa-v119'
+const APP_VERSION = '1.1.10'
+const APP_BUILD = 'vocabulum-pwa-v120'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
@@ -64,6 +64,10 @@ function saveState() {
 function getAppIconUrl(size = 192) {
   const id = state.appIcon || 'terracotta'
   return `assets/icon-${id}-${size}.png`
+}
+function getSealLogoUrl(size = 192) {
+  const id = state.appIcon || 'terracotta'
+  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png`
 }
 
 function applyTheme() {
@@ -280,7 +284,7 @@ function render() {
       <div class="dk-home-grid">
         <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;align-items:center;gap:12px">
-            <img src="${getAppIconUrl(192)}" alt="Vocabulum" style="width:46px;height:46px;border-radius:12px;border:1px solid var(--line)">
+            <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="width:48px;height:48px;border:none;border-radius:0;background:transparent">
             <div>
               <div class="serif" style="font-size:20px;line-height:1.15">Vocabulum</div>
               <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
@@ -324,7 +328,7 @@ function render() {
         <aside class="dk-sidebar">
           <div class="dk-brand">
             <a class="dk-logo-btn" href="${backUrl}" style="text-decoration:none">
-              <img src="${getAppIconUrl(192)}" alt="Vocabulum">
+              <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
             </a>
             <div class="dk-brand-text">
               <div class="serif" style="font-size:20px;line-height:1.1">Vocabulum</div>
