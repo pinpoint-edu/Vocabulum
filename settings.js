@@ -4,25 +4,44 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.14'
-const APP_BUILD = 'vocabulum-pwa-v124'
+const APP_VERSION = '1.1.15'
+const APP_BUILD = 'vocabulum-pwa-v125'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
+const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
   { id: 'mesa', label: 'Mesa' },
   { id: 'dark', label: 'Dark' },
   { id: 'classic', label: 'Ink' },
   { id: 'terracotta', label: 'Terracotta' }
 ]
+const VALID_TABS = ['account', 'auth', 'personalization', 'notifications', 'classes', 'about']
 
 let state = loadState()
-let activeTab = (new URLSearchParams(window.location.search).get('tab') || 'account').toLowerCase()
-if (!['account', 'personalization', 'notifications', 'classes', 'about'].includes(activeTab)) activeTab = 'account'
+const initParams = new URLSearchParams(window.location.search)
+let activeTab = (initParams.get('tab') || 'account').toLowerCase()
+if (!VALID_TABS.includes(activeTab)) activeTab = 'account'
+const linkedProviderParam = initParams.get('linked') || ''
+if (linkedProviderParam) {
+  history.replaceState(null, '', `/settings?tab=${activeTab}`)
+}
+
+let lastIsDesk = null
 let updateStatus = ''
 let updateAvailable = false
 let devTapCount = 0
 let devUnlocked = false
 let legalView = '' // '' | 'privacy' | 'terms'
-let passkeyState = { loaded: false, list: [] }
+let authState = {
+  loaded: false,
+  loading: false,
+  email: '',
+  identities: [],
+  hasEmailIdentity: false,
+  hasGoogle: false,
+  googleIdentity: null,
+  emailIdentity: null,
+  passkeys: []
+}
 
 function ms(name, cls = '') {
   return `<span class="material-symbols-rounded ${cls}" aria-hidden="true">${name}</span>`
@@ -32,13 +51,17 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))
 }
 
+function cleanUsername(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14)
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast')
   if (!el) return
   el.textContent = msg
   el.classList.add('show')
   clearTimeout(showToast._t)
-  showToast._t = setTimeout(() => el.classList.remove('show'), 2400)
+  showToast._t = setTimeout(() => el.classList.remove('show'), 2600)
 }
 
 function loadState() {
@@ -63,11 +86,12 @@ function saveState() {
 
 function getAppIconUrl(size = 192) {
   const id = state.appIcon || 'mesa'
-  return `assets/icon-${id}-${size}.png?v=123`
+  return `assets/icon-${id}-${size}.png?v=125`
 }
+
 function getSealLogoUrl(size = 192) {
   const id = state.appIcon || 'mesa'
-  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=123`
+  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=125`
 }
 
 function applyTheme() {
@@ -86,16 +110,374 @@ function getDisplayName() {
   return full || 'Your Name'
 }
 
+function getInitials() {
+  const f = (state.profile.firstName || '').trim()[0] || ''
+  const l = (state.profile.lastName || '').trim()[0] || ''
+  return (f + l).toUpperCase() || 'V'
+}
+
 function getNotifState() {
   if (!('Notification' in window)) return 'unsupported'
   return Notification.permission
+}
+
+function isDesktopLayout() {
+  return window.innerWidth >= 860 && !(window.navigator.standalone === true)
+}
+
+async function refreshAuthMethods(silent = false) {
+  if (!DB?.getUser?.() || !DB?.getAuthMethods) return
+  if (authState.loading) return
+  authState.loading = true
+  try {
+    const info = await DB.getAuthMethods()
+    authState = { ...info, loaded: true, loading: false }
+    if (!silent) render()
+  } catch {
+    authState.loading = false
+  }
+}
+
+function renderAccountTab(user) {
+  const avatar = state.profile.avatar
+    ? `<img src="${escapeHtml(state.profile.avatar)}" alt="${escapeHtml(getDisplayName())}" class="set-avatar-img">`
+    : `<div class="set-avatar-fallback">${escapeHtml(getInitials())}</div>`
+
+  if (!user) {
+    return `
+      <div class="app-card" style="display:flex;flex-direction:column;gap:12px;max-width:520px">
+        <div class="app-eyebrow set-label">${ms('lock', 'ms-xs')} Not Signed In</div>
+        <div class="serif" style="font-size:24px;line-height:1.15">Sign in to manage your account</div>
+        <div class="app-pos" style="line-height:1.5">Sign in on Vocabulum to sync your profile, connected login methods, classes, and reminders.</div>
+        <a class="app-btn p" href="/login" style="text-decoration:none;align-self:flex-start;padding:10px 18px">${ms('login', 'ms-sm')} Go to Sign In</a>
+      </div>
+    `
+  }
+
+  return `
+    <div class="set-stack">
+      <div class="app-card set-profile-banner">
+        <div class="set-profile-id">
+          ${avatar}
+          <div style="min-width:0">
+            <div class="serif" style="font-size:22px;line-height:1.15">${escapeHtml(getDisplayName())}</div>
+            <div class="app-pos" style="font-size:13px;margin-top:2px">@${escapeHtml(state.profile.username || 'none')} · ${escapeHtml(user.email || '')}</div>
+          </div>
+        </div>
+        <div class="set-profile-actions">
+          <button class="app-btn" id="setSyncNowBtn">${ms('sync', 'ms-sm')} Sync Now</button>
+          <button class="app-btn" id="setSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
+        </div>
+      </div>
+
+      <div class="set-grid-2">
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('badge', 'ms-xs')} Edit Profile</div>
+          <div class="set-field-row">
+            <label class="set-field">
+              <span>First Name</span>
+              <input class="app-input" id="setFirstInp" value="${escapeHtml(state.profile.firstName || '')}" placeholder="First name">
+            </label>
+            <label class="set-field">
+              <span>Last Name</span>
+              <input class="app-input" id="setLastInp" value="${escapeHtml(state.profile.lastName || '')}" placeholder="Last name">
+            </label>
+          </div>
+          <label class="set-field">
+            <span>Username (max 14, letters &amp; numbers)</span>
+            <div class="at-input-wrap">
+              <span>@</span>
+              <input id="setUserInp" maxlength="14" value="${escapeHtml(state.profile.username || '')}" placeholder="username">
+            </div>
+            <small id="setUserStatus" class="app-pos" style="font-size:11.5px;min-height:15px"></small>
+          </label>
+          <button class="app-btn p" id="setSaveProfileBtn" style="align-self:flex-start;padding:9px 18px">${ms('check', 'ms-sm')} Save Profile</button>
+        </div>
+
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} Email Address</div>
+          <div class="app-pos" style="line-height:1.5">Current email: <b>${escapeHtml(user.email || '')}</b>. Changing your email sends a confirmation link to both your old and new address.</div>
+          <input class="app-input" id="setNewEmailInp" type="email" placeholder="New email address">
+          <button class="app-btn" id="setSaveEmailBtn" style="align-self:flex-start;padding:9px 16px">${ms('mark_email_unread', 'ms-sm')} Update Email</button>
+        </div>
+      </div>
+
+      <div class="app-card danger-zone-card set-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+          <div>
+            <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Danger Zone</div>
+            <div class="serif" style="font-size:20px;line-height:1.2;margin-top:2px">Delete Account</div>
+          </div>
+        </div>
+        <div class="app-pos" style="line-height:1.5">Permanently deletes your account, saved sets, progress, passkeys, and <b>every class you created as a teacher</b>. Students will immediately stop seeing deleted classes.</div>
+        <div class="set-danger-row">
+          <input class="app-input" id="setDelAcctInp" placeholder="Type DELETE to confirm">
+          <button class="app-btn" id="setDelAcctBtn" style="color:var(--red);border-color:var(--red);flex:none;padding:10px 18px">${ms('delete_forever', 'ms-sm')} Delete Account</button>
+        </div>
+      </div>
+    </div>
+  `
+}
+
+function renderAuthTab(user) {
+  if (!user) {
+    return `
+      <div class="app-card" style="display:flex;flex-direction:column;gap:12px;max-width:520px">
+        <div class="app-eyebrow set-label">${ms('verified_user', 'ms-xs')} Sign-in Methods</div>
+        <div class="app-pos">Sign in first to manage your connected login methods, passkeys, and password.</div>
+        <a class="app-btn p" href="/login" style="text-decoration:none;align-self:flex-start;padding:10px 18px">${ms('login', 'ms-sm')} Go to Sign In</a>
+      </div>
+    `
+  }
+
+  const hasGoogle = authState.hasGoogle
+  const hasEmail = authState.hasEmailIdentity
+  const pkCount = authState.passkeys.length
+  const totalMethods = (hasGoogle ? 1 : 0) + (hasEmail ? 1 : 0) + (pkCount > 0 ? 1 : 0) + 1 // +1 for Email OTP
+  const canUnlinkGoogle = hasGoogle && (hasEmail || pkCount > 0)
+  const googleEmail = authState.googleIdentity?.identity_data?.email || user.email || ''
+
+  return `
+    <div class="set-stack">
+      <div class="set-summary-bar">
+        <div class="set-sum-pill on">${ms('verified_user', 'ms-xs')} ${totalMethods} Sign-In Methods Active</div>
+        <div class="set-sum-pill ${hasGoogle ? 'on' : ''}">${ms('account_circle', 'ms-xs')} Google ${hasGoogle ? 'Linked' : 'Not Linked'}</div>
+        <div class="set-sum-pill ${pkCount ? 'on' : ''}">${ms('passkey', 'ms-xs')} ${pkCount} Passkey${pkCount === 1 ? '' : 's'}</div>
+        <div class="set-sum-pill on">${ms('pin', 'ms-xs')} Email Code Ready</div>
+      </div>
+
+      <div class="set-grid-2">
+        <div class="set-stack">
+          <div class="app-card set-card">
+            <div class="set-card-head">
+              <div class="app-eyebrow set-label">${ms('link', 'ms-xs')} Connected Accounts</div>
+              <span class="app-pill ${hasGoogle ? '' : 'red'}" style="font-size:11px">${hasGoogle ? 'Connected' : 'Not Connected'}</span>
+            </div>
+            <div class="set-method-row">
+              <div class="set-method-left">
+                <div class="set-method-icon">
+                  <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V6.8H1.1C.4 8.3 0 10.1 0 12s.4 3.7 1.1 5.2L5 14.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.8L5 9.9c1-3 3.8-5.1 7-5.1z"/></svg>
+                </div>
+                <div style="min-width:0">
+                  <div style="font-weight:600;font-size:14px">Google</div>
+                  <div class="app-pos" style="font-size:12px">${hasGoogle ? escapeHtml(googleEmail) : 'Sign in with 1 click using Google'}</div>
+                </div>
+              </div>
+              ${hasGoogle ? `
+                <button class="app-btn" id="setUnlinkGoogleBtn" style="flex:none;padding:7px 12px;font-size:12.5px;${canUnlinkGoogle ? 'color:var(--red)' : ''}" ${canUnlinkGoogle ? '' : 'disabled title="Set a password or add a passkey before unlinking Google"'}>Unlink</button>
+              ` : `
+                <button class="app-btn p" id="setLinkGoogleBtn" style="flex:none;padding:8px 14px;font-size:12.5px">Connect</button>
+              `}
+            </div>
+            ${hasGoogle && !canUnlinkGoogle ? `<div class="app-pos" style="font-size:11.5px">Set a password or add a passkey before unlinking Google so you never get locked out.</div>` : ''}
+          </div>
+
+          <div class="app-card set-card">
+            <div class="set-card-head">
+              <div class="app-eyebrow set-label">${ms('pin', 'ms-xs')} Email One-Time Code</div>
+              <span class="app-pill" style="font-size:11px">Active</span>
+            </div>
+            <div class="app-pos" style="line-height:1.5">Passwordless 6-digit sign-in codes are always enabled for <b>${escapeHtml(user.email || '')}</b>. Choose <b>Email Code</b> on the sign-in screen whenever you don't want to type a password.</div>
+          </div>
+
+          <div class="app-card set-card">
+            <div class="set-card-head">
+              <div class="app-eyebrow set-label">${ms('lock', 'ms-xs')} ${hasEmail ? 'Update Password' : 'Set a Password'}</div>
+              <span class="app-pill ${hasEmail ? '' : 'red'}" style="font-size:11px">${hasEmail ? 'Set' : 'Not Set'}</span>
+            </div>
+            <div class="app-pos" style="line-height:1.45">${hasEmail ? 'Change your Vocabulum password (minimum 6 characters). A security alert will be sent to your email.' : 'Add a password so you can also sign in with your email and password anytime.'}</div>
+            <input class="app-input" id="setNewPassInp" type="password" autocomplete="new-password" placeholder="New password (6+ characters)">
+            <input class="app-input" id="setConfPassInp" type="password" autocomplete="new-password" placeholder="Confirm new password">
+            <button class="app-btn p" id="setSavePassBtn" style="align-self:flex-start;padding:9px 18px">${ms('key', 'ms-sm')} ${hasEmail ? 'Update Password' : 'Set Password'}</button>
+          </div>
+        </div>
+
+        <div class="set-stack">
+          <div class="app-card set-card">
+            <div class="set-card-head">
+              <div class="app-eyebrow set-label">${ms('passkey', 'ms-xs')} Passkeys</div>
+              <span class="app-pill ${pkCount ? '' : 'red'}" style="font-size:11px">${pkCount ? `${pkCount} Active` : 'None'}</span>
+            </div>
+            <div class="app-pos" style="line-height:1.5">Sign in instantly with Face ID, Touch ID, Windows Hello, or your Chromebook PIN without typing a password.</div>
+            ${pkCount ? `
+              <div class="set-pk-list">
+                ${authState.passkeys.map(pk => `
+                  <div class="set-method-row">
+                    <div class="set-method-left">
+                      <div class="set-method-icon">${ms('fingerprint', 'ms-sm')}</div>
+                      <div style="min-width:0">
+                        <div style="font-weight:600;font-size:13.5px">${escapeHtml(pk.device_name || 'Device Passkey')}</div>
+                        <div class="app-pos" style="font-size:11.5px">Added ${new Date(pk.created_at).toLocaleDateString()}${pk.last_used_at ? ` · Last used ${new Date(pk.last_used_at).toLocaleDateString()}` : ''}</div>
+                      </div>
+                    </div>
+                    <button class="sq-del-btn icon-only" data-set-delpk="${escapeHtml(pk.id)}" title="Remove passkey" aria-label="Remove passkey">${ms('delete', 'ms-xs')}</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${DB?.isPasskeySupported?.() ? `
+              <button class="app-btn p" id="setAddPasskeyBtn" style="align-self:flex-start;padding:9px 16px">${ms('fingerprint', 'ms-sm')} Add Passkey</button>
+            ` : `<div class="app-pos" style="font-size:12px">Passkeys are not supported in this browser.</div>`}
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+}
+
+function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
+  const activeIcon = state.appIcon || 'mesa'
+  const stageList = isTeacher ? TEACHER_STAGES : STAGES
+  const curStage = state.profile.ageGroup || (isTeacher ? 'High School' : 'Intermediate')
+
+  return `
+    <div class="set-grid-2">
+      <div class="set-stack">
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Appearance</div>
+          <div class="app-seg">
+            <button type="button" class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-set-theme="system">${ms('contrast', 'ms-xs')}System</button>
+            <button type="button" class="${state.theme === 'light' ? 'on' : ''}" data-set-theme="light">${ms('light_mode', 'ms-xs')}Light</button>
+            <button type="button" class="${state.theme === 'dark' ? 'on' : ''}" data-set-theme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
+          </div>
+        </div>
+
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('apps', 'ms-xs')} ${isDesk ? 'Website Icon' : 'App Icon'}</div>
+          <div class="icon-picker-grid">
+            ${APP_ICONS.map(ic => `
+              <button type="button" class="icon-opt ${activeIcon === ic.id ? 'on' : ''}" data-set-icon="${ic.id}">
+                <img src="assets/icon-${ic.id}-192.png?v=125" alt="${ic.label}">
+                <span>${ic.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} ${isTeacher ? 'Grade Level Taught' : 'English Level'}</div>
+          <select class="app-select" id="setStageSel">
+            ${stageList.map(s => `<option value="${s}" ${curStage === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div class="app-card set-card" style="align-self:start">
+        <div class="set-card-head">
+          <div class="app-eyebrow set-label">${ms('interests', 'ms-xs')} Interests (${chosenIds.length} Selected)</div>
+          <span class="app-pos" style="font-size:12px">Tailors your daily words</span>
+        </div>
+        <div class="dk-pill-cloud">
+          ${INTEREST_OPTIONS.map(opt => `
+            <button type="button" class="dk-int-pill ${chosenIds.includes(opt.id) ? 'on' : ''}" data-set-int="${opt.id}">${escapeHtml(opt.label)}</button>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `
+}
+
+function renderNotificationsTab(perm) {
+  const rems = Array.isArray(state.reminders) ? state.reminders : []
+  return `
+    <div class="set-grid-2">
+      <div class="app-card set-card">
+        <div class="set-card-head">
+          <div class="app-eyebrow set-label">${ms('notifications_active', 'ms-xs')} Daily Reminders (${rems.filter(r => r.enabled).length} Active)</div>
+        </div>
+        ${rems.length ? rems.map(r => `
+          <div class="about-row">
+            <span><b>${escapeHtml(r.time)}</b> <small style="color:var(--mute)">${escapeHtml(r.wordLabel ? `Word: ${r.wordLabel}` : (Array.isArray(r.topics) ? r.topics.join(', ') : 'All topics'))}</small></span>
+            <button type="button" class="sq-toggle ${r.enabled ? 'on' : ''}" data-set-remtog="${escapeHtml(r.id)}" aria-label="Toggle reminder"></button>
+          </div>
+        `).join('') : `<div class="app-pos" style="line-height:1.5">No reminders configured yet. Open the bell icon on Home to schedule daily words.</div>`}
+      </div>
+
+      <div class="app-card set-card">
+        <div class="set-card-head">
+          <div class="app-eyebrow set-label">${ms('notifications', 'ms-xs')} Push Notifications</div>
+          <span class="app-pill ${perm === 'granted' ? '' : 'red'}" style="font-size:11px;text-transform:capitalize">${escapeHtml(perm)}</span>
+        </div>
+        ${perm !== 'granted' ? `
+          <div class="app-pos" style="line-height:1.5">Allow notifications to receive daily vocabulary words and class invitations even when Vocabulum is closed.</div>
+          <button type="button" class="app-btn p" id="setEnableNotifBtn" style="align-self:flex-start;padding:9px 16px">${ms('notifications_active', 'ms-sm')} Enable Notifications</button>
+        ` : `
+          <div class="app-pos" style="line-height:1.5">Background reminders and class invitations are enabled on this device.</div>
+          <button type="button" class="app-btn" id="setTestPushBtn" style="align-self:flex-start;padding:9px 16px">${ms('send', 'ms-sm')} Send Test Push</button>
+        `}
+      </div>
+    </div>
+  `
+}
+
+function renderClassesTab(isTeacher) {
+  return `
+    <div class="set-grid-2">
+      <div class="app-card set-card">
+        <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School &amp; Role</div>
+        <div class="prof-info-row"><span class="k">School</span><span class="v">${escapeHtml(state.profile.school || 'Not connected')}</span></div>
+        <div class="prof-info-row"><span class="k">Account Role</span><span class="v" style="text-transform:capitalize">${escapeHtml(state.role || 'student')}</span></div>
+        <div class="prof-info-row"><span class="k">${isTeacher ? 'Active Classes' : 'Joined Classes'}</span><span class="v">${isTeacher ? (state.teacherClasses || []).length : (state.joinedClasses || []).length}</span></div>
+        <a class="app-btn p" href="${isTeacher ? '/teacher' : '/app/classes'}" style="text-decoration:none;align-self:flex-start;padding:9px 16px">${ms('groups', 'ms-sm')} Open Classes</a>
+      </div>
+      <div class="app-card set-card">
+        <div class="app-eyebrow set-label">${ms('sync', 'ms-xs')} Live Class Sync</div>
+        <div class="app-pos" style="line-height:1.5">Books, sets, syllabus groups, and rosters sync with Supabase in real time. If a teacher removes you from a class or deletes their account, those classes are automatically cleared from your account.</div>
+      </div>
+    </div>
+  `
+}
+
+function renderAboutTab(isTeacher) {
+  return `
+    <div class="set-grid-2">
+      <div class="app-card set-card">
+        <div style="display:flex;align-items:center;gap:12px">
+          <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="width:48px;height:48px;border:none;border-radius:0;background:transparent">
+          <div>
+            <div class="serif" style="font-size:20px;line-height:1.15">Vocabulum</div>
+            <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
+          </div>
+        </div>
+        <div class="about-row" id="setVerRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
+        <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
+        <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
+        ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+          <button type="button" class="app-btn" id="setChkUpdBtn" style="flex:1">${ms('refresh', 'ms-sm')} Check for Updates</button>
+          ${updateAvailable ? `<button type="button" class="app-btn p" id="setAppUpdBtn" style="flex:1">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
+        </div>
+        <div class="app-btns" style="margin-top:2px">
+          <button type="button" class="app-btn" id="setPrivBtn">${ms('shield', 'ms-xs')} Privacy Policy</button>
+          <button type="button" class="app-btn" id="setTermsBtn">${ms('gavel', 'ms-xs')} Terms of Service</button>
+        </div>
+      </div>
+
+      ${devUnlocked ? `
+        <div class="app-card set-card">
+          <div class="set-card-head">
+            <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev Tools</div>
+            <button type="button" class="chip-btn" id="setHideDevBtn">Hide</button>
+          </div>
+          <button type="button" class="app-btn p" id="setSwitchRoleBtn" style="width:100%">${ms(isTeacher ? 'school' : 'co_present', 'ms-sm')} Switch to ${isTeacher ? 'Student' : 'Teacher'} UI</button>
+          ${isTeacher ? `<button type="button" class="app-btn ${state.districtPlan ? 'saved' : ''}" id="setDistPlanBtn" style="width:100%">District Plan: ${state.districtPlan ? 'ON' : 'OFF'}</button>` : ''}
+        </div>
+      ` : `
+        <div class="app-card set-card" style="justify-content:center">
+          <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Zero-Bloat Learning</div>
+          <div class="app-pos" style="line-height:1.5">Vocabulum is free for teachers and students, with zero ads and U.S. student privacy compliance (FERPA / COPPA).</div>
+        </div>
+      `}
+    </div>
+  `
 }
 
 function render() {
   applyTheme()
   const root = document.getElementById('settingsPageRoot')
   if (!root) return
-  const isDesk = window.innerWidth >= 860 && !(window.navigator.standalone === true)
+  const isDesk = isDesktopLayout()
+  lastIsDesk = isDesk
   document.body.classList.toggle('desktop-mode', isDesk)
   const isTeacher = state.role === 'teacher'
   const user = DB?.getUser?.()
@@ -115,6 +497,7 @@ function render() {
 
   const setTabs = [
     { id: 'account', icon: 'person', label: 'Account' },
+    { id: 'auth', icon: 'passkey', label: 'Sign-in & Security' },
     { id: 'personalization', icon: 'palette', label: 'Personalization' },
     { id: 'notifications', icon: 'notifications_active', label: 'Notifications' },
     { id: 'classes', icon: 'groups', label: 'Classes & School' },
@@ -122,7 +505,8 @@ function render() {
   ]
 
   const titles = {
-    account: ['ACCOUNT', 'Account & Security'],
+    account: ['ACCOUNT', 'Account & Profile'],
+    auth: ['SIGN-IN & SECURITY', 'Authentication Methods'],
     personalization: ['PERSONALIZATION', 'Appearance & Learning'],
     notifications: ['NOTIFICATIONS', 'Alerts & Reminders'],
     classes: ['CLASSES & SCHOOL', 'School & Sync'],
@@ -139,186 +523,22 @@ function render() {
           <div class="app-eyebrow">LEGAL</div>
           <h1 class="dk-h1">${legalView === 'terms' ? 'Terms of Service' : 'Privacy Policy'}</h1>
         </div>
-        <button class="app-btn" id="setCloseLegalBtn" style="flex:none;padding:9px 15px">${ms('arrow_back', 'ms-sm')} Back to Settings</button>
+        <button type="button" class="app-btn" id="setCloseLegalBtn" style="flex:none;padding:9px 15px">${ms('arrow_back', 'ms-sm')} Back to Settings</button>
       </div>
       <div class="app-card" style="padding:22px 24px;line-height:1.6">${html}</div>
     `
   } else if (activeTab === 'account') {
-    bodyHtml = `
-      <div class="dk-home-grid">
-        <div style="display:flex;flex-direction:column;gap:14px">
-          <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-            <div class="app-eyebrow set-label">${ms('verified_user', 'ms-xs')} Signed-In Account</div>
-            <div class="prof-info-row"><span class="k">${ms('mail', 'ms-xs')} Email</span><span class="v">${escapeHtml(user?.email || 'Not signed in')}</span></div>
-            <div class="prof-info-row"><span class="k">${ms('person', 'ms-xs')} Display Name</span><span class="v">${escapeHtml(getDisplayName())}</span></div>
-            <div class="prof-info-row"><span class="k">${ms('alternate_email', 'ms-xs')} Username</span><span class="v">@${escapeHtml(state.profile.username || 'none')}</span></div>
-            <div class="app-btns" style="margin-top:2px">
-              <button class="app-btn" id="setSyncNowBtn">${ms('sync', 'ms-sm')} Sync Now</button>
-              <button class="app-btn" id="setSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
-            </div>
-          </div>
-
-          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label">${ms('lock', 'ms-xs')} Change Password</div>
-            <div class="app-pos">Update your Vocabulum password (minimum 6 characters).</div>
-            <input class="app-input" id="setNewPassInp" type="password" placeholder="New password">
-            <input class="app-input" id="setConfPassInp" type="password" placeholder="Confirm new password">
-            <button class="app-btn p" id="setSavePassBtn" style="align-self:flex-start;flex:none;padding:9px 18px">${ms('key', 'ms-sm')} Update Password</button>
-          </div>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:14px">
-          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div class="app-eyebrow set-label">${ms('passkey', 'ms-xs')} Passkeys</div>
-              <span class="app-pill ${passkeyState.list.length ? '' : 'red'}" style="font-size:11px">${passkeyState.list.length ? `${passkeyState.list.length} Active` : 'None'}</span>
-            </div>
-            <div class="app-pos" style="line-height:1.5">Sign in instantly with Face ID, Touch ID, Windows Hello, or your device PIN without typing a password.</div>
-            ${passkeyState.list.length ? `
-              <div style="display:flex;flex-direction:column;gap:6px">
-                ${passkeyState.list.map(pk => `
-                  <div class="about-row">
-                    <div style="min-width:0">
-                      <div style="font-weight:600;font-size:13.5px">${escapeHtml(pk.device_name || 'Device Passkey')}</div>
-                      <div class="app-pos" style="font-size:11.5px">Added ${new Date(pk.created_at).toLocaleDateString()}</div>
-                    </div>
-                    <button class="sq-del-btn icon-only" data-set-delpk="${escapeHtml(pk.id)}" title="Remove passkey" aria-label="Remove passkey">${ms('delete', 'ms-xs')}</button>
-                  </div>
-                `).join('')}
-              </div>
-            ` : ''}
-            ${DB?.isPasskeySupported?.() ? `
-              <button class="app-btn p" id="setAddPasskeyBtn" style="align-self:flex-start;flex:none;padding:9px 16px">${ms('fingerprint', 'ms-sm')} Add Passkey</button>
-            ` : `<div class="app-pos" style="font-size:12px">Passkeys are not supported in this browser.</div>`}
-          </div>
-
-          <div class="app-card danger-zone-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Danger Zone</div>
-            <div class="serif" style="font-size:21px;line-height:1.2">Delete Account</div>
-            <div class="app-pos" style="line-height:1.5">Permanently deletes your account, saved sets, progress, and <b>every class you created as a teacher</b>. Students will immediately stop seeing deleted classes.</div>
-            <input class="app-input" id="setDelAcctInp" placeholder="Type DELETE to confirm">
-            <button class="app-btn" id="setDelAcctBtn" style="width:100%;color:var(--red);border-color:var(--red)">${ms('delete_forever', 'ms-sm')} Delete Account Permanently</button>
-          </div>
-        </div>
-      </div>
-    `
+    bodyHtml = renderAccountTab(user)
+  } else if (activeTab === 'auth') {
+    bodyHtml = renderAuthTab(user)
   } else if (activeTab === 'personalization') {
-    bodyHtml = `
-      <div class="dk-home-grid">
-        <div style="display:flex;flex-direction:column;gap:14px">
-          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Appearance</div>
-            <div class="app-seg">
-              <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-set-theme="system">${ms('contrast', 'ms-xs')}System</button>
-              <button class="${state.theme === 'light' ? 'on' : ''}" data-set-theme="light">${ms('light_mode', 'ms-xs')}Light</button>
-              <button class="${state.theme === 'dark' ? 'on' : ''}" data-set-theme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
-            </div>
-          </div>
-          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label">${ms('apps', 'ms-xs')} ${isDesk ? 'Website Icon' : 'App Icon'}</div>
-            <div class="icon-picker-grid">
-              ${APP_ICONS.map(ic => `
-                <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-set-icon="${ic.id}">
-                  <img src="assets/icon-${ic.id}-192.png?v=123" alt="${ic.label}">
-                  <span>${ic.label}</span>
-                </button>
-              `).join('')}
-            </div>
-          </div>
-          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} ${state.role === 'teacher' ? 'Grade Level Taught' : 'English Level'}</div>
-            <select class="app-select" id="setStageSel">
-              ${(state.role === 'teacher' ? ['Elementary', 'Middle School', 'High School', 'College'] : STAGES).map(s => `<option value="${s}" ${(state.profile.ageGroup || (state.role === 'teacher' ? 'High School' : 'Intermediate')) === s ? 'selected' : ''}>${s}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-
-        <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-          <div class="app-eyebrow set-label">${ms('interests', 'ms-xs')} Interests (${chosenIds.length} Selected)</div>
-          <div class="dk-int-grid" style="grid-template-columns:repeat(${isDesk ? 3 : 2},1fr)">
-            ${INTEREST_OPTIONS.map(opt => `
-              <button class="interest-box ${chosenIds.includes(opt.id) ? 'on' : ''}" data-set-int="${opt.id}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(opt.label)}</button>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    `
+    bodyHtml = renderPersonalizationTab(isDesk, isTeacher, chosenIds)
   } else if (activeTab === 'notifications') {
-    bodyHtml = `
-      <div class="dk-home-grid">
-        <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-          <div class="app-eyebrow set-label">${ms('notifications_active', 'ms-xs')} Daily Reminders (${(state.reminders || []).filter(r => r.enabled).length} Active)</div>
-          ${(state.reminders || []).length ? state.reminders.map(r => `
-            <div class="about-row">
-              <span><b>${escapeHtml(r.time)}</b> <small style="color:var(--mute)">${escapeHtml(r.wordLabel ? `Word: ${r.wordLabel}` : (Array.isArray(r.topics) ? r.topics.join(', ') : 'All topics'))}</small></span>
-              <button class="sq-toggle ${r.enabled ? 'on' : ''}" data-set-remtog="${escapeHtml(r.id)}" aria-label="Toggle reminder"></button>
-            </div>
-          `).join('') : `<div class="app-pos">No reminders configured yet. Open Reminders from Home to add one.</div>`}
-        </div>
-        <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-          <div class="app-eyebrow set-label">${ms('notifications', 'ms-xs')} Push Notification Status</div>
-          <div class="prof-info-row"><span class="k">Permission</span><span class="v" style="text-transform:capitalize">${escapeHtml(perm)}</span></div>
-          ${perm !== 'granted' ? `<button class="app-btn p" id="setEnableNotifBtn" style="width:100%">${ms('notifications_active', 'ms-sm')} Enable Notifications</button>` : `<div class="app-pos">Background reminders and class invitations are enabled on this device.</div>`}
-        </div>
-      </div>
-    `
+    bodyHtml = renderNotificationsTab(perm)
   } else if (activeTab === 'classes') {
-    bodyHtml = `
-      <div class="dk-home-grid">
-        <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-          <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School &amp; Role</div>
-          <div class="prof-info-row"><span class="k">School</span><span class="v">${escapeHtml(state.profile.school || 'Not connected')}</span></div>
-          <div class="prof-info-row"><span class="k">Account Role</span><span class="v" style="text-transform:capitalize">${escapeHtml(state.role || 'student')}</span></div>
-          <div class="prof-info-row"><span class="k">${isTeacher ? 'Active Classes' : 'Joined Classes'}</span><span class="v">${isTeacher ? (state.teacherClasses || []).length : (state.joinedClasses || []).length}</span></div>
-          <a class="app-btn p" href="${isTeacher ? '/teacher' : '/app/classes'}" style="text-decoration:none;width:100%">${ms('groups', 'ms-sm')} Open Classes</a>
-        </div>
-        <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-          <div class="app-eyebrow set-label">${ms('sync', 'ms-xs')} Class Sync</div>
-          <div class="app-pos" style="line-height:1.5">Books, sets, syllabus groups, and rosters sync with Supabase. If a teacher removes you from a class or deletes their account, those classes are automatically cleared from your account.</div>
-        </div>
-      </div>
-    `
+    bodyHtml = renderClassesTab(isTeacher)
   } else {
-    bodyHtml = `
-      <div class="dk-home-grid">
-        <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-          <div style="display:flex;align-items:center;gap:12px">
-            <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="width:48px;height:48px;border:none;border-radius:0;background:transparent">
-            <div>
-              <div class="serif" style="font-size:20px;line-height:1.15">Vocabulum</div>
-              <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
-            </div>
-          </div>
-          <div class="about-row" id="setVerRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
-          <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
-          <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
-          ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
-            <button class="app-btn" id="setChkUpdBtn" style="flex:1">${ms('refresh', 'ms-sm')} Check for Updates</button>
-            ${updateAvailable ? `<button class="app-btn p" id="setAppUpdBtn" style="flex:1">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
-          </div>
-          <div class="app-btns" style="margin-top:2px">
-            <button class="app-btn" id="setPrivBtn">${ms('shield', 'ms-xs')} Privacy Policy</button>
-            <button class="app-btn" id="setTermsBtn">${ms('gavel', 'ms-xs')} Terms of Service</button>
-          </div>
-        </div>
-        ${devUnlocked ? `
-          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev Tools</div>
-              <button class="chip-btn" id="setHideDevBtn">Hide</button>
-            </div>
-            <button class="app-btn p" id="setSwitchRoleBtn" style="width:100%">${ms(isTeacher ? 'school' : 'co_present', 'ms-sm')} Switch to ${isTeacher ? 'Student' : 'Teacher'} UI</button>
-            ${isTeacher ? `<button class="app-btn ${state.districtPlan ? 'saved' : ''}" id="setDistPlanBtn" style="width:100%">District Plan: ${state.districtPlan ? 'ON' : 'OFF'}</button>` : ''}
-          </div>
-        ` : `
-          <div class="app-card" style="display:flex;flex-direction:column;gap:8px;justify-content:center">
-            <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Zero-Bloat Learning</div>
-            <div class="app-pos" style="line-height:1.5">Vocabulum is free for teachers and students, with zero ads and U.S. student privacy compliance (FERPA / COPPA).</div>
-          </div>
-        `}
-      </div>
-    `
+    bodyHtml = renderAboutTab(isTeacher)
   }
 
   if (isDesk) {
@@ -344,7 +564,7 @@ function render() {
             <div class="dk-side-divider"></div>
             <div class="dk-side-subhead">Settings</div>
             ${setTabs.map(t => `
-              <button class="dk-nav-btn ${!legalView && activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">
+              <button type="button" class="dk-nav-btn ${!legalView && activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">
                 ${ms(t.icon, 'ms-sm')}
                 <span class="dk-nav-label" style="flex:1;text-align:left">${t.label}</span>
               </button>
@@ -377,7 +597,7 @@ function render() {
         </div>
         ${!legalView ? `
           <div class="mob-set-tabs" role="tablist">
-            ${setTabs.map(t => `<button class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">${ms(t.icon, 'ms-xs')} ${t.label}</button>`).join('')}
+            ${setTabs.map(t => `<button type="button" class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">${ms(t.icon, 'ms-xs')} ${t.label}</button>`).join('')}
           </div>
           <div>
             <div class="app-eyebrow">${eyebrow}</div>
@@ -389,73 +609,105 @@ function render() {
     `
   }
 
+  bindEvents(root)
+}
+
+function bindEvents(root) {
   root.querySelectorAll('[data-tab]').forEach(btn => {
     btn.onclick = () => {
       legalView = ''
       activeTab = btn.dataset.tab
       history.replaceState(null, '', `/settings?tab=${activeTab}`)
       render()
+      if (activeTab === 'auth' && !authState.loaded) refreshAuthMethods()
     }
   })
+
   const closeLegal = root.querySelector('#setCloseLegalBtn')
   if (closeLegal) closeLegal.onclick = () => { legalView = ''; render() }
+
+  // Account tab
   const syncBtn = root.querySelector('#setSyncNowBtn')
   if (syncBtn) syncBtn.onclick = async () => {
     if (!DB?.getUser?.()) return showToast('Not signed in')
+    syncBtn.disabled = true
     await DB.pushUserState(state)
-    showToast('Synced to cloud')
+    const remote = await DB.pullUserState?.()
+    if (remote && remote.profile) {
+      state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
+    }
+    syncBtn.disabled = false
+    render()
+    showToast('Synced with cloud')
   }
+
   const outBtn = root.querySelector('#setSignOutBtn')
   if (outBtn) outBtn.onclick = async () => {
     await DB?.signOut?.()
     window.location.href = '/'
   }
-  const passBtn = root.querySelector('#setSavePassBtn')
-  if (passBtn) passBtn.onclick = async () => {
-    const p1 = root.querySelector('#setNewPassInp')?.value || ''
-    const p2 = root.querySelector('#setConfPassInp')?.value || ''
-    if (p1.length < 6) return showToast('Password must be 6+ characters')
-    if (p1 !== p2) return showToast('Passwords do not match')
-    passBtn.disabled = true; passBtn.textContent = 'Updating...'
-    const res = await DB.updatePassword(p1)
-    passBtn.disabled = false; passBtn.innerHTML = `${ms('key', 'ms-sm')} Update Password`
-    if (res?.error) showToast(res.error)
-    else {
-      if (root.querySelector('#setNewPassInp')) root.querySelector('#setNewPassInp').value = ''
-      if (root.querySelector('#setConfPassInp')) root.querySelector('#setConfPassInp').value = ''
-      showToast('Password updated! Security alert sent to your email')
+
+  const userInp = root.querySelector('#setUserInp')
+  const userStatus = root.querySelector('#setUserStatus')
+  let uTimer = null
+  if (userInp && userStatus) {
+    userInp.oninput = () => {
+      const clean = cleanUsername(userInp.value)
+      if (userInp.value !== clean) userInp.value = clean
+      clearTimeout(uTimer)
+      if (!clean || clean === (state.profile.username || '').toLowerCase()) {
+        userStatus.textContent = ''
+        return
+      }
+      userStatus.style.color = 'var(--mute)'
+      userStatus.textContent = 'Checking availability...'
+      uTimer = setTimeout(async () => {
+        const avail = await DB?.isUsernameAvailable?.(clean)
+        if (cleanUsername(userInp.value) !== clean) return
+        userStatus.style.color = avail ? 'var(--green)' : 'var(--red)'
+        userStatus.textContent = avail ? `@${clean} is available` : `@${clean} is already taken`
+      }, 280)
     }
   }
-  const addPkBtn = root.querySelector('#setAddPasskeyBtn')
-  if (addPkBtn) addPkBtn.onclick = async () => {
-    addPkBtn.disabled = true
-    const res = await DB.registerPasskey()
-    addPkBtn.disabled = false
-    if (res?.error) return showToast(res.error)
-    passkeyState.list = await DB.listPasskeys()
+
+  const saveProfBtn = root.querySelector('#setSaveProfileBtn')
+  if (saveProfBtn) saveProfBtn.onclick = async () => {
+    const first = (root.querySelector('#setFirstInp')?.value || '').trim()
+    const last = (root.querySelector('#setLastInp')?.value || '').trim()
+    const uname = cleanUsername(root.querySelector('#setUserInp')?.value || '')
+    if (!first) return showToast('First name is required')
+    if (uname && uname !== (state.profile.username || '').toLowerCase()) {
+      saveProfBtn.disabled = true
+      const avail = await DB?.isUsernameAvailable?.(uname)
+      saveProfBtn.disabled = false
+      if (!avail) return showToast(`@${uname} is already taken`)
+    }
+    state.profile.firstName = first
+    state.profile.lastName = last
+    if (uname) state.profile.username = uname
+    saveState()
     render()
-    showToast('Passkey added! Security alert sent to your email')
+    showToast('Profile saved')
   }
-  root.querySelectorAll('[data-set-delpk]').forEach(btn => {
-    btn.onclick = async () => {
-      btn.disabled = true
-      const res = await DB.deletePasskey(btn.dataset.setDelpk)
-      if (res?.error) { btn.disabled = false; return showToast(res.error) }
-      passkeyState.list = await DB.listPasskeys()
-      render()
-      showToast('Passkey removed')
-    }
-  })
-  if (!passkeyState.loaded && DB?.getUser?.() && DB?.listPasskeys) {
-    passkeyState.loaded = true
-    DB.listPasskeys().then(list => {
-      passkeyState.list = list
-      render()
-    }).catch(() => {})
+
+  const saveEmailBtn = root.querySelector('#setSaveEmailBtn')
+  if (saveEmailBtn) saveEmailBtn.onclick = async () => {
+    const em = (root.querySelector('#setNewEmailInp')?.value || '').trim().toLowerCase()
+    if (!em || !em.includes('@')) return showToast('Enter a valid email address')
+    saveEmailBtn.disabled = true
+    const res = await DB.updateEmail(em)
+    saveEmailBtn.disabled = false
+    if (res?.error) return showToast(res.error)
+    if (root.querySelector('#setNewEmailInp')) root.querySelector('#setNewEmailInp').value = ''
+    showToast('Confirmation sent to your old and new email')
   }
+
   const delBtn = root.querySelector('#setDelAcctBtn')
+  const delInp = root.querySelector('#setDelAcctInp')
+  if (delInp && delBtn) delInp.onkeydown = e => { if (e.key === 'Enter') delBtn.click() }
   if (delBtn) delBtn.onclick = async () => {
-    const v = (root.querySelector('#setDelAcctInp')?.value || '').trim()
+    const v = (delInp?.value || '').trim()
     if (v !== 'DELETE') return showToast('Type DELETE to confirm')
     if (typeof DB?.deleteAccount !== 'function') {
       showToast('App updating - reloading...')
@@ -464,15 +716,80 @@ function render() {
     }
     delBtn.disabled = true; delBtn.textContent = 'Deleting...'
     const res = await DB.deleteAccount()
-    if (res?.error) { delBtn.disabled = false; delBtn.textContent = 'Delete Account Permanently'; showToast(res.error); return }
+    if (res?.error) { delBtn.disabled = false; delBtn.innerHTML = `${ms('delete_forever', 'ms-sm')} Delete Account`; showToast(res.error); return }
     localStorage.removeItem(STORAGE_KEY)
     window.location.href = '/'
   }
+
+  // Auth Methods tab
+  const linkGBtn = root.querySelector('#setLinkGoogleBtn')
+  if (linkGBtn) linkGBtn.onclick = async () => {
+    linkGBtn.disabled = true; linkGBtn.textContent = 'Connecting...'
+    const res = await DB.linkGoogleIdentity()
+    if (res?.error) {
+      linkGBtn.disabled = false; linkGBtn.textContent = 'Connect'
+      showToast(res.error)
+    }
+  }
+
+  const unlinkGBtn = root.querySelector('#setUnlinkGoogleBtn')
+  if (unlinkGBtn) unlinkGBtn.onclick = async () => {
+    if (!authState.googleIdentity) return
+    unlinkGBtn.disabled = true; unlinkGBtn.textContent = 'Unlinking...'
+    const res = await DB.unlinkIdentity(authState.googleIdentity)
+    if (res?.error) {
+      unlinkGBtn.disabled = false; unlinkGBtn.textContent = 'Unlink'
+      return showToast(res.error)
+    }
+    await refreshAuthMethods()
+    showToast('Google account unlinked')
+  }
+
+  const passBtn = root.querySelector('#setSavePassBtn')
+  const confPassInp = root.querySelector('#setConfPassInp')
+  if (confPassInp && passBtn) confPassInp.onkeydown = e => { if (e.key === 'Enter') passBtn.click() }
+  if (passBtn) passBtn.onclick = async () => {
+    const p1 = root.querySelector('#setNewPassInp')?.value || ''
+    const p2 = root.querySelector('#setConfPassInp')?.value || ''
+    if (p1.length < 6) return showToast('Password must be 6+ characters')
+    if (p1 !== p2) return showToast('Passwords do not match')
+    const origHtml = passBtn.innerHTML
+    passBtn.disabled = true; passBtn.textContent = 'Saving...'
+    const res = await DB.updatePassword(p1)
+    passBtn.disabled = false; passBtn.innerHTML = origHtml
+    if (res?.error) return showToast(res.error)
+    if (root.querySelector('#setNewPassInp')) root.querySelector('#setNewPassInp').value = ''
+    if (root.querySelector('#setConfPassInp')) root.querySelector('#setConfPassInp').value = ''
+    await refreshAuthMethods()
+    showToast('Password saved! Security alert sent to your email')
+  }
+
+  const addPkBtn = root.querySelector('#setAddPasskeyBtn')
+  if (addPkBtn) addPkBtn.onclick = async () => {
+    addPkBtn.disabled = true
+    const res = await DB.registerPasskey()
+    addPkBtn.disabled = false
+    if (res?.error) return showToast(res.error)
+    await refreshAuthMethods()
+    showToast('Passkey added! Security alert sent to your email')
+  }
+
+  root.querySelectorAll('[data-set-delpk]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true
+      const res = await DB.deletePasskey(btn.dataset.setDelpk)
+      if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      await refreshAuthMethods()
+      showToast('Passkey removed')
+    }
+  })
+
+  // Personalization tab
   root.querySelectorAll('[data-set-theme]').forEach(btn => {
     btn.onclick = () => { state.theme = btn.dataset.setTheme; saveState(); render() }
   })
   root.querySelectorAll('[data-set-icon]').forEach(btn => {
-    btn.onclick = () => { state.appIcon = btn.dataset.setIcon; saveState(); render() }
+    btn.onclick = () => { state.appIcon = btn.dataset.setIcon; saveState(); render(); showToast('Icon updated') }
   })
   const stgSel = root.querySelector('#setStageSel')
   if (stgSel) stgSel.onchange = e => { state.profile.ageGroup = e.target.value; saveState(); showToast('Level updated') }
@@ -484,17 +801,45 @@ function render() {
       saveState(); render()
     }
   })
+
+  // Notifications tab
   root.querySelectorAll('[data-set-remtog]').forEach(btn => {
     btn.onclick = () => {
       const r = (state.reminders || []).find(x => x.id === btn.dataset.setRemtog)
-      if (r) { r.enabled = !r.enabled; saveState(); render() }
+      if (r) {
+        r.enabled = !r.enabled
+        saveState()
+        navigator.serviceWorker?.ready?.then(reg => DB?.schedulePushSync?.(reg, state.reminders)).catch(() => {})
+        render()
+      }
     }
   })
   const enN = root.querySelector('#setEnableNotifBtn')
   if (enN) enN.onclick = async () => {
-    if ('Notification' in window) await Notification.requestPermission()
+    if (!('Notification' in window)) return showToast('Notifications not supported in this browser')
+    enN.disabled = true
+    const res = await Notification.requestPermission()
+    if (res === 'granted') {
+      try {
+        const reg = await navigator.serviceWorker?.ready
+        if (reg && DB?.registerWebPush) await DB.registerWebPush(reg, state.reminders || [])
+      } catch {}
+      showToast('Push notifications enabled!')
+    } else {
+      showToast('Notification permission denied')
+    }
+    enN.disabled = false
     render()
   }
+  const testPush = root.querySelector('#setTestPushBtn')
+  if (testPush) testPush.onclick = async () => {
+    testPush.disabled = true
+    const res = await DB?.sendTestBackgroundPush?.()
+    testPush.disabled = false
+    showToast(res?.ok ? 'Test push notification sent!' : (res?.error || 'Could not send test push'))
+  }
+
+  // About & Legal tab
   const chkUpd = root.querySelector('#setChkUpdBtn')
   if (chkUpd) chkUpd.onclick = async () => {
     updateStatus = 'Checking...'
@@ -538,11 +883,27 @@ function render() {
 
 async function boot() {
   applyTheme()
-  if (DB?.initAuth) {
-    await DB.initAuth(() => render())
-  }
   render()
-  window.addEventListener('resize', render)
+  if (DB?.initAuth) {
+    await DB.initAuth(user => {
+      if (user && !authState.loaded) refreshAuthMethods()
+      render()
+    })
+  }
+  if (DB?.getUser?.()) {
+    const remote = await DB.pullUserState?.()
+    if (remote && remote.profile) {
+      state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
+    }
+    await refreshAuthMethods(true)
+    render()
+    if (linkedProviderParam === 'google') showToast('Google account connected!')
+  }
+  window.addEventListener('resize', () => {
+    const nowDesk = isDesktopLayout()
+    if (nowDesk !== lastIsDesk) render()
+  })
 }
 
 boot()

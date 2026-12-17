@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.14'
-const APP_BUILD = 'vocabulum-pwa-v124'
+const APP_VERSION = '1.1.15'
+const APP_BUILD = 'vocabulum-pwa-v125'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -163,6 +163,10 @@ let activeOverlay = null
 // Onboarding state
 let onboardStep = -1
 let preEmailModalOpen = false
+let preEmailMode = 'password' // 'password' | 'code'
+let preOtpEmail = ''
+let preOtpCooldown = 0
+let preOtpTimer = null
 let usernameEditedManually = false
 let schoolQuery = ''
 let schoolResults = []
@@ -3418,13 +3422,31 @@ function renderOnboarding() {
                 <div class="serif" style="font-size:22px">Sign in with Email</div>
                 <button class="sheet-icon-btn" id="preEmailClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
               </div>
-              <input class="app-input" id="preEmailInp" type="email" placeholder="Email address" autocomplete="email">
-              <input class="app-input" id="prePassInp" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
-              <button type="button" class="dk-inline-link" id="preForgotBtn" style="align-self:flex-end;font-size:12.5px">Forgot password?</button>
-              <div class="app-btns" style="margin-top:2px">
-                <button class="app-btn p" id="preEmailSignIn">${ms('login', 'ms-sm')} Sign In</button>
-                <button class="app-btn" id="preEmailSignUp">${ms('person_add', 'ms-sm')} Sign Up</button>
+              <div class="app-seg" style="margin-bottom:2px">
+                <button type="button" class="${preEmailMode === 'password' ? 'on' : ''}" data-pre-lm="password">${ms('lock', 'ms-xs')}Password</button>
+                <button type="button" class="${preEmailMode === 'code' ? 'on' : ''}" data-pre-lm="code">${ms('pin', 'ms-xs')}Email Code</button>
               </div>
+              ${preEmailMode === 'password' ? `
+                <input class="app-input" id="preEmailInp" type="email" placeholder="Email address" autocomplete="email" value="${escapeHtml(preOtpEmail)}">
+                <input class="app-input" id="prePassInp" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+                <button type="button" class="dk-inline-link" id="preForgotBtn" style="align-self:flex-end;font-size:12.5px">Forgot password?</button>
+                <div class="app-btns" style="margin-top:2px">
+                  <button class="app-btn p" id="preEmailSignIn">${ms('login', 'ms-sm')} Sign In</button>
+                  <button class="app-btn" id="preEmailSignUp">${ms('person_add', 'ms-sm')} Sign Up</button>
+                </div>
+              ` : (!preOtpEmail ? `
+                <div class="app-pos" style="font-size:12.5px;line-height:1.45">We'll email you a 6-digit one-time code to sign in without a password.</div>
+                <input class="app-input" id="preEmailInp" type="email" placeholder="Email address" autocomplete="email">
+                <button class="app-btn p" id="preSendOtpBtn" style="width:100%">${ms('mark_email_read', 'ms-sm')} Send 6-Digit Code</button>
+              ` : `
+                <div class="app-pos" style="font-size:12.5px;line-height:1.45">Enter the 6-digit code sent to <b>${escapeHtml(preOtpEmail)}</b>.</div>
+                <input class="app-input" id="preOtpCodeInp" type="text" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center;letter-spacing:0.35em;font-family:var(--mono);font-size:18px;font-weight:700">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+                  <button type="button" class="dk-inline-link" id="preResendOtpBtn" ${preOtpCooldown > 0 ? 'disabled' : ''}>${preOtpCooldown > 0 ? `Resend in ${preOtpCooldown}s` : 'Resend code'}</button>
+                  <button type="button" class="dk-inline-link" id="preChangeOtpEm">Use another email</button>
+                </div>
+                <button class="app-btn p" id="preVerifyOtpBtn" style="width:100%">${ms('login', 'ms-sm')} Verify &amp; Sign In</button>
+              `)}
             </div>
           </div>
         ` : ''}
@@ -3458,9 +3480,73 @@ function renderOnboarding() {
     const preTerms = el.querySelector('#preTermsBtn')
     if (preTerms) preTerms.onclick = () => openLegalSheet('terms', false)
     if (preEmailModalOpen) {
-      el.querySelector('#preEmailClose').onclick = () => { preEmailModalOpen = false; renderOnboarding() }
+      el.querySelector('#preEmailClose').onclick = () => { preEmailModalOpen = false; preOtpEmail = ''; clearInterval(preOtpTimer); preOtpCooldown = 0; renderOnboarding() }
       el.querySelector('#preEmailModalBd').onclick = e => {
-        if (e.target.id === 'preEmailModalBd') { preEmailModalOpen = false; renderOnboarding() }
+        if (e.target.id === 'preEmailModalBd') { preEmailModalOpen = false; preOtpEmail = ''; clearInterval(preOtpTimer); preOtpCooldown = 0; renderOnboarding() }
+      }
+      el.querySelectorAll('[data-pre-lm]').forEach(btn => {
+        btn.onclick = () => {
+          preEmailMode = btn.dataset.preLm
+          if (preEmailMode === 'password') { preOtpEmail = ''; clearInterval(preOtpTimer); preOtpCooldown = 0 }
+          renderOnboarding()
+        }
+      })
+      const startPreOtpTimer = () => {
+        clearInterval(preOtpTimer)
+        preOtpCooldown = 45
+        preOtpTimer = setInterval(() => {
+          preOtpCooldown--
+          const rb = document.getElementById('preResendOtpBtn')
+          if (preOtpCooldown <= 0) {
+            clearInterval(preOtpTimer)
+            preOtpTimer = null
+            if (rb) { rb.disabled = false; rb.textContent = 'Resend code' }
+          } else if (rb) {
+            rb.disabled = true
+            rb.textContent = `Resend in ${preOtpCooldown}s`
+          }
+        }, 1000)
+      }
+      const sendOtpBtn = el.querySelector('#preSendOtpBtn')
+      if (sendOtpBtn) sendOtpBtn.onclick = async () => {
+        const em = (el.querySelector('#preEmailInp')?.value || '').trim()
+        if (!em || !em.includes('@')) return showToast('Enter a valid email address')
+        sendOtpBtn.disabled = true; sendOtpBtn.textContent = 'Sending...'
+        const res = await DB.sendEmailOtp(em)
+        sendOtpBtn.disabled = false
+        if (res.error) { sendOtpBtn.innerHTML = `${ms('mark_email_read', 'ms-sm')} Send 6-Digit Code`; return showToast(res.error) }
+        preOtpEmail = em
+        startPreOtpTimer()
+        renderOnboarding()
+        showToast('6-digit code sent to your email')
+      }
+      const resendOtpBtn = el.querySelector('#preResendOtpBtn')
+      if (resendOtpBtn) resendOtpBtn.onclick = async () => {
+        if (preOtpCooldown > 0 || !preOtpEmail) return
+        resendOtpBtn.disabled = true
+        const res = await DB.sendEmailOtp(preOtpEmail)
+        if (res.error) { resendOtpBtn.disabled = false; return showToast(res.error) }
+        startPreOtpTimer()
+        showToast('New code sent')
+      }
+      const chgOtpEm = el.querySelector('#preChangeOtpEm')
+      if (chgOtpEm) chgOtpEm.onclick = () => { preOtpEmail = ''; clearInterval(preOtpTimer); preOtpCooldown = 0; renderOnboarding() }
+      const verOtpBtn = el.querySelector('#preVerifyOtpBtn')
+      if (verOtpBtn) verOtpBtn.onclick = async () => {
+        const code = (el.querySelector('#preOtpCodeInp')?.value || '').trim()
+        if (code.length < 6) return showToast('Enter the 6-digit code')
+        verOtpBtn.disabled = true; verOtpBtn.textContent = 'Verifying...'
+        const res = await DB.verifyEmailOtp(preOtpEmail, code)
+        verOtpBtn.disabled = false
+        if (res.error) { verOtpBtn.innerHTML = `${ms('login', 'ms-sm')} Verify & Sign In`; return showToast(res.error) }
+        preOtpEmail = ''; clearInterval(preOtpTimer); preOtpCooldown = 0
+        const remote = await DB.pullUserState()
+        if (remote && remote.profile) {
+          state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+        }
+        preEmailModalOpen = false
+        if (state.onboarded) { saveState(); renderOnboarding(); renderAll(); showToast('Signed in') }
+        else { onboardStep = 0; saveState(); renderOnboarding(); showToast('Signed in') }
       }
       const preForgot = el.querySelector('#preForgotBtn')
       if (preForgot) preForgot.onclick = () => {
@@ -3469,13 +3555,15 @@ function renderOnboarding() {
         renderOnboarding()
         openForgotPasswordModal(em)
       }
-      el.querySelector('#preEmailSignIn').onclick = async e => {
+      const preSignInBtn = el.querySelector('#preEmailSignIn')
+      if (preSignInBtn) preSignInBtn.onclick = async e => {
         const email = (el.querySelector('#preEmailInp')?.value || '').trim()
         const pass = el.querySelector('#prePassInp')?.value || ''
         if (!email || pass.length < 6) { showToast('Enter email & 6+ char password'); return }
-        e.currentTarget.disabled = true
+        const btn = e.currentTarget
+        btn.disabled = true
         const res = await DB.signIn(email, pass)
-        e.currentTarget.disabled = false
+        btn.disabled = false
         if (res.error) { showToast(res.error); return }
         const finishPhoneSignIn = async () => {
           const remote = await DB.pullUserState()
@@ -3496,13 +3584,15 @@ function renderOnboarding() {
         }
         await finishPhoneSignIn()
       }
-      el.querySelector('#preEmailSignUp').onclick = async e => {
+      const preSignUpBtn = el.querySelector('#preEmailSignUp')
+      if (preSignUpBtn) preSignUpBtn.onclick = async e => {
         const email = (el.querySelector('#preEmailInp')?.value || '').trim()
         const pass = el.querySelector('#prePassInp')?.value || ''
         if (!email || pass.length < 6) { showToast('Enter email & 6+ char password'); return }
-        e.currentTarget.disabled = true
+        const btn = e.currentTarget
+        btn.disabled = true
         const res = await DB.signUp(email, pass)
-        e.currentTarget.disabled = false
+        btn.disabled = false
         if (res.error) { showToast(res.error); return }
         preEmailModalOpen = false
         if (res.needsConfirm) {

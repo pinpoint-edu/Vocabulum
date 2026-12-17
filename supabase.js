@@ -181,6 +181,119 @@ async function signIn(email, password) {
   return { user: currentUser, mfaRequired: false }
 }
 
+async function sendEmailOtp(email) {
+  const sb = await getClient()
+  const clean = String(email || '').trim().toLowerCase()
+  if (!clean || !clean.includes('@')) return { error: 'Enter a valid email address.' }
+  if (!sb) return { error: 'Offline - cannot reach Supabase.' }
+  try {
+    const { error } = await sb.auth.signInWithOtp({
+      email: clean,
+      options: { shouldCreateUser: true }
+    })
+    if (error) return { error: error.message }
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function verifyEmailOtp(email, code) {
+  const sb = await getClient()
+  const cleanEmail = String(email || '').trim().toLowerCase()
+  const cleanCode = String(code || '').replace(/\s+/g, '').trim()
+  if (!cleanEmail || cleanCode.length < 6) return { error: 'Enter the 6-digit code from your email.' }
+  if (!sb) return { error: 'Offline - cannot reach Supabase.' }
+  try {
+    const { data, error } = await sb.auth.verifyOtp({
+      email: cleanEmail,
+      token: cleanCode,
+      type: 'email'
+    })
+    if (error) return { error: error.message }
+    currentUser = data?.user || data?.session?.user || null
+    await saveCurrentSessionToVault()
+    return { user: currentUser }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function getAuthMethods() {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { email: '', identities: [], hasEmailIdentity: false, hasGoogle: false, googleIdentity: null, emailIdentity: null, passkeys: [] }
+  try {
+    const [{ data: uData }, passkeys] = await Promise.all([
+      sb.auth.getUser(),
+      listPasskeys().catch(() => [])
+    ])
+    const user = uData?.user || currentUser
+    if (user) currentUser = user
+    const identities = Array.isArray(user?.identities) ? user.identities : []
+    const googleIdentity = identities.find(i => i.provider === 'google') || null
+    const emailIdentity = identities.find(i => i.provider === 'email') || null
+    return {
+      email: user?.email || '',
+      identities,
+      hasEmailIdentity: Boolean(emailIdentity),
+      hasGoogle: Boolean(googleIdentity),
+      googleIdentity,
+      emailIdentity,
+      passkeys: Array.isArray(passkeys) ? passkeys : []
+    }
+  } catch {
+    return { email: currentUser?.email || '', identities: [], hasEmailIdentity: false, hasGoogle: false, googleIdentity: null, emailIdentity: null, passkeys: [] }
+  }
+}
+
+async function linkGoogleIdentity() {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { error: 'Sign in first.' }
+  const isVercelPreview = /^getvocabulum-.*\.vercel\.app$/i.test(window.location.hostname)
+  const redirectTo = isVercelPreview ? `${PROD_ORIGIN}/settings?tab=auth&linked=google` : `${window.location.origin}/settings?tab=auth&linked=google`
+  try {
+    const { error } = await sb.auth.linkIdentity({
+      provider: 'google',
+      options: {
+        redirectTo,
+        queryParams: { access_type: 'offline', prompt: 'select_account' }
+      }
+    })
+    if (error) return { error: error.message }
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function unlinkIdentity(identity) {
+  const sb = await getClient()
+  if (!sb || !currentUser || !identity) return { error: 'Missing identity.' }
+  try {
+    const { error } = await sb.auth.unlinkIdentity(identity)
+    if (error) return { error: error.message }
+    const { data: uData } = await sb.auth.getUser()
+    if (uData?.user) currentUser = uData.user
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function updateEmail(newEmail) {
+  const sb = await getClient()
+  const clean = String(newEmail || '').trim().toLowerCase()
+  if (!clean || !clean.includes('@')) return { error: 'Enter a valid email address.' }
+  if (!sb || !currentUser) return { error: 'Sign in first.' }
+  try {
+    const { error } = await sb.auth.updateUser({ email: clean })
+    if (error) return { error: error.message }
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
 async function sendSecurityNotification(type = 'password_changed') {
   const sb = await getClient()
   if (!sb) return
@@ -1196,6 +1309,12 @@ window.VOCABULUM_DB = {
   getStatusLabel,
   initAuth,
   signInWithGoogle,
+  sendEmailOtp,
+  verifyEmailOtp,
+  getAuthMethods,
+  linkGoogleIdentity,
+  unlinkIdentity,
+  updateEmail,
   updatePassword,
   sendSecurityNotification,
   getMfaStatus,

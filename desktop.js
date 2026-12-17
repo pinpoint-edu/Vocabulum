@@ -21,6 +21,10 @@ let dSavedCollSort = 'default' // 'default' | 'count' | 'az'
 let dSavedMasteryFilter = 'all' // 'all' | 'learning' | 'mastered'
 let dOpenSavedColl = null
 let dEntryMode = 'home'  // 'home' | 'login' | 'setup' | 'terms' | 'privacy'
+let dLoginMethod = 'password' // 'password' | 'code'
+let dOtpSentEmail = ''
+let dOtpCooldown = 0
+let dOtpTimer = null
 let dSetupStep = 0       // 0 = Name/Role, 1 = Stage & Interests, 2 = School
 let dSchoolQ = ''
 let dSchoolRes = []
@@ -3420,13 +3424,31 @@ function renderDesktopEntry(shell) {
             <button class="app-btn" id="dkEntPasskeyBtn" style="width:100%;padding:11px 14px;font-weight:600">${ms('fingerprint', 'ms-sm')} Sign in with Passkey</button>
           ` : ''}
           <div class="dk-divider"><span>or with email</span></div>
-          <input class="app-input" id="dkEntEmail" type="email" placeholder="Email address" value="${escapeHtml(dPrefillLoginEmail)}">
-          <input class="app-input" id="dkEntPass" type="password" placeholder="Password (6+ characters)">
-          <button type="button" class="dk-inline-link" id="dkEntForgotBtn" style="align-self:flex-end;font-size:12.5px">Forgot password?</button>
-          <div class="app-btns" style="margin-top:2px">
-            <button class="app-btn p" id="dkEntSignIn">${ms('login', 'ms-sm')} Sign In</button>
-            <button class="app-btn" id="dkEntSignUp">${ms('person_add', 'ms-sm')} Create Account</button>
+          <div class="app-seg" style="margin-bottom:2px">
+            <button type="button" class="${dLoginMethod === 'password' ? 'on' : ''}" data-dk-lm="password">${ms('lock', 'ms-xs')}Password</button>
+            <button type="button" class="${dLoginMethod === 'code' ? 'on' : ''}" data-dk-lm="code">${ms('pin', 'ms-xs')}Email Code</button>
           </div>
+          ${dLoginMethod === 'password' ? `
+            <input class="app-input" id="dkEntEmail" type="email" placeholder="Email address" value="${escapeHtml(dPrefillLoginEmail)}">
+            <input class="app-input" id="dkEntPass" type="password" placeholder="Password (6+ characters)">
+            <button type="button" class="dk-inline-link" id="dkEntForgotBtn" style="align-self:flex-end;font-size:12.5px">Forgot password?</button>
+            <div class="app-btns" style="margin-top:2px">
+              <button class="app-btn p" id="dkEntSignIn">${ms('login', 'ms-sm')} Sign In</button>
+              <button class="app-btn" id="dkEntSignUp">${ms('person_add', 'ms-sm')} Create Account</button>
+            </div>
+          ` : (!dOtpSentEmail ? `
+            <div class="app-pos" style="font-size:12.5px;line-height:1.45">We'll email you a 6-digit one-time code to sign in without a password.</div>
+            <input class="app-input" id="dkEntEmail" type="email" placeholder="Email address" value="${escapeHtml(dPrefillLoginEmail)}">
+            <button class="app-btn p" id="dkEntSendOtp" style="width:100%">${ms('mark_email_read', 'ms-sm')} Send 6-Digit Code</button>
+          ` : `
+            <div class="app-pos" style="font-size:12.5px;line-height:1.45">Enter the 6-digit code sent to <b>${escapeHtml(dOtpSentEmail)}</b>.</div>
+            <input class="app-input" id="dkEntOtpCode" type="text" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center;letter-spacing:0.35em;font-family:var(--mono);font-size:18px;font-weight:700">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px">
+              <button type="button" class="dk-inline-link" id="dkEntResendOtp" ${dOtpCooldown > 0 ? 'disabled' : ''}>${dOtpCooldown > 0 ? `Resend in ${dOtpCooldown}s` : 'Resend code'}</button>
+              <button type="button" class="dk-inline-link" id="dkEntChangeOtpEmail">Use another email</button>
+            </div>
+            <button class="app-btn p" id="dkEntVerifyOtp" style="width:100%">${ms('login', 'ms-sm')} Verify &amp; Sign In</button>
+          `)}
           <a href="/" class="dk-guest-link" id="dkEntGuest" style="text-decoration:none;text-align:center">← Back to Home</a>
         </div>
       </div>
@@ -3657,13 +3679,88 @@ function renderDesktopEntry(shell) {
       const res = await DB.signInWithGoogle()
       if (res.error) { gBtn.disabled = false; showToast(res.error) }
     }
-    shell.querySelector('#dkEntSignIn').onclick = async e => {
+    shell.querySelectorAll('[data-dk-lm]').forEach(btn => {
+      btn.onclick = () => {
+        const em = shell.querySelector('#dkEntEmail')?.value
+        if (em) dPrefillLoginEmail = em
+        dLoginMethod = btn.dataset.dkLm
+        if (dLoginMethod === 'password') dOtpSentEmail = ''
+        render()
+      }
+    })
+    const startDkOtpTimer = () => {
+      clearInterval(dOtpTimer)
+      dOtpCooldown = 45
+      dOtpTimer = setInterval(() => {
+        dOtpCooldown--
+        const rb = document.getElementById('dkEntResendOtp')
+        if (dOtpCooldown <= 0) {
+          clearInterval(dOtpTimer)
+          dOtpTimer = null
+          if (rb) { rb.disabled = false; rb.textContent = 'Resend code' }
+        } else if (rb) {
+          rb.disabled = true
+          rb.textContent = `Resend in ${dOtpCooldown}s`
+        }
+      }, 1000)
+    }
+    const sendOtpBtn = shell.querySelector('#dkEntSendOtp')
+    if (sendOtpBtn) sendOtpBtn.onclick = async () => {
+      const email = (shell.querySelector('#dkEntEmail')?.value || '').trim()
+      if (!email || !email.includes('@')) return showToast('Enter a valid email address')
+      dPrefillLoginEmail = email
+      sendOtpBtn.disabled = true; sendOtpBtn.textContent = 'Sending...'
+      const res = await DB.sendEmailOtp(email)
+      sendOtpBtn.disabled = false
+      if (res.error) { sendOtpBtn.innerHTML = `${ms('mark_email_read', 'ms-sm')} Send 6-Digit Code`; return showToast(res.error) }
+      dOtpSentEmail = email
+      startDkOtpTimer()
+      render()
+      showToast('6-digit sign-in code sent to your email')
+    }
+    const resendOtpBtn = shell.querySelector('#dkEntResendOtp')
+    if (resendOtpBtn) resendOtpBtn.onclick = async () => {
+      if (dOtpCooldown > 0 || !dOtpSentEmail) return
+      resendOtpBtn.disabled = true
+      const res = await DB.sendEmailOtp(dOtpSentEmail)
+      if (res.error) { resendOtpBtn.disabled = false; return showToast(res.error) }
+      startDkOtpTimer()
+      showToast('New code sent')
+    }
+    const chgOtpEm = shell.querySelector('#dkEntChangeOtpEmail')
+    if (chgOtpEm) chgOtpEm.onclick = () => { dOtpSentEmail = ''; clearInterval(dOtpTimer); dOtpCooldown = 0; render() }
+    const verOtpBtn = shell.querySelector('#dkEntVerifyOtp')
+    if (verOtpBtn) verOtpBtn.onclick = async () => {
+      const code = (shell.querySelector('#dkEntOtpCode')?.value || '').trim()
+      if (code.length < 6) return showToast('Enter the 6-digit code')
+      verOtpBtn.disabled = true; verOtpBtn.textContent = 'Verifying...'
+      const res = await DB.verifyEmailOtp(dOtpSentEmail, code)
+      verOtpBtn.disabled = false
+      if (res.error) { verOtpBtn.innerHTML = `${ms('login', 'ms-sm')} Verify & Sign In`; return showToast(res.error) }
+      dOtpSentEmail = ''; clearInterval(dOtpTimer); dOtpCooldown = 0
+      const remote = await DB.pullUserState()
+      if (remote && remote.profile) {
+        Object.assign(state, remote, { profile: { ...state.profile, ...(remote.profile || {}) } })
+      }
+      if (state.onboarded) {
+        dForceEntry = false
+        pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
+        saveState(); renderAll(); showToast('Signed in')
+      } else {
+        dEntryMode = 'setup'; dSetupStep = 0; dForceEntry = true
+        pushDesktopUrl('/setup')
+        saveState(); render(); showToast('Signed in! Finish your profile')
+      }
+    }
+    const dkSignInBtn = shell.querySelector('#dkEntSignIn')
+    if (dkSignInBtn) dkSignInBtn.onclick = async e => {
       const email = (shell.querySelector('#dkEntEmail')?.value || '').trim()
       const pass = shell.querySelector('#dkEntPass')?.value || ''
       if (!email || pass.length < 6) return showToast('Enter email & 6+ char password')
-      e.currentTarget.disabled = true
+      const btn = e.currentTarget
+      btn.disabled = true
       const res = await DB.signIn(email, pass)
-      e.currentTarget.disabled = false
+      btn.disabled = false
       if (res.error) return showToast(res.error)
       const finishDeskSignIn = async () => {
         const remote = await DB.pullUserState()
@@ -3683,13 +3780,15 @@ function renderDesktopEntry(shell) {
       }
       await finishDeskSignIn()
     }
-    shell.querySelector('#dkEntSignUp').onclick = async e => {
+    const dkSignUpBtn = shell.querySelector('#dkEntSignUp')
+    if (dkSignUpBtn) dkSignUpBtn.onclick = async e => {
       const email = (shell.querySelector('#dkEntEmail')?.value || '').trim()
       const pass = shell.querySelector('#dkEntPass')?.value || ''
       if (!email || pass.length < 6) return showToast('Enter email & 6+ char password')
-      e.currentTarget.disabled = true
+      const btn = e.currentTarget
+      btn.disabled = true
       const res = await DB.signUp(email, pass)
-      e.currentTarget.disabled = false
+      btn.disabled = false
       if (res.error) return showToast(res.error)
       if (res.needsConfirm) {
         showToast('Check your email to confirm your account')
