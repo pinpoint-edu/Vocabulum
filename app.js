@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.19'
-const APP_BUILD = 'vocabulum-pwa-v129'
+const APP_VERSION = '1.1.20'
+const APP_BUILD = 'vocabulum-pwa-v130'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -208,7 +208,7 @@ function applyTheme() {
   const pref = state.theme || 'system'
   const resolved = pref === 'system' ? (darkMediaQuery.matches ? 'dark' : 'light') : pref
   document.documentElement.dataset.theme = resolved
-  updateStatusBarColor(resolved === 'dark' ? '#161310' : '#efe5cf')
+  updateStatusBarColor(resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf'))
 }
 darkMediaQuery.addEventListener?.('change', () => {
   if ((state.theme || 'system') === 'system') applyTheme()
@@ -2868,13 +2868,14 @@ function openSettingsSheet() {
             <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-qs-theme="system">${ms('contrast', 'ms-xs')}System</button>
             <button class="${state.theme === 'light' ? 'on' : ''}" data-qs-theme="light">${ms('light_mode', 'ms-xs')}Light</button>
             <button class="${state.theme === 'dark' ? 'on' : ''}" data-qs-theme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
+            <button class="${state.theme === 'mesa' ? 'on' : ''}" data-qs-theme="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
           </div>
         </div>
         <div>
           <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} ${isDesk ? 'WEBSITE ICON' : 'APP ICON'}</div>
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
-              <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
+              <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
                 <img src="assets/icon-${ic.id}-192.png?v=129" alt="${ic.label}">
                 <span>${ic.label}</span>
               </button>
@@ -2979,6 +2980,7 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
           <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-theme-opt="system">${ms('contrast', 'ms-xs')}System</button>
           <button class="${state.theme === 'light' ? 'on' : ''}" data-theme-opt="light">${ms('light_mode', 'ms-xs')}Light</button>
           <button class="${state.theme === 'dark' ? 'on' : ''}" data-theme-opt="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
+          <button class="${state.theme === 'mesa' ? 'on' : ''}" data-theme-opt="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
         </div>
       </div>
       <div>

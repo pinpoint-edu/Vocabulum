@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.19'
-const APP_BUILD = 'vocabulum-pwa-v129'
+const APP_VERSION = '1.1.20'
+const APP_BUILD = 'vocabulum-pwa-v130'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -96,9 +96,11 @@ function getSealLogoUrl(size = 192) {
 
 function applyTheme() {
   const pref = state.theme || 'system'
-  const dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
-  const hex = dark ? '#161310' : '#efe5cf'
+  const resolved = pref === 'mesa'
+    ? 'mesa'
+    : (pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light')
+  document.documentElement.setAttribute('data-theme', resolved)
+  const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex
   const fav = document.querySelector('link[rel="icon"]')
@@ -339,6 +341,7 @@ function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
             <button type="button" class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-set-theme="system">${ms('contrast', 'ms-xs')}System</button>
             <button type="button" class="${state.theme === 'light' ? 'on' : ''}" data-set-theme="light">${ms('light_mode', 'ms-xs')}Light</button>
             <button type="button" class="${state.theme === 'dark' ? 'on' : ''}" data-set-theme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
+            <button type="button" class="${state.theme === 'mesa' ? 'on' : ''}" data-set-theme="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
           </div>
         </div>
 

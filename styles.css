@@ -2967,7 +2967,7 @@ body.desktop-mode .topic-strip {
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme="light"]):not([data-theme="mesa"]) {
     --paper: #161310;
     --card: #211c17;
     --inset: #2a241e;
@@ -3019,6 +3019,79 @@ body.desktop-mode .topic-strip {
 :root[data-theme="dark"] .app-btn.saved { background: rgba(105, 169, 121, .18); border-color: rgba(105, 169, 121, .45); color: var(--green); }
 :root[data-theme="dark"] .rem-wheel-wrap::before,
 :root[data-theme="dark"] .rem-wheel-wrap::after { background: none; }
+
+/* ---------- Mesa Theme (Full Terracotta / Mesa Red) ---------- */
+:root[data-theme="mesa"] {
+  --paper: #8a3122;
+  --paper-2: #7b2a1c;
+  --card: #9c3b2a;
+  --inset: #75271a;
+  --ink: #fbf4e4;
+  --mute: #e6c6b8;
+  --line: #b55442;
+  --red: #fbe8c8;
+  --red-soft: rgba(251, 232, 200, .14);
+  --blue: #c3dfee;
+  --green: #b4e4be;
+  color-scheme: dark;
+}
+:root[data-theme="mesa"] body { background: #76281b; }
+:root[data-theme="mesa"] .app-pill { background: #732518; color: #fbf4e4; border-color: #b55442; }
+:root[data-theme="mesa"] .app-item:active,
+:root[data-theme="mesa"] .coll-body .saved-row:active,
+:root[data-theme="mesa"] .mode-card:active { background: #a84230; }
+:root[data-theme="mesa"] .dock,
+:root[data-theme="mesa"] .teacher-dock {
+  background: rgba(118, 40, 27, .84);
+  border-color: rgba(251, 244, 228, .22);
+  box-shadow: 0 8px 24px rgba(52, 14, 8, .42), 0 -1px 0 inset rgba(251, 244, 228, .12);
+}
+:root[data-theme="mesa"] .dock-pill {
+  background: rgba(251, 244, 228, .22);
+  box-shadow: inset 0 1px 2px rgba(52, 14, 8, .22);
+}
+:root[data-theme="mesa"] .dock-pill.dragging {
+  background: rgba(251, 244, 228, .3);
+  box-shadow: 0 4px 14px rgba(52, 14, 8, .32), inset 0 1px 2px rgba(251, 244, 228, .25);
+}
+:root[data-theme="mesa"] .sq-toggle { background: #6b2216; }
+:root[data-theme="mesa"] .sq-toggle.on { background: #f7ecd6; }
+:root[data-theme="mesa"] .sq-toggle.on::after { background: #7a2618; }
+:root[data-theme="mesa"] .sheet-backdrop { background: rgba(48, 12, 6, .62); }
+:root[data-theme="mesa"] .sheet-backdrop.fullscreen-mode { background: var(--paper); }
+:root[data-theme="mesa"] .toast { background: #662014; color: #fbf4e4; border: 1px solid #b55442; }
+:root[data-theme="mesa"] .acct-switch-loader { background: rgba(120, 40, 27, .88); }
+:root[data-theme="mesa"] .app-btn.p,
+:root[data-theme="mesa"] .app-seg button.on,
+:root[data-theme="mesa"] .chip-btn.on,
+:root[data-theme="mesa"] .stage-opt.on,
+:root[data-theme="mesa"] .interest-box.on,
+:root[data-theme="mesa"] .dk-int-pill.on,
+:root[data-theme="mesa"] .unit-tab.on,
+:root[data-theme="mesa"] .sheet-icon-btn.confirm {
+  background: #f7ecd6;
+  color: #7a2618;
+  border-color: #fbf4e4;
+}
+:root[data-theme="mesa"] .dk-nav-btn.on {
+  background: rgba(251, 244, 228, .18);
+  color: #fbf4e4;
+}
+:root[data-theme="mesa"] .icon-opt.on {
+  border-color: #fbf4e4;
+  background: rgba(251, 244, 228, .16);
+}
+:root[data-theme="mesa"] .school-row.on {
+  background: rgba(251, 244, 228, .18);
+  border-color: #fbf4e4;
+}
+:root[data-theme="mesa"] .app-btn.saved {
+  background: rgba(180, 228, 190, .18);
+  border-color: rgba(180, 228, 190, .48);
+  color: var(--green);
+}
+:root[data-theme="mesa"] .rem-wheel-wrap::before,
+:root[data-theme="mesa"] .rem-wheel-wrap::after { background: none; }
 
 .example-btn {
   align-self: flex-start;

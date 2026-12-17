@@ -352,13 +352,14 @@ function render() {
                 <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-dk-settheme="system">${ms('contrast', 'ms-xs')}System</button>
                 <button class="${state.theme === 'light' ? 'on' : ''}" data-dk-settheme="light">${ms('light_mode', 'ms-xs')}Light</button>
                 <button class="${state.theme === 'dark' ? 'on' : ''}" data-dk-settheme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
+                <button class="${state.theme === 'mesa' ? 'on' : ''}" data-dk-settheme="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
               </div>
             </div>
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div class="app-eyebrow set-label">${ms('apps', 'ms-xs')} Website Icon</div>
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
-                  <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
+                  <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
                     <img src="assets/icon-${ic.id}-192.png?v=129" alt="${ic.label}">
                     <span>${ic.label}</span>
                   </button>
@@ -2108,7 +2109,7 @@ function render() {
   const dkLogin = shell.querySelector('#dkOpenLoginBtn')
   if (dkLogin) dkLogin.onclick = () => { dEntryMode = 'login'; dForceEntry = true; pushDesktopUrl('/login'); render() }
   shell.querySelector('#dkThemeCycleBtn').onclick = () => {
-    const order = ['system', 'light', 'dark']
+    const order = ['system', 'light', 'dark', 'mesa']
     const next = order[(order.indexOf(state.theme || 'system') + 1) % order.length]
     state.theme = next
     saveState()
@@ -3621,7 +3622,7 @@ function renderDesktopEntry(shell) {
     render()
   }
   shell.querySelector('#dkLandTheme').onclick = () => {
-    const order = ['system', 'light', 'dark']
+    const order = ['system', 'light', 'dark', 'mesa']
     state.theme = order[(order.indexOf(state.theme || 'system') + 1) % order.length]
     saveState(); applyTheme(); render()
   }
@@ -4112,7 +4113,7 @@ function openCommandPalette() {
       { id: 'act-tadd', group: 'Navigate', icon: 'add_circle', label: 'Assign Words', sub: 'Pick a book chapter or add words', run: () => { state._deskTeacherTab = 'add'; saveState(); render() } },
       { id: 'act-tnew', group: 'Actions', icon: 'add', label: 'Add New Class', sub: 'Create manually or import from Google Classroom', run: () => deps.openAddClassWizard?.() }
     ]),
-    { id: 'act-theme', group: 'Actions', icon: 'contrast', label: 'Cycle Theme (System / Light / Dark)', sub: `Current: ${state.theme || 'system'}`, run: () => { const ord = ['system', 'light', 'dark']; state.theme = ord[(ord.indexOf(state.theme || 'system') + 1) % ord.length]; saveState(); applyTheme(); render() } },
+    { id: 'act-theme', group: 'Actions', icon: 'contrast', label: 'Cycle Theme (System / Light / Dark / Mesa)', sub: `Current: ${state.theme || 'system'}`, run: () => { const ord = ['system', 'light', 'dark', 'mesa']; state.theme = ord[(ord.indexOf(state.theme || 'system') + 1) % ord.length]; saveState(); applyTheme(); render() } },
     { id: 'act-settings', group: 'Navigate', icon: 'settings', label: 'Open Full Settings', sub: 'Account, appearance & sync', run: () => openFullSettings('account') }
   ]
 
