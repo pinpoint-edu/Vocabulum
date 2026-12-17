@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.20'
-const APP_BUILD = 'vocabulum-pwa-v130'
+const APP_VERSION = '1.1.21'
+const APP_BUILD = 'vocabulum-pwa-v131'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -18,8 +18,9 @@ const VALID_TABS = ['account', 'auth', 'personalization', 'notifications', 'clas
 
 let state = loadState()
 const initParams = new URLSearchParams(window.location.search)
-let activeTab = (initParams.get('tab') || 'account').toLowerCase()
-if (!VALID_TABS.includes(activeTab)) activeTab = 'account'
+const rawTabParam = (initParams.get('tab') || '').toLowerCase()
+let activeTab = VALID_TABS.includes(rawTabParam) ? rawTabParam : 'account'
+let mobSection = VALID_TABS.includes(rawTabParam) ? rawTabParam : '' // '' = iOS-style grouped home list on phone
 const linkedProviderParam = initParams.get('linked') || ''
 if (linkedProviderParam) {
   history.replaceState(null, '', `/settings?tab=${activeTab}`)
@@ -509,11 +510,11 @@ function render() {
 
   const titles = {
     account: ['ACCOUNT', 'Account & Profile'],
-    auth: ['SIGN-IN & SECURITY', 'Authentication Methods'],
-    personalization: ['PERSONALIZATION', 'Appearance & Learning'],
-    notifications: ['NOTIFICATIONS', 'Alerts & Reminders'],
+    auth: ['SIGN-IN & SECURITY', 'Sign-in Methods'],
+    personalization: ['PERSONALIZATION', 'Appearance'],
+    notifications: ['NOTIFICATIONS', 'Alerts'],
     classes: ['CLASSES & SCHOOL', 'School & Sync'],
-    about: ['ABOUT & LEGAL', 'About Vocabulum']
+    about: ['ABOUT & LEGAL', 'About']
   }
   const [eyebrow, title] = titles[activeTab] || titles.account
 
@@ -591,25 +592,75 @@ function render() {
       </div>
     `
   } else {
-    root.innerHTML = `
-      <div class="mob-set-shell">
-        <div class="mob-set-head">
-          <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
-          <div class="app-brand" style="font-size:21px">Settings</div>
-          <span style="width:54px"></span>
+    const themeLabel = (state.theme || 'system').replace(/^./, c => c.toUpperCase())
+    const iconLabel = (APP_ICONS.find(i => i.id === (state.appIcon || 'mesa')) || APP_ICONS[0]).label
+    const activeRemCount = (state.reminders || []).filter(r => r.enabled).length
+    const mobAvatar = state.profile.avatar
+      ? `<img src="${escapeHtml(state.profile.avatar)}" alt="" class="set-avatar-img" style="width:46px;height:46px;border-radius:14px">`
+      : `<div class="set-avatar-fallback" style="width:46px;height:46px;border-radius:14px;font-size:16px">${escapeHtml(getInitials())}</div>`
+
+    if (!legalView && !mobSection) {
+      root.innerHTML = `
+        <div class="mob-set-shell">
+          <div class="mob-set-head">
+            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
+            <div class="app-brand" style="font-size:21px">Settings</div>
+            <span style="width:54px"></span>
+          </div>
+
+          <button type="button" class="mob-set-prof-row" data-mob-sec="account">
+            ${mobAvatar}
+            <div style="min-width:0;flex:1;text-align:left">
+              <div class="serif" style="font-size:18px;line-height:1.15">${escapeHtml(getDisplayName())}</div>
+              <div class="app-pos" style="font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${user ? escapeHtml(user.email || `@${state.profile.username || 'account'}`) : 'Not signed in'}</div>
+            </div>
+            <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+          </button>
+
+          <div class="mob-set-group">
+            <button type="button" class="mob-set-row" data-mob-sec="auth">
+              <span class="mob-set-ic">${ms('passkey', 'ms-sm')}</span>
+              <span class="mob-set-txt"><b>Sign-in &amp; Security</b><small>Google, Passkeys, Password</small></span>
+              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+            </button>
+            <button type="button" class="mob-set-row" data-mob-sec="personalization">
+              <span class="mob-set-ic">${ms('palette', 'ms-sm')}</span>
+              <span class="mob-set-txt"><b>Appearance</b><small>${escapeHtml(themeLabel)} · ${escapeHtml(iconLabel)} icon</small></span>
+              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+            </button>
+            <button type="button" class="mob-set-row" data-mob-sec="notifications">
+              <span class="mob-set-ic">${ms('notifications_active', 'ms-sm')}</span>
+              <span class="mob-set-txt"><b>Alerts</b><small>${activeRemCount} active · Push ${escapeHtml(perm)}</small></span>
+              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+            </button>
+            <button type="button" class="mob-set-row" data-mob-sec="classes">
+              <span class="mob-set-ic">${ms('groups', 'ms-sm')}</span>
+              <span class="mob-set-txt"><b>School &amp; Classes</b><small>${escapeHtml(state.profile.school || 'Independent')}</small></span>
+              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+            </button>
+          </div>
+
+          <div class="mob-set-group">
+            <button type="button" class="mob-set-row" data-mob-sec="about">
+              <span class="mob-set-ic">${ms('info', 'ms-sm')}</span>
+              <span class="mob-set-txt"><b>About &amp; Legal</b><small>Vocabulum v${APP_VERSION}</small></span>
+              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+            </button>
+          </div>
         </div>
-        ${!legalView ? `
-          <div class="mob-set-tabs" role="tablist">
-            ${setTabs.map(t => `<button type="button" class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">${ms(t.icon, 'ms-xs')} ${t.label}</button>`).join('')}
+      `
+    } else {
+      root.innerHTML = `
+        <div class="mob-set-shell">
+          <div class="mob-set-head">
+            <button type="button" class="detail-back" id="mobSetBackList" style="margin:0">${ms('arrow_back', 'ms-sm')} Settings</button>
+            <div class="app-brand" style="font-size:19px">${legalView ? (legalView === 'terms' ? 'Terms' : 'Privacy') : escapeHtml(title)}</div>
+            <span style="width:62px"></span>
           </div>
-          <div>
-            <div class="app-eyebrow">${eyebrow}</div>
-            <div class="serif" style="font-size:25px;line-height:1.15;margin-top:2px">${title}</div>
-          </div>
-        ` : ''}
-        <div class="mob-set-body">${bodyHtml}</div>
-      </div>
-    `
+          <div class="mob-set-body">${bodyHtml}</div>
+        </div>
+      `
+    }
   }
 
   bindEvents(root)
@@ -620,11 +671,29 @@ function bindEvents(root) {
     btn.onclick = () => {
       legalView = ''
       activeTab = btn.dataset.tab
+      mobSection = activeTab
       history.replaceState(null, '', `/settings?tab=${activeTab}`)
       render()
       if (activeTab === 'auth' && !authState.loaded) refreshAuthMethods()
     }
   })
+  root.querySelectorAll('[data-mob-sec]').forEach(btn => {
+    btn.onclick = () => {
+      legalView = ''
+      mobSection = btn.dataset.mobSec
+      activeTab = mobSection
+      history.replaceState(null, '', `/settings?tab=${activeTab}`)
+      render()
+      if (activeTab === 'auth' && !authState.loaded) refreshAuthMethods()
+    }
+  })
+  const mobBack = root.querySelector('#mobSetBackList')
+  if (mobBack) mobBack.onclick = () => {
+    if (legalView) { legalView = ''; render(); return }
+    mobSection = ''
+    history.replaceState(null, '', '/settings')
+    render()
+  }
 
   const closeLegal = root.querySelector('#setCloseLegalBtn')
   if (closeLegal) closeLegal.onclick = () => { legalView = ''; render() }
@@ -849,9 +918,25 @@ function bindEvents(root) {
     render()
     try {
       const reg = await navigator.serviceWorker?.getRegistration?.()
-      if (reg) await reg.update()
-      if (reg?.waiting) { updateAvailable = true; updateStatus = 'Update ready to install.' }
-      else { updateAvailable = false; updateStatus = `Up to date (v${APP_VERSION}).` }
+      if (reg) await reg.update().catch(() => {})
+      let remoteVer = ''
+      let remoteBuild = ''
+      try {
+        const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
+        if (resp.ok) {
+          const data = await resp.json()
+          remoteVer = data?.version || ''
+          remoteBuild = data?.build || ''
+        }
+      } catch {}
+      const hasNewer = Boolean((remoteVer && remoteVer !== APP_VERSION) || (remoteBuild && remoteBuild !== APP_BUILD) || reg?.waiting)
+      if (hasNewer) {
+        updateAvailable = true
+        updateStatus = remoteVer ? `Update ready (v${remoteVer}).` : 'Update ready to install.'
+      } else {
+        updateAvailable = false
+        updateStatus = `Up to date (v${APP_VERSION}).`
+      }
     } catch {
       updateStatus = `Running v${APP_VERSION}.`
     }
@@ -859,9 +944,18 @@ function bindEvents(root) {
   }
   const appUpd = root.querySelector('#setAppUpdBtn')
   if (appUpd) appUpd.onclick = async () => {
-    const reg = await navigator.serviceWorker?.getRegistration?.()
-    if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' })
-    setTimeout(() => window.location.reload(), 300)
+    showToast('Updating Vocabulum...')
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration?.()
+      if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' })
+      if ('caches' in window) {
+        const keys = await caches.keys()
+        await Promise.all(keys.filter(k => k !== 'vocabulum-piper-audio-v2' && k !== 'vocabulum-piper-model-v1').map(k => caches.delete(k)))
+      }
+    } catch {}
+    setTimeout(() => {
+      window.location.replace(`/settings?tab=about&v=${Date.now()}`)
+    }, 350)
   }
   const pBtn = root.querySelector('#setPrivBtn')
   if (pBtn) pBtn.onclick = () => { legalView = 'privacy'; render() }

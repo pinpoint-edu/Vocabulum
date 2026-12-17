@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.20'
-const APP_BUILD = 'vocabulum-pwa-v130'
+const APP_VERSION = '1.1.21'
+const APP_BUILD = 'vocabulum-pwa-v131'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -2638,38 +2638,38 @@ function openRemindersModal() {
 
 /* ---------- Settings Bottom Sheet (Account + Dev Section) ---------- */
 async function checkForAppUpdate() {
-  updateStatus = 'Checking for updates…'
+  updateStatus = 'Checking for updates...'
   updateAvailable = false
   openSettingsSheet()
   try {
     if (swReg) await swReg.update().catch(() => {})
+    let remoteVer = ''
     let remoteBuild = ''
     try {
-      const resp = await fetch(`./sw.js?t=${Date.now()}`, { cache: 'no-store' })
+      const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
       if (resp.ok) {
-        const txt = await resp.text()
-        const m = txt.match(/CACHE_NAME\s*=\s*['"]([^'"]+)['"]/)
-        if (m) remoteBuild = m[1]
+        const data = await resp.json()
+        remoteVer = data?.version || ''
+        remoteBuild = data?.build || ''
       }
     } catch {}
     const hasWaiting = Boolean(swReg?.waiting || swReg?.installing)
-    const newerRemote = Boolean(remoteBuild && remoteBuild !== APP_BUILD)
+    const newerRemote = Boolean((remoteVer && remoteVer !== APP_VERSION) || (remoteBuild && remoteBuild !== APP_BUILD))
     if (hasWaiting || newerRemote) {
       updateAvailable = true
-      const tag = remoteBuild ? remoteBuild.replace('vocabulum-pwa-', '') : 'new'
-      updateStatus = `Update ready (${tag})`
+      updateStatus = remoteVer ? `Update ready (v${remoteVer})` : 'Update ready'
     } else {
       updateAvailable = false
       updateStatus = `Up to date (v${APP_VERSION})`
     }
   } catch {
-    updateStatus = 'Could not check for updates (offline)'
+    updateStatus = 'Offline - cannot check updates'
   }
   openSettingsSheet()
 }
 
 async function applyAppUpdate() {
-  showToast('Updating Vocabulum…')
+  showToast('Updating Vocabulum...')
   try {
     if (swReg?.waiting) {
       swReg.waiting.postMessage({ type: 'SKIP_WAITING' })
@@ -2678,9 +2678,10 @@ async function applyAppUpdate() {
       const keys = await caches.keys()
       await Promise.all(keys.filter(k => k !== CUSTOM_AUDIO_CACHE && k !== PIPER_MODEL_CACHE).map(k => caches.delete(k)))
     }
-    if (swReg) await swReg.update().catch(() => {})
-  } catch {}
-  setTimeout(() => location.reload(), 250)
+    setTimeout(() => window.location.replace(`${window.location.pathname}?v=${Date.now()}`), 350)
+  } catch {
+    window.location.reload()
+  }
 }
 
 function openEditProfileSheet() {
@@ -3904,6 +3905,100 @@ function buildWordCardHtml(w, meta, saved, activeRems) {
   `
 }
 
+function ptrMarkup() {
+  return `
+    <div class="ptr-indicator ${ptrRefreshing ? 'refreshing' : ''}" data-ptr-ind>
+      <div class="ptr-spinner" data-ptr-spin>
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="3.5" r="2.1" opacity="1"/>
+          <circle cx="18" cy="6" r="2" opacity="0.86"/>
+          <circle cx="20.5" cy="12" r="1.9" opacity="0.72"/>
+          <circle cx="18" cy="18" r="1.8" opacity="0.58"/>
+          <circle cx="12" cy="20.5" r="1.7" opacity="0.44"/>
+          <circle cx="6" cy="18" r="1.6" opacity="0.32"/>
+          <circle cx="3.5" cy="12" r="1.5" opacity="0.22"/>
+          <circle cx="6" cy="6" r="1.4" opacity="0.14"/>
+        </svg>
+      </div>
+    </div>
+  `
+}
+
+function attachPullToRefresh(scrollEl, onRefresh) {
+  if (!scrollEl || scrollEl.dataset.ptrBound === '1') return
+  scrollEl.dataset.ptrBound = '1'
+  let rStartY = 0, rStartX = 0, rPull = 0, rActive = false
+
+  const startPtr = (x, y, target) => {
+    if (ptrRefreshing || scrollEl.scrollTop > 2) return
+    if (target?.closest('select, input, textarea')) return
+    const upEl = target?.closest('#upNextList')
+    if (upEl && upEl.scrollTop > 0) return
+    rStartY = y
+    rStartX = x
+    rPull = 0
+    rActive = true
+  }
+
+  const movePtr = (x, y, e) => {
+    if (!rActive || ptrRefreshing) return
+    if (scrollEl.scrollTop > 2) { rActive = false; return }
+    const dy = y - rStartY
+    const dx = x - rStartX
+    if (dy <= 6 || Math.abs(dx) > dy * 0.9) return
+    if (e && e.cancelable) e.preventDefault()
+    rPull = Math.min(82, dy * 0.55)
+    const ind = scrollEl.querySelector('[data-ptr-ind]')
+    const sp = scrollEl.querySelector('[data-ptr-spin]')
+    if (ind) {
+      ind.classList.add('dragging')
+      ind.style.height = `${rPull}px`
+      ind.style.opacity = String(Math.min(1, rPull / 36))
+    }
+    if (sp) sp.style.transform = `rotate(${rPull * 5}deg)`
+  }
+
+  const finishPtr = () => {
+    if (!rActive) return
+    rActive = false
+    const ind = scrollEl.querySelector('[data-ptr-ind]')
+    if (!ind) return
+    ind.classList.remove('dragging')
+    if (rPull >= 46) {
+      ptrRefreshing = true
+      ind.style.height = ''
+      ind.style.opacity = ''
+      ind.classList.add('refreshing')
+      Promise.resolve(onRefresh?.())
+        .catch(() => {})
+        .finally(() => {
+          setTimeout(() => {
+            ptrRefreshing = false
+            const curInd = scrollEl.querySelector('[data-ptr-ind]')
+            if (curInd) {
+              curInd.classList.remove('refreshing')
+              curInd.style.height = '0px'
+              curInd.style.opacity = '0'
+            }
+          }, 420)
+        })
+    } else {
+      ind.style.height = '0px'
+      ind.style.opacity = '0'
+    }
+    rPull = 0
+  }
+
+  scrollEl.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) startPtr(e.touches[0].clientX, e.touches[0].clientY, e.target)
+  }, { passive: true })
+  scrollEl.addEventListener('touchmove', e => {
+    if (e.touches.length === 1) movePtr(e.touches[0].clientX, e.touches[0].clientY, e)
+  }, { passive: false })
+  scrollEl.addEventListener('touchend', finishPtr)
+  scrollEl.addEventListener('touchcancel', finishPtr)
+}
+
 function renderHomePane() {
   const pane = document.getElementById('pane-home')
   const cls = getEffectiveClass()
@@ -3919,20 +4014,7 @@ function renderHomePane() {
   const activeRems = state.reminders.filter(r => r.enabled).length
 
   pane.innerHTML = `
-    <div class="ptr-indicator ${ptrRefreshing ? 'refreshing' : ''}" id="ptrIndicator">
-      <div class="ptr-spinner" id="ptrSpinner">
-        <svg viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="12" cy="3.5" r="2.1" opacity="1"/>
-          <circle cx="18" cy="6" r="2" opacity="0.86"/>
-          <circle cx="20.5" cy="12" r="1.9" opacity="0.72"/>
-          <circle cx="18" cy="18" r="1.8" opacity="0.58"/>
-          <circle cx="12" cy="20.5" r="1.7" opacity="0.44"/>
-          <circle cx="6" cy="18" r="1.6" opacity="0.32"/>
-          <circle cx="3.5" cy="12" r="1.5" opacity="0.22"/>
-          <circle cx="6" cy="6" r="1.4" opacity="0.14"/>
-        </svg>
-      </div>
-    </div>
+    ${ptrMarkup()}
     <div class="app-head">
       <div class="app-brand app-brand-logo"><img src="${getSealLogoUrl(192)}" alt="" class="app-brand-seal"><span>Vocabulum</span></div>
       <div style="display:flex;align-items:center;gap:8px">
@@ -4133,6 +4215,7 @@ function renderSavedPane() {
 
   if (openColl) {
     pane.innerHTML = `
+      ${ptrMarkup()}
       <div class="app-head">
         <button class="detail-back" id="savedBackColls" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>Saved</button>
         <span class="app-pill" style="font-size:11px">${openColl.words.length} WORD${openColl.words.length === 1 ? '' : 'S'}</span>
@@ -4201,13 +4284,14 @@ function renderSavedPane() {
   }
 
   pane.innerHTML = `
+    ${ptrMarkup()}
     <div class="app-head">
-      <div class="app-brand">Saved Sets</div>
+      <div class="app-brand">Saved</div>
       <button class="chip-btn set-label" id="manageSavedBtn">${ms('tune', 'ms-xs')} Manage</button>
     </div>
     <input class="app-input" id="savedSearchInput" placeholder="Search saved..." value="${escapeHtml(savedSearch)}">
     <div style="display:flex;gap:8px">
-      <input class="app-input" id="phoneLookupInp" placeholder="Look up & save any English word...">
+      <input class="app-input" id="phoneLookupInp" placeholder="Look up any word...">
       <button class="app-btn p" id="phoneLookupBtn" style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} Save</button>
     </div>
     ${savedWords.length ? `<button class="app-btn p" data-action="practice-all" style="width:100%">Practice All (${savedWords.length})</button>` : ''}
@@ -4315,6 +4399,7 @@ function renderCurriculumPane() {
     const isArch = (state.archivedClassIds || []).includes(openCls.id)
 
     pane.innerHTML = `
+      ${ptrMarkup()}
       <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:14px">
       <div class="app-head">
         <button class="detail-back" id="stuBackClasses" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>All Classes</button>
@@ -4530,6 +4615,7 @@ function renderCurriculumPane() {
   }
 
   pane.innerHTML = `
+    ${ptrMarkup()}
     <div class="app-head">
       <div class="app-brand">Classes</div>
       <div style="display:flex;align-items:center;gap:8px">
@@ -4764,6 +4850,7 @@ function renderProfilePane() {
   const classBooks = state.schoolConnected ? getAssignedBooks() : []
 
   pane.innerHTML = `
+    ${ptrMarkup()}
     <div class="app-head">
       <div class="app-brand">Profile</div>
       <div style="display:flex;align-items:center;gap:8px">
@@ -6686,7 +6773,7 @@ function renderTeacherShell() {
   const T_TABS = ['classes', 'books', 'add', 'words']
   const tDockIdx = Math.max(0, T_TABS.indexOf(teacherTab))
   shell.innerHTML = `
-    <div class="teacher-body">${bodyHtml}</div>
+    <div class="teacher-body" id="teacherBody">${ptrMarkup()}${bodyHtml}</div>
     <nav class="teacher-dock" id="teacherDock" aria-label="Teacher Navigation">
       <div class="dock-pill" id="teacherDockPill" aria-hidden="true" style="transform:translateX(${tDockIdx * 100}%)"></div>
       <button class="t-dock-btn ${teacherTab === 'classes' ? 'on' : ''}" data-ttab="classes" data-tidx="0">${ms('groups', 'ms-sm')}<span>Classes</span></button>
@@ -6698,6 +6785,21 @@ function renderTeacherShell() {
 
   const tSetBtn = shell.querySelector('#tOpenSettingsBtn')
   if (tSetBtn) tSetBtn.onclick = openSettingsSheet
+
+  const tBodyEl = shell.querySelector('#teacherBody')
+  attachPullToRefresh(tBodyEl, async () => {
+    if (DB?.getUser?.()) {
+      const remote = await DB.pullUserState?.()
+      if (remote && remote.profile) {
+        state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+      }
+    }
+    if (openTeacherClassId) await refreshTeacherRosters(openTeacherClassId)
+    else await refreshTeacherRosters()
+    saveState()
+    renderTeacherShell()
+    showToast('Classes refreshed')
+  })
 
   // Draggable Liquid Glass Pill Slider for Teacher Dock (matches Student Dock!)
   const tDock = shell.querySelector('#teacherDock')
@@ -7685,73 +7787,33 @@ function initGestures() {
   sheet.addEventListener('pointerup', finishSheet)
   sheet.addEventListener('pointercancel', finishSheet)
 
-  // 5. Pull-to-Refresh on Home pane (native touchmove preventDefault for iOS + mouse fallback)
-  const paneHome = document.getElementById('pane-home')
-  let rStartY = 0, rStartX = 0, rPull = 0, rActive = false
-
-  const startPtr = (x, y, target) => {
-    if (ptrRefreshing || paneHome.scrollTop > 2) return
-    if (target?.closest('select, input')) return
-    const upEl = target?.closest('#upNextList')
-    if (upEl && upEl.scrollTop > 0) return
-    rStartY = y
-    rStartX = x
-    rPull = 0
-    rActive = true
-  }
-
-  const movePtr = (x, y, e) => {
-    if (!rActive || ptrRefreshing) return
-    if (paneHome.scrollTop > 2) { rActive = false; return }
-    const dy = y - rStartY
-    const dx = x - rStartX
-    if (dy <= 6 || Math.abs(dx) > dy * 0.9) return
-    if (e && e.cancelable) e.preventDefault()
-    rPull = Math.min(82, dy * 0.55)
-    const ind = document.getElementById('ptrIndicator')
-    const sp = document.getElementById('ptrSpinner')
-    if (ind) {
-      ind.classList.add('dragging')
-      ind.style.height = `${rPull}px`
-      ind.style.opacity = String(Math.min(1, rPull / 36))
+  // 5. Universal Pull-to-Refresh on ALL Student Phone Panes
+  const pullCloudAndRender = async (paneFn, label) => {
+    if (DB?.getUser?.()) {
+      const remote = await DB.pullUserState?.()
+      if (remote && remote.profile) {
+        state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+      }
     }
-    if (sp) sp.style.transform = `rotate(${rPull * 5}deg)`
+    saveState()
+    paneFn()
+    showToast(label)
   }
-
-  const finishPtr = () => {
-    if (!rActive) return
-    rActive = false
-    const ind = document.getElementById('ptrIndicator')
-    if (!ind) return
-    ind.classList.remove('dragging')
-    if (rPull >= 46) {
-      ptrRefreshing = true
-      ind.style.height = ''
-      ind.style.opacity = ''
-      ind.classList.add('refreshing')
-      setTimeout(() => {
-        feedShift += 1
-        homeIndex = 0
-        ptrRefreshing = false
-        renderHomePane()
-        showToast('Words refreshed')
-      }, 650)
-    } else {
-      ind.style.height = '0px'
-      ind.style.opacity = '0'
-    }
-    rPull = 0
-  }
-
-  // Native Touch Events (required on iPhone Safari so pull-down isn't cancelled by overscroll!)
-  paneHome.addEventListener('touchstart', e => {
-    if (e.touches.length === 1) startPtr(e.touches[0].clientX, e.touches[0].clientY, e.target)
-  }, { passive: true })
-  paneHome.addEventListener('touchmove', e => {
-    if (e.touches.length === 1) movePtr(e.touches[0].clientX, e.touches[0].clientY, e)
-  }, { passive: false })
-  paneHome.addEventListener('touchend', finishPtr)
-  paneHome.addEventListener('touchcancel', finishPtr)
+  attachPullToRefresh(document.getElementById('pane-home'), async () => {
+    feedShift += 1
+    homeIndex = 0
+    await pullCloudAndRender(renderHomePane, 'Words refreshed')
+  })
+  attachPullToRefresh(document.getElementById('pane-saved'), async () => {
+    await pullCloudAndRender(renderSavedPane, 'Saved refreshed')
+  })
+  attachPullToRefresh(document.getElementById('pane-curriculum'), async () => {
+    await syncStudentRemoteClasses?.()
+    await pullCloudAndRender(renderCurriculumPane, 'Classes synced')
+  })
+  attachPullToRefresh(document.getElementById('pane-profile'), async () => {
+    await pullCloudAndRender(renderProfilePane, 'Profile synced')
+  })
 
   // 5. Onboarding Horizontal Swipe (Next / Back)
   const obEl = document.getElementById('onboardOverlay')

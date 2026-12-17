@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v130'
+const CACHE_NAME = 'vocabulum-pwa-v131'
 const ASSETS = [
   './',
   './index.html',
@@ -46,10 +46,15 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url)
   if (url.origin !== self.location.origin) return
 
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }).catch(() => new Response('{}', { status: 503 })))
+    return
+  }
+
   if (event.request.mode === 'navigate') {
     const fallbackDoc = url.pathname.startsWith('/settings') ? './settings.html' : './index.html'
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
         .then(resp => {
           if (resp && resp.status === 200) return resp
           return caches.match(fallbackDoc).then(c => c || resp)
@@ -59,10 +64,10 @@ self.addEventListener('fetch', event => {
     return
   }
 
-  // Network-first for code assets (.js/.css) so new pages never pair with stale cached scripts
+  // Network-first (bypassing HTTP disk cache) for code assets (.js/.css) so iOS never serves stale scripts
   if (/\.(js|css)$/i.test(url.pathname)) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-cache' })
         .then(resp => {
           if (resp && resp.status === 200) {
             const copy = resp.clone()

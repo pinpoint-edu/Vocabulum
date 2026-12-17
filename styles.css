@@ -4775,6 +4775,82 @@ body.desktop-mode textarea:focus-visible {
 .mob-set-body .icon-picker-grid {
   grid-template-columns: repeat(2, 1fr);
 }
+.mob-set-prof-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.mob-set-group {
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  overflow: hidden;
+}
+.mob-set-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.mob-set-row:last-child {
+  border-bottom: 0;
+}
+.mob-set-row:active,
+.mob-set-prof-row:active {
+  background: var(--inset);
+}
+.mob-set-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--inset);
+  color: var(--red);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.mob-set-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.mob-set-txt b {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.mob-set-txt small {
+  font-size: 12px;
+  color: var(--mute);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mob-set-chev {
+  color: var(--mute);
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
 
 /* ---------- Account Switcher Popover Dropdown (v1.1.8) ---------- */
 .acct-pop-menu {
