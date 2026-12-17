@@ -13,8 +13,15 @@ let openMsg = null // { kind: 'received'|'sent', id, from, to, subject, text, ht
 let loadingMsgId = ''
 let composeOpen = false
 let composeMode = 'new' // 'new' | 'reply' | 'forward'
-let composeDraft = { fromIdx: 1, to: '', subject: '', body: '', replyToName: '', branded: true }
+let composeDraft = { fromIdx: 1, lockedFrom: '', to: '', subject: '', body: '', replyToName: '', branded: true }
 let inlineReplyOpen = false
+
+function resolveLockedFrom(msg) {
+  if (!msg) return 'wyatt@v.demopendium.org'
+  const raw = msg.kind === 'received' ? String(msg.to || '') : String(msg.from || '')
+  const match = raw.match(/[a-zA-Z0-9._%+-]+@v\.demopendium\.org/i)
+  return match ? match[0].toLowerCase() : 'wyatt@v.demopendium.org'
+}
 let districtAdmins = []
 let platformAdmins = []
 let schoolOverview = null
@@ -222,16 +229,14 @@ function renderMailTab() {
             <span>${ms('reply', 'ms-xs')} <b>Replying to ${escapeHtml(sender.name)}</b> (${escapeHtml(sender.email)})</span>
             <button type="button" class="chip-btn" id="gmCancelInlineReply" style="padding:3px 8px;font-size:11.5px">Discard</button>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <span class="app-pos" style="font-size:12px">From:</span>
-            <select class="app-select" id="gmInlineFrom" style="flex:1;padding:6px 10px;font-size:12.5px">
-              ${fromOpts.map((f, i) => `<option value="${i}" ${i === composeDraft.fromIdx ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
-            </select>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--mute)">
+            <span><b>From:</b> ${escapeHtml(resolveLockedFrom(openMsg))}</span>
+            <span class="app-pill" style="font-size:10.5px;padding:2px 7px">${ms('lock', 'ms-xs')} Thread Locked</span>
           </div>
           <textarea class="app-input" id="gmInlineBody" rows="4" placeholder="Write your reply..." style="padding:10px 12px;resize:vertical;line-height:1.5"></textarea>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
             <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);cursor:pointer">
-              <input type="checkbox" id="gmInlineBranded" checked> Branded wax-seal template
+              <input type="checkbox" id="gmInlineBranded"> Branded wax-seal header (uncheck for native Gmail reply)
             </label>
             <button type="button" class="app-btn p" id="gmSendInlineReply" style="flex:none;padding:8px 16px">${ms('send', 'ms-xs')} Send Reply</button>
           </div>
@@ -313,9 +318,16 @@ function renderMailTab() {
         <div class="gm-compose-body">
           <div class="gm-compose-row">
             <span class="gm-c-lbl">From</span>
-            <select id="admMailFrom" class="gm-c-sel">
-              ${fromOpts.map((f, i) => `<option value="${i}" ${i === composeDraft.fromIdx ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
-            </select>
+            ${composeDraft.lockedFrom ? `
+              <span style="flex:1;font-size:13px;color:var(--ink);display:inline-flex;align-items:center;gap:6px">
+                ${escapeHtml(composeDraft.lockedFrom)}
+                <span class="app-pill" style="font-size:10px;padding:1px 6px">${ms('lock', 'ms-xs')} Locked</span>
+              </span>
+            ` : `
+              <select id="admMailFrom" class="gm-c-sel">
+                ${fromOpts.map((f, i) => `<option value="${i}" ${i === composeDraft.fromIdx ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
+              </select>
+            `}
           </div>
           <div class="gm-compose-row">
             <span class="gm-c-lbl">To</span>
@@ -644,6 +656,7 @@ function bindEvents(root) {
       loadingMsgId = ''
       if (res?.error) { showToast(res.error); render(); return }
       const em = res.email || {}
+      const hdrs = em.headers || {}
       openMsg = {
         kind: 'received',
         id: em.id || id,
@@ -652,6 +665,8 @@ function bindEvents(root) {
         subject: em.subject || '(No subject)',
         text: em.text || '',
         html: em.html || '',
+        message_id: em.message_id || hdrs['message-id'] || hdrs['Message-ID'] || '',
+        references: hdrs['references'] || hdrs['References'] || '',
         created_at: em.created_at
       }
       render()
@@ -670,17 +685,31 @@ function bindEvents(root) {
   const gmSendInline = root.querySelector('#gmSendInlineReply')
   if (gmSendInline && openMsg) gmSendInline.onclick = async () => {
     const sender = getSenderDisplay(openMsg.from)
-    const fromIdx = Number(root.querySelector('#gmInlineFrom')?.value || 1)
-    const text = (root.querySelector('#gmInlineBody')?.value || '').trim()
+    const lockedAddr = resolveLockedFrom(openMsg)
+    const rawReply = (root.querySelector('#gmInlineBody')?.value || '').trim()
     const branded = Boolean(root.querySelector('#gmInlineBranded')?.checked)
-    if (!text) return showToast('Write a reply message first')
+    if (!rawReply) return showToast('Write a reply message first')
     const subj = /^re:/i.test(openMsg.subject || '') ? openMsg.subject : `Re: ${openMsg.subject || 'Vocabulum'}`
+    const origDate = openMsg.created_at ? new Date(openMsg.created_at).toLocaleString() : ''
+    const quotedOrig = (openMsg.text || '').trim()
+      ? `\n\nOn ${origDate}, ${openMsg.from} wrote:\n` + openMsg.text.trim().split('\n').map(l => `> ${l}`).join('\n')
+      : ''
+    const refs = [openMsg.references, openMsg.message_id].filter(Boolean).join(' ').trim()
     gmSendInline.disabled = true; gmSendInline.textContent = 'Sending...'
-    const res = await DB.callAdminConsole({ action: 'send-mail', fromIdx, to: sender.email, subject: subj, text, branded })
+    const res = await DB.callAdminConsole({
+      action: 'send-mail',
+      fromAddr: lockedAddr,
+      to: sender.email,
+      subject: subj,
+      text: rawReply + quotedOrig,
+      branded,
+      inReplyTo: openMsg.message_id || '',
+      references: refs
+    })
     gmSendInline.disabled = false; gmSendInline.innerHTML = `${ms('send', 'ms-xs')} Send Reply`
     if (res?.error) return showToast(res.error)
     inlineReplyOpen = false
-    showToast(`Reply sent to ${sender.email}`)
+    showToast(`Reply sent in thread to ${sender.email}`)
     loadTabData()
   }
 
@@ -690,11 +719,12 @@ function bindEvents(root) {
     const fwdSubj = /^fwd:/i.test(openMsg.subject || '') ? openMsg.subject : `Fwd: ${openMsg.subject || 'Vocabulum'}`
     composeDraft = {
       fromIdx: 1,
+      lockedFrom: resolveLockedFrom(openMsg),
       to: '',
       subject: fwdSubj,
-      body: `\n\n--- Forwarded message ---\nFrom: ${openMsg.from}\nDate: ${openMsg.created_at ? new Date(openMsg.created_at).toLocaleString() : ''}\nSubject: ${openMsg.subject}\n\n${openMsg.text || ''}`,
+      body: `\n\n---------- Forwarded message ---------\nFrom: ${openMsg.from}\nDate: ${openMsg.created_at ? new Date(openMsg.created_at).toLocaleString() : ''}\nSubject: ${openMsg.subject}\nTo: ${openMsg.to}\n\n${openMsg.text || ''}`,
       replyToName: '',
-      branded: true
+      branded: false
     }
     composeOpen = true
     render()
@@ -709,12 +739,20 @@ function bindEvents(root) {
     const branded = Boolean(root.querySelector('#admMailBranded')?.checked)
     if (!to || !subject || !text) return showToast('Fill in To, Subject, and Message')
     sendBtn.disabled = true; sendBtn.textContent = 'Sending...'
-    const res = await DB.callAdminConsole({ action: 'send-mail', fromIdx, to, subject, text, branded })
+    const res = await DB.callAdminConsole({
+      action: 'send-mail',
+      fromIdx,
+      fromAddr: composeDraft.lockedFrom || '',
+      to,
+      subject,
+      text,
+      branded
+    })
     sendBtn.disabled = false; sendBtn.innerHTML = `${ms('send', 'ms-sm')} Send Email`
     if (res?.error) return showToast(res.error)
     showToast(`Email sent to ${to}`)
     composeOpen = false
-    composeDraft = { fromIdx: 1, to: '', subject: '', body: '', replyToName: '', branded: true }
+    composeDraft = { fromIdx: 1, lockedFrom: '', to: '', subject: '', body: '', replyToName: '', branded: true }
     loadTabData()
   }
 
