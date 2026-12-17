@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.5'
-const APP_BUILD = 'vocabulum-pwa-v115'
+const APP_VERSION = '1.1.6'
+const APP_BUILD = 'vocabulum-pwa-v116'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -585,7 +585,7 @@ function getStreakPauseInfo() {
   const effectiveElapsed = Math.min(elapsedDays, maxAllowedThisPause)
   const totalUsed = Math.min(7, usedDays + effectiveElapsed)
   const remainingDays = Math.max(0, 7 - totalUsed)
-  const decayDays = Math.max(0, totalUsed - 3)
+  const decayDays = Math.max(0, totalUsed - 3) - Math.max(0, usedDays - 3)
   const freeDaysLeft = Math.max(0, 3 - totalUsed)
   const expired = active && elapsedDays >= maxAllowedThisPause && maxAllowedThisPause > 0
   return {
@@ -634,7 +634,8 @@ function pauseStreakNow() {
     startedAt: now,
     usedDays: info.usedDays,
     cycleStartAt: info.cycleStartAt || now,
-    baseCount: cur
+    baseCount: cur,
+    prevLastDate: state.streak?.lastDate || ''
   }
   saveState()
   renderAll()
@@ -647,18 +648,25 @@ function resumeStreakPause(silent = false) {
   if (!state.streakPause?.active) return false
   const elapsedMs = Math.max(0, Date.now() - (state.streakPause.startedAt || Date.now()))
   // Grace window of 15 min so accidental taps don't burn a day; otherwise count full/started days
+  const prevUsed = info.usedDays || 0
+  const prevLastDate = state.streakPause.prevLastDate || ''
   const burned = elapsedMs < 15 * 60000 ? 0 : Math.max(1, Math.ceil(elapsedMs / 86400000))
-  const newUsed = Math.min(7, (info.usedDays || 0) + burned)
-  const decay = Math.max(0, newUsed - 3)
+  const newUsed = Math.min(7, prevUsed + burned)
+  const decay = Math.max(0, newUsed - 3) - Math.max(0, prevUsed - 3)
   const resumedCount = Math.max(0, info.baseCount - decay)
+  const yestKey = getLocalDateKey(new Date(Date.now() - 86400000))
   state.streakPause = {
     active: false,
     startedAt: 0,
     usedDays: newUsed,
     cycleStartAt: info.cycleStartAt || Date.now(),
-    baseCount: 0
+    baseCount: 0,
+    prevLastDate: ''
   }
-  state.streak = { count: resumedCount, lastDate: getLocalDateKey() }
+  state.streak = {
+    count: resumedCount,
+    lastDate: burned === 0 ? (prevLastDate || yestKey) : yestKey
+  }
   saveState()
   if (!silent) {
     renderAll()
