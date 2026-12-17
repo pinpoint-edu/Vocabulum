@@ -7,10 +7,14 @@ let state = loadState()
 let status = { loaded: false, isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
 let activeTab = 'mail' // 'mail' | 'districts' | 'admins' | 'dev' | 'school'
 let mailData = { fromOptions: [], logs: [], resendRecent: [], received: [] }
-let mailSubTab = 'inbox' // 'inbox' | 'compose' | 'sent'
-let openReceivedEmail = null
-let loadingReceivedId = ''
-let replyDraft = { to: '', subject: '' }
+let mailFolder = 'inbox' // 'inbox' | 'sent'
+let mailQuery = ''
+let openMsg = null // { kind: 'received'|'sent', id, from, to, subject, text, html, created_at, status }
+let loadingMsgId = ''
+let composeOpen = false
+let composeMode = 'new' // 'new' | 'reply' | 'forward'
+let composeDraft = { fromIdx: 1, to: '', subject: '', body: '', replyToName: '', branded: true }
+let inlineReplyOpen = false
 let districtAdmins = []
 let platformAdmins = []
 let schoolOverview = null
@@ -87,147 +91,250 @@ async function loadTabData() {
   render()
 }
 
+function getSenderDisplay(raw) {
+  const s = String(raw || '').trim()
+  const m = s.match(/^([^<]+)<([^>]+)>$/)
+  if (m) return { name: m[1].trim().replace(/^"|"$/g, ''), email: m[2].trim() }
+  return { name: s.split('@')[0] || 'Unknown', email: s }
+}
+
+function getEmailInitial(raw) {
+  const d = getSenderDisplay(raw)
+  return (d.name[0] || d.email[0] || 'V').toUpperCase()
+}
+
+function formatMailTime(ts) {
+  if (!ts) return ''
+  const d = new Date(ts)
+  if (Number.isNaN(d.getTime())) return ''
+  const now = new Date()
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  }
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+}
+
 function renderMailTab() {
   const fromOpts = mailData.fromOptions?.length ? mailData.fromOptions : ['Vocabulum <noreply@v.demopendium.org>']
-  const allSent = mailData.logs || []
-  const resendList = mailData.resendRecent || []
-  const receivedList = mailData.received || []
+  const receivedList = (mailData.received || []).map(m => ({
+    kind: 'received',
+    id: m.id,
+    from: m.from || 'Unknown',
+    to: Array.isArray(m.to) ? m.to.join(', ') : (m.to || ''),
+    subject: m.subject || '(No subject)',
+    snippet: m.to ? `To ${Array.isArray(m.to) ? m.to[0] : m.to}` : '',
+    created_at: m.created_at
+  }))
 
-  let panelHtml = ''
-  if (mailSubTab === 'inbox') {
-    panelHtml = `
-      <div class="set-grid-2">
-        <div class="app-card set-card">
-          <div class="set-card-head">
-            <div class="app-eyebrow set-label">${ms('inbox', 'ms-xs')} Received Mail (${receivedList.length})</div>
-            <button type="button" class="chip-btn" id="admRefreshMailBtn">${ms('refresh', 'ms-xs')} Refresh</button>
+  // Merge admin_mail_log + resendRecent cleanly for Sent folder
+  const sentMap = new Map()
+  for (const m of (mailData.logs || [])) {
+    const k = m.resend_id || m.id
+    sentMap.set(k, {
+      kind: 'sent',
+      id: k,
+      from: m.from_addr || 'Vocabulum',
+      to: m.to_addr || '',
+      subject: m.subject || '(No subject)',
+      snippet: (m.body_text || '').replace(/\s+/g, ' ').slice(0, 90),
+      text: m.body_text || '',
+      created_at: m.created_at,
+      status: 'sent'
+    })
+  }
+  for (const e of (mailData.resendRecent || [])) {
+    if (sentMap.has(e.id)) {
+      sentMap.get(e.id).status = e.last_event || 'sent'
+    } else {
+      sentMap.set(e.id, {
+        kind: 'sent',
+        id: e.id,
+        from: e.from || 'Vocabulum',
+        to: Array.isArray(e.to) ? e.to.join(', ') : (e.to || ''),
+        subject: e.subject || '(No subject)',
+        snippet: `Delivered via Resend`,
+        text: '',
+        created_at: e.created_at,
+        status: e.last_event || 'sent'
+      })
+    }
+  }
+  const sentList = [...sentMap.values()].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+
+  const activeListRaw = mailFolder === 'inbox' ? receivedList : sentList
+  const q = mailQuery.trim().toLowerCase()
+  const activeList = q
+    ? activeListRaw.filter(m => `${m.from} ${m.to} ${m.subject} ${m.snippet}`.toLowerCase().includes(q))
+    : activeListRaw
+
+  const composeTitle = composeMode === 'reply'
+    ? `Replying to ${composeDraft.replyToName || composeDraft.to}`
+    : (composeMode === 'forward' ? `Forwarding message` : 'New Message')
+
+  const renderReader = () => {
+    if (loadingMsgId) {
+      return `<div class="gm-empty">${ms('hourglass_top', 'ms-sm')} Loading message...</div>`
+    }
+    if (!openMsg) {
+      return `
+        <div class="gm-empty">
+          <div style="font-size:28px;opacity:.45">${ms('mark_email_unread')}</div>
+          <div style="font-weight:600;color:var(--ink)">Select a message to read</div>
+          <div style="font-size:12.5px">Click any email on the left, or hit <b>Compose</b> to write a new message.</div>
+        </div>
+      `
+    }
+    const sender = getSenderDisplay(openMsg.from)
+    const isHtml = Boolean(openMsg.html && !openMsg.text)
+    const bodyHtml = openMsg.text
+      ? `<div class="gm-body-text">${escapeHtml(openMsg.text)}</div>`
+      : (isHtml
+        ? `<iframe class="gm-body-frame" sandbox="" srcdoc="${escapeHtml(openMsg.html)}"></iframe>`
+        : `<div class="gm-body-text" style="color:var(--mute)">(No plain-text preview available for this outbound system email.)</div>`)
+
+    return `
+      <div class="gm-read-head">
+        <div class="gm-read-subj-row">
+          <h2 class="serif" style="margin:0;font-size:22px;line-height:1.2;flex:1">${escapeHtml(openMsg.subject || '(No subject)')}</h2>
+          ${openMsg.status ? `<span class="app-pill" style="font-size:11px;flex:none">${escapeHtml(openMsg.status)}</span>` : ''}
+        </div>
+        <div class="gm-read-meta">
+          <div class="gm-av">${escapeHtml(getEmailInitial(openMsg.from))}</div>
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:baseline;gap:6px;flex-wrap:wrap">
+              <b style="font-size:13.5px">${escapeHtml(sender.name)}</b>
+              <span class="app-pos" style="font-size:12px">&lt;${escapeHtml(sender.email)}&gt;</span>
+            </div>
+            <div class="app-pos" style="font-size:12px">to ${escapeHtml(openMsg.to || 'me')}${openMsg.created_at ? ` · ${new Date(openMsg.created_at).toLocaleString()}` : ''}</div>
           </div>
-          ${receivedList.length ? `
-            <div class="set-pk-list" style="max-height:460px;overflow-y:auto">
-              ${receivedList.map(m => {
-                const isSel = openReceivedEmail?.id === m.id || loadingReceivedId === m.id
-                const toStr = Array.isArray(m.to) ? m.to.join(', ') : (m.to || '')
-                return `
-                  <button type="button" class="set-method-row" data-open-recv="${escapeHtml(m.id)}" style="width:100%;text-align:left;cursor:pointer;flex-direction:column;align-items:stretch;gap:4px;${isSel ? 'border-color:var(--red);background:var(--red-soft)' : ''}">
-                    <div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px">
-                      <b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(m.subject || '(No subject)')}</b>
-                      <span class="mono" style="font-size:11px;color:var(--mute);flex:none">${m.created_at ? new Date(m.created_at).toLocaleDateString() : ''}</span>
-                    </div>
-                    <div class="app-pos" style="font-size:12px">From: ${escapeHtml(m.from || 'Unknown')}</div>
-                    <div class="app-pos" style="font-size:11px">To: ${escapeHtml(toStr)}</div>
-                  </button>
-                `
-              }).join('')}
-            </div>
-          ` : `
-            <div class="app-pos" style="line-height:1.55">
-              No received emails yet. Make sure the inbound MX record (<b>Type: MX · Name: v · Value: receive.forge.rmta.net · Priority: 10</b>) is active in Cloudflare DNS for <b>demopendium.org</b>, then send a test email to <b>wyatt@v.demopendium.org</b>.
-            </div>
-          `}
-        </div>
-
-        <div class="app-card set-card" style="align-self:start">
-          ${loadingReceivedId ? `
-            <div class="app-pos" style="padding:24px;text-align:center">Loading message...</div>
-          ` : openReceivedEmail ? `
-            <div class="set-card-head">
-              <div class="app-eyebrow set-label">${ms('drafts', 'ms-xs')} Message</div>
-              <button type="button" class="app-btn p" id="admReplyRecvBtn" style="flex:none;padding:7px 13px;font-size:12.5px">${ms('reply', 'ms-xs')} Reply</button>
-            </div>
-            <div class="serif" style="font-size:21px;line-height:1.2">${escapeHtml(openReceivedEmail.subject || '(No subject)')}</div>
-            <div class="app-pos" style="font-size:12.5px;line-height:1.45;padding-bottom:10px;border-bottom:1px solid var(--line)">
-              <div><b>From:</b> ${escapeHtml(openReceivedEmail.from || '')}</div>
-              <div><b>To:</b> ${escapeHtml(Array.isArray(openReceivedEmail.to) ? openReceivedEmail.to.join(', ') : (openReceivedEmail.to || ''))}</div>
-              ${openReceivedEmail.created_at ? `<div><b>Date:</b> ${new Date(openReceivedEmail.created_at).toLocaleString()}</div>` : ''}
-            </div>
-            <div style="font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:420px;overflow-y:auto">
-              ${escapeHtml(openReceivedEmail.text || (openReceivedEmail.html ? openReceivedEmail.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '(Empty message body)'))}
-            </div>
-          ` : `
-            <div class="app-pos" style="padding:28px 12px;text-align:center">Select a received email on the left to read it or reply.</div>
-          `}
-        </div>
-      </div>
-    `
-  } else if (mailSubTab === 'compose') {
-    panelHtml = `
-      <div class="app-card set-card" style="max-width:680px">
-        <div class="app-eyebrow set-label">${ms('send', 'ms-xs')} Compose Email (@v.demopendium.org)</div>
-        <label class="set-field">
-          <span>From</span>
-          <select class="app-select" id="admMailFrom">
-            ${fromOpts.map((f, i) => `<option value="${i}">${escapeHtml(f)}</option>`).join('')}
-          </select>
-        </label>
-        <label class="set-field">
-          <span>To</span>
-          <input class="app-input" id="admMailTo" type="email" placeholder="recipient@school.edu" value="${escapeHtml(replyDraft.to || '')}">
-        </label>
-        <label class="set-field">
-          <span>Subject</span>
-          <input class="app-input" id="admMailSubj" placeholder="Vocabulum District Plan" value="${escapeHtml(replyDraft.subject || '')}">
-        </label>
-        <label class="set-field">
-          <span>Message</span>
-          <textarea class="app-input" id="admMailBody" rows="6" placeholder="Write your message..." style="resize:vertical;min-height:140px;padding:10px 12px;line-height:1.5"></textarea>
-        </label>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="admMailBranded" checked>
-          <span>Use Vocabulum branded wax-seal email template</span>
-        </label>
-        <button type="button" class="app-btn p" id="admSendMailBtn" style="align-self:flex-start;padding:10px 18px">${ms('send', 'ms-sm')} Send Email</button>
-      </div>
-    `
-  } else {
-    panelHtml = `
-      <div class="set-grid-2">
-        <div class="app-card set-card">
-          <div class="set-card-head">
-            <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} Sent from Admin (${allSent.length})</div>
-            <button type="button" class="chip-btn" id="admRefreshMailBtn">${ms('refresh', 'ms-xs')} Refresh</button>
+          <div style="display:flex;gap:6px;flex:none">
+            ${openMsg.kind === 'received' ? `<button type="button" class="app-btn p" id="gmReplyBtn" style="flex:none;padding:7px 13px;font-size:12.5px">${ms('reply', 'ms-xs')} Reply</button>` : ''}
+            <button type="button" class="app-btn" id="gmFwdBtn" style="flex:none;padding:7px 12px;font-size:12.5px">${ms('forward', 'ms-xs')} Forward</button>
           </div>
-          ${allSent.length ? `
-            <div class="set-pk-list" style="max-height:420px;overflow-y:auto">
-              ${allSent.map(m => `
-                <div class="set-method-row" style="flex-direction:column;align-items:stretch;gap:4px">
-                  <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px">
-                    <b>${escapeHtml(m.subject)}</b>
-                    <span class="mono" style="font-size:11px;color:var(--mute);flex:none">${new Date(m.created_at).toLocaleDateString()}</span>
-                  </div>
-                  <div class="app-pos" style="font-size:11.5px">To: ${escapeHtml(m.to_addr)} · From: ${escapeHtml(m.from_addr)}</div>
-                  <div class="app-pos" style="font-size:12px;white-space:pre-line;opacity:.9">${escapeHtml((m.body_text || '').slice(0, 180))}${(m.body_text || '').length > 180 ? '...' : ''}</div>
-                </div>
-              `).join('')}
-            </div>
-          ` : `<div class="app-pos">No emails sent from the Admin Console yet.</div>`}
-        </div>
-
-        <div class="app-card set-card">
-          <div class="app-eyebrow set-label">${ms('cloud_done', 'ms-xs')} Recent Resend Delivery Feed (${resendList.length})</div>
-          ${resendList.length ? `
-            <div class="set-pk-list" style="max-height:420px;overflow-y:auto">
-              ${resendList.slice(0, 20).map(e => `
-                <div class="about-row" style="font-size:12px">
-                  <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(e.subject || '(no subject)')}</b> <small style="color:var(--mute)">→ ${escapeHtml(Array.isArray(e.to) ? e.to.join(', ') : (e.to || ''))}</small></span>
-                  <span class="app-pill" style="font-size:10.5px;flex:none">${escapeHtml(e.last_event || 'sent')}</span>
-                </div>
-              `).join('')}
-            </div>
-          ` : `<div class="app-pos">No recent Resend outbound deliveries found.</div>`}
         </div>
       </div>
+
+      <div class="gm-read-body">${bodyHtml}</div>
+
+      ${inlineReplyOpen && openMsg.kind === 'received' ? `
+        <div class="gm-inline-reply">
+          <div class="gm-reply-banner">
+            <span>${ms('reply', 'ms-xs')} <b>Replying to ${escapeHtml(sender.name)}</b> (${escapeHtml(sender.email)})</span>
+            <button type="button" class="chip-btn" id="gmCancelInlineReply" style="padding:3px 8px;font-size:11.5px">Discard</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span class="app-pos" style="font-size:12px">From:</span>
+            <select class="app-select" id="gmInlineFrom" style="flex:1;padding:6px 10px;font-size:12.5px">
+              ${fromOpts.map((f, i) => `<option value="${i}" ${i === composeDraft.fromIdx ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
+            </select>
+          </div>
+          <textarea class="app-input" id="gmInlineBody" rows="4" placeholder="Write your reply..." style="padding:10px 12px;resize:vertical;line-height:1.5"></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);cursor:pointer">
+              <input type="checkbox" id="gmInlineBranded" checked> Branded wax-seal template
+            </label>
+            <button type="button" class="app-btn p" id="gmSendInlineReply" style="flex:none;padding:8px 16px">${ms('send', 'ms-xs')} Send Reply</button>
+          </div>
+        </div>
+      ` : ''}
     `
   }
 
   return `
-    <div class="set-stack">
-      <div class="app-seg" style="max-width:420px">
-        <button type="button" class="${mailSubTab === 'inbox' ? 'on' : ''}" data-msub="inbox">${ms('inbox', 'ms-xs')}Inbox (${receivedList.length})</button>
-        <button type="button" class="${mailSubTab === 'compose' ? 'on' : ''}" data-msub="compose">${ms('edit', 'ms-xs')}Compose</button>
-        <button type="button" class="${mailSubTab === 'sent' ? 'on' : ''}" data-msub="sent">${ms('send', 'ms-xs')}Sent (${resendList.length || allSent.length})</button>
+    <div class="gm-shell">
+      <div class="gm-rail">
+        <button type="button" class="app-btn p gm-compose-cta" id="gmNewMsgBtn">${ms('edit', 'ms-sm')} Compose</button>
+        <div class="gm-folders">
+          <button type="button" class="gm-folder-btn ${mailFolder === 'inbox' ? 'on' : ''}" data-gm-folder="inbox">
+            ${ms('inbox', 'ms-sm')}
+            <span style="flex:1;text-align:left">Inbox</span>
+            <span class="gm-cnt">${receivedList.length}</span>
+          </button>
+          <button type="button" class="gm-folder-btn ${mailFolder === 'sent' ? 'on' : ''}" data-gm-folder="sent">
+            ${ms('send', 'ms-sm')}
+            <span style="flex:1;text-align:left">Sent</span>
+            <span class="gm-cnt">${sentList.length}</span>
+          </button>
+        </div>
+        <div class="gm-rail-note">
+          <div class="app-eyebrow" style="font-size:10px">ADDRESSES</div>
+          <div class="app-pos" style="font-size:11.5px;line-height:1.5;margin-top:4px">
+            wyatt@v.demopendium.org<br>
+            support@v.demopendium.org<br>
+            districts@v.demopendium.org
+          </div>
+        </div>
       </div>
-      ${panelHtml}
+
+      <div class="gm-list-pane">
+        <div class="gm-list-top">
+          <input class="app-input" id="gmSearchInp" placeholder="Search ${mailFolder}..." value="${escapeHtml(mailQuery)}" style="padding:7px 11px;font-size:13px">
+          <button type="button" class="gear-btn" id="admRefreshMailBtn" title="Refresh mail" style="width:34px;height:34px;flex:none">${ms('refresh', 'ms-sm')}</button>
+        </div>
+        <div class="gm-list-scroll">
+          ${activeList.length ? activeList.map(m => {
+            const who = mailFolder === 'inbox' ? getSenderDisplay(m.from) : getSenderDisplay(m.to)
+            const isSel = openMsg?.id === m.id || loadingMsgId === m.id
+            return `
+              <button type="button" class="gm-row ${isSel ? 'on' : ''}" data-gm-open="${escapeHtml(m.id)}" data-gm-kind="${m.kind}">
+                <div class="gm-av sm">${escapeHtml(getEmailInitial(mailFolder === 'inbox' ? m.from : m.to))}</div>
+                <div class="gm-row-body">
+                  <div class="gm-row-top">
+                    <span class="gm-row-who">${mailFolder === 'sent' ? 'To: ' : ''}${escapeHtml(who.name || who.email)}</span>
+                    <span class="gm-row-time">${escapeHtml(formatMailTime(m.created_at))}</span>
+                  </div>
+                  <div class="gm-row-subj">${escapeHtml(m.subject)}</div>
+                  <div class="gm-row-snip">${escapeHtml(m.snippet || who.email)}</div>
+                </div>
+              </button>
+            `
+          }).join('') : `
+            <div class="gm-empty" style="padding:36px 16px">
+              <div style="font-size:13px">${mailFolder === 'inbox' ? 'Your inbox is empty.' : 'No sent emails yet.'}</div>
+            </div>
+          `}
+        </div>
+      </div>
+
+      <div class="gm-read-pane">
+        ${renderReader()}
+      </div>
     </div>
+
+    ${composeOpen ? `
+      <div class="gm-compose-dock" id="gmComposeDock">
+        <div class="gm-compose-head">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0">
+            ${ms(composeMode === 'reply' ? 'reply' : (composeMode === 'forward' ? 'forward' : 'edit'), 'ms-xs')}
+            <span style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(composeTitle)}</span>
+          </div>
+          <button type="button" class="gm-compose-close" id="gmCloseCompose" aria-label="Close compose">${ms('close', 'ms-xs')}</button>
+        </div>
+        <div class="gm-compose-body">
+          <div class="gm-compose-row">
+            <span class="gm-c-lbl">From</span>
+            <select id="admMailFrom" class="gm-c-sel">
+              ${fromOpts.map((f, i) => `<option value="${i}" ${i === composeDraft.fromIdx ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="gm-compose-row">
+            <span class="gm-c-lbl">To</span>
+            <input id="admMailTo" type="email" class="gm-c-inp" placeholder="recipient@school.edu" value="${escapeHtml(composeDraft.to || '')}">
+          </div>
+          <div class="gm-compose-row">
+            <span class="gm-c-lbl">Subject</span>
+            <input id="admMailSubj" class="gm-c-inp" placeholder="Subject" value="${escapeHtml(composeDraft.subject || '')}">
+          </div>
+          <textarea id="admMailBody" class="gm-c-text" rows="8" placeholder="Write your message...">${escapeHtml(composeDraft.body || '')}</textarea>
+          <div class="gm-compose-foot">
+            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);cursor:pointer">
+              <input type="checkbox" id="admMailBranded" ${composeDraft.branded !== false ? 'checked' : ''}> Branded template
+            </label>
+            <button type="button" class="app-btn p" id="admSendMailBtn" style="flex:none;padding:8px 16px">${ms('send', 'ms-xs')} Send</button>
+          </div>
+        </div>
+      </div>
+    ` : ''}
   `
 }
 
@@ -483,36 +590,113 @@ function bindEvents(root) {
   root.querySelectorAll('[data-atab]').forEach(btn => {
     btn.onclick = () => { activeTab = btn.dataset.atab; render(); loadTabData() }
   })
-  root.querySelectorAll('[data-msub]').forEach(btn => {
+  root.querySelectorAll('[data-gm-folder]').forEach(btn => {
     btn.onclick = () => {
-      mailSubTab = btn.dataset.msub
-      if (mailSubTab !== 'compose') replyDraft = { to: '', subject: '' }
+      mailFolder = btn.dataset.gmFolder
+      openMsg = null
+      inlineReplyOpen = false
       render()
     }
   })
-  root.querySelectorAll('[data-open-recv]').forEach(btn => {
+  const gmSearch = root.querySelector('#gmSearchInp')
+  if (gmSearch) gmSearch.oninput = e => {
+    mailQuery = e.target.value
+    const pos = e.target.selectionStart
+    render()
+    const inp = document.getElementById('gmSearchInp')
+    if (inp) { inp.focus(); inp.setSelectionRange(pos, pos) }
+  }
+  const newMsgBtn = root.querySelector('#gmNewMsgBtn')
+  if (newMsgBtn) newMsgBtn.onclick = () => {
+    composeMode = 'new'
+    composeDraft = { fromIdx: 1, to: '', subject: '', body: '', replyToName: '', branded: true }
+    composeOpen = true
+    render()
+  }
+  const closeComp = root.querySelector('#gmCloseCompose')
+  if (closeComp) closeComp.onclick = () => { composeOpen = false; render() }
+
+  root.querySelectorAll('[data-gm-open]').forEach(btn => {
     btn.onclick = async () => {
-      const id = btn.dataset.openRecv
-      loadingReceivedId = id
+      const id = btn.dataset.gmOpen
+      const kind = btn.dataset.gmKind
+      inlineReplyOpen = false
+      if (kind === 'sent') {
+        const log = (mailData.logs || []).find(m => (m.resend_id || m.id) === id)
+        const rItem = (mailData.resendRecent || []).find(e => e.id === id)
+        openMsg = {
+          kind: 'sent',
+          id,
+          from: log?.from_addr || rItem?.from || 'Vocabulum',
+          to: log?.to_addr || (Array.isArray(rItem?.to) ? rItem.to.join(', ') : (rItem?.to || '')),
+          subject: log?.subject || rItem?.subject || '(No subject)',
+          text: log?.body_text || '',
+          html: '',
+          created_at: log?.created_at || rItem?.created_at,
+          status: rItem?.last_event || 'sent'
+        }
+        render()
+        return
+      }
+      loadingMsgId = id
       render()
       const res = await DB.callAdminConsole({ action: 'get-received-email', id })
-      loadingReceivedId = ''
+      loadingMsgId = ''
       if (res?.error) { showToast(res.error); render(); return }
-      openReceivedEmail = res.email || null
+      const em = res.email || {}
+      openMsg = {
+        kind: 'received',
+        id: em.id || id,
+        from: em.from || '',
+        to: Array.isArray(em.to) ? em.to.join(', ') : (em.to || ''),
+        subject: em.subject || '(No subject)',
+        text: em.text || '',
+        html: em.html || '',
+        created_at: em.created_at
+      }
       render()
     }
   })
-  const replyBtn = root.querySelector('#admReplyRecvBtn')
-  if (replyBtn && openReceivedEmail) replyBtn.onclick = () => {
-    const rawFrom = String(openReceivedEmail.from || '')
-    const m = rawFrom.match(/<([^>]+)>/)
-    const cleanTo = m ? m[1] : rawFrom.trim()
-    const origSubj = String(openReceivedEmail.subject || '').trim()
-    replyDraft = {
-      to: cleanTo,
-      subject: /^re:/i.test(origSubj) ? origSubj : `Re: ${origSubj || 'Vocabulum'}`
+
+  const gmReplyBtn = root.querySelector('#gmReplyBtn')
+  if (gmReplyBtn && openMsg) gmReplyBtn.onclick = () => {
+    inlineReplyOpen = true
+    render()
+    document.getElementById('gmInlineBody')?.focus()
+  }
+  const gmCancelInline = root.querySelector('#gmCancelInlineReply')
+  if (gmCancelInline) gmCancelInline.onclick = () => { inlineReplyOpen = false; render() }
+
+  const gmSendInline = root.querySelector('#gmSendInlineReply')
+  if (gmSendInline && openMsg) gmSendInline.onclick = async () => {
+    const sender = getSenderDisplay(openMsg.from)
+    const fromIdx = Number(root.querySelector('#gmInlineFrom')?.value || 1)
+    const text = (root.querySelector('#gmInlineBody')?.value || '').trim()
+    const branded = Boolean(root.querySelector('#gmInlineBranded')?.checked)
+    if (!text) return showToast('Write a reply message first')
+    const subj = /^re:/i.test(openMsg.subject || '') ? openMsg.subject : `Re: ${openMsg.subject || 'Vocabulum'}`
+    gmSendInline.disabled = true; gmSendInline.textContent = 'Sending...'
+    const res = await DB.callAdminConsole({ action: 'send-mail', fromIdx, to: sender.email, subject: subj, text, branded })
+    gmSendInline.disabled = false; gmSendInline.innerHTML = `${ms('send', 'ms-xs')} Send Reply`
+    if (res?.error) return showToast(res.error)
+    inlineReplyOpen = false
+    showToast(`Reply sent to ${sender.email}`)
+    loadTabData()
+  }
+
+  const gmFwdBtn = root.querySelector('#gmFwdBtn')
+  if (gmFwdBtn && openMsg) gmFwdBtn.onclick = () => {
+    composeMode = 'forward'
+    const fwdSubj = /^fwd:/i.test(openMsg.subject || '') ? openMsg.subject : `Fwd: ${openMsg.subject || 'Vocabulum'}`
+    composeDraft = {
+      fromIdx: 1,
+      to: '',
+      subject: fwdSubj,
+      body: `\n\n--- Forwarded message ---\nFrom: ${openMsg.from}\nDate: ${openMsg.created_at ? new Date(openMsg.created_at).toLocaleString() : ''}\nSubject: ${openMsg.subject}\n\n${openMsg.text || ''}`,
+      replyToName: '',
+      branded: true
     }
-    mailSubTab = 'compose'
+    composeOpen = true
     render()
   }
 
@@ -529,8 +713,8 @@ function bindEvents(root) {
     sendBtn.disabled = false; sendBtn.innerHTML = `${ms('send', 'ms-sm')} Send Email`
     if (res?.error) return showToast(res.error)
     showToast(`Email sent to ${to}`)
-    replyDraft = { to: '', subject: '' }
-    mailSubTab = 'sent'
+    composeOpen = false
+    composeDraft = { fromIdx: 1, to: '', subject: '', body: '', replyToName: '', branded: true }
     loadTabData()
   }
 
