@@ -25,9 +25,9 @@
       <stop offset="72%" stop-color="#1f3047"/>
       <stop offset="100%" stop-color="#111b29"/>
     </linearGradient>
-    <radialGradient id="w-classic-bg-gloss" cx="32%" cy="24%" r="48%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="45%" stop-color="#ffd9cc" stop-opacity="0.08"/>
+    <radialGradient id="w-classic-bg-gloss" cx="32%" cy="24%" r="52%">
+      <stop offset="0%" stop-color="#fff5ec" stop-opacity="0.15"/>
+      <stop offset="50%" stop-color="#ffd9cc" stop-opacity="0.042"/>
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="w-classic-bg-creamV" x1="20%" y1="12%" x2="82%" y2="90%">
@@ -36,7 +36,8 @@
       <stop offset="85%" stop-color="#e5d4b4"/>
       <stop offset="100%" stop-color="#cfb992"/>
     </linearGradient>
-    <filter id="w-classic-bg-sealShadow" x="-15%" y="-12%" width="130%" height="135%">
+    <filter id="w-classic-bg-sealShadow" x="-18%" y="-15%" width="136%" height="138%">
+      
       <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0d1521" flood-opacity="0.34"/>
       <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#0d1521" flood-opacity="0.20"/>
     </filter>
@@ -58,11 +59,11 @@
     <circle cx="256" cy="256" r="159" fill="url(#w-classic-bg-waxBasin)"/>
     <g filter="url(#w-classic-bg-rimShadow)">
       <circle cx="256" cy="256" r="162" fill="none" stroke="url(#w-classic-bg-rimGrad)" stroke-width="12"/>
-      <path d="M 142 142 A 162 162 0 0 1 370 142" fill="none" stroke="#7da0c9" stroke-opacity="0.46" stroke-width="2" stroke-linecap="round"/>
+      <path d="M 142 142 A 162 162 0 0 1 370 142" fill="none" stroke="#7da0c9" stroke-opacity="0.36" stroke-width="2" stroke-linecap="round"/>
     </g>
     <g filter="url(#w-classic-bg-vEmboss)">
       <path d="M227.87 216.29L262.76 304.49L297.26 219.43Q299.22 214.53 300.39 211.20Q301.57 207.86 302.06 205.32Q302.55 202.77 302.55 200.61Q302.55 195.32 299.22 193.16Q295.89 191.01 287.26 191.01L287.26 183.56L334.89 183.56L334.89 191.01Q325.87 191.99 321.37 195.32Q316.86 198.65 313.53 206.88L260.41 336.44L253.55 336.44L202.98 214.33Q199.65 206.30 196.32 201.40Q192.99 196.50 188.48 194.05Q183.97 191.60 177.11 191.20L177.11 183.56L241.01 183.56L241.01 191.20Q230.23 191.20 226.70 193.26Q223.17 195.32 223.17 199.44Q223.17 202.18 224.25 205.81Q225.33 209.43 227.87 216.29Z" fill="url(#w-classic-bg-creamV)" stroke="#fffaf0" stroke-width="0.9" stroke-opacity="0.4"/>
     </g>
-    <ellipse cx="206" cy="176" rx="74" ry="38" transform="rotate(-28 206 176)" fill="#ffffff" opacity="0.08"/>
+    <ellipse cx="206" cy="176" rx="74" ry="38" transform="rotate(-28 206 176)" fill="#fff5ec" opacity="0.025"/>
   </g>
 </svg>
