@@ -291,23 +291,41 @@ Deno.serve(async req => {
       .order('created_at', { ascending: false })
       .limit(40)
     let resendRecent: unknown[] = []
+    let received: unknown[] = []
     const apiKey = Deno.env.get('RESEND_API_KEY')
     if (apiKey) {
-      try {
-        const r = await fetch('https://api.resend.com/emails?limit=25', {
-          headers: { Authorization: `Bearer ${apiKey}` }
-        })
-        if (r.ok) {
-          const d = await r.json()
-          resendRecent = Array.isArray(d?.data) ? d.data : []
-        }
-      } catch {}
+      const [sentResp, recvResp] = await Promise.all([
+        fetch('https://api.resend.com/emails?limit=25', { headers: { Authorization: `Bearer ${apiKey}` } }).catch(() => null),
+        fetch('https://api.resend.com/emails/receiving?limit=30', { headers: { Authorization: `Bearer ${apiKey}` } }).catch(() => null)
+      ])
+      if (sentResp?.ok) {
+        const d = await sentResp.json().catch(() => ({}))
+        resendRecent = Array.isArray(d?.data) ? d.data : []
+      }
+      if (recvResp?.ok) {
+        const d = await recvResp.json().catch(() => ({}))
+        received = Array.isArray(d?.data) ? d.data : []
+      }
     }
     return json({
       fromOptions: ALLOWED_FROM,
       logs: logs || [],
-      resendRecent
+      resendRecent,
+      received
     })
+  }
+
+  if (action === 'get-received-email') {
+    const id = String(body.id || '').trim()
+    if (!id) return json({ error: 'Missing email id.' }, 400)
+    const apiKey = Deno.env.get('RESEND_API_KEY')
+    if (!apiKey) return json({ error: 'RESEND_API_KEY not configured.' }, 500)
+    const r = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${apiKey}` }
+    })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) return json({ error: d?.message || 'Could not load received email.' }, r.status)
+    return json({ email: d })
   }
 
   return json({ error: `Unknown action: ${action}` }, 400)

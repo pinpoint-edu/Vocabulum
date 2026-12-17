@@ -6,7 +6,11 @@ const STORAGE_KEY = 'vocabulum_pwa_v2'
 let state = loadState()
 let status = { loaded: false, isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
 let activeTab = 'mail' // 'mail' | 'districts' | 'admins' | 'dev' | 'school'
-let mailData = { fromOptions: [], logs: [], resendRecent: [] }
+let mailData = { fromOptions: [], logs: [], resendRecent: [], received: [] }
+let mailSubTab = 'inbox' // 'inbox' | 'compose' | 'sent'
+let openReceivedEmail = null
+let loadingReceivedId = ''
+let replyDraft = { to: '', subject: '' }
 let districtAdmins = []
 let platformAdmins = []
 let schoolOverview = null
@@ -87,9 +91,67 @@ function renderMailTab() {
   const fromOpts = mailData.fromOptions?.length ? mailData.fromOptions : ['Vocabulum <noreply@v.demopendium.org>']
   const allSent = mailData.logs || []
   const resendList = mailData.resendRecent || []
-  return `
-    <div class="set-grid-2">
-      <div class="app-card set-card">
+  const receivedList = mailData.received || []
+
+  let panelHtml = ''
+  if (mailSubTab === 'inbox') {
+    panelHtml = `
+      <div class="set-grid-2">
+        <div class="app-card set-card">
+          <div class="set-card-head">
+            <div class="app-eyebrow set-label">${ms('inbox', 'ms-xs')} Received Mail (${receivedList.length})</div>
+            <button type="button" class="chip-btn" id="admRefreshMailBtn">${ms('refresh', 'ms-xs')} Refresh</button>
+          </div>
+          ${receivedList.length ? `
+            <div class="set-pk-list" style="max-height:460px;overflow-y:auto">
+              ${receivedList.map(m => {
+                const isSel = openReceivedEmail?.id === m.id || loadingReceivedId === m.id
+                const toStr = Array.isArray(m.to) ? m.to.join(', ') : (m.to || '')
+                return `
+                  <button type="button" class="set-method-row" data-open-recv="${escapeHtml(m.id)}" style="width:100%;text-align:left;cursor:pointer;flex-direction:column;align-items:stretch;gap:4px;${isSel ? 'border-color:var(--red);background:var(--red-soft)' : ''}">
+                    <div style="display:flex;justify-content:space-between;gap:8px;font-size:13.5px">
+                      <b style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(m.subject || '(No subject)')}</b>
+                      <span class="mono" style="font-size:11px;color:var(--mute);flex:none">${m.created_at ? new Date(m.created_at).toLocaleDateString() : ''}</span>
+                    </div>
+                    <div class="app-pos" style="font-size:12px">From: ${escapeHtml(m.from || 'Unknown')}</div>
+                    <div class="app-pos" style="font-size:11px">To: ${escapeHtml(toStr)}</div>
+                  </button>
+                `
+              }).join('')}
+            </div>
+          ` : `
+            <div class="app-pos" style="line-height:1.55">
+              No received emails yet. Make sure the inbound MX record (<b>Type: MX · Name: v · Value: receive.forge.rmta.net · Priority: 10</b>) is active in Cloudflare DNS for <b>demopendium.org</b>, then send a test email to <b>wyatt@v.demopendium.org</b>.
+            </div>
+          `}
+        </div>
+
+        <div class="app-card set-card" style="align-self:start">
+          ${loadingReceivedId ? `
+            <div class="app-pos" style="padding:24px;text-align:center">Loading message...</div>
+          ` : openReceivedEmail ? `
+            <div class="set-card-head">
+              <div class="app-eyebrow set-label">${ms('drafts', 'ms-xs')} Message</div>
+              <button type="button" class="app-btn p" id="admReplyRecvBtn" style="flex:none;padding:7px 13px;font-size:12.5px">${ms('reply', 'ms-xs')} Reply</button>
+            </div>
+            <div class="serif" style="font-size:21px;line-height:1.2">${escapeHtml(openReceivedEmail.subject || '(No subject)')}</div>
+            <div class="app-pos" style="font-size:12.5px;line-height:1.45;padding-bottom:10px;border-bottom:1px solid var(--line)">
+              <div><b>From:</b> ${escapeHtml(openReceivedEmail.from || '')}</div>
+              <div><b>To:</b> ${escapeHtml(Array.isArray(openReceivedEmail.to) ? openReceivedEmail.to.join(', ') : (openReceivedEmail.to || ''))}</div>
+              ${openReceivedEmail.created_at ? `<div><b>Date:</b> ${new Date(openReceivedEmail.created_at).toLocaleString()}</div>` : ''}
+            </div>
+            <div style="font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:420px;overflow-y:auto">
+              ${escapeHtml(openReceivedEmail.text || (openReceivedEmail.html ? openReceivedEmail.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '(Empty message body)'))}
+            </div>
+          ` : `
+            <div class="app-pos" style="padding:28px 12px;text-align:center">Select a received email on the left to read it or reply.</div>
+          `}
+        </div>
+      </div>
+    `
+  } else if (mailSubTab === 'compose') {
+    panelHtml = `
+      <div class="app-card set-card" style="max-width:680px">
         <div class="app-eyebrow set-label">${ms('send', 'ms-xs')} Compose Email (@v.demopendium.org)</div>
         <label class="set-field">
           <span>From</span>
@@ -99,15 +161,15 @@ function renderMailTab() {
         </label>
         <label class="set-field">
           <span>To</span>
-          <input class="app-input" id="admMailTo" type="email" placeholder="recipient@school.edu">
+          <input class="app-input" id="admMailTo" type="email" placeholder="recipient@school.edu" value="${escapeHtml(replyDraft.to || '')}">
         </label>
         <label class="set-field">
           <span>Subject</span>
-          <input class="app-input" id="admMailSubj" placeholder="Vocabulum District Plan">
+          <input class="app-input" id="admMailSubj" placeholder="Vocabulum District Plan" value="${escapeHtml(replyDraft.subject || '')}">
         </label>
         <label class="set-field">
           <span>Message</span>
-          <textarea class="app-input" id="admMailBody" rows="6" placeholder="Write your message..." style="resize:vertical;min-height:130px;padding:10px 12px;line-height:1.5"></textarea>
+          <textarea class="app-input" id="admMailBody" rows="6" placeholder="Write your message..." style="resize:vertical;min-height:140px;padding:10px 12px;line-height:1.5"></textarea>
         </label>
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
           <input type="checkbox" id="admMailBranded" checked>
@@ -115,15 +177,17 @@ function renderMailTab() {
         </label>
         <button type="button" class="app-btn p" id="admSendMailBtn" style="align-self:flex-start;padding:10px 18px">${ms('send', 'ms-sm')} Send Email</button>
       </div>
-
-      <div class="set-stack">
+    `
+  } else {
+    panelHtml = `
+      <div class="set-grid-2">
         <div class="app-card set-card">
           <div class="set-card-head">
-            <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} Sent Mail (${allSent.length})</div>
+            <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} Sent from Admin (${allSent.length})</div>
             <button type="button" class="chip-btn" id="admRefreshMailBtn">${ms('refresh', 'ms-xs')} Refresh</button>
           </div>
           ${allSent.length ? `
-            <div class="set-pk-list" style="max-height:360px;overflow-y:auto">
+            <div class="set-pk-list" style="max-height:420px;overflow-y:auto">
               ${allSent.map(m => `
                 <div class="set-method-row" style="flex-direction:column;align-items:stretch;gap:4px">
                   <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px">
@@ -138,20 +202,31 @@ function renderMailTab() {
           ` : `<div class="app-pos">No emails sent from the Admin Console yet.</div>`}
         </div>
 
-        ${resendList.length ? `
-          <div class="app-card set-card">
-            <div class="app-eyebrow set-label">${ms('cloud_done', 'ms-xs')} Recent Resend Delivery Feed</div>
-            <div class="set-pk-list" style="max-height:220px;overflow-y:auto">
-              ${resendList.slice(0, 12).map(e => `
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('cloud_done', 'ms-xs')} Recent Resend Delivery Feed (${resendList.length})</div>
+          ${resendList.length ? `
+            <div class="set-pk-list" style="max-height:420px;overflow-y:auto">
+              ${resendList.slice(0, 20).map(e => `
                 <div class="about-row" style="font-size:12px">
                   <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(e.subject || '(no subject)')}</b> <small style="color:var(--mute)">→ ${escapeHtml(Array.isArray(e.to) ? e.to.join(', ') : (e.to || ''))}</small></span>
                   <span class="app-pill" style="font-size:10.5px;flex:none">${escapeHtml(e.last_event || 'sent')}</span>
                 </div>
               `).join('')}
             </div>
-          </div>
-        ` : ''}
+          ` : `<div class="app-pos">No recent Resend outbound deliveries found.</div>`}
+        </div>
       </div>
+    `
+  }
+
+  return `
+    <div class="set-stack">
+      <div class="app-seg" style="max-width:420px">
+        <button type="button" class="${mailSubTab === 'inbox' ? 'on' : ''}" data-msub="inbox">${ms('inbox', 'ms-xs')}Inbox (${receivedList.length})</button>
+        <button type="button" class="${mailSubTab === 'compose' ? 'on' : ''}" data-msub="compose">${ms('edit', 'ms-xs')}Compose</button>
+        <button type="button" class="${mailSubTab === 'sent' ? 'on' : ''}" data-msub="sent">${ms('send', 'ms-xs')}Sent (${resendList.length || allSent.length})</button>
+      </div>
+      ${panelHtml}
     </div>
   `
 }
@@ -408,6 +483,38 @@ function bindEvents(root) {
   root.querySelectorAll('[data-atab]').forEach(btn => {
     btn.onclick = () => { activeTab = btn.dataset.atab; render(); loadTabData() }
   })
+  root.querySelectorAll('[data-msub]').forEach(btn => {
+    btn.onclick = () => {
+      mailSubTab = btn.dataset.msub
+      if (mailSubTab !== 'compose') replyDraft = { to: '', subject: '' }
+      render()
+    }
+  })
+  root.querySelectorAll('[data-open-recv]').forEach(btn => {
+    btn.onclick = async () => {
+      const id = btn.dataset.openRecv
+      loadingReceivedId = id
+      render()
+      const res = await DB.callAdminConsole({ action: 'get-received-email', id })
+      loadingReceivedId = ''
+      if (res?.error) { showToast(res.error); render(); return }
+      openReceivedEmail = res.email || null
+      render()
+    }
+  })
+  const replyBtn = root.querySelector('#admReplyRecvBtn')
+  if (replyBtn && openReceivedEmail) replyBtn.onclick = () => {
+    const rawFrom = String(openReceivedEmail.from || '')
+    const m = rawFrom.match(/<([^>]+)>/)
+    const cleanTo = m ? m[1] : rawFrom.trim()
+    const origSubj = String(openReceivedEmail.subject || '').trim()
+    replyDraft = {
+      to: cleanTo,
+      subject: /^re:/i.test(origSubj) ? origSubj : `Re: ${origSubj || 'Vocabulum'}`
+    }
+    mailSubTab = 'compose'
+    render()
+  }
 
   const sendBtn = root.querySelector('#admSendMailBtn')
   if (sendBtn) sendBtn.onclick = async () => {
@@ -422,8 +529,8 @@ function bindEvents(root) {
     sendBtn.disabled = false; sendBtn.innerHTML = `${ms('send', 'ms-sm')} Send Email`
     if (res?.error) return showToast(res.error)
     showToast(`Email sent to ${to}`)
-    if (root.querySelector('#admMailSubj')) root.querySelector('#admMailSubj').value = ''
-    if (root.querySelector('#admMailBody')) root.querySelector('#admMailBody').value = ''
+    replyDraft = { to: '', subject: '' }
+    mailSubTab = 'sent'
     loadTabData()
   }
 
