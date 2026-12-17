@@ -32,7 +32,7 @@ function buildSecurityEmailHtml({ badgeText, headline, subhead, intro, detailRow
                     <table role="presentation" cellspacing="0" cellpadding="0">
                       <tr>
                         <td style="padding-right:10px;vertical-align:middle">
-                          <img src="https://v.demopendium.org/assets/logos/seal/terracotta/vocabulum-terracotta-192.png" width="38" height="38" alt="Vocabulum" style="display:block;border:none">
+                          <img src="https://v.demopendium.org/assets/logos/seal/mesa/vocabulum-mesa-192.png" width="38" height="38" alt="Vocabulum" style="display:block;border:none">
                         </td>
                         <td style="vertical-align:middle;font-size:19px;font-weight:700;color:#2a2018;letter-spacing:-0.02em;font-family:Georgia,'Times New Roman',serif">Vocabulum</td>
                       </tr>

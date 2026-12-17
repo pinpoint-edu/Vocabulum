@@ -32,7 +32,8 @@ let dOpenStuClassId = null
 let dStuClassSubTab = 'sets' // 'sets' | 'words' | 'people'
 let dStuUnitTab = 'all'
 let dTeacherUnitTab = 'all'
-let dSettingsTab = 'account' // 'account' | 'personalization' | 'notifications' | 'classes' | 'about'
+let dSettingsTab = 'account'
+let dMfaState = { loaded: false, enabled: false, factorId: '', enroll: null } // 'account' | 'personalization' | 'notifications' | 'classes' | 'about'
 let dDevTapCount = 0
 let dClassSubTab = 'books' // 'books' | 'words' | 'students' | 'grades'
 let dFullscreenCode = null // { name, code }
@@ -306,6 +307,30 @@ function render() {
           </div>
 
           <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <div class="app-eyebrow set-label">${ms('security', 'ms-xs')} Two-Factor Authentication (MFA)</div>
+                <span class="app-pill ${dMfaState.enabled ? '' : 'red'}" style="font-size:11px">${dMfaState.enabled ? 'Enabled' : 'Off'}</span>
+              </div>
+              ${dMfaState.enroll ? `
+                <div class="app-pos" style="line-height:1.45">Scan this QR code with Google Authenticator, Apple Passwords, or Authy, then enter the 6-digit code:</div>
+                <div style="display:flex;justify-content:center;padding:10px;background:#fff;border-radius:14px;border:1px solid var(--line);align-self:center">
+                  <img src="${dMfaState.enroll.qrCode}" alt="2FA QR Code" style="width:164px;height:164px;display:block">
+                </div>
+                <div class="app-pos" style="font-size:11.5px;word-break:break-all">Manual key: <b class="mono">${escapeHtml(dMfaState.enroll.secret)}</b></div>
+                <div style="display:flex;gap:8px">
+                  <input class="app-input mono" id="dkMfaCodeInp" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:1">
+                  <button class="app-btn p" id="dkMfaVerifyBtn" style="flex:none;padding:0 16px">Verify</button>
+                </div>
+                <button class="app-btn" id="dkMfaCancelBtn" style="width:100%">Cancel Setup</button>
+              ` : dMfaState.enabled ? `
+                <div class="app-pos" style="line-height:1.5">Your account is protected with an authenticator app. You'll be prompted for a 6-digit code on sign-in.</div>
+                <button class="app-btn" id="dkMfaDisableBtn" style="align-self:flex-start;flex:none;padding:9px 16px;color:var(--red);border-color:rgba(184,74,54,.35)">${ms('gpp_bad', 'ms-sm')} Disable 2FA</button>
+              ` : `
+                <div class="app-pos" style="line-height:1.5">Add an extra layer of protection with a 6-digit authenticator app code on sign-in.</div>
+                <button class="app-btn p" id="dkMfaEnableBtn" style="align-self:flex-start;flex:none;padding:9px 16px">${ms('verified_user', 'ms-sm')} Enable 2FA</button>
+              `}
+            </div>
             <div class="app-card danger-zone-card" style="display:flex;flex-direction:column;gap:10px">
               <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Danger Zone</div>
               <div class="serif" style="font-size:21px;line-height:1.2">Delete Account</div>
@@ -331,7 +356,7 @@ function render() {
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
                   <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
-                    <img src="assets/icon-${ic.id}-192.png?v=122" alt="${ic.label}">
+                    <img src="assets/icon-${ic.id}-192.png?v=123" alt="${ic.label}">
                     <span>${ic.label}</span>
                   </button>
                 `).join('')}
@@ -2125,8 +2150,49 @@ function render() {
     else {
       if (shell.querySelector('#dkNewPassInp')) shell.querySelector('#dkNewPassInp').value = ''
       if (shell.querySelector('#dkConfPassInp')) shell.querySelector('#dkConfPassInp').value = ''
-      showToast('Password updated')
+      showToast('Password updated! Security alert sent to your email')
     }
+  }
+  const dkMfaEn = shell.querySelector('#dkMfaEnableBtn')
+  if (dkMfaEn) dkMfaEn.onclick = async () => {
+    dkMfaEn.disabled = true
+    const res = await deps.DB?.enrollMfa?.()
+    dkMfaEn.disabled = false
+    if (res?.error) return showToast(res.error)
+    dMfaState.enroll = res
+    render()
+  }
+  const dkMfaCan = shell.querySelector('#dkMfaCancelBtn')
+  if (dkMfaCan) dkMfaCan.onclick = () => { dMfaState.enroll = null; render() }
+  const dkMfaVer = shell.querySelector('#dkMfaVerifyBtn')
+  if (dkMfaVer) dkMfaVer.onclick = async () => {
+    const code = (shell.querySelector('#dkMfaCodeInp')?.value || '').trim()
+    if (code.length < 6) return showToast('Enter the 6-digit code')
+    dkMfaVer.disabled = true
+    const res = await deps.DB?.verifyMfaEnrollment?.(dMfaState.enroll?.factorId, code)
+    dkMfaVer.disabled = false
+    if (res?.error) return showToast(res.error)
+    dMfaState = { loaded: true, enabled: true, factorId: dMfaState.enroll?.factorId || '', enroll: null }
+    render()
+    showToast('2FA enabled! Security alert sent to your email')
+  }
+  const dkMfaDis = shell.querySelector('#dkMfaDisableBtn')
+  if (dkMfaDis) dkMfaDis.onclick = async () => {
+    dkMfaDis.disabled = true
+    const res = await deps.DB?.unenrollMfa?.(dMfaState.factorId)
+    dkMfaDis.disabled = false
+    if (res?.error) return showToast(res.error)
+    dMfaState = { loaded: true, enabled: false, factorId: '', enroll: null }
+    render()
+    showToast('2FA disabled')
+  }
+  if (inSettings && dSettingsTab === 'account' && !dMfaState.loaded && deps.DB?.getUser?.() && deps.DB?.getMfaStatus) {
+    dMfaState.loaded = true
+    deps.DB.getMfaStatus().then(st => {
+      dMfaState.enabled = Boolean(st?.enabled)
+      dMfaState.factorId = st?.factorId || ''
+      render()
+    }).catch(() => {})
   }
   const dkDelAcct = shell.querySelector('#dkDelAcctBtn')
   if (dkDelAcct) dkDelAcct.onclick = async () => {

@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.12'
-const APP_BUILD = 'vocabulum-pwa-v122'
+const APP_VERSION = '1.1.13'
+const APP_BUILD = 'vocabulum-pwa-v123'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -20,10 +20,10 @@ try {
   if (_ip) sessionStorage.setItem('vocabulum_pending_invite', _ip.trim())
 } catch {}
 const APP_ICONS = [
-  { id: 'terracotta', label: 'Terracotta' },
+  { id: 'mesa', label: 'Mesa' },
   { id: 'dark', label: 'Dark' },
   { id: 'classic', label: 'Ink' },
-  { id: 'mesa', label: 'Mesa' }
+  { id: 'terracotta', label: 'Terracotta' }
 ]
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
@@ -212,12 +212,12 @@ darkMediaQuery.addEventListener?.('change', () => {
 applyTheme()
 
 function getAppIconUrl(size = 192) {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'terracotta'
-  return `assets/icon-${id}-${size}.png?v=122`
+  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
+  return `assets/icon-${id}-${size}.png?v=123`
 }
 function getSealLogoUrl(size = 192) {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'terracotta'
-  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=122`
+  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
+  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=123`
 }
 function applyAppIcon() {
   const apple = document.querySelector('link[rel="apple-touch-icon"]')
@@ -2862,7 +2862,7 @@ function openSettingsSheet() {
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
               <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
-                <img src="assets/icon-${ic.id}-192.png?v=122" alt="${ic.label}">
+                <img src="assets/icon-${ic.id}-192.png?v=123" alt="${ic.label}">
                 <span>${ic.label}</span>
               </button>
             `).join('')}

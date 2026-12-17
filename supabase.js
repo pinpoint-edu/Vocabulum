@@ -232,9 +232,14 @@ async function enrollMfa() {
     }
     const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Vocabulum Authenticator' })
     if (error) return { error: error.message }
+    let qr = data.totp?.qr_code || ''
+    if (qr.startsWith('data:image/svg+xml;utf-8,<svg') || qr.startsWith('data:image/svg+xml;utf8,<svg')) {
+      const rawSvg = qr.slice(qr.indexOf('<svg'))
+      qr = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(rawSvg)}`
+    }
     return {
       factorId: data.id,
-      qrCode: data.totp?.qr_code || '',
+      qrCode: qr,
       secret: data.totp?.secret || ''
     }
   } catch (e) {
