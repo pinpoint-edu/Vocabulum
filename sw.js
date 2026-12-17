@@ -1,9 +1,10 @@
-const CACHE_NAME = 'vocabulum-pwa-v145'
+const CACHE_NAME = 'vocabulum-pwa-v146'
 const ASSETS = [
   './',
   './index.html',
   './settings.html',
   './admin.html',
+  './districts.html',
   './styles.css',
   './data.js',
   './supabase.js',
@@ -16,6 +17,7 @@ const ASSETS = [
   './modals.js',
   './settings.js',
   './admin.js',
+  './districts.js',
   './desktop.js',
   './app.js',
   './manifest.webmanifest',
@@ -56,7 +58,9 @@ self.addEventListener('fetch', event => {
   if (event.request.mode === 'navigate') {
     const fallbackDoc = url.pathname.startsWith('/settings')
       ? './settings.html'
-      : (url.pathname.startsWith('/admin') ? './admin.html' : './index.html')
+      : (url.pathname.startsWith('/admin')
+        ? './admin.html'
+        : (url.pathname.startsWith('/districts') ? './districts.html' : './index.html'))
     event.respondWith(
       fetch(event.request, { cache: 'no-cache' })
         .then(resp => {

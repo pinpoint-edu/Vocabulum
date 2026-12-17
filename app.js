@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.5'
-const APP_BUILD = 'vocabulum-pwa-v145'
+const APP_VERSION = '1.2.6'
+const APP_BUILD = 'vocabulum-pwa-v146'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -3418,7 +3418,7 @@ function renderOnboarding() {
             <span class="pre-feat-ic">${ms('domain', 'ms-sm')}</span>
             <div>
               <b>District Plan for Schools</b>
-              <small>Districts can upgrade for multi-class book syncing &amp; advanced curriculum tools.</small>
+              <small>Multi-class book syncing &amp; admin tools for districts. <a href="/districts" style="color:var(--red);font-weight:600;text-decoration:none">Contact Us →</a></small>
             </div>
           </div>
         </div>

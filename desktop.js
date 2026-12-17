@@ -3501,6 +3501,7 @@ function renderDesktopEntry(shell) {
               <li>${ms('menu_book', 'ms-xs')} Shared curriculum books &amp; department pacing</li>
               <li>${ms('verified', 'ms-xs')} Priority onboarding &amp; school directory sync</li>
             </ul>
+            <a href="/districts" class="app-btn p" style="text-decoration:none;margin-top:auto;align-self:flex-start;padding:10px 18px">${ms('mail', 'ms-sm')} Contact Us</a>
           </div>
         </div>
       </div>

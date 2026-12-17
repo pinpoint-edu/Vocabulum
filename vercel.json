@@ -17,6 +17,7 @@
   "rewrites": [
     { "source": "/settings", "destination": "/settings.html" },
     { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/districts", "destination": "/districts.html" },
     { "source": "/login", "destination": "/index.html" },
     { "source": "/setup", "destination": "/index.html" },
     { "source": "/terms", "destination": "/index.html" },
