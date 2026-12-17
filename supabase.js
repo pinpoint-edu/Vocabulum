@@ -170,7 +170,121 @@ async function signIn(email, password) {
   const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password })
   if (error) return { error: error.message }
   currentUser = data?.user || null
-  return { user: currentUser }
+  try {
+    const aal = await sb.auth.mfa.getAuthenticatorAssuranceLevel()
+    if (aal?.data?.nextLevel === 'aal2' && aal?.data?.currentLevel !== 'aal2') {
+      return { user: currentUser, mfaRequired: true }
+    }
+  } catch {}
+  return { user: currentUser, mfaRequired: false }
+}
+
+async function sendSecurityNotification(type = 'password_changed') {
+  const sb = await getClient()
+  if (!sb) return
+  try {
+    const { data: sess } = await sb.auth.getSession()
+    const token = sess?.session?.access_token
+    if (!token) return
+    const ua = navigator.userAgent || ''
+    const device = /iPhone|iPad/i.test(ua) ? 'iPhone / iPad' : (/CrOS/i.test(ua) ? 'Chromebook' : (/Mac/i.test(ua) ? 'Mac' : (/Win/i.test(ua) ? 'Windows PC' : 'Web Browser')))
+    await fetch(`${SUPABASE_URL}/functions/v1/send-security-email`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ type, device })
+    })
+  } catch {}
+}
+
+async function getMfaStatus() {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { enabled: false, factorId: '', needsVerification: false }
+  try {
+    const [{ data: factors }, { data: aal }] = await Promise.all([
+      sb.auth.mfa.listFactors(),
+      sb.auth.mfa.getAuthenticatorAssuranceLevel()
+    ])
+    const verified = (factors?.totp || []).find(f => f.status === 'verified')
+    return {
+      enabled: Boolean(verified),
+      factorId: verified?.id || '',
+      needsVerification: Boolean(aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2')
+    }
+  } catch {
+    return { enabled: false, factorId: '', needsVerification: false }
+  }
+}
+
+async function enrollMfa() {
+  const sb = await getClient()
+  if (!sb || !currentUser) return { error: 'Sign in first to set up 2FA.' }
+  try {
+    const { data: existing } = await sb.auth.mfa.listFactors()
+    for (const f of (existing?.totp || [])) {
+      if (f.status !== 'verified') {
+        try { await sb.auth.mfa.unenroll({ factorId: f.id }) } catch {}
+      }
+    }
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Vocabulum Authenticator' })
+    if (error) return { error: error.message }
+    return {
+      factorId: data.id,
+      qrCode: data.totp?.qr_code || '',
+      secret: data.totp?.secret || ''
+    }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function verifyMfaEnrollment(factorId, code) {
+  const sb = await getClient()
+  const clean = String(code || '').replace(/\s+/g, '').trim()
+  if (!sb || !factorId || clean.length < 6) return { error: 'Enter the 6-digit code from your authenticator app.' }
+  try {
+    const { data: ch, error: chErr } = await sb.auth.mfa.challenge({ factorId })
+    if (chErr) return { error: chErr.message }
+    const { error: vErr } = await sb.auth.mfa.verify({ factorId, challengeId: ch.id, code: clean })
+    if (vErr) return { error: vErr.message }
+    sendSecurityNotification('mfa_enabled')
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function unenrollMfa(factorId) {
+  const sb = await getClient()
+  if (!sb || !factorId) return { error: 'No active 2FA factor found.' }
+  try {
+    const { error } = await sb.auth.mfa.unenroll({ factorId })
+    if (error) return { error: error.message }
+    sendSecurityNotification('mfa_disabled')
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function verifyMfaSignIn(code) {
+  const sb = await getClient()
+  const clean = String(code || '').replace(/\s+/g, '').trim()
+  if (!sb || clean.length < 6) return { error: 'Enter the 6-digit code from your authenticator app.' }
+  try {
+    const { data: factors } = await sb.auth.mfa.listFactors()
+    const verified = (factors?.totp || []).find(f => f.status === 'verified')
+    if (!verified) return { error: 'No verified authenticator found.' }
+    const { data: ch, error: chErr } = await sb.auth.mfa.challenge({ factorId: verified.id })
+    if (chErr) return { error: chErr.message }
+    const { error: vErr } = await sb.auth.mfa.verify({ factorId: verified.id, challengeId: ch.id, code: clean })
+    if (vErr) return { error: vErr.message }
+    return { ok: true }
+  } catch (e) {
+    return { error: String(e?.message || e) }
+  }
 }
 
 async function updatePassword(newPassword) {
@@ -180,6 +294,7 @@ async function updatePassword(newPassword) {
   const { error } = await sb.auth.updateUser({ password: newPassword })
   if (error) return { error: error.message }
   recoveryPending = false
+  sendSecurityNotification('password_changed')
   return { ok: true }
 }
 
@@ -212,6 +327,7 @@ async function verifyResetCodeAndSetPassword(email, code, newPassword) {
     const upd = await sb.auth.updateUser({ password: newPassword })
     if (upd.error) return { error: upd.error.message }
     recoveryPending = false
+    sendSecurityNotification('password_changed')
     return { ok: true, user: currentUser }
   } catch (e) {
     return { error: String(e?.message || e) }
@@ -789,6 +905,12 @@ window.VOCABULUM_DB = {
   initAuth,
   signInWithGoogle,
   updatePassword,
+  sendSecurityNotification,
+  getMfaStatus,
+  enrollMfa,
+  verifyMfaEnrollment,
+  unenrollMfa,
+  verifyMfaSignIn,
   sendPasswordResetCode,
   verifyResetCodeAndSetPassword,
   onPasswordRecovery,

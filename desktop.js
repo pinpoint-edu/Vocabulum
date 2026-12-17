@@ -2105,7 +2105,7 @@ function render() {
     await deps.refreshClassesFromRemote?.()
   }
   const dkSideAcct = shell.querySelector('#dkSideAccountBtn')
-  if (dkSideAcct) dkSideAcct.onclick = () => openAccountSwitcherModal()
+  if (dkSideAcct) dkSideAcct.onclick = e => { e.stopPropagation(); openAccountSwitcherPopover(dkSideAcct) }
   const dkSetOut = shell.querySelector('#dkSetSignOutBtn')
   if (dkSetOut) dkSetOut.onclick = async () => {
     await deps.DB?.signOut?.()
@@ -3596,16 +3596,23 @@ function renderDesktopEntry(shell) {
       const res = await DB.signIn(email, pass)
       e.currentTarget.disabled = false
       if (res.error) return showToast(res.error)
-      const remote = await DB.pullUserState()
-      if (remote && remote.profile) {
-        Object.assign(state, remote, { profile: { ...state.profile, ...(remote.profile || {}) } })
-      } else {
-        await DB.pushUserState(state)
+      const finishDeskSignIn = async () => {
+        const remote = await DB.pullUserState()
+        if (remote && remote.profile) {
+          Object.assign(state, remote, { profile: { ...state.profile, ...(remote.profile || {}) } })
+        } else {
+          await DB.pushUserState(state)
+        }
+        state.onboarded = true
+        dForceEntry = false
+        pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
+        saveState(); renderAll(); showToast('Signed in')
       }
-      state.onboarded = true
-      dForceEntry = false
-      pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
-      saveState(); renderAll(); showToast('Signed in')
+      if (res.mfaRequired) {
+        deps.openMfaChallengeModal?.(finishDeskSignIn)
+        return
+      }
+      await finishDeskSignIn()
     }
     shell.querySelector('#dkEntSignUp').onclick = async e => {
       const email = (shell.querySelector('#dkEntEmail')?.value || '').trim()
@@ -3743,9 +3750,11 @@ function renderDesktopEntry(shell) {
 
 let dPrefillLoginEmail = ''
 
-function openAccountSwitcherModal() {
+function openAccountSwitcherPopover(anchorBtn) {
+  const existing = document.getElementById('acctPopMenu')
+  if (existing) { existing.remove(); return }
   if (!deps) return
-  const { getState, getDisplayName, DB, ICONS, ms, escapeHtml, showToast } = deps
+  const { getState, getDisplayName, DB, ms, escapeHtml, showToast } = deps
   const state = getState()
   const curUser = DB?.getUser?.()
   const curEmail = String(curUser?.email || '').toLowerCase()
@@ -3757,71 +3766,65 @@ function openAccountSwitcherModal() {
       avatar: state.profile.avatar || ''
     })
   }
-  const sh = document.getElementById('sheet')
-  const bd = document.getElementById('sheetBackdrop')
-  const ct = document.getElementById('sheetContent')
-  sh.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
-  bd.classList.remove('fullscreen-mode')
 
-  const renderMenu = () => {
+  const menu = document.createElement('div')
+  menu.id = 'acctPopMenu'
+  menu.className = 'acct-pop-menu'
+
+  const closePop = () => {
+    menu.remove()
+    document.removeEventListener('mousedown', onOutside)
+    document.removeEventListener('keydown', onEsc)
+  }
+  const onOutside = e => {
+    if (!menu.contains(e.target) && (!anchorBtn || !anchorBtn.contains(e.target))) closePop()
+  }
+  const onEsc = e => { if (e.key === 'Escape') closePop() }
+
+  const renderPop = () => {
     const known = (DB?.getKnownAccounts?.() || []).filter(a => a.email !== curEmail)
-    ct.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div>
-          <div class="app-eyebrow">ACCOUNTS</div>
-          <div class="serif" style="font-size:24px;line-height:1.15">Switch or Manage Account</div>
-        </div>
-        <button class="sheet-icon-btn" id="acctSwClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
-      </div>
-      <div class="app-card" style="display:flex;align-items:center;gap:12px;padding:12px 14px">
-        <div class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" style="width:44px;height:44px;flex:none;cursor:default">
-          ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
+    menu.innerHTML = `
+      <div class="acct-pop-head">
+        <div class="avatar-btn ${state.profile.avatar ? 'has-photo' : ''}" style="width:34px;height:34px;flex:none;cursor:default">
+          ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-xs')}
         </div>
         <div style="min-width:0;flex:1">
-          <div style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(getDisplayName())}</div>
-          <div class="app-pos" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${state.profile.username ? '@' + escapeHtml(state.profile.username) + ' · ' : ''}${escapeHtml(curEmail || 'Signed in')}</div>
+          <div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(getDisplayName())}</div>
+          <div class="app-pos" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(curEmail || 'Signed in')}</div>
         </div>
-        <span class="app-pill" style="font-size:11px;flex:none">Active</span>
       </div>
       ${known.length ? `
-        <div style="display:flex;flex-direction:column;gap:6px">
-          <div class="app-pos">SWITCH ACCOUNT (REQUIRES SIGN-IN)</div>
-          ${known.map(a => `
-            <div class="app-item" data-sw-acct="${escapeHtml(a.email)}" style="padding:10px 12px">
-              <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                <div class="avatar-btn ${a.avatar ? 'has-photo' : ''}" style="width:34px;height:34px;flex:none;cursor:default">
-                  ${a.avatar ? `<img src="${escapeHtml(a.avatar)}" alt="">` : ms('person', 'ms-xs')}
-                </div>
-                <div style="min-width:0">
-                  <div class="w" style="font-size:14.5px">${escapeHtml(a.name || a.email)}</div>
-                  <div class="s" style="font-size:12px">${a.username ? '@' + escapeHtml(a.username) + ' · ' : ''}${escapeHtml(a.email)}</div>
-                </div>
-              </div>
-              <button type="button" class="sq-del-btn icon-only" data-forget-acct="${escapeHtml(a.email)}" title="Remove from this device" aria-label="Remove account">${ms('close', 'ms-xs')}</button>
+        <div class="acct-pop-div"></div>
+        <div class="acct-pop-lbl">Switch Account</div>
+        ${known.map(a => `
+          <div class="acct-pop-opt" data-sw-acct="${escapeHtml(a.email)}">
+            <div class="avatar-btn ${a.avatar ? 'has-photo' : ''}" style="width:26px;height:26px;flex:none;cursor:default">
+              ${a.avatar ? `<img src="${escapeHtml(a.avatar)}" alt="">` : ms('person', 'ms-xs')}
             </div>
-          `).join('')}
-        </div>
+            <div style="min-width:0;flex:1">
+              <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(a.name || a.email)}</div>
+              <div class="app-pos" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(a.email)}</div>
+            </div>
+            <button type="button" class="acct-pop-rm" data-forget-acct="${escapeHtml(a.email)}" title="Forget on this device">${ms('close', 'ms-xs')}</button>
+          </div>
+        `).join('')}
       ` : ''}
-      <div class="app-pos" style="font-size:11.5px;line-height:1.45">For security, passwords and session tokens are never stored locally. Switching accounts signs out your current session and prompts for verification.</div>
-      <div class="app-btns" style="margin-top:2px">
-        <button type="button" class="app-btn" id="acctAddBtn">${ms('person_add', 'ms-sm')} Add Account</button>
-        <button type="button" class="app-btn" id="acctSignOutBtn" style="color:var(--red);border-color:rgba(184,74,54,.35)">${ms('logout', 'ms-sm')} Sign Out</button>
-      </div>
+      <div class="acct-pop-div"></div>
+      <button type="button" class="acct-pop-btn" id="acctPopAdd">${ms('person_add', 'ms-xs')} Add Account</button>
+      <button type="button" class="acct-pop-btn danger" id="acctPopOut">${ms('logout', 'ms-xs')} Sign Out</button>
     `
-    const closeM = () => bd.classList.remove('open')
-    ct.querySelector('#acctSwClose').onclick = closeM
-    ct.querySelectorAll('[data-forget-acct]').forEach(btn => {
+    menu.querySelectorAll('[data-forget-acct]').forEach(btn => {
       btn.onclick = e => {
         e.stopPropagation()
         DB?.forgetKnownAccount?.(btn.dataset.forgetAcct)
-        renderMenu()
+        renderPop()
       }
     })
-    ct.querySelectorAll('[data-sw-acct]').forEach(row => {
+    menu.querySelectorAll('[data-sw-acct]').forEach(row => {
       row.onclick = async e => {
         if (e.target.closest('[data-forget-acct]')) return
         const targetEmail = row.dataset.swAcct
-        closeM()
+        closePop()
         dPrefillLoginEmail = targetEmail
         await DB?.signOut?.()
         dEntryMode = 'login'
@@ -3831,8 +3834,8 @@ function openAccountSwitcherModal() {
         showToast(`Sign in as ${targetEmail}`)
       }
     })
-    ct.querySelector('#acctAddBtn').onclick = async () => {
-      closeM()
+    menu.querySelector('#acctPopAdd').onclick = async () => {
+      closePop()
       dPrefillLoginEmail = ''
       await DB?.signOut?.()
       dEntryMode = 'login'
@@ -3841,8 +3844,8 @@ function openAccountSwitcherModal() {
       render()
       showToast('Sign in or create a new account')
     }
-    ct.querySelector('#acctSignOutBtn').onclick = async () => {
-      closeM()
+    menu.querySelector('#acctPopOut').onclick = async () => {
+      closePop()
       dPrefillLoginEmail = ''
       await DB?.signOut?.()
       onSignOut()
@@ -3850,9 +3853,20 @@ function openAccountSwitcherModal() {
     }
   }
 
-  renderMenu()
-  sh.style.transform = ''
-  bd.classList.add('open')
+  renderPop()
+  document.body.appendChild(menu)
+  if (anchorBtn) {
+    const r = anchorBtn.getBoundingClientRect()
+    const mRect = menu.getBoundingClientRect()
+    const left = Math.max(12, Math.min(window.innerWidth - mRect.width - 12, r.left))
+    const top = Math.max(12, r.top - mRect.height - 10)
+    menu.style.left = `${left}px`
+    menu.style.top = `${top}px`
+  }
+  setTimeout(() => {
+    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('keydown', onEsc)
+  }, 0)
 }
 
 function openCommandPalette() {

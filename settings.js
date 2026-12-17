@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.7'
-const APP_BUILD = 'vocabulum-pwa-v117'
+const APP_VERSION = '1.1.8'
+const APP_BUILD = 'vocabulum-pwa-v118'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
@@ -22,6 +22,7 @@ let updateAvailable = false
 let devTapCount = 0
 let devUnlocked = false
 let legalView = '' // '' | 'privacy' | 'terms'
+let mfaState = { loaded: false, enabled: false, factorId: '', enroll: null }
 
 function ms(name, cls = '') {
   return `<span class="material-symbols-rounded ${cls}" aria-hidden="true">${name}</span>`
@@ -163,6 +164,31 @@ function render() {
         </div>
 
         <div style="display:flex;flex-direction:column;gap:14px">
+          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div class="app-eyebrow set-label">${ms('security', 'ms-xs')} Two-Factor Authentication (MFA)</div>
+              <span class="app-pill ${mfaState.enabled ? '' : 'red'}" style="font-size:11px">${mfaState.enabled ? 'Enabled' : 'Off'}</span>
+            </div>
+            ${mfaState.enroll ? `
+              <div class="app-pos" style="line-height:1.45">Scan this QR code with Google Authenticator, Apple Passwords, or Authy, then enter the 6-digit code below:</div>
+              <div style="display:flex;justify-content:center;padding:10px;background:#fff;border-radius:14px;border:1px solid var(--line);align-self:center">
+                <img src="${mfaState.enroll.qrCode}" alt="2FA QR Code" style="width:164px;height:164px;display:block">
+              </div>
+              <div class="app-pos" style="font-size:11.5px;word-break:break-all">Manual key: <b class="mono">${escapeHtml(mfaState.enroll.secret)}</b></div>
+              <div style="display:flex;gap:8px">
+                <input class="app-input mono" id="setMfaCodeInp" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:1">
+                <button class="app-btn p" id="setMfaVerifyBtn" style="flex:none;padding:0 16px">Verify</button>
+              </div>
+              <button class="app-btn" id="setMfaCancelBtn" style="width:100%">Cancel Setup</button>
+            ` : mfaState.enabled ? `
+              <div class="app-pos" style="line-height:1.5">Your account is protected with an authenticator app. You'll be prompted for a 6-digit code whenever you sign in.</div>
+              <button class="app-btn" id="setMfaDisableBtn" style="align-self:flex-start;flex:none;padding:9px 16px;color:var(--red);border-color:rgba(184,74,54,.35)">${ms('gpp_bad', 'ms-sm')} Disable 2FA</button>
+            ` : `
+              <div class="app-pos" style="line-height:1.5">Add an extra layer of protection with a 6-digit authenticator app code on sign-in.</div>
+              <button class="app-btn p" id="setMfaEnableBtn" style="align-self:flex-start;flex:none;padding:9px 16px">${ms('verified_user', 'ms-sm')} Enable 2FA</button>
+            `}
+          </div>
+
           <div class="app-card danger-zone-card" style="display:flex;flex-direction:column;gap:10px">
             <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Danger Zone</div>
             <div class="serif" style="font-size:21px;line-height:1.2">Delete Account</div>
@@ -394,8 +420,49 @@ function render() {
     else {
       if (root.querySelector('#setNewPassInp')) root.querySelector('#setNewPassInp').value = ''
       if (root.querySelector('#setConfPassInp')) root.querySelector('#setConfPassInp').value = ''
-      showToast('Password updated')
+      showToast('Password updated! Security alert sent to your email')
     }
+  }
+  const mfaEnBtn = root.querySelector('#setMfaEnableBtn')
+  if (mfaEnBtn) mfaEnBtn.onclick = async () => {
+    mfaEnBtn.disabled = true
+    const res = await DB.enrollMfa()
+    mfaEnBtn.disabled = false
+    if (res?.error) return showToast(res.error)
+    mfaState.enroll = res
+    render()
+  }
+  const mfaCanBtn = root.querySelector('#setMfaCancelBtn')
+  if (mfaCanBtn) mfaCanBtn.onclick = () => { mfaState.enroll = null; render() }
+  const mfaVerBtn = root.querySelector('#setMfaVerifyBtn')
+  if (mfaVerBtn) mfaVerBtn.onclick = async () => {
+    const code = (root.querySelector('#setMfaCodeInp')?.value || '').trim()
+    if (code.length < 6) return showToast('Enter the 6-digit code')
+    mfaVerBtn.disabled = true
+    const res = await DB.verifyMfaEnrollment(mfaState.enroll?.factorId, code)
+    mfaVerBtn.disabled = false
+    if (res?.error) return showToast(res.error)
+    mfaState = { loaded: true, enabled: true, factorId: mfaState.enroll?.factorId || '', enroll: null }
+    render()
+    showToast('2FA enabled! Security alert sent to your email')
+  }
+  const mfaDisBtn = root.querySelector('#setMfaDisableBtn')
+  if (mfaDisBtn) mfaDisBtn.onclick = async () => {
+    mfaDisBtn.disabled = true
+    const res = await DB.unenrollMfa(mfaState.factorId)
+    mfaDisBtn.disabled = false
+    if (res?.error) return showToast(res.error)
+    mfaState = { loaded: true, enabled: false, factorId: '', enroll: null }
+    render()
+    showToast('2FA disabled')
+  }
+  if (!mfaState.loaded && DB?.getUser?.() && DB?.getMfaStatus) {
+    mfaState.loaded = true
+    DB.getMfaStatus().then(st => {
+      mfaState.enabled = Boolean(st?.enabled)
+      mfaState.factorId = st?.factorId || ''
+      render()
+    }).catch(() => {})
   }
   const delBtn = root.querySelector('#setDelAcctBtn')
   if (delBtn) delBtn.onclick = async () => {
