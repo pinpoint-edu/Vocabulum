@@ -201,6 +201,144 @@ async function sendSecurityNotification(type = 'password_changed') {
   } catch {}
 }
 
+function isPasskeySupported() {
+  return Boolean(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function')
+}
+
+function b64uToBuf(b64u) {
+  const s = String(b64u || '').replace(/-/g, '+').replace(/_/g, '/')
+  const pad = s.length % 4 === 0 ? '' : '='.repeat(4 - (s.length % 4))
+  const bin = atob(s + pad)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out.buffer
+}
+
+function bufToB64u(buf) {
+  const bytes = new Uint8Array(buf)
+  let bin = ''
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function callPasskeyFn(payload, requireAuth = false) {
+  const headers = { 'Content-Type': 'application/json' }
+  if (requireAuth) {
+    const sb = await getClient()
+    const { data: sess } = sb ? await sb.auth.getSession() : { data: null }
+    const token = sess?.session?.access_token
+    if (!token) return { error: 'Sign in first.' }
+    headers['Authorization'] = `Bearer ${token}`
+  }
+  const resp = await fetch(`${SUPABASE_URL}/functions/v1/passkeys`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload)
+  })
+  const out = await resp.json().catch(() => ({}))
+  if (!resp.ok) return { error: out?.error || 'Passkey request failed.' }
+  return out
+}
+
+async function listPasskeys() {
+  if (!currentUser) return []
+  const res = await callPasskeyFn({ action: 'list' }, true)
+  return Array.isArray(res?.passkeys) ? res.passkeys : []
+}
+
+async function registerPasskey(customName = '') {
+  if (!isPasskeySupported()) return { error: 'Passkeys are not supported on this browser.' }
+  if (!currentUser) return { error: 'Sign in first to add a passkey.' }
+  try {
+    const optRes = await callPasskeyFn({ action: 'register-options' }, true)
+    if (optRes.error || !optRes.options) return { error: optRes.error || 'Could not start passkey setup.' }
+    const o = optRes.options
+    const publicKey = {
+      ...o,
+      challenge: b64uToBuf(o.challenge),
+      user: { ...o.user, id: b64uToBuf(o.user.id) },
+      excludeCredentials: (o.excludeCredentials || []).map(c => ({ ...c, id: b64uToBuf(c.id) }))
+    }
+    const cred = await navigator.credentials.create({ publicKey })
+    if (!cred) return { error: 'Passkey creation cancelled.' }
+    const ua = navigator.userAgent || ''
+    const autoName = /iPhone/i.test(ua) ? 'iPhone Passkey' : (/iPad/i.test(ua) ? 'iPad Passkey' : (/CrOS/i.test(ua) ? 'Chromebook Passkey' : (/Mac/i.test(ua) ? 'Mac Passkey' : (/Win/i.test(ua) ? 'Windows Hello' : 'Device Passkey'))))
+    const response = {
+      id: cred.id,
+      rawId: bufToB64u(cred.rawId),
+      type: cred.type,
+      clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+      response: {
+        clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+        attestationObject: bufToB64u(cred.response.attestationObject),
+        transports: cred.response.getTransports ? cred.response.getTransports() : []
+      }
+    }
+    const verRes = await callPasskeyFn({
+      action: 'register-verify',
+      response,
+      deviceName: (customName || '').trim() || autoName
+    }, true)
+    if (verRes.error) return { error: verRes.error }
+    return { ok: true, id: verRes.id }
+  } catch (e) {
+    if (e?.name === 'NotAllowedError') return { error: 'Passkey setup cancelled.' }
+    return { error: String(e?.message || e) }
+  }
+}
+
+async function deletePasskey(id) {
+  if (!id) return { error: 'Missing passkey id.' }
+  return await callPasskeyFn({ action: 'delete', id }, true)
+}
+
+async function signInWithPasskey() {
+  if (!isPasskeySupported()) return { error: 'Passkeys are not supported on this browser.' }
+  try {
+    const optRes = await callPasskeyFn({ action: 'login-options' }, false)
+    if (optRes.error || !optRes.options) return { error: optRes.error || 'Could not start passkey sign-in.' }
+    const o = optRes.options
+    const publicKey = {
+      ...o,
+      challenge: b64uToBuf(o.challenge),
+      allowCredentials: (o.allowCredentials || []).map(c => ({ ...c, id: b64uToBuf(c.id) }))
+    }
+    const cred = await navigator.credentials.get({ publicKey })
+    if (!cred) return { error: 'Passkey sign-in cancelled.' }
+    const response = {
+      id: cred.id,
+      rawId: bufToB64u(cred.rawId),
+      type: cred.type,
+      clientExtensionResults: cred.getClientExtensionResults ? cred.getClientExtensionResults() : {},
+      response: {
+        clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+        authenticatorData: bufToB64u(cred.response.authenticatorData),
+        signature: bufToB64u(cred.response.signature),
+        userHandle: cred.response.userHandle ? bufToB64u(cred.response.userHandle) : null
+      }
+    }
+    const verRes = await callPasskeyFn({
+      action: 'login-verify',
+      challenge: o.challenge,
+      response
+    }, false)
+    if (verRes.error || !verRes.token_hash) return { error: verRes.error || 'Passkey verification failed.' }
+    const sb = await getClient()
+    if (!sb) return { error: 'Offline - cannot reach Supabase.' }
+    const { data, error } = await sb.auth.verifyOtp({
+      token_hash: verRes.token_hash,
+      type: 'magiclink'
+    })
+    if (error) return { error: error.message }
+    currentUser = data?.user || data?.session?.user || null
+    await saveCurrentSessionToVault()
+    return { user: currentUser }
+  } catch (e) {
+    if (e?.name === 'NotAllowedError') return { error: 'Passkey sign-in cancelled.' }
+    return { error: String(e?.message || e) }
+  }
+}
+
 async function getMfaStatus() {
   const sb = await getClient()
   if (!sb || !currentUser) return { enabled: false, factorId: '', needsVerification: false }
@@ -1061,6 +1199,11 @@ window.VOCABULUM_DB = {
   updatePassword,
   sendSecurityNotification,
   getMfaStatus,
+  isPasskeySupported,
+  listPasskeys,
+  registerPasskey,
+  deletePasskey,
+  signInWithPasskey,
   enrollMfa,
   verifyMfaEnrollment,
   unenrollMfa,

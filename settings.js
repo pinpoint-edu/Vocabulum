@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.13'
-const APP_BUILD = 'vocabulum-pwa-v123'
+const APP_VERSION = '1.1.14'
+const APP_BUILD = 'vocabulum-pwa-v124'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const APP_ICONS = [
   { id: 'mesa', label: 'Mesa' },
@@ -22,7 +22,7 @@ let updateAvailable = false
 let devTapCount = 0
 let devUnlocked = false
 let legalView = '' // '' | 'privacy' | 'terms'
-let mfaState = { loaded: false, enabled: false, factorId: '', enroll: null }
+let passkeyState = { loaded: false, list: [] }
 
 function ms(name, cls = '') {
   return `<span class="material-symbols-rounded ${cls}" aria-hidden="true">${name}</span>`
@@ -170,27 +170,26 @@ function render() {
         <div style="display:flex;flex-direction:column;gap:14px">
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <div class="app-eyebrow set-label">${ms('security', 'ms-xs')} Two-Factor Authentication (MFA)</div>
-              <span class="app-pill ${mfaState.enabled ? '' : 'red'}" style="font-size:11px">${mfaState.enabled ? 'Enabled' : 'Off'}</span>
+              <div class="app-eyebrow set-label">${ms('passkey', 'ms-xs')} Passkeys</div>
+              <span class="app-pill ${passkeyState.list.length ? '' : 'red'}" style="font-size:11px">${passkeyState.list.length ? `${passkeyState.list.length} Active` : 'None'}</span>
             </div>
-            ${mfaState.enroll ? `
-              <div class="app-pos" style="line-height:1.45">Scan this QR code with Google Authenticator, Apple Passwords, or Authy, then enter the 6-digit code below:</div>
-              <div style="display:flex;justify-content:center;padding:10px;background:#fff;border-radius:14px;border:1px solid var(--line);align-self:center">
-                <img src="${mfaState.enroll.qrCode}" alt="2FA QR Code" style="width:164px;height:164px;display:block">
+            <div class="app-pos" style="line-height:1.5">Sign in instantly with Face ID, Touch ID, Windows Hello, or your device PIN without typing a password.</div>
+            ${passkeyState.list.length ? `
+              <div style="display:flex;flex-direction:column;gap:6px">
+                ${passkeyState.list.map(pk => `
+                  <div class="about-row">
+                    <div style="min-width:0">
+                      <div style="font-weight:600;font-size:13.5px">${escapeHtml(pk.device_name || 'Device Passkey')}</div>
+                      <div class="app-pos" style="font-size:11.5px">Added ${new Date(pk.created_at).toLocaleDateString()}</div>
+                    </div>
+                    <button class="sq-del-btn icon-only" data-set-delpk="${escapeHtml(pk.id)}" title="Remove passkey" aria-label="Remove passkey">${ms('delete', 'ms-xs')}</button>
+                  </div>
+                `).join('')}
               </div>
-              <div class="app-pos" style="font-size:11.5px;word-break:break-all">Manual key: <b class="mono">${escapeHtml(mfaState.enroll.secret)}</b></div>
-              <div style="display:flex;gap:8px">
-                <input class="app-input mono" id="setMfaCodeInp" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:1">
-                <button class="app-btn p" id="setMfaVerifyBtn" style="flex:none;padding:0 16px">Verify</button>
-              </div>
-              <button class="app-btn" id="setMfaCancelBtn" style="width:100%">Cancel Setup</button>
-            ` : mfaState.enabled ? `
-              <div class="app-pos" style="line-height:1.5">Your account is protected with an authenticator app. You'll be prompted for a 6-digit code whenever you sign in.</div>
-              <button class="app-btn" id="setMfaDisableBtn" style="align-self:flex-start;flex:none;padding:9px 16px;color:var(--red);border-color:rgba(184,74,54,.35)">${ms('gpp_bad', 'ms-sm')} Disable 2FA</button>
-            ` : `
-              <div class="app-pos" style="line-height:1.5">Add an extra layer of protection with a 6-digit authenticator app code on sign-in.</div>
-              <button class="app-btn p" id="setMfaEnableBtn" style="align-self:flex-start;flex:none;padding:9px 16px">${ms('verified_user', 'ms-sm')} Enable 2FA</button>
-            `}
+            ` : ''}
+            ${DB?.isPasskeySupported?.() ? `
+              <button class="app-btn p" id="setAddPasskeyBtn" style="align-self:flex-start;flex:none;padding:9px 16px">${ms('fingerprint', 'ms-sm')} Add Passkey</button>
+            ` : `<div class="app-pos" style="font-size:12px">Passkeys are not supported in this browser.</div>`}
           </div>
 
           <div class="app-card danger-zone-card" style="display:flex;flex-direction:column;gap:10px">
@@ -427,44 +426,30 @@ function render() {
       showToast('Password updated! Security alert sent to your email')
     }
   }
-  const mfaEnBtn = root.querySelector('#setMfaEnableBtn')
-  if (mfaEnBtn) mfaEnBtn.onclick = async () => {
-    mfaEnBtn.disabled = true
-    const res = await DB.enrollMfa()
-    mfaEnBtn.disabled = false
+  const addPkBtn = root.querySelector('#setAddPasskeyBtn')
+  if (addPkBtn) addPkBtn.onclick = async () => {
+    addPkBtn.disabled = true
+    const res = await DB.registerPasskey()
+    addPkBtn.disabled = false
     if (res?.error) return showToast(res.error)
-    mfaState.enroll = res
+    passkeyState.list = await DB.listPasskeys()
     render()
+    showToast('Passkey added! Security alert sent to your email')
   }
-  const mfaCanBtn = root.querySelector('#setMfaCancelBtn')
-  if (mfaCanBtn) mfaCanBtn.onclick = () => { mfaState.enroll = null; render() }
-  const mfaVerBtn = root.querySelector('#setMfaVerifyBtn')
-  if (mfaVerBtn) mfaVerBtn.onclick = async () => {
-    const code = (root.querySelector('#setMfaCodeInp')?.value || '').trim()
-    if (code.length < 6) return showToast('Enter the 6-digit code')
-    mfaVerBtn.disabled = true
-    const res = await DB.verifyMfaEnrollment(mfaState.enroll?.factorId, code)
-    mfaVerBtn.disabled = false
-    if (res?.error) return showToast(res.error)
-    mfaState = { loaded: true, enabled: true, factorId: mfaState.enroll?.factorId || '', enroll: null }
-    render()
-    showToast('2FA enabled! Security alert sent to your email')
-  }
-  const mfaDisBtn = root.querySelector('#setMfaDisableBtn')
-  if (mfaDisBtn) mfaDisBtn.onclick = async () => {
-    mfaDisBtn.disabled = true
-    const res = await DB.unenrollMfa(mfaState.factorId)
-    mfaDisBtn.disabled = false
-    if (res?.error) return showToast(res.error)
-    mfaState = { loaded: true, enabled: false, factorId: '', enroll: null }
-    render()
-    showToast('2FA disabled')
-  }
-  if (!mfaState.loaded && DB?.getUser?.() && DB?.getMfaStatus) {
-    mfaState.loaded = true
-    DB.getMfaStatus().then(st => {
-      mfaState.enabled = Boolean(st?.enabled)
-      mfaState.factorId = st?.factorId || ''
+  root.querySelectorAll('[data-set-delpk]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true
+      const res = await DB.deletePasskey(btn.dataset.setDelpk)
+      if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      passkeyState.list = await DB.listPasskeys()
+      render()
+      showToast('Passkey removed')
+    }
+  })
+  if (!passkeyState.loaded && DB?.getUser?.() && DB?.listPasskeys) {
+    passkeyState.loaded = true
+    DB.listPasskeys().then(list => {
+      passkeyState.list = list
       render()
     }).catch(() => {})
   }

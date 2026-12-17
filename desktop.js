@@ -33,7 +33,7 @@ let dStuClassSubTab = 'sets' // 'sets' | 'words' | 'people'
 let dStuUnitTab = 'all'
 let dTeacherUnitTab = 'all'
 let dSettingsTab = 'account'
-let dMfaState = { loaded: false, enabled: false, factorId: '', enroll: null } // 'account' | 'personalization' | 'notifications' | 'classes' | 'about'
+let dPasskeyState = { loaded: false, list: [] } // 'account' | 'personalization' | 'notifications' | 'classes' | 'about'
 let dDevTapCount = 0
 let dClassSubTab = 'books' // 'books' | 'words' | 'students' | 'grades'
 let dFullscreenCode = null // { name, code }
@@ -309,27 +309,26 @@ function render() {
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                <div class="app-eyebrow set-label">${ms('security', 'ms-xs')} Two-Factor Authentication (MFA)</div>
-                <span class="app-pill ${dMfaState.enabled ? '' : 'red'}" style="font-size:11px">${dMfaState.enabled ? 'Enabled' : 'Off'}</span>
+                <div class="app-eyebrow set-label">${ms('passkey', 'ms-xs')} Passkeys</div>
+                <span class="app-pill ${dPasskeyState.list.length ? '' : 'red'}" style="font-size:11px">${dPasskeyState.list.length ? `${dPasskeyState.list.length} Active` : 'None'}</span>
               </div>
-              ${dMfaState.enroll ? `
-                <div class="app-pos" style="line-height:1.45">Scan this QR code with Google Authenticator, Apple Passwords, or Authy, then enter the 6-digit code:</div>
-                <div style="display:flex;justify-content:center;padding:10px;background:#fff;border-radius:14px;border:1px solid var(--line);align-self:center">
-                  <img src="${dMfaState.enroll.qrCode}" alt="2FA QR Code" style="width:164px;height:164px;display:block">
+              <div class="app-pos" style="line-height:1.5">Sign in instantly with Face ID, Touch ID, Windows Hello, or your device PIN without typing a password.</div>
+              ${dPasskeyState.list.length ? `
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  ${dPasskeyState.list.map(pk => `
+                    <div class="about-row">
+                      <div style="min-width:0">
+                        <div style="font-weight:600;font-size:13.5px">${escapeHtml(pk.device_name || 'Device Passkey')}</div>
+                        <div class="app-pos" style="font-size:11.5px">Added ${new Date(pk.created_at).toLocaleDateString()}</div>
+                      </div>
+                      <button class="sq-del-btn icon-only" data-dk-delpk="${escapeHtml(pk.id)}" title="Remove passkey" aria-label="Remove passkey">${ms('delete', 'ms-xs')}</button>
+                    </div>
+                  `).join('')}
                 </div>
-                <div class="app-pos" style="font-size:11.5px;word-break:break-all">Manual key: <b class="mono">${escapeHtml(dMfaState.enroll.secret)}</b></div>
-                <div style="display:flex;gap:8px">
-                  <input class="app-input mono" id="dkMfaCodeInp" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="flex:1">
-                  <button class="app-btn p" id="dkMfaVerifyBtn" style="flex:none;padding:0 16px">Verify</button>
-                </div>
-                <button class="app-btn" id="dkMfaCancelBtn" style="width:100%">Cancel Setup</button>
-              ` : dMfaState.enabled ? `
-                <div class="app-pos" style="line-height:1.5">Your account is protected with an authenticator app. You'll be prompted for a 6-digit code on sign-in.</div>
-                <button class="app-btn" id="dkMfaDisableBtn" style="align-self:flex-start;flex:none;padding:9px 16px;color:var(--red);border-color:rgba(184,74,54,.35)">${ms('gpp_bad', 'ms-sm')} Disable 2FA</button>
-              ` : `
-                <div class="app-pos" style="line-height:1.5">Add an extra layer of protection with a 6-digit authenticator app code on sign-in.</div>
-                <button class="app-btn p" id="dkMfaEnableBtn" style="align-self:flex-start;flex:none;padding:9px 16px">${ms('verified_user', 'ms-sm')} Enable 2FA</button>
-              `}
+              ` : ''}
+              ${deps.DB?.isPasskeySupported?.() ? `
+                <button class="app-btn p" id="dkAddPasskeyBtn" style="align-self:flex-start;flex:none;padding:9px 16px">${ms('fingerprint', 'ms-sm')} Add Passkey</button>
+              ` : `<div class="app-pos" style="font-size:12px">Passkeys are not supported in this browser.</div>`}
             </div>
             <div class="app-card danger-zone-card" style="display:flex;flex-direction:column;gap:10px">
               <div class="app-eyebrow set-label" style="color:var(--red)">${ms('warning', 'ms-xs')} Danger Zone</div>
@@ -2153,44 +2152,30 @@ function render() {
       showToast('Password updated! Security alert sent to your email')
     }
   }
-  const dkMfaEn = shell.querySelector('#dkMfaEnableBtn')
-  if (dkMfaEn) dkMfaEn.onclick = async () => {
-    dkMfaEn.disabled = true
-    const res = await deps.DB?.enrollMfa?.()
-    dkMfaEn.disabled = false
+  const dkAddPk = shell.querySelector('#dkAddPasskeyBtn')
+  if (dkAddPk) dkAddPk.onclick = async () => {
+    dkAddPk.disabled = true
+    const res = await deps.DB?.registerPasskey?.()
+    dkAddPk.disabled = false
     if (res?.error) return showToast(res.error)
-    dMfaState.enroll = res
+    dPasskeyState.list = (await deps.DB?.listPasskeys?.()) || []
     render()
+    showToast('Passkey added! Security alert sent to your email')
   }
-  const dkMfaCan = shell.querySelector('#dkMfaCancelBtn')
-  if (dkMfaCan) dkMfaCan.onclick = () => { dMfaState.enroll = null; render() }
-  const dkMfaVer = shell.querySelector('#dkMfaVerifyBtn')
-  if (dkMfaVer) dkMfaVer.onclick = async () => {
-    const code = (shell.querySelector('#dkMfaCodeInp')?.value || '').trim()
-    if (code.length < 6) return showToast('Enter the 6-digit code')
-    dkMfaVer.disabled = true
-    const res = await deps.DB?.verifyMfaEnrollment?.(dMfaState.enroll?.factorId, code)
-    dkMfaVer.disabled = false
-    if (res?.error) return showToast(res.error)
-    dMfaState = { loaded: true, enabled: true, factorId: dMfaState.enroll?.factorId || '', enroll: null }
-    render()
-    showToast('2FA enabled! Security alert sent to your email')
-  }
-  const dkMfaDis = shell.querySelector('#dkMfaDisableBtn')
-  if (dkMfaDis) dkMfaDis.onclick = async () => {
-    dkMfaDis.disabled = true
-    const res = await deps.DB?.unenrollMfa?.(dMfaState.factorId)
-    dkMfaDis.disabled = false
-    if (res?.error) return showToast(res.error)
-    dMfaState = { loaded: true, enabled: false, factorId: '', enroll: null }
-    render()
-    showToast('2FA disabled')
-  }
-  if (inSettings && dSettingsTab === 'account' && !dMfaState.loaded && deps.DB?.getUser?.() && deps.DB?.getMfaStatus) {
-    dMfaState.loaded = true
-    deps.DB.getMfaStatus().then(st => {
-      dMfaState.enabled = Boolean(st?.enabled)
-      dMfaState.factorId = st?.factorId || ''
+  shell.querySelectorAll('[data-dk-delpk]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true
+      const res = await deps.DB?.deletePasskey?.(btn.dataset.dkDelpk)
+      if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      dPasskeyState.list = (await deps.DB?.listPasskeys?.()) || []
+      render()
+      showToast('Passkey removed')
+    }
+  })
+  if (inSettings && dSettingsTab === 'account' && !dPasskeyState.loaded && deps.DB?.getUser?.() && deps.DB?.listPasskeys) {
+    dPasskeyState.loaded = true
+    deps.DB.listPasskeys().then(list => {
+      dPasskeyState.list = list
       render()
     }).catch(() => {})
   }
@@ -3431,6 +3416,9 @@ function renderDesktopEntry(shell) {
             <svg viewBox="0 0 24 24" width="17" height="17" style="flex:none"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V6.8H1.1C.4 8.3 0 10.1 0 12s.4 3.7 1.1 5.2L5 14.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.8L5 9.9c1-3 3.8-5.1 7-5.1z"/></svg>
             Continue with Google
           </button>
+          ${DB?.isPasskeySupported?.() ? `
+            <button class="app-btn" id="dkEntPasskeyBtn" style="width:100%;padding:11px 14px;font-weight:600">${ms('fingerprint', 'ms-sm')} Sign in with Passkey</button>
+          ` : ''}
           <div class="dk-divider"><span>or with email</span></div>
           <input class="app-input" id="dkEntEmail" type="email" placeholder="Email address" value="${escapeHtml(dPrefillLoginEmail)}">
           <input class="app-input" id="dkEntPass" type="password" placeholder="Password (6+ characters)">
@@ -3648,6 +3636,21 @@ function renderDesktopEntry(shell) {
   } else if (dEntryMode === 'home') {
     return
   } else if (dEntryMode === 'login') {
+    const pkBtn = shell.querySelector('#dkEntPasskeyBtn')
+    if (pkBtn) pkBtn.onclick = async () => {
+      pkBtn.disabled = true
+      const res = await DB.signInWithPasskey()
+      pkBtn.disabled = false
+      if (res.error) return showToast(res.error)
+      const remote = await DB.pullUserState()
+      if (remote && remote.profile) {
+        Object.assign(state, remote, { profile: { ...state.profile, ...(remote.profile || {}) } })
+      }
+      state.onboarded = true
+      dForceEntry = false
+      pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
+      saveState(); renderAll(); showToast('Signed in with Passkey')
+    }
     const gBtn = shell.querySelector('#dkEntGoogleBtn')
     gBtn.onclick = async () => {
       gBtn.disabled = true

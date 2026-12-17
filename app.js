@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.13'
-const APP_BUILD = 'vocabulum-pwa-v123'
+const APP_VERSION = '1.1.14'
+const APP_BUILD = 'vocabulum-pwa-v124'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -3403,6 +3403,7 @@ function renderOnboarding() {
             Continue with Google
           </button>
           <button class="app-btn p" id="preEmailBtn" style="width:100%;padding:13px 14px">${ms('mail', 'ms-sm')} Continue with Email</button>
+          ${DB?.isPasskeySupported?.() ? `<button class="app-btn" id="prePasskeyBtn" style="width:100%;padding:11px 14px;font-weight:600">${ms('fingerprint', 'ms-sm')} Sign in with Passkey</button>` : ''}
           <div class="pre-legal-links">
             <button type="button" id="prePrivacyBtn">Privacy Policy</button>
             <span>·</span>
@@ -3438,6 +3439,19 @@ function renderOnboarding() {
     el.querySelector('#preEmailBtn').onclick = () => {
       preEmailModalOpen = true
       renderOnboarding()
+    }
+    const prePkBtn = el.querySelector('#prePasskeyBtn')
+    if (prePkBtn) prePkBtn.onclick = async () => {
+      prePkBtn.disabled = true
+      const res = await DB.signInWithPasskey()
+      prePkBtn.disabled = false
+      if (res.error) { showToast(res.error); return }
+      const remote = await DB.pullUserState()
+      if (remote && remote.profile) {
+        state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+      }
+      if (state.onboarded) { saveState(); renderOnboarding(); renderAll(); showToast('Signed in with Passkey') }
+      else { onboardStep = 0; saveState(); renderOnboarding(); showToast('Signed in with Passkey') }
     }
     const prePriv = el.querySelector('#prePrivacyBtn')
     if (prePriv) prePriv.onclick = () => openLegalSheet('privacy', false)
