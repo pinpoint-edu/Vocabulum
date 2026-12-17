@@ -2046,7 +2046,7 @@ function render() {
       <div class="dk-side-foot">
         <div class="dk-side-foot-row">
           <button class="dk-foot-sq" id="dkThemeCycleBtn" title="Theme: ${themeLabel}" data-tip="Theme: ${themeLabel}" aria-label="Switch theme">
-            ${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}
+            ${ms(state.theme === 'mesa' ? 'landscape' : (state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast')), 'ms-sm')}
           </button>
           <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
             ${ms('settings', 'ms-sm')}
@@ -2109,8 +2109,11 @@ function render() {
   const dkLogin = shell.querySelector('#dkOpenLoginBtn')
   if (dkLogin) dkLogin.onclick = () => { dEntryMode = 'login'; dForceEntry = true; pushDesktopUrl('/login'); render() }
   shell.querySelector('#dkThemeCycleBtn').onclick = () => {
-    const order = ['system', 'light', 'dark', 'mesa']
-    const next = order[(order.indexOf(state.theme || 'system') + 1) % order.length]
+    const order = ['light', 'dark', 'mesa']
+    const cur = state.theme === 'system'
+      ? (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light')
+      : (state.theme || 'light')
+    const next = order[(order.indexOf(cur) + 1) % order.length]
     state.theme = next
     saveState()
     applyTheme()
@@ -3597,7 +3600,7 @@ function renderDesktopEntry(shell) {
           <span class="serif" style="font-size:22px">Vocabulum</span>
         </a>
         <div style="display:flex;align-items:center;gap:10px">
-          <button class="app-btn" id="dkLandTheme" style="flex:none;padding:8px 12px">${ms(state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast'), 'ms-sm')}</button>
+          <button class="app-btn" id="dkLandTheme" style="flex:none;padding:8px 12px">${ms(state.theme === 'mesa' ? 'landscape' : (state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast')), 'ms-sm')}</button>
           <a href="/" class="app-btn ${dEntryMode === 'home' ? 'p' : ''}" id="dkLandHomeTab" style="flex:none;padding:8px 15px;text-decoration:none">Home</a>
           <a href="/login" class="app-btn ${dEntryMode === 'login' ? 'p' : ''}" id="dkLandLoginTab" style="flex:none;padding:8px 15px;text-decoration:none">Sign In</a>
         </div>
@@ -3622,8 +3625,11 @@ function renderDesktopEntry(shell) {
     render()
   }
   shell.querySelector('#dkLandTheme').onclick = () => {
-    const order = ['system', 'light', 'dark', 'mesa']
-    state.theme = order[(order.indexOf(state.theme || 'system') + 1) % order.length]
+    const order = ['light', 'dark', 'mesa']
+    const cur = state.theme === 'system'
+      ? (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light')
+      : (state.theme || 'light')
+    state.theme = order[(order.indexOf(cur) + 1) % order.length]
     saveState(); applyTheme(); render()
   }
   shell.querySelector('#dkLandHomeLogo').onclick = goEntry('home', '/')

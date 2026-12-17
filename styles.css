@@ -3092,6 +3092,10 @@ body.desktop-mode .topic-strip {
 }
 :root[data-theme="mesa"] .rem-wheel-wrap::before,
 :root[data-theme="mesa"] .rem-wheel-wrap::after { background: none; }
+:root[data-theme="mesa"] .dk-hm-cell { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .14); }
+:root[data-theme="mesa"] .dk-hm-cell.lv1 { background: rgba(255, 250, 242, .28); border-color: rgba(255, 250, 242, .38); }
+:root[data-theme="mesa"] .dk-hm-cell.lv2 { background: rgba(255, 250, 242, .58); border-color: rgba(255, 250, 242, .68); }
+:root[data-theme="mesa"] .dk-hm-cell.lv3 { background: #fffcf7; border-color: #ffffff; }
 
 .example-btn {
   align-self: flex-start;

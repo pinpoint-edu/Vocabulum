@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.22'
-const APP_BUILD = 'vocabulum-pwa-v132'
+const APP_VERSION = '1.1.23'
+const APP_BUILD = 'vocabulum-pwa-v133'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -3907,7 +3907,7 @@ function buildWordCardHtml(w, meta, saved, activeRems) {
 
 function ptrMarkup() {
   return `
-    <div class="ptr-indicator ${ptrRefreshing ? 'refreshing' : ''}" data-ptr-ind>
+    <div class="ptr-indicator" data-ptr-ind>
       <div class="ptr-spinner" data-ptr-spin>
         <svg viewBox="0 0 24 24" fill="currentColor">
           <circle cx="12" cy="3.5" r="2.1" opacity="1"/>
@@ -3969,18 +3969,19 @@ function attachPullToRefresh(scrollEl, onRefresh) {
       ind.style.height = ''
       ind.style.opacity = ''
       ind.classList.add('refreshing')
+      const startedAt = Date.now()
       Promise.resolve(onRefresh?.())
         .catch(() => {})
         .finally(() => {
+          const wait = Math.max(0, 320 - (Date.now() - startedAt))
           setTimeout(() => {
             ptrRefreshing = false
-            const curInd = scrollEl.querySelector('[data-ptr-ind]')
-            if (curInd) {
-              curInd.classList.remove('refreshing')
-              curInd.style.height = '0px'
-              curInd.style.opacity = '0'
-            }
-          }, 420)
+            document.querySelectorAll('[data-ptr-ind]').forEach(el => {
+              el.classList.remove('refreshing', 'dragging')
+              el.style.height = '0px'
+              el.style.opacity = '0'
+            })
+          }, wait)
         })
     } else {
       ind.style.height = '0px'
