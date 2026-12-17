@@ -38,9 +38,6 @@ function buildSecurityEmailHtml({ badgeText, headline, subhead, intro, detailRow
                       </tr>
                     </table>
                   </td>
-                  <td align="right" style="vertical-align:middle">
-                    <span style="display:inline-block;padding:4px 11px;border-radius:99px;background-color:#efe5cf;border:1px solid #dfd2b8;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#b84a36;font-family:${font}">${badgeText || "Security Alert"}</span>
-                  </td>
                 </tr>
               </table>
             </td>
@@ -79,7 +76,7 @@ function buildSecurityEmailHtml({ badgeText, headline, subhead, intro, detailRow
                 &nbsp;·&nbsp;
                 <a href="https://v.demopendium.org/terms" style="color:#7a6856;text-decoration:none">Terms of Service</a>
               </div>
-              <div>© 2026 Vocabulum · Advanced English, defined in words you already know.</div>
+              <div>© 2026 Vocabulum</div>
             </td>
           </tr>
         </table>

@@ -3825,17 +3825,33 @@ function openAccountSwitcherPopover(anchorBtn) {
         if (e.target.closest('[data-forget-acct]')) return
         const targetEmail = row.dataset.swAcct
         closePop()
+        showToast(`Switching to ${targetEmail}…`)
+        const sw = await DB?.switchToVaultAccount?.(targetEmail)
+        if (sw?.ok) {
+          const remote = await DB.pullUserState()
+          if (remote && remote.profile) {
+            Object.assign(state, remote, { profile: { ...state.profile, ...(remote.profile || {}) } })
+          }
+          dOpenClassId = null; dOpenStuClassId = null; dOpenSavedColl = null; activeDetailId = null
+          deps.saveState?.()
+          deps.applyTheme?.()
+          pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
+          deps.renderAll?.()
+          showToast(`Switched to ${deps.getDisplayName?.() || targetEmail}`)
+          return
+        }
         dPrefillLoginEmail = targetEmail
         await DB?.signOut?.()
         dEntryMode = 'login'
         dForceEntry = true
         pushDesktopUrl('/login')
         render()
-        showToast(`Sign in as ${targetEmail}`)
+        showToast(sw?.expired ? `Session expired after 7 days - sign in as ${targetEmail}` : `Sign in as ${targetEmail}`)
       }
     })
     menu.querySelector('#acctPopAdd').onclick = async () => {
       closePop()
+      await DB?.saveCurrentSessionToVault?.()
       dPrefillLoginEmail = ''
       await DB?.signOut?.()
       dEntryMode = 'login'
@@ -3846,6 +3862,7 @@ function openAccountSwitcherPopover(anchorBtn) {
     }
     menu.querySelector('#acctPopOut').onclick = async () => {
       closePop()
+      if (curEmail) await DB?.removeVaultAccount?.(curEmail)
       dPrefillLoginEmail = ''
       await DB?.signOut?.()
       onSignOut()

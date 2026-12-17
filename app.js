@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.10'
-const APP_BUILD = 'vocabulum-pwa-v120'
+const APP_VERSION = '1.1.11'
+const APP_BUILD = 'vocabulum-pwa-v121'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -821,15 +821,16 @@ function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
       content.querySelector('#fpCloseBtn').onclick = closeClean
       startCountdown()
       content.querySelector('#fpVerifyBtn').onclick = async e => {
+        const btn = e.currentTarget
         const code = (content.querySelector('#fpCodeInp')?.value || '').trim()
         const p1 = content.querySelector('#fpNewPassInp')?.value || ''
         const p2 = content.querySelector('#fpConfPassInp')?.value || ''
         if (!code) { showToast('Enter the recovery code'); return }
         if (p1.length < 6) { showToast('Password must be 6+ characters'); return }
         if (p1 !== p2) { showToast('Passwords do not match'); return }
-        e.currentTarget.disabled = true
+        if (btn) btn.disabled = true
         const res = await DB.verifyResetCodeAndSetPassword(email, code, p1)
-        e.currentTarget.disabled = false
+        if (btn) btn.disabled = false
         if (res.error) { showToast(res.error); return }
         closeClean()
         showToast('Password updated! Security alert sent to your email')
@@ -852,13 +853,14 @@ function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
       `
       content.querySelector('#fpCloseBtn').onclick = closeClean
       content.querySelector('#fpSaveNewBtn').onclick = async e => {
+        const btn = e.currentTarget
         const p1 = content.querySelector('#fpNewPassInp')?.value || ''
         const p2 = content.querySelector('#fpConfPassInp')?.value || ''
         if (p1.length < 6) { showToast('Password must be 6+ characters'); return }
         if (p1 !== p2) { showToast('Passwords do not match'); return }
-        e.currentTarget.disabled = true
+        if (btn) btn.disabled = true
         const res = await DB.updatePassword(p1)
-        e.currentTarget.disabled = false
+        if (btn) btn.disabled = false
         if (res.error) { showToast(res.error); return }
         closeClean()
         showToast('Password updated! Security alert sent to your email')
@@ -7872,6 +7874,8 @@ async function init() {
         username: state.profile.username || '',
         avatar: state.profile.avatar || ''
       })
+      DB.pruneExpiredVaultAccounts?.()
+      DB.saveCurrentSessionToVault?.()
     }
     if (!state.onboarded && onboardStep < 0) onboardStep = 0
     renderOnboarding()

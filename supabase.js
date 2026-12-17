@@ -18,6 +18,8 @@ let onAuthChangeCb = null
 let onRecoveryCb = null
 let recoveryPending = false
 const KNOWN_ACCOUNTS_KEY = 'vocabulum_known_accounts_v1'
+const VAULT_DB_NAME = 'vocabulum_secure_vault_v1'
+const VAULT_TTL_MS = 7 * 86400000 // 7 days of inactivity decay
 let realtimeChannel = null
 let teacherRosterChannel = null
 
@@ -371,6 +373,153 @@ function forgetKnownAccount(email) {
     const list = getKnownAccounts().filter(a => a.email !== clean)
     localStorage.setItem(KNOWN_ACCOUNTS_KEY, JSON.stringify(list))
   } catch {}
+  removeVaultAccount(clean)
+}
+
+/* ---------- Encrypted On-Device Account Vault (Non-Extractable Web Crypto AES-GCM + IndexedDB, 7-Day Inactivity Decay) ---------- */
+function openVaultDb() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window) || !window.crypto?.subtle) return resolve(null)
+    const req = indexedDB.open(VAULT_DB_NAME, 1)
+    req.onupgradeneeded = () => {
+      const db = req.result
+      if (!db.objectStoreNames.contains('keys')) db.createObjectStore('keys')
+      if (!db.objectStoreNames.contains('sessions')) db.createObjectStore('sessions')
+    }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => resolve(null)
+  })
+}
+
+async function getVaultKey(db) {
+  if (!db) return null
+  const existing = await new Promise(res => {
+    const tx = db.transaction('keys', 'readonly')
+    const r = tx.objectStore('keys').get('master')
+    r.onsuccess = () => res(r.result || null)
+    r.onerror = () => res(null)
+  })
+  if (existing) return existing
+  // extractable: false -> raw key bytes CANNOT be exported or inspected even from DevTools console
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+  await new Promise(res => {
+    const tx = db.transaction('keys', 'readwrite')
+    tx.objectStore('keys').put(key, 'master')
+    tx.oncomplete = () => res(true)
+    tx.onerror = () => res(false)
+  })
+  return key
+}
+
+async function pruneExpiredVaultAccounts() {
+  try {
+    const db = await openVaultDb()
+    if (!db) return
+    const now = Date.now()
+    await new Promise(res => {
+      const tx = db.transaction('sessions', 'readwrite')
+      const store = tx.objectStore('sessions')
+      const cursorReq = store.openCursor()
+      cursorReq.onsuccess = e => {
+        const cur = e.target.result
+        if (!cur) return
+        if (!cur.value?.lastUsedAt || (now - cur.value.lastUsedAt) > VAULT_TTL_MS) {
+          cur.delete()
+        }
+        cur.continue()
+      }
+      tx.oncomplete = () => res(true)
+      tx.onerror = () => res(false)
+    })
+  } catch {}
+}
+
+async function saveCurrentSessionToVault() {
+  try {
+    const sb = await getClient()
+    if (!sb) return false
+    const { data } = await sb.auth.getSession()
+    const sess = data?.session
+    const email = String(sess?.user?.email || '').trim().toLowerCase()
+    if (!email || !sess?.refresh_token || !sess?.access_token) return false
+    const db = await openVaultDb()
+    const key = await getVaultKey(db)
+    if (!db || !key) return false
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const plain = new TextEncoder().encode(JSON.stringify({
+      access_token: sess.access_token,
+      refresh_token: sess.refresh_token
+    }))
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain)
+    await new Promise(res => {
+      const tx = db.transaction('sessions', 'readwrite')
+      tx.objectStore('sessions').put({ iv: Array.from(iv), ct: Array.from(new Uint8Array(ct)), lastUsedAt: Date.now() }, email)
+      tx.oncomplete = () => res(true)
+      tx.onerror = () => res(false)
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function removeVaultAccount(email) {
+  const clean = String(email || '').trim().toLowerCase()
+  if (!clean) return
+  try {
+    const db = await openVaultDb()
+    if (!db) return
+    await new Promise(res => {
+      const tx = db.transaction('sessions', 'readwrite')
+      tx.objectStore('sessions').delete(clean)
+      tx.oncomplete = () => res(true)
+      tx.onerror = () => res(false)
+    })
+  } catch {}
+}
+
+async function switchToVaultAccount(email) {
+  const clean = String(email || '').trim().toLowerCase()
+  if (!clean) return { ok: false, expired: false }
+  try {
+    await saveCurrentSessionToVault()
+    const db = await openVaultDb()
+    const key = await getVaultKey(db)
+    if (!db || !key) return { ok: false, expired: false }
+    const rec = await new Promise(res => {
+      const tx = db.transaction('sessions', 'readonly')
+      const r = tx.objectStore('sessions').get(clean)
+      r.onsuccess = () => res(r.result || null)
+      r.onerror = () => res(null)
+    })
+    if (!rec || !rec.ct || !rec.iv) return { ok: false, expired: false }
+    if (!rec.lastUsedAt || (Date.now() - rec.lastUsedAt) > VAULT_TTL_MS) {
+      await removeVaultAccount(clean)
+      return { ok: false, expired: true }
+    }
+    const decBuf = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: new Uint8Array(rec.iv) },
+      key,
+      new Uint8Array(rec.ct)
+    )
+    const tokens = JSON.parse(new TextDecoder().decode(decBuf))
+    const sb = await getClient()
+    if (!sb || !tokens?.refresh_token) return { ok: false, expired: false }
+    const { data, error } = await sb.auth.setSession({
+      access_token: tokens.access_token,
+      refresh_token: tokens.refresh_token
+    })
+    if (error || !data?.session?.user) {
+      await removeVaultAccount(clean)
+      return { ok: false, expired: true }
+    }
+    currentUser = data.session.user
+    await saveCurrentSessionToVault()
+    return { ok: true, user: currentUser }
+  } catch {
+    await removeVaultAccount(clean)
+    return { ok: false, expired: true }
+  }
 }
 
 async function deleteAccount() {
@@ -917,6 +1066,10 @@ window.VOCABULUM_DB = {
   getKnownAccounts,
   rememberKnownAccount,
   forgetKnownAccount,
+  saveCurrentSessionToVault,
+  switchToVaultAccount,
+  removeVaultAccount,
+  pruneExpiredVaultAccounts,
   deleteAccount,
   connectGoogleClassroom,
   getGoogleToken,
