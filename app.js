@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.6'
-const APP_BUILD = 'vocabulum-pwa-v146'
+const APP_VERSION = '1.2.7'
+const APP_BUILD = 'vocabulum-pwa-v147'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -6428,6 +6428,10 @@ function renderTeacherShell() {
             <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${openTCls.gcCourseId ? `GOOGLE CLASSROOM · ${activeRoster.length} STUDENTS` : escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASSROOM')} · ${clsSets.length} SET${clsSets.length === 1 ? '' : 'S'} · ${clsBooks.length} BOOK${clsBooks.length === 1 ? '' : 'S'}</div>
             <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openTCls.name)}</div>
             ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
+            <div class="app-btns" style="margin-top:12px">
+              ${clsWords.length ? `<button class="app-btn" id="tMobSmartboardBtn" style="background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.45);color:#fff;font-size:13px;font-weight:700">${ms('cast', 'ms-xs')} Smartboard</button>` : ''}
+              <button class="app-btn" id="tMobToggleLockBtn" style="${openTCls.joinLocked ? 'background:#fff;color:#8a3122;border-color:#fff' : 'background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.32);color:#fff'};font-size:13px;font-weight:700">${ms(openTCls.joinLocked ? 'lock' : 'lock_open', 'ms-xs')} ${openTCls.joinLocked ? 'Join Locked' : 'Lock Join'}</button>
+            </div>
             ${state.districtPlan ? `
               <div class="app-btns" style="margin-top:12px">
                 <button class="app-btn" data-open-sync="${openTCls.id}" style="background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.32);color:#fff;font-size:13px">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>
@@ -6972,6 +6976,21 @@ function renderTeacherShell() {
   }
   const tMobResync = shell.querySelector('#tMobileGcResync')
   if (tMobResync) tMobResync.onclick = () => resyncGoogleClassroomRoster(openTeacherClassId)
+  const tMobLock = shell.querySelector('#tMobToggleLockBtn')
+  if (tMobLock && openTeacherClassId) tMobLock.onclick = () => toggleClassJoinLock(openTeacherClassId)
+  const tMobSb = shell.querySelector('#tMobSmartboardBtn')
+  if (tMobSb && openTeacherClassId) tMobSb.onclick = () => {
+    const cls = getTeacherClasses().find(c => c.id === openTeacherClassId)
+    if (!cls) return
+    const bks = getAssignedBooks().filter(b => b.classId === cls.id || b.subject === cls.name)
+    const sts = (state.customSets || []).filter(s => s.shared && s.classId === cls.id)
+    const words = [
+      ...sts.flatMap(s => s.words || []),
+      ...state.customWords.filter(w => w.classId === cls.id || w.source === cls.name),
+      ...bks.flatMap(b => b.words || [])
+    ]
+    openSmartboardWordModal(words, 0)
+  }
   const tMobPass = shell.querySelector('#tMobileGcPassback')
   if (tMobPass) tMobPass.onclick = () => passbackClassGradesToGoogleClassroom(openTeacherClassId)
   const tMobAddStu = shell.querySelector('#tMobAddStuBtn')

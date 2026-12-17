@@ -1361,6 +1361,14 @@ function render() {
                 <button class="${dClassSubTab === 'grades' ? 'on' : ''}" data-dk-clstab="grades">${ms('insights', 'ms-xs')} Mastery &amp; Grades</button>
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                ${clsWords.length ? `
+                  <button class="dk-gc-back" id="dkSmartboardBtn" style="margin:0;padding:8px 14px;font-size:13px;font-weight:700;background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.45)" title="Project words fullscreen for smartboard">
+                    ${ms('cast', 'ms-xs')} Smartboard
+                  </button>
+                ` : ''}
+                <button class="dk-gc-back" id="dkToggleLockCls" style="margin:0;padding:8px 14px;font-size:13px;font-weight:700;${openCls.joinLocked ? 'background:#fff;color:#8a3122;border-color:#fff' : 'background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35)'}" title="Lock or unlock new students from joining by code">
+                  ${ms(openCls.joinLocked ? 'lock' : 'lock_open', 'ms-xs')} ${openCls.joinLocked ? 'Join Locked' : 'Lock Join'}
+                </button>
                 ${openCls.gcCourseId ? `
                   <button class="dk-gc-back" id="dkGcResyncBtn" style="margin:0;padding:7px 13px;font-size:12.5px">
                     ${ms('group_add', 'ms-xs')} Sync Roster (${(openCls.roster || []).length})
@@ -1503,16 +1511,12 @@ function render() {
 
             <div class="cls-hscroll-head" style="margin-top:6px">
               <div class="app-eyebrow" style="color:var(--mute)">Class Words (${clsWords.length})</div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                <button class="chip-btn ${openCls.joinLocked ? 'on' : ''}" id="dkToggleLockCls" title="Lock or unlock new students from joining by code">${ms(openCls.joinLocked ? 'lock' : 'lock_open', 'ms-xs')} ${openCls.joinLocked ? 'Join Locked' : 'Lock Join'}</button>
-                ${clsWords.length ? `<button class="chip-btn" id="dkSmartboardBtn" title="Project words fullscreen for smartboard">${ms('cast', 'ms-xs')} Smartboard</button>` : ''}
-                ${clsWords.length > 2 ? `
-                  <div class="cls-hscroll-arrows">
-                    <button class="cls-arrow-btn" data-hscroll-prev="dkTClsWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
-                    <button class="cls-arrow-btn" data-hscroll-next="dkTClsWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
-                  </div>
-                ` : ''}
-              </div>
+              ${clsWords.length > 2 ? `
+                <div class="cls-hscroll-arrows">
+                  <button class="cls-arrow-btn" data-hscroll-prev="dkTClsWordsRow" aria-label="Scroll words left">${ms('chevron_left', 'ms-sm')}</button>
+                  <button class="cls-arrow-btn" data-hscroll-next="dkTClsWordsRow" aria-label="Scroll words right">${ms('chevron_right', 'ms-sm')}</button>
+                </div>
+              ` : ''}
             </div>
             ${(() => {
               const mRows = (deps.getMasteryRows ? deps.getMasteryRows() : []).filter(r => r && Number(r.attempts || 0) > 0)
