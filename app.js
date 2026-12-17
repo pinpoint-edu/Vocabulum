@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.21'
-const APP_BUILD = 'vocabulum-pwa-v131'
+const APP_VERSION = '1.1.22'
+const APP_BUILD = 'vocabulum-pwa-v132'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -3997,6 +3997,9 @@ function attachPullToRefresh(scrollEl, onRefresh) {
   }, { passive: false })
   scrollEl.addEventListener('touchend', finishPtr)
   scrollEl.addEventListener('touchcancel', finishPtr)
+  scrollEl.addEventListener('mousedown', e => startPtr(e.clientX, e.clientY, e.target))
+  window.addEventListener('mousemove', e => { if (rActive && e.buttons === 1) movePtr(e.clientX, e.clientY, null) })
+  window.addEventListener('mouseup', finishPtr)
 }
 
 function renderHomePane() {
@@ -7840,11 +7843,6 @@ function initGestures() {
     }
     obLocked = null
   })
-
-  // Mouse fallback (for desktop/touchpad testing)
-  paneHome.addEventListener('mousedown', e => startPtr(e.clientX, e.clientY, e.target))
-  window.addEventListener('mousemove', e => { if (rActive && e.buttons === 1) movePtr(e.clientX, e.clientY, null) })
-  window.addEventListener('mouseup', finishPtr)
 }
 
 /* ---------- Modal Backdrops & Global Clicks ---------- */
