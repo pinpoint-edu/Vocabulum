@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.8'
-const APP_BUILD = 'vocabulum-pwa-v118'
+const APP_VERSION = '1.1.9'
+const APP_BUILD = 'vocabulum-pwa-v119'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
