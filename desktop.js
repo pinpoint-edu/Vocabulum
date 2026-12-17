@@ -3992,29 +3992,65 @@ function openAccountSwitcherPopover(anchorBtn) {
       row.onclick = async e => {
         if (e.target.closest('[data-forget-acct]')) return
         const targetEmail = row.dataset.swAcct
+        const targetAcct = (DB?.getKnownAccounts?.() || []).find(a => a.email === targetEmail)
+        const targetLabel = targetAcct?.name || targetEmail
         closePop()
-        showToast(`Switching to ${targetEmail}…`)
-        const sw = await DB?.switchToVaultAccount?.(targetEmail)
-        if (sw?.ok) {
-          const remote = await DB.pullUserState()
-          if (remote && remote.profile) {
-            Object.assign(state, remote, { profile: { ...state.profile, ...(remote.profile || {}) } })
-          }
-          dOpenClassId = null; dOpenStuClassId = null; dOpenSavedColl = null; activeDetailId = null
-          deps.saveState?.()
-          deps.applyTheme?.()
-          pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
-          deps.renderAll?.()
-          showToast(`Switched to ${deps.getDisplayName?.() || targetEmail}`)
-          return
+
+        const overlay = document.createElement('div')
+        overlay.id = 'acctSwitchLoader'
+        overlay.className = 'acct-switch-loader'
+        overlay.innerHTML = `
+          <div class="acct-switch-card">
+            <div class="acct-switch-visual">
+              <div class="acct-switch-ring"></div>
+              ${targetAcct?.avatar
+                ? `<img src="${escapeHtml(targetAcct.avatar)}" alt="" class="acct-switch-av">`
+                : `<img src="${deps.getSealLogoUrl(192)}" alt="Vocabulum" class="acct-switch-seal">`}
+            </div>
+            <div class="serif acct-switch-title">Switching account</div>
+            <div class="acct-switch-who">${escapeHtml(targetLabel)}</div>
+            <div class="acct-switch-sub" id="acctSwitchSub">Unlocking encrypted session...</div>
+          </div>
+        `
+        document.body.appendChild(overlay)
+        requestAnimationFrame(() => overlay.classList.add('open'))
+
+        const setSub = msg => {
+          const el = overlay.querySelector('#acctSwitchSub')
+          if (el) el.textContent = msg
         }
-        dPrefillLoginEmail = targetEmail
-        await DB?.signOut?.()
-        dEntryMode = 'login'
-        dForceEntry = true
-        pushDesktopUrl('/login')
-        render()
-        showToast(sw?.expired ? `Session expired after 7 days - sign in as ${targetEmail}` : `Sign in as ${targetEmail}`)
+        const closeLoader = () => {
+          overlay.classList.remove('open')
+          setTimeout(() => overlay.remove(), 220)
+        }
+
+        try {
+          const sw = await DB?.switchToVaultAccount?.(targetEmail)
+          if (sw?.ok) {
+            setSub('Loading your workspace...')
+            const remote = await DB.pullUserState()
+            if (remote && remote.profile) {
+              Object.assign(state, remote, { profile: { ...state.profile, ...(remote.profile || {}) } })
+            }
+            dOpenClassId = null; dOpenStuClassId = null; dOpenSavedColl = null; activeDetailId = null
+            deps.saveState?.()
+            deps.applyTheme?.()
+            pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
+            deps.renderAll?.()
+            showToast(`Switched to ${deps.getDisplayName?.() || targetEmail}`)
+            return
+          }
+          setSub('Redirecting to sign in...')
+          dPrefillLoginEmail = targetEmail
+          await DB?.signOut?.()
+          dEntryMode = 'login'
+          dForceEntry = true
+          pushDesktopUrl('/login')
+          render()
+          showToast(sw?.expired ? `Session expired after 7 days - sign in as ${targetEmail}` : `Sign in as ${targetEmail}`)
+        } finally {
+          closeLoader()
+        }
       }
     })
     menu.querySelector('#acctPopAdd').onclick = async () => {
