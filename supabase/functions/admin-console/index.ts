@@ -33,7 +33,14 @@ function buildBrandedEmailHtml(subject: string, bodyText: string) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background-color:#e6dbc0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#2a2018"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#e6dbc0;padding:28px 14px"><tr><td align="center"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#fffdf7;border:1px solid #d9cbb0;border-radius:20px;overflow:hidden"><tr><td style="padding:18px 28px;background-color:#f7f0de;border-bottom:1px solid #e6dbc0"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:10px;vertical-align:middle"><img src="https://v.demopendium.org/assets/logos/seal/mesa/vocabulum-mesa-192.png" width="38" height="38" alt="Vocabulum" style="display:block;border:none"></td><td style="vertical-align:middle;font-size:19px;font-weight:700;color:#2a2018;letter-spacing:-0.02em;font-family:Georgia,'Times New Roman',serif">Vocabulum</td></tr></table></td></tr><tr><td style="padding:28px 28px 24px;background-color:#8a3122;color:#ffffff"><div style="font-size:24px;font-weight:700;line-height:1.2;font-family:Georgia,'Times New Roman',serif;color:#ffffff">${escapeHtml(subject)}</div></td></tr><tr><td style="padding:28px">${paras}</td></tr><tr><td style="padding:18px 28px;background-color:#f7f0de;border-top:1px solid #e6dbc0;font-size:12px;line-height:1.6;color:#7a6856"><div style="margin-bottom:4px"><a href="https://v.demopendium.org" style="color:#2a2018;font-weight:600;text-decoration:none">Vocabulum</a>&nbsp;·&nbsp;<a href="https://v.demopendium.org/privacy" style="color:#7a6856;text-decoration:none">Privacy Policy</a>&nbsp;·&nbsp;<a href="https://v.demopendium.org/terms" style="color:#7a6856;text-decoration:none">Terms of Service</a></div><div>© 2026 Vocabulum</div></td></tr></table></td></tr></table></body></html>`
 }
 
-async function sendViaResend(from: string, to: string, subject: string, text: string, branded = true, extraHeaders?: Record<string, string>) {
+function buildNativeReplyHtml(replyText: string, quoteHeader = '', quoteText = '') {
+  const mainHtml = escapeHtml(replyText).replace(/\n/g, '<br>')
+  if (!quoteText) return `<div dir="ltr">${mainHtml}</div>`
+  const qHtml = escapeHtml(quoteText).replace(/\n/g, '<br>')
+  return `<div dir="ltr">${mainHtml}</div><br><div class="gmail_quote"><div dir="ltr" class="gmail_attr">${escapeHtml(quoteHeader)}<br></div><blockquote class="gmail_quote" style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204);padding-left:1ex">${qHtml}</blockquote></div>`
+}
+
+async function sendViaResend(from: string, to: string, subject: string, text: string, branded = true, extraHeaders?: Record<string, string>, customHtml?: string) {
   const apiKey = Deno.env.get('RESEND_API_KEY')
   if (!apiKey) return { error: 'RESEND_API_KEY secret is not configured.' }
   const payload: Record<string, unknown> = {
@@ -43,6 +50,7 @@ async function sendViaResend(from: string, to: string, subject: string, text: st
     text
   }
   if (branded) payload.html = buildBrandedEmailHtml(subject, text)
+  else if (customHtml) payload.html = customHtml
   if (extraHeaders && Object.keys(extraHeaders).length) payload.headers = extraHeaders
   const resp = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -277,13 +285,17 @@ Deno.serve(async req => {
     const branded = body.branded !== false
     const inReplyTo = String(body.inReplyTo || '').trim()
     const references = String(body.references || '').trim()
+    const quoteHeader = String(body.quoteHeader || '').trim()
+    const quoteText = String(body.quoteText || '').trim()
     const extraHeaders: Record<string, string> = {}
     if (inReplyTo) extraHeaders['In-Reply-To'] = inReplyTo
     if (references) extraHeaders['References'] = references
     else if (inReplyTo) extraHeaders['References'] = inReplyTo
     if (!to || !to.includes('@')) return json({ error: 'Enter a valid recipient email.' }, 400)
     if (!subject || !text) return json({ error: 'Subject and message are required.' }, 400)
-    const res = await sendViaResend(fromAddr, to, subject, text, branded, extraHeaders)
+    const fullText = quoteText ? `${text}\n\n${quoteHeader}\n${quoteText.split('\n').map(l => `> ${l}`).join('\n')}` : text
+    const nativeHtml = !branded ? buildNativeReplyHtml(text, quoteHeader, quoteText) : undefined
+    const res = await sendViaResend(fromAddr, to, subject, fullText, branded, extraHeaders, nativeHtml)
     if (res.error) return json({ error: res.error }, 500)
     await admin.from('admin_mail_log').insert({
       sent_by: callerEmail,

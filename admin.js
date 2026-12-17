@@ -98,6 +98,20 @@ async function loadTabData() {
   render()
 }
 
+function splitQuotedReply(text) {
+  const raw = String(text || '')
+  const m = raw.match(/\r?\n\s*On .{10,120} wrote:\s*\r?\n/i)
+  if (m && m.index > 0) {
+    return { main: raw.slice(0, m.index).trimEnd(), quoted: raw.slice(m.index).trim() }
+  }
+  const lines = raw.split(/\r?\n/)
+  const qIdx = lines.findIndex((l, i) => i > 0 && l.trim().startsWith('>'))
+  if (qIdx > 0) {
+    return { main: lines.slice(0, qIdx).join('\n').trimEnd(), quoted: lines.slice(qIdx).join('\n').trim() }
+  }
+  return { main: raw, quoted: '' }
+}
+
 function getSenderDisplay(raw) {
   const s = String(raw || '').trim()
   const m = s.match(/^([^<]+)<([^>]+)>$/)
@@ -193,8 +207,14 @@ function renderMailTab() {
     }
     const sender = getSenderDisplay(openMsg.from)
     const isHtml = Boolean(openMsg.html && !openMsg.text)
+    const split = openMsg.text ? splitQuotedReply(openMsg.text) : { main: '', quoted: '' }
     const bodyHtml = openMsg.text
-      ? `<div class="gm-body-text">${escapeHtml(openMsg.text)}</div>`
+      ? `<div class="gm-body-text">${escapeHtml(split.main)}</div>${split.quoted ? `
+          <details style="margin-top:10px">
+            <summary style="cursor:pointer;display:inline-flex;align-items:center;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:var(--inset);color:var(--mute);font-size:12px;font-weight:700;list-style:none" title="Show trimmed content">•••</summary>
+            <div class="gm-body-text" style="margin-top:10px;padding-left:12px;border-left:2px solid var(--line);color:var(--mute);font-size:13px">${escapeHtml(split.quoted)}</div>
+          </details>
+        ` : ''}`
       : (isHtml
         ? `<iframe class="gm-body-frame" sandbox="" srcdoc="${escapeHtml(openMsg.html)}"></iframe>`
         : `<div class="gm-body-text" style="color:var(--mute)">(No plain-text preview available for this outbound system email.)</div>`)
@@ -691,9 +711,8 @@ function bindEvents(root) {
     if (!rawReply) return showToast('Write a reply message first')
     const subj = /^re:/i.test(openMsg.subject || '') ? openMsg.subject : `Re: ${openMsg.subject || 'Vocabulum'}`
     const origDate = openMsg.created_at ? new Date(openMsg.created_at).toLocaleString() : ''
-    const quotedOrig = (openMsg.text || '').trim()
-      ? `\n\nOn ${origDate}, ${openMsg.from} wrote:\n` + openMsg.text.trim().split('\n').map(l => `> ${l}`).join('\n')
-      : ''
+    const quoteHeader = `On ${origDate}, ${openMsg.from} wrote:`
+    const quoteText = (openMsg.text || '').trim()
     const refs = [openMsg.references, openMsg.message_id].filter(Boolean).join(' ').trim()
     gmSendInline.disabled = true; gmSendInline.textContent = 'Sending...'
     const res = await DB.callAdminConsole({
@@ -701,7 +720,9 @@ function bindEvents(root) {
       fromAddr: lockedAddr,
       to: sender.email,
       subject: subj,
-      text: rawReply + quotedOrig,
+      text: rawReply,
+      quoteHeader,
+      quoteText,
       branded,
       inReplyTo: openMsg.message_id || '',
       references: refs
