@@ -546,15 +546,18 @@ function render() {
           <div class="dk-upnext-col" style="display:flex;flex-direction:column;gap:8px">
             <div class="app-eyebrow" style="color:var(--mute)">Up Next (${upNext.length})</div>
             <div class="dk-flat-list dk-upnext-list" style="max-height:500px">
-              ${upNext.map((w, i) => `
-                <button class="dk-flat-row ${w.id === mainW.id ? 'on' : ''}" data-dk-word="${w.id}">
-                  <div style="min-width:0;flex:1">
-                    <div class="w" style="font-size:15.5px">${escapeHtml(w.word)} <span class="app-pos" style="font-size:11.5px;font-weight:400">${escapeHtml(w.pos || '')}</span></div>
-                    <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
-                  </div>
-                  <span class="tag">${escapeHtml(getScheduledSlotLabel(i))}</span>
-                </button>
-              `).join('')}
+              ${upNext.map((w, i) => {
+                const slotLbl = getScheduledSlotLabel(i)
+                return `
+                  <button class="dk-flat-row ${w.id === mainW.id ? 'on' : ''}" data-dk-word="${w.id}">
+                    <div style="min-width:0;flex:1">
+                      <div class="w" style="font-size:15.5px">${escapeHtml(w.word)} <span class="app-pos" style="font-size:11.5px;font-weight:400">${escapeHtml(w.pos || '')}</span></div>
+                      <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}</div>
+                    </div>
+                    ${slotLbl ? `<span class="tag">${escapeHtml(slotLbl)}</span>` : ''}
+                  </button>
+                `
+              }).join('')}
             </div>
           </div>
         </div>
@@ -609,7 +612,7 @@ function render() {
                   <div class="serif" style="font-size:20px">${escapeHtml(w.word)}</div>
                   <div style="display:flex;gap:6px;align-items:center">
                     <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-                    <button class="sq-del-btn" data-dk-unsave="${w.id}" style="padding:5px 9px" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
+                    <button class="sq-del-btn icon-only" data-dk-unsave="${w.id}" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
                   </div>
                 </div>
                 <div class="app-pos">${escapeHtml(w.pos || '')}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
@@ -700,7 +703,7 @@ function render() {
                               </div>
                               <div style="display:flex;gap:6px;align-items:center;flex:none">
                                 <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
-                                <button class="sq-del-btn" data-dk-unsave="${w.id}" style="padding:5px 8px" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
+                                <button class="sq-del-btn icon-only" data-dk-unsave="${w.id}" aria-label="Remove">${ms('delete', 'ms-xs')}</button>
                               </div>
                             </div>
                           `
@@ -1187,10 +1190,10 @@ function render() {
               cells.push({ label, cnt, lv })
             }
             const allW = getAllWords()
-            const masteredWords = (state.recalledIds || []).map(id => allW.find(w => w.id === id)).filter(Boolean).slice(0, 12)
+            const masteredWords = (state.recalledIds || []).map(id => allW.find(w => w.id === id)).filter(Boolean)
             return `
               <div class="dk-activity-row">
-                <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+                <div class="app-card" id="dkActivityCard" style="display:flex;flex-direction:column;gap:12px">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
                     <div class="app-eyebrow set-label">${ms('local_fire_department', 'ms-xs')} 30-Day Study Activity</div>
                     <span class="app-pill ${streakDays ? '' : 'red'}" style="font-size:11px">${streakDays} day streak</span>
@@ -1212,7 +1215,7 @@ function render() {
                   </div>
                 </div>
 
-                <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+                <div class="app-card" id="dkMasteredCard" style="display:flex;flex-direction:column;gap:12px;align-self:start">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
                     <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Recently Mastered (${(state.recalledIds || []).length})</div>
                     <button class="chip-btn" id="dkProfQuizBtn">Quick Quiz</button>
@@ -2562,6 +2565,16 @@ function render() {
         }
       }
     })
+    // Clamp Recently Mastered chips so they never stretch the container vertically past the Study Activity card
+    const actCard = shell.querySelector('#dkActivityCard')
+    const mastCard = shell.querySelector('#dkMasteredCard')
+    const mastStrip = mastCard?.querySelector('.dk-mastered-strip')
+    if (actCard && mastCard && mastStrip) {
+      const maxH = Math.max(180, actCard.offsetHeight)
+      while (mastStrip.children.length > 1 && mastCard.offsetHeight > maxH + 2) {
+        mastStrip.lastElementChild.remove()
+      }
+    }
   })
   shell.querySelectorAll('[data-dk-stuclstab]').forEach(btn => {
     btn.onclick = () => { dStuClassSubTab = btn.dataset.dkStuclstab; render() }

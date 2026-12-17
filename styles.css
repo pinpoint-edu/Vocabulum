@@ -3047,8 +3047,9 @@ body.desktop-mode .topic-strip {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 7px 12px;
-  border-radius: 11px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 10px;
   border: 1px solid rgba(184, 74, 54, .35);
   background: rgba(184, 74, 54, .09);
   color: var(--red);
@@ -3056,6 +3057,13 @@ body.desktop-mode .topic-strip {
   cursor: pointer;
   flex: none;
   transition: transform .12s ease, background .18s ease, border-color .18s ease;
+}
+.sq-del-btn.icon-only,
+.sq-del-btn:has(> .material-symbols-rounded:only-child) {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
 }
 .sq-del-btn:hover {
   background: rgba(184, 74, 54, .18);

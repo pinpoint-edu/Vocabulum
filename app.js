@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.2'
-const APP_BUILD = 'vocabulum-pwa-v112'
+const APP_VERSION = '1.1.3'
+const APP_BUILD = 'vocabulum-pwa-v113'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1349,7 +1349,8 @@ function parseReminderMinutes(timeStr) {
 
 function getScheduledSlotLabel(slotIndex) {
   const rawTimes = state.reminders.filter(r => r.enabled).map(r => r.time)
-  const slots = (rawTimes.length ? rawTimes : ['8:00 AM', '4:00 PM', '7:30 PM'])
+  if (!rawTimes.length) return ''
+  const slots = rawTimes
     .map(t => ({ t, mins: parseReminderMinutes(t) }))
     .sort((a, b) => a.mins - b.mins)
 
@@ -3494,7 +3495,7 @@ function renderHomePane() {
         return cls === 'all' ? `
           <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(slot)}" style="padding:10px 14px">
             <div class="w" style="font-size:17px">${escapeHtml(w.word)}</div>
-            <span class="tag">${escapeHtml(slot)}</span>
+            ${slot ? `<span class="tag">${escapeHtml(slot)}</span>` : ''}
           </div>
         ` : `
           <div class="app-item" data-action="open-word" data-id="${w.id}" data-sched="${escapeHtml(slot)}">
@@ -3502,7 +3503,7 @@ function renderHomePane() {
               <div class="w">${escapeHtml(w.word)}</div>
               <div class="s">${escapeHtml(w.synonyms.slice(0, 2).join(', '))}${w.loc && w.loc.toLowerCase() !== (w.source || '').toLowerCase() ? ' · ' + escapeHtml(w.loc) : ''}</div>
             </div>
-            <span class="tag">${escapeHtml(slot)}</span>
+            ${slot ? `<span class="tag">${escapeHtml(slot)}</span>` : ''}
           </div>
         `
       }).join('')}
