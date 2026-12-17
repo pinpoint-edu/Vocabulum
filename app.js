@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.3'
-const APP_BUILD = 'vocabulum-pwa-v113'
+const APP_VERSION = '1.1.4'
+const APP_BUILD = 'vocabulum-pwa-v114'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -567,7 +567,53 @@ function getLocalDateKey(d = new Date()) {
   return `${y}-${m}-${day}`
 }
 
+function getStreakPauseInfo() {
+  const now = Date.now()
+  const DAY = 86400000
+  const sp = state.streakPause || { active: false, startedAt: 0, usedDays: 0, cycleStartAt: 0, baseCount: 0 }
+  let usedDays = Number(sp.usedDays || 0)
+  let cycleStartAt = Number(sp.cycleStartAt || 0)
+  // Reset 7-day pause bank after 30 days (when not actively paused)
+  if (!sp.active && cycleStartAt && (now - cycleStartAt) >= 30 * DAY) {
+    usedDays = 0
+    cycleStartAt = 0
+  }
+  const active = Boolean(sp.active && sp.startedAt)
+  const elapsedMs = active ? Math.max(0, now - sp.startedAt) : 0
+  const elapsedDays = active ? Math.floor(elapsedMs / DAY) : 0
+  const maxAllowedThisPause = Math.max(0, 7 - usedDays)
+  const effectiveElapsed = Math.min(elapsedDays, maxAllowedThisPause)
+  const totalUsed = Math.min(7, usedDays + effectiveElapsed)
+  const remainingDays = Math.max(0, 7 - totalUsed)
+  const decayDays = Math.max(0, totalUsed - 3)
+  const freeDaysLeft = Math.max(0, 3 - totalUsed)
+  const expired = active && elapsedDays >= maxAllowedThisPause && maxAllowedThisPause > 0
+  return {
+    active: active && !expired,
+    expired,
+    startedAt: sp.startedAt || 0,
+    baseCount: Number(sp.baseCount || state.streak?.count || 0),
+    usedDays,
+    totalUsed,
+    remainingDays,
+    freeDaysLeft,
+    decayDays,
+    cycleStartAt
+  }
+}
+
 function getStreakCount() {
+  const info = getStreakPauseInfo()
+  if (info.active) {
+    return Math.max(0, info.baseCount - info.decayDays)
+  }
+  if (info.expired) {
+    const decayed = Math.max(0, info.baseCount - info.decayDays)
+    state.streakPause = { active: false, startedAt: 0, usedDays: 7, cycleStartAt: info.cycleStartAt || Date.now(), baseCount: 0 }
+    state.streak = { count: decayed, lastDate: getLocalDateKey(new Date(Date.now() - 86400000)) }
+    saveState()
+    return decayed
+  }
   const st = state.streak || { count: 0, lastDate: '' }
   if (!st.lastDate || !st.count) return 0
   const today = getLocalDateKey()
@@ -576,7 +622,108 @@ function getStreakCount() {
   return 0
 }
 
+function pauseStreakNow() {
+  const cur = getStreakCount()
+  const info = getStreakPauseInfo()
+  if (info.active) { showToast('Streak is already paused'); return false }
+  if (info.remainingDays <= 0) { showToast('No pause days left in your 7-day bank'); return false }
+  if (cur <= 0) { showToast('Build at least a 1-day streak before pausing'); return false }
+  const now = Date.now()
+  state.streakPause = {
+    active: true,
+    startedAt: now,
+    usedDays: info.usedDays,
+    cycleStartAt: info.cycleStartAt || now,
+    baseCount: cur
+  }
+  saveState()
+  renderAll()
+  showToast(`Streak paused (${info.remainingDays}d bank available)`)
+  return true
+}
+
+function resumeStreakPause(silent = false) {
+  const info = getStreakPauseInfo()
+  if (!state.streakPause?.active) return false
+  const elapsedMs = Math.max(0, Date.now() - (state.streakPause.startedAt || Date.now()))
+  // Grace window of 15 min so accidental taps don't burn a day; otherwise count full/started days
+  const burned = elapsedMs < 15 * 60000 ? 0 : Math.max(1, Math.ceil(elapsedMs / 86400000))
+  const newUsed = Math.min(7, (info.usedDays || 0) + burned)
+  const decay = Math.max(0, newUsed - 3)
+  const resumedCount = Math.max(0, info.baseCount - decay)
+  state.streakPause = {
+    active: false,
+    startedAt: 0,
+    usedDays: newUsed,
+    cycleStartAt: info.cycleStartAt || Date.now(),
+    baseCount: 0
+  }
+  state.streak = { count: resumedCount, lastDate: getLocalDateKey() }
+  saveState()
+  if (!silent) {
+    renderAll()
+    showToast(`Streak resumed at ${resumedCount} day${resumedCount === 1 ? '' : 's'}`)
+  }
+  return true
+}
+
+function openStreakPauseModal() {
+  const bd = document.getElementById('sheetBackdrop')
+  const sheet = document.getElementById('sheet')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  const renderP = () => {
+    const cur = getStreakCount()
+    const info = getStreakPauseInfo()
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div class="app-eyebrow">STREAK PAUSE</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">${info.active ? 'Streak is Paused' : 'Pause Your Streak'}</div>
+        </div>
+        <button class="sheet-icon-btn" id="spCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="app-card" style="display:flex;flex-direction:column;gap:8px;padding:14px 16px">
+        <div class="prof-info-row"><span class="k">${ms('local_fire_department', 'ms-xs')} Current Streak</span><span class="v"><b>${cur} day${cur === 1 ? '' : 's'}</b></span></div>
+        <div class="prof-info-row"><span class="k">${ms('hourglass_top', 'ms-xs')} Pause Bank Left</span><span class="v"><b>${info.remainingDays} / 7 days</b></span></div>
+        <div class="prof-info-row"><span class="k">${ms('shield', 'ms-xs')} Free Grace Days Left</span><span class="v">${info.freeDaysLeft} / 3 days</span></div>
+      </div>
+      <div class="app-pos" style="line-height:1.5">
+        Pause for up to <b>7 days</b> per 30-day cycle. Days <b>1 to 3</b> are completely free. Days <b>4 to 7</b> gently deduct <b>1 streak day per paused day</b> (max -4) so you never lose everything after a break. Your 7-day bank is cached so unpausing and re-pausing uses your remaining balance.
+      </div>
+      <div class="app-btns" style="margin-top:4px">
+        <button type="button" class="app-btn" id="spCancelBtn">Close</button>
+        ${info.active
+          ? `<button type="button" class="app-btn p" id="spResumeBtn">${ms('play_arrow', 'ms-sm')} Resume Streak</button>`
+          : `<button type="button" class="app-btn p" id="spStartBtn" ${info.remainingDays <= 0 || cur <= 0 ? 'disabled' : ''}>${ms('pause_circle', 'ms-sm')} Pause Streak</button>`}
+      </div>
+    `
+    content.querySelector('#spCloseBtn').onclick = closeSheet
+    content.querySelector('#spCancelBtn').onclick = closeSheet
+    const stBtn = content.querySelector('#spStartBtn')
+    if (stBtn) stBtn.onclick = () => { if (pauseStreakNow()) renderP() }
+    const rsBtn = content.querySelector('#spResumeBtn')
+    if (rsBtn) rsBtn.onclick = () => { if (resumeStreakPause()) renderP() }
+  }
+
+  renderP()
+  sheet.style.transform = ''
+  bd.classList.add('open')
+}
+
+function setWordNote(wordId, text) {
+  if (!wordId) return
+  if (!state.wordNotes || typeof state.wordNotes !== 'object') state.wordNotes = {}
+  const clean = String(text || '').trim().slice(0, 140)
+  if (clean) state.wordNotes[wordId] = clean
+  else delete state.wordNotes[wordId]
+  saveState()
+}
+
 function bumpStreak() {
+  if (state.streakPause?.active) resumeStreakPause(true)
   const today = getLocalDateKey()
   const yest = getLocalDateKey(new Date(Date.now() - 86400000))
   const st = state.streak || { count: 0, lastDate: '' }
@@ -1518,6 +1665,10 @@ function renderOverlay() {
         <div class="app-card swipe-ghost" id="detailGhostNext">${buildDetailCard(nextW)}</div>
         <div class="app-card swipe-card" id="detailWordCard">${buildDetailCard(w)}</div>
       </div>
+      <div class="app-card" style="padding:10px 14px;display:flex;align-items:center;gap:10px">
+        ${ms('edit_note', 'ms-sm ms-mute')}
+        <input class="note-inline-inp" id="detailWordNoteInp" maxlength="140" placeholder="Add a personal memory note (shows on flashcards)..." value="${escapeHtml(state.wordNotes?.[w.id] || '')}">
+      </div>
       <div class="app-item" data-action="open-reminders">
         <div>
           <div class="w" style="font-size:16px">Reminders</div>
@@ -1537,6 +1688,8 @@ function renderOverlay() {
         <button class="app-btn" id="detailNextBtn">Next Word</button>
       </div>
     `
+    const noteInp = el.querySelector('#detailWordNoteInp')
+    if (noteInp) noteInp.oninput = e => setWordNote(w.id, e.target.value)
     el.querySelector('#detailNextBtn').onclick = () => {
       activeOverlay = { type: 'detail', wordId: nextW.id, listIds }
       renderOverlay()
@@ -7336,6 +7489,9 @@ async function init() {
     refreshTeacherMastery,
     startRealtimeClassSync,
     getStreakCount,
+    getStreakPauseInfo,
+    openStreakPauseModal,
+    setWordNote,
     getDueReviewIds,
     lookupAndSavePersonalWord,
     exportMasteryCsv,

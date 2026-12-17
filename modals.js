@@ -101,6 +101,7 @@ function printVocabQuiz(defaultTitle, words) {
   bd.classList.remove('fullscreen-mode')
 
   const opts = {
+    format: 'quiz', // 'quiz' | 'guide'
     title: defaultTitle || 'Vocabulary Quiz',
     directions: 'Read each item carefully and write or circle the best answer.',
     count: Math.min(fullList.length, 12),
@@ -128,6 +129,48 @@ function printVocabQuiz(defaultTitle, words) {
   }
 
   const buildPaperParts = () => {
+    const n = Math.max(1, Math.min(fullList.length, Number(opts.count) || fullList.length))
+    const sourceList = opts.shuffle ? shuffledOrder : fullList
+    const picked = sourceList.slice(0, n)
+
+    if (opts.format === 'guide') {
+      const guideRows = picked.map((w, idx) => {
+        const ex = String(w.quote || '').trim()
+        const syns = (w.synonyms || []).slice(0, 4).join(', ')
+        return `
+          <div style="display:grid;grid-template-columns:195px 1fr;gap:14px;padding:10px 0;border-bottom:1px solid #e2e2e2;page-break-inside:avoid">
+            <div>
+              <div style="font-size:15px;font-weight:700;color:#161616">${idx + 1}. ${escapeHtml(w.word)}</div>
+              ${w.pos ? `<div style="font-size:11.5px;color:#666;margin-top:2px">${escapeHtml(w.pos)}</div>` : ''}
+            </div>
+            <div style="font-size:12.5px;line-height:1.45;color:#161616">
+              <div>${escapeHtml(w.def || '')}</div>
+              ${syns ? `<div style="font-size:11.5px;color:#444;margin-top:3px"><b>Simpler:</b> ${escapeHtml(syns)}</div>` : ''}
+              ${ex ? `<div style="font-size:11.5px;color:#555;font-style:italic;margin-top:3px">"${escapeHtml(ex)}"</div>` : ''}
+            </div>
+          </div>
+        `
+      }).join('')
+      const page1 = `
+        <div class="pq-header">
+          <div>
+            <h1 class="pq-title">${escapeHtml(opts.title || 'Vocabulary Study Guide')}</h1>
+            <div class="pq-sub">Study Guide · ${picked.length} Terms${opts.directions ? ' · ' + escapeHtml(opts.directions) : ''}</div>
+          </div>
+          <div class="pq-fields">
+            <span>Name: <span class="pq-field-line"></span></span>
+            <span>Date: <span class="pq-field-line short"></span></span>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:195px 1fr;gap:14px;padding-bottom:6px;border-bottom:1.5px solid #161616;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#555">
+          <span>Term</span>
+          <span>Definition, Synonyms &amp; Context</span>
+        </div>
+        ${guideRows}
+      `
+      return { page1, page2: '' }
+    }
+
     const selectedTypes = Object.entries(opts.types).filter(([, on]) => on).map(([k]) => k)
     if (!selectedTypes.length) {
       return {
@@ -135,9 +178,6 @@ function printVocabQuiz(defaultTitle, words) {
         page2: ''
       }
     }
-    const n = Math.max(1, Math.min(fullList.length, Number(opts.count) || fullList.length))
-    const sourceList = opts.shuffle ? shuffledOrder : fullList
-    const picked = sourceList.slice(0, n)
     const bankWords = [...picked].sort((a, b) => {
       const ha = (String(a.word || '').charCodeAt(0) * 31 + shuffledBankSeed * 100) % 97
       const hb = (String(b.word || '').charCodeAt(0) * 31 + shuffledBankSeed * 100) % 97
@@ -226,8 +266,10 @@ function printVocabQuiz(defaultTitle, words) {
   }
 
   const executePrint = () => {
-    const selectedTypes = Object.entries(opts.types).filter(([, on]) => on).map(([k]) => k)
-    if (!selectedTypes.length) { showToast('Pick at least one question type'); return }
+    if (opts.format === 'quiz') {
+      const selectedTypes = Object.entries(opts.types).filter(([, on]) => on).map(([k]) => k)
+      if (!selectedTypes.length) { showToast('Pick at least one question type'); return }
+    }
     let root = document.getElementById('printQuizRoot')
     if (!root) {
       root = document.createElement('div')
@@ -293,8 +335,15 @@ function printVocabQuiz(defaultTitle, words) {
       <div class="dk-modal-2col pq-modal-grid">
         <div class="dk-modal-col">
           <div>
+            <div class="app-pos" style="margin-bottom:5px">FORMAT</div>
+            <div class="app-seg">
+              <button type="button" class="${opts.format === 'quiz' ? 'on' : ''}" data-pq-fmt="quiz">${ms('quiz', 'ms-xs')} Quiz</button>
+              <button type="button" class="${opts.format === 'guide' ? 'on' : ''}" data-pq-fmt="guide">${ms('menu_book', 'ms-xs')} Study Guide</button>
+            </div>
+          </div>
+          <div>
             <div class="app-pos" style="margin-bottom:5px">PAPER TITLE</div>
-            <input class="app-input" id="pqTitleInp" value="${escapeHtml(opts.title)}" placeholder="Quiz title">
+            <input class="app-input" id="pqTitleInp" value="${escapeHtml(opts.title)}" placeholder="Paper title">
           </div>
           <div>
             <div class="app-pos" style="margin-bottom:5px">DIRECTIONS (OPTIONAL)</div>
@@ -307,6 +356,7 @@ function printVocabQuiz(defaultTitle, words) {
             </div>
             <input type="range" id="pqCountRange" min="1" max="${fullList.length}" value="${opts.count}" style="width:100%;accent-color:var(--red)">
           </div>
+          ${opts.format === 'quiz' ? `
           <div>
             <div class="app-pos" style="margin-bottom:6px">QUESTION TYPES</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -328,9 +378,14 @@ function printVocabQuiz(defaultTitle, words) {
               <button type="button" class="chip-btn ${opts.shuffle ? 'on' : ''}" id="pqShufTog">${ms('shuffle', 'ms-xs')} Shuffle</button>
             </div>
           </div>
+          ` : `
+          <div style="display:flex;gap:7px;flex-wrap:wrap">
+            <button type="button" class="chip-btn ${opts.shuffle ? 'on' : ''}" id="pqShufTog">${ms('shuffle', 'ms-xs')} Shuffle Order</button>
+          </div>
+          `}
           <div class="app-btns" style="margin-top:auto">
             <button type="button" class="app-btn" id="pqCancelBtn">Cancel</button>
-            <button type="button" class="app-btn p" id="pqPrintNowBtn">${ms('print', 'ms-sm')} Print Paper</button>
+            <button type="button" class="app-btn p" id="pqPrintNowBtn">${ms('print', 'ms-sm')} Print ${opts.format === 'guide' ? 'Study Guide' : 'Paper'}</button>
           </div>
         </div>
 
@@ -354,6 +409,14 @@ function printVocabQuiz(defaultTitle, words) {
     content.querySelector('#pqTitleInp').oninput = e => { opts.title = e.target.value; updatePreview() }
     content.querySelector('#pqDirInp').oninput = e => { opts.directions = e.target.value; updatePreview() }
     content.querySelector('#pqCountRange').oninput = e => { opts.count = Number(e.target.value); updatePreview() }
+    content.querySelectorAll('[data-pq-fmt]').forEach(b => {
+      b.onclick = () => {
+        opts.format = b.dataset.pqFmt
+        if (opts.format === 'guide' && /Quiz$/i.test(opts.title)) opts.title = opts.title.replace(/Quiz$/i, 'Study Guide')
+        else if (opts.format === 'quiz' && /Study Guide$/i.test(opts.title)) opts.title = opts.title.replace(/Study Guide$/i, 'Quiz')
+        renderModal()
+      }
+    })
     content.querySelectorAll('[data-pq-type]').forEach(b => {
       b.onclick = () => {
         opts.types[b.dataset.pqType] = !opts.types[b.dataset.pqType]
@@ -361,17 +424,20 @@ function printVocabQuiz(defaultTitle, words) {
         updatePreview()
       }
     })
-    content.querySelector('#pqBankTog').onclick = e => {
+    const bankTog = content.querySelector('#pqBankTog')
+    if (bankTog) bankTog.onclick = e => {
       opts.wordBank = !opts.wordBank
       e.currentTarget.classList.toggle('on', opts.wordBank)
       updatePreview()
     }
-    content.querySelector('#pqKeyTog').onclick = e => {
+    const keyTog = content.querySelector('#pqKeyTog')
+    if (keyTog) keyTog.onclick = e => {
       opts.answerKey = !opts.answerKey
       e.currentTarget.classList.toggle('on', opts.answerKey)
       updatePreview()
     }
-    content.querySelector('#pqShufTog').onclick = e => {
+    const shufTog = content.querySelector('#pqShufTog')
+    if (shufTog) shufTog.onclick = e => {
       opts.shuffle = !opts.shuffle
       if (opts.shuffle) {
         shuffledOrder = [...fullList].sort(() => Math.random() - 0.5)

@@ -319,6 +319,7 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
                   <div class="app-eyebrow">${escapeHtml(w.word)} · ${escapeHtml(w.pos)}</div>
                   <div class="app-def" style="margin:6px 0 8px;font-size:15px">${escapeHtml(w.def)}</div>
                   ${w.quote ? `<div class="quote-box" style="margin:6px 0;font-size:13px"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
+                  ${state.wordNotes?.[w.id] ? `<div class="root-note" style="margin-top:6px;padding-top:6px;font-size:12.5px;color:var(--red)"><b>My Note</b>${escapeHtml(state.wordNotes[w.id])}</div>` : ''}
                   ${wm.root ? `<div class="root-note" style="margin-top:6px;padding-top:6px;font-size:12px"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
                 </div>
                 <div class="app-syn" style="padding-top:8px"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
@@ -447,7 +448,7 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
   })
 }
 
-function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = null) {
+function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = null, missedIds = []) {
   if (idx === 0 && !quizOpts) {
     openQuizSetup(wordIds, title)
     return
@@ -466,6 +467,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
   sheet.style.transform = ''
 
   const activeTypes = (quizOpts && Array.isArray(quizOpts.types) && quizOpts.types.length) ? quizOpts.types : ['mc', 'blank', 'rev']
+  const uniqueMissed = [...new Set(Array.isArray(missedIds) ? missedIds : [])]
 
   if (idx >= words.length) {
     content.innerHTML = `
@@ -473,16 +475,24 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
         <div class="prac-bar"><i style="width:100%"></i></div>
         <div class="app-eyebrow">${escapeHtml(title)} · Quiz Complete</div>
         <div class="sheet-title" style="font-size:34px;margin:2px 0">${score} / ${words.length}</div>
-        <div class="app-btns" style="margin-top:4px">
+        ${uniqueMissed.length ? `<div class="app-pos">You missed ${uniqueMissed.length} word${uniqueMissed.length === 1 ? '' : 's'}. Retry just those to lock them in.</div>` : `<div class="app-pos" style="color:var(--green)">Perfect score!</div>`}
+        <div class="app-btns" style="margin-top:4px;flex-wrap:wrap">
+          ${uniqueMissed.length ? `<button class="app-btn p" id="qzRetryMissedBtn">${ms('replay', 'ms-sm')} Retry ${uniqueMissed.length} Missed</button>` : ''}
           <button class="app-btn" id="qzAgainBtn">New Quiz</button>
-          <button class="app-btn p" id="qzDoneBtn">Done</button>
+          <button class="app-btn ${uniqueMissed.length ? '' : 'p'}" id="qzDoneBtn">Done</button>
         </div>
       </div>
     `
+    const retryBtn = content.querySelector('#qzRetryMissedBtn')
+    if (retryBtn) retryBtn.onclick = () => openMixedQuiz(uniqueMissed, `${title} (Missed)`, 0, 0, quizOpts, [])
     content.querySelector('#qzAgainBtn').onclick = () => openQuizSetup(wordIds, title)
     content.querySelector('#qzDoneBtn').onclick = closeWithCleanup
     setKeyHandler(e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWithCleanup() }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        if (uniqueMissed.length) openMixedQuiz(uniqueMissed, `${title} (Missed)`, 0, 0, quizOpts, [])
+        else closeWithCleanup()
+      }
     })
     return
   }
@@ -502,7 +512,8 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
       saveState()
       renderSavedPane()
     }
-    setTimeout(() => openMixedQuiz(wordIds, title, idx + 1, score + (ok ? 1 : 0), quizOpts), delay)
+    const nextMissed = ok ? uniqueMissed : [...uniqueMissed, w.id]
+    setTimeout(() => openMixedQuiz(wordIds, title, idx + 1, score + (ok ? 1 : 0), quizOpts, nextMissed), delay)
   }
 
   // Typed Fill in the Blank

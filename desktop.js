@@ -133,10 +133,22 @@ function init(d) {
   })
   window.addEventListener('keydown', e => {
     if (!isDesktopViewport() || !deps) return
-    if (e.key === 'Escape' && dFullscreenCode) {
-      dFullscreenCode = null
-      render()
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      const st = deps.getState()
+      if (isDesktopAuthed() && st.onboarded) {
+        e.preventDefault()
+        openCommandPalette()
+      }
       return
+    }
+    if (e.key === 'Escape') {
+      const cp = document.getElementById('cmdPaletteBd')
+      if (cp) { cp.remove(); return }
+      if (dFullscreenCode) {
+        dFullscreenCode = null
+        render()
+        return
+      }
     }
     const tag = (e.target?.tagName || '').toUpperCase()
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return
@@ -537,6 +549,10 @@ function render() {
                 </div>
               `
             })()}
+            <div class="dk-hero-note-row">
+              ${ms('edit_note', 'ms-sm ms-mute')}
+              <input class="note-inline-inp" id="dkHeroNoteInp" data-note-wid="${escapeHtml(mainW.id)}" maxlength="140" placeholder="Add a personal memory note (shows on flashcards)..." value="${escapeHtml(state.wordNotes?.[mainW.id] || '')}">
+            </div>
             <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
               <button class="app-btn p" id="dkHeroPracticeBtn" style="flex:none;padding:10px 22px">${ms('school', 'ms-sm')} Practice</button>
               <button class="app-btn" data-dk-recall="${mainW.id}" style="flex:none;padding:10px 16px">${ms('quiz', 'ms-sm')} Test This Word</button>
@@ -1196,7 +1212,13 @@ function render() {
                 <div class="app-card" id="dkActivityCard" style="display:flex;flex-direction:column;gap:12px">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
                     <div class="app-eyebrow set-label">${ms('local_fire_department', 'ms-xs')} 30-Day Study Activity</div>
-                    <span class="app-pill ${streakDays ? '' : 'red'}" style="font-size:11px">${streakDays} day streak</span>
+                    <div style="display:flex;align-items:center;gap:6px">
+                      ${(() => {
+                        const sp = deps.getStreakPauseInfo ? deps.getStreakPauseInfo() : { active: false, remainingDays: 7 }
+                        return `<button class="chip-btn ${sp.active ? 'on' : ''}" id="dkStreakPauseBtn" title="Pause streak (${sp.remainingDays}/7d bank)">${ms(sp.active ? 'pause_circle' : 'pause', 'ms-xs')} ${sp.active ? 'Paused' : 'Pause'}</button>`
+                      })()}
+                      <span class="app-pill ${streakDays ? '' : 'red'}" style="font-size:11px">${streakDays} day streak</span>
+                    </div>
                   </div>
                   <div class="dk-heatmap-grid">
                     ${cells.map(c => `<div class="dk-hm-cell ${c.lv}" title="${escapeHtml(c.label)}: ${c.cnt ? `${c.cnt} review${c.cnt === 1 ? '' : 's'}` : 'No activity'}"></div>`).join('')}
@@ -2231,6 +2253,7 @@ function render() {
         <div class="serif" style="font-size:22px">Keyboard Shortcuts</div>
         <button class="sheet-icon-btn" id="kbdHelpClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
+      <div class="about-row"><span>Command Palette</span><span class="mono">⌘K / Ctrl+K</span></div>
       <div class="about-row"><span>Next / Previous Word</span><span class="mono">→ / ←</span></div>
       <div class="about-row"><span>Save Current Word</span><span class="mono">S</span></div>
       <div class="about-row"><span>Pronounce / Flip Flashcard</span><span class="mono">Space</span></div>
@@ -2424,6 +2447,10 @@ function render() {
   shell.querySelectorAll('[data-dk-declineinv]').forEach(btn => {
     btn.onclick = () => deps.declineClassInvite?.(btn.dataset.dkDeclineinv)
   })
+  const dkHeroNote = shell.querySelector('#dkHeroNoteInp')
+  if (dkHeroNote) dkHeroNote.oninput = e => deps.setWordNote?.(dkHeroNote.dataset.noteWid, e.target.value)
+  const dkPauseBtn = shell.querySelector('#dkStreakPauseBtn')
+  if (dkPauseBtn) dkPauseBtn.onclick = () => deps.openStreakPauseModal?.()
   const dkProfCal = shell.querySelector('#dkProfCalibBtn')
   if (dkProfCal) dkProfCal.onclick = () => deps.openLevelCalibrationModal?.()
   const dkJoinInp = shell.querySelector('#dkJoinCodeInp')
@@ -3710,6 +3737,116 @@ function renderDesktopEntry(shell) {
       }
     }
   }
+}
+
+function openCommandPalette() {
+  const existing = document.getElementById('cmdPaletteBd')
+  if (existing) { existing.remove(); return }
+  if (!deps) return
+  const { getState, saveState, getAllWords, getFeedWords, openPracticeMenu, openRemindersModal, openOverlay, applyTheme, ms, escapeHtml } = deps
+  const state = getState()
+  const isTeacher = state.role === 'teacher'
+
+  const actions = [
+    ...(!isTeacher ? [
+      { id: 'act-home', group: 'Navigate', icon: 'home', label: 'Go to Home', sub: "Today's Words", run: () => { state.tab = 'home'; saveState(); render() } },
+      { id: 'act-saved', group: 'Navigate', icon: 'bookmark', label: 'Go to Saved Sets', sub: 'Your saved vocabulary', run: () => { state.tab = 'saved'; saveState(); render() } },
+      { id: 'act-classes', group: 'Navigate', icon: 'groups', label: 'Go to Classes', sub: 'Joined classes & classics', run: () => { state.tab = 'curriculum'; saveState(); render() } },
+      { id: 'act-profile', group: 'Navigate', icon: 'person', label: 'Go to Profile', sub: 'Activity, streak & interests', run: () => { state.tab = 'profile'; saveState(); render() } },
+      { id: 'act-prac', group: 'Actions', icon: 'school', label: 'Practice Words', sub: 'Flashcards or custom quiz', run: () => { const f = getFeedWords(); if (f.length) openPracticeMenu(f.map(w => w.id), "Today's Words") } },
+      { id: 'act-rem', group: 'Actions', icon: 'notifications_active', label: 'Daily Reminders', sub: 'Schedule push notifications', run: () => openRemindersModal() },
+      { id: 'act-pause', group: 'Actions', icon: 'pause_circle', label: 'Pause / Resume Streak', sub: '7-day pause bank', run: () => deps.openStreakPauseModal?.() }
+    ] : [
+      { id: 'act-tcls', group: 'Navigate', icon: 'groups', label: 'Your Classrooms', sub: 'Manage classes & rosters', run: () => { state._deskTeacherTab = 'classes'; saveState(); render() } },
+      { id: 'act-tadd', group: 'Navigate', icon: 'add_circle', label: 'Assign Words', sub: 'Pick a book chapter or add words', run: () => { state._deskTeacherTab = 'add'; saveState(); render() } },
+      { id: 'act-tnew', group: 'Actions', icon: 'add', label: 'Add New Class', sub: 'Create manually or import from Google Classroom', run: () => deps.openAddClassWizard?.() }
+    ]),
+    { id: 'act-theme', group: 'Actions', icon: 'contrast', label: 'Cycle Theme (System / Light / Dark)', sub: `Current: ${state.theme || 'system'}`, run: () => { const ord = ['system', 'light', 'dark']; state.theme = ord[(ord.indexOf(state.theme || 'system') + 1) % ord.length]; saveState(); applyTheme(); render() } },
+    { id: 'act-settings', group: 'Navigate', icon: 'settings', label: 'Open Full Settings', sub: 'Account, appearance & sync', run: () => openFullSettings('account') }
+  ]
+
+  const allWords = getAllWords()
+  const bd = document.createElement('div')
+  bd.id = 'cmdPaletteBd'
+  bd.className = 'cmd-pal-bd'
+  bd.innerHTML = `
+    <div class="cmd-pal-box" role="dialog" aria-label="Command Palette">
+      <div class="cmd-pal-head">
+        ${ms('search', 'ms-sm ms-mute')}
+        <input id="cmdPalInp" placeholder="Jump to a word, page, or action..." autocomplete="off">
+        <span class="kbd-hint">Esc</span>
+      </div>
+      <div class="cmd-pal-list" id="cmdPalList"></div>
+    </div>
+  `
+  document.body.appendChild(bd)
+
+  const inp = bd.querySelector('#cmdPalInp')
+  const listEl = bd.querySelector('#cmdPalList')
+  let curItems = []
+  let selIdx = 0
+
+  const buildList = () => {
+    const q = (inp.value || '').trim().toLowerCase()
+    const matchedActions = q
+      ? actions.filter(a => a.label.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q))
+      : actions
+    const matchedWords = q.length >= 1
+      ? allWords.filter(w => w.word.toLowerCase().includes(q) || (w.def || '').toLowerCase().includes(q)).slice(0, 8).map(w => ({
+          id: 'w-' + w.id,
+          group: 'Words',
+          icon: 'spellcheck',
+          label: w.word,
+          sub: `${w.pos ? w.pos + ' · ' : ''}${String(w.def || '').slice(0, 72)}`,
+          run: () => openOverlay({ type: 'detail', wordId: w.id })
+        }))
+      : []
+    curItems = [...matchedActions.slice(0, 8), ...matchedWords]
+    selIdx = Math.min(selIdx, Math.max(0, curItems.length - 1))
+    if (!curItems.length) {
+      listEl.innerHTML = `<div class="app-pos" style="padding:18px;text-align:center">No matching words or actions</div>`
+      return
+    }
+    listEl.innerHTML = curItems.map((it, i) => `
+      <button type="button" class="cmd-pal-row ${i === selIdx ? 'on' : ''}" data-cp-idx="${i}">
+        ${ms(it.icon, 'ms-sm')}
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(it.label)}</div>
+          <div class="app-pos" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(it.sub)}</div>
+        </div>
+        <span class="app-pos" style="font-size:11px;flex:none">${escapeHtml(it.group)}</span>
+      </button>
+    `).join('')
+    listEl.querySelectorAll('[data-cp-idx]').forEach(btn => {
+      btn.onclick = () => {
+        const item = curItems[Number(btn.dataset.cpIdx)]
+        bd.remove()
+        if (item) item.run()
+      }
+    })
+  }
+
+  bd.onclick = e => { if (e.target === bd) bd.remove() }
+  inp.oninput = () => { selIdx = 0; buildList() }
+  inp.onkeydown = e => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (curItems.length) { selIdx = (selIdx + 1) % curItems.length; buildList() }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (curItems.length) { selIdx = (selIdx - 1 + curItems.length) % curItems.length; buildList() }
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const item = curItems[selIdx]
+      bd.remove()
+      if (item) item.run()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      bd.remove()
+    }
+  }
+  buildList()
+  requestAnimationFrame(() => inp.focus())
 }
 
 function openHome() {
