@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.4'
-const APP_BUILD = 'vocabulum-pwa-v114'
+const APP_VERSION = '1.1.5'
+const APP_BUILD = 'vocabulum-pwa-v115'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const APP_ICONS = [
   { id: 'terracotta', label: 'Terracotta' },
@@ -100,9 +100,7 @@ function render() {
 
   const appLinks = isTeacher ? [
     { href: '/teacher', icon: 'groups', label: 'Classes' },
-    { href: '/teacher/books', icon: 'menu_book', label: 'Class Books' },
-    { href: '/teacher/add', icon: 'add_circle', label: 'Add Book' },
-    { href: '/teacher/words', icon: 'spellcheck', label: 'Words' }
+    { href: '/teacher/add', icon: 'add_circle', label: 'Assign' }
   ] : [
     { href: '/app', icon: 'home', label: 'Home' },
     { href: '/app/saved', icon: 'bookmark', label: 'Saved' },
@@ -342,18 +340,22 @@ function render() {
     `
   } else {
     root.innerHTML = `
-      <div class="app-shell" style="padding:calc(var(--safe-top) + 14px) 16px calc(var(--safe-bottom) + 32px);overflow-y:auto;display:flex;flex-direction:column;gap:14px">
-        <div class="app-head">
+      <div class="mob-set-shell">
+        <div class="mob-set-head">
           <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
-          <div class="app-brand" style="font-size:22px">Settings</div>
-          <span style="width:44px"></span>
+          <div class="app-brand" style="font-size:21px">Settings</div>
+          <span style="width:54px"></span>
         </div>
         ${!legalView ? `
-          <div class="mob-set-tabs">
-            ${setTabs.map(t => `<button class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">${t.label}</button>`).join('')}
+          <div class="mob-set-tabs" role="tablist">
+            ${setTabs.map(t => `<button class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">${ms(t.icon, 'ms-xs')} ${t.label}</button>`).join('')}
+          </div>
+          <div>
+            <div class="app-eyebrow">${eyebrow}</div>
+            <div class="serif" style="font-size:25px;line-height:1.15;margin-top:2px">${title}</div>
           </div>
         ` : ''}
-        ${bodyHtml}
+        <div class="mob-set-body">${bodyHtml}</div>
       </div>
     `
   }
