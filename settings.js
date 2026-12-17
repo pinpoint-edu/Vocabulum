@@ -4,8 +4,8 @@ const DB = window.VOCABULUM_DB
 const LEGAL = window.VOCABULUM_LEGAL
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.1.23'
-const APP_BUILD = 'vocabulum-pwa-v133'
+const APP_VERSION = '1.1.24'
+const APP_BUILD = 'vocabulum-pwa-v134'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -243,10 +243,8 @@ function renderAuthTab(user) {
   return `
     <div class="set-stack">
       <div class="set-summary-bar">
-        <div class="set-sum-pill on">${ms('verified_user', 'ms-xs')} ${totalMethods} Sign-In Methods Active</div>
         <div class="set-sum-pill ${hasGoogle ? 'on' : ''}">${ms('account_circle', 'ms-xs')} Google ${hasGoogle ? 'Linked' : 'Not Linked'}</div>
         <div class="set-sum-pill ${pkCount ? 'on' : ''}">${ms('passkey', 'ms-xs')} ${pkCount} Passkey${pkCount === 1 ? '' : 's'}</div>
-        <div class="set-sum-pill on">${ms('pin', 'ms-xs')} Email Code Ready</div>
       </div>
 
       <div class="set-grid-2">
@@ -434,44 +432,47 @@ function renderClassesTab(isTeacher) {
 
 function renderAboutTab(isTeacher) {
   return `
-    <div class="set-grid-2">
-      <div class="app-card set-card">
-        <div style="display:flex;align-items:center;gap:12px">
-          <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="width:48px;height:48px;border:none;border-radius:0;background:transparent">
-          <div>
-            <div class="serif" style="font-size:20px;line-height:1.15">Vocabulum</div>
-            <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
+    <div class="set-stack">
+      <div class="set-grid-2">
+        <div class="app-card set-card">
+          <div style="display:flex;align-items:center;gap:12px">
+            <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="width:48px;height:48px;border:none;border-radius:0;background:transparent">
+            <div>
+              <div class="serif" style="font-size:20px;line-height:1.15">Vocabulum</div>
+              <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
+            </div>
+          </div>
+          <div class="about-row" id="setVerRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
+          <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
+          <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
+          ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            <button type="button" class="app-btn" id="setChkUpdBtn" style="flex:1">${ms('refresh', 'ms-sm')} Check for Updates</button>
+            ${updateAvailable ? `<button type="button" class="app-btn p" id="setAppUpdBtn" style="flex:1">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
           </div>
         </div>
-        <div class="about-row" id="setVerRow" style="cursor:pointer"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
-        <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
-        <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
-        ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
-          <button type="button" class="app-btn" id="setChkUpdBtn" style="flex:1">${ms('refresh', 'ms-sm')} Check for Updates</button>
-          ${updateAvailable ? `<button type="button" class="app-btn p" id="setAppUpdBtn" style="flex:1">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
-        </div>
-        <div class="app-btns" style="margin-top:2px">
-          <button type="button" class="app-btn" id="setPrivBtn">${ms('shield', 'ms-xs')} Privacy Policy</button>
-          <button type="button" class="app-btn" id="setTermsBtn">${ms('gavel', 'ms-xs')} Terms of Service</button>
-        </div>
+
+        ${devUnlocked ? `
+          <div class="app-card set-card">
+            <div class="set-card-head">
+              <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev Tools</div>
+              <button type="button" class="chip-btn" id="setHideDevBtn">Hide</button>
+            </div>
+            <button type="button" class="app-btn p" id="setSwitchRoleBtn" style="width:100%">${ms(isTeacher ? 'school' : 'co_present', 'ms-sm')} Switch to ${isTeacher ? 'Student' : 'Teacher'} UI</button>
+            ${isTeacher ? `<button type="button" class="app-btn ${state.districtPlan ? 'saved' : ''}" id="setDistPlanBtn" style="width:100%">District Plan: ${state.districtPlan ? 'ON' : 'OFF'}</button>` : ''}
+          </div>
+        ` : `
+          <div class="app-card set-card" style="justify-content:center">
+            <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Zero-Bloat Learning</div>
+            <div class="app-pos" style="line-height:1.5">Vocabulum is free for teachers and students, with zero ads and U.S. student privacy compliance (FERPA / COPPA).</div>
+          </div>
+        `}
       </div>
 
-      ${devUnlocked ? `
-        <div class="app-card set-card">
-          <div class="set-card-head">
-            <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Dev Tools</div>
-            <button type="button" class="chip-btn" id="setHideDevBtn">Hide</button>
-          </div>
-          <button type="button" class="app-btn p" id="setSwitchRoleBtn" style="width:100%">${ms(isTeacher ? 'school' : 'co_present', 'ms-sm')} Switch to ${isTeacher ? 'Student' : 'Teacher'} UI</button>
-          ${isTeacher ? `<button type="button" class="app-btn ${state.districtPlan ? 'saved' : ''}" id="setDistPlanBtn" style="width:100%">District Plan: ${state.districtPlan ? 'ON' : 'OFF'}</button>` : ''}
-        </div>
-      ` : `
-        <div class="app-card set-card" style="justify-content:center">
-          <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Zero-Bloat Learning</div>
-          <div class="app-pos" style="line-height:1.5">Vocabulum is free for teachers and students, with zero ads and U.S. student privacy compliance (FERPA / COPPA).</div>
-        </div>
-      `}
+      <div class="set-about-legal-row">
+        <button type="button" class="app-btn set-legal-sm-btn" data-set-legal="privacy">${ms('shield', 'ms-xs')} Privacy Policy</button>
+        <button type="button" class="app-btn set-legal-sm-btn" data-set-legal="terms">${ms('gavel', 'ms-xs')} Terms of Service</button>
+      </div>
     </div>
   `
 }
@@ -545,6 +546,16 @@ function render() {
     bodyHtml = renderAboutTab(isTeacher)
   }
 
+  const legalFooterHtml = !legalView ? `
+    <footer class="set-legal-foot">
+      <button type="button" data-set-legal="privacy">Privacy Policy</button>
+      <span>·</span>
+      <button type="button" data-set-legal="terms">Terms of Service</button>
+      <span>·</span>
+      <span>© 2026 Vocabulum</span>
+    </footer>
+  ` : ''
+
   if (isDesk) {
     root.innerHTML = `
       <div class="desktop-shell active">
@@ -587,6 +598,7 @@ function render() {
               </div>
             ` : ''}
             ${bodyHtml}
+            ${legalFooterHtml}
           </div>
         </main>
       </div>
@@ -647,6 +659,7 @@ function render() {
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
           </div>
+          ${legalFooterHtml}
         </div>
       `
     } else {
@@ -657,7 +670,7 @@ function render() {
             <div class="app-brand" style="font-size:19px">${legalView ? (legalView === 'terms' ? 'Terms' : 'Privacy') : escapeHtml(title)}</div>
             <span style="width:62px"></span>
           </div>
-          <div class="mob-set-body">${bodyHtml}</div>
+          <div class="mob-set-body">${bodyHtml}${legalFooterHtml}</div>
         </div>
       `
     }
@@ -957,10 +970,9 @@ function bindEvents(root) {
       window.location.replace(`/settings?tab=about&v=${Date.now()}`)
     }, 350)
   }
-  const pBtn = root.querySelector('#setPrivBtn')
-  if (pBtn) pBtn.onclick = () => { legalView = 'privacy'; render() }
-  const tBtn = root.querySelector('#setTermsBtn')
-  if (tBtn) tBtn.onclick = () => { legalView = 'terms'; render() }
+  root.querySelectorAll('[data-set-legal]').forEach(btn => {
+    btn.onclick = () => { legalView = btn.dataset.setLegal; render() }
+  })
   const vRow = root.querySelector('#setVerRow')
   if (vRow) vRow.onclick = () => {
     devTapCount++
