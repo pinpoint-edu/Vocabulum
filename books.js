@@ -265,9 +265,55 @@ function pickSimpleDefinition(meanings) {
   return best || { pos: 'word', def: '', synonyms: [] }
 }
 
+const _defMemCache = new Map()
+const MW_LOOKUP_URL = 'https://yfgrhoshcsmelzbhmxhp.supabase.co/functions/v1/lookup-definition'
+
+async function lookupWordsBatch(words) {
+  const out = new Map()
+  const cleanList = [...new Set((words || []).map(w => String(w || '').trim().toLowerCase()).filter(Boolean))]
+  const missing = []
+  for (const w of cleanList) {
+    if (_defMemCache.has(w)) out.set(w, _defMemCache.get(w))
+    else missing.push(w)
+  }
+  if (missing.length) {
+    try {
+      const r = await fetch(MW_LOOKUP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ words: missing.slice(0, 40) })
+      })
+      if (r.ok) {
+        const data = await r.json().catch(() => null)
+        const resMap = data?.results || {}
+        for (const w of missing) {
+          const hit = resMap[w]
+          if (hit?.def) {
+            const rec = {
+              found: true,
+              pos: hit.pos || 'word',
+              pron: String(hit.pron || '').replace(/\//g, ''),
+              def: hit.def,
+              synonyms: Array.isArray(hit.synonyms) ? hit.synonyms.slice(0, 4) : []
+            }
+            _defMemCache.set(w, rec)
+            out.set(w, rec)
+          }
+        }
+      }
+    } catch {}
+  }
+  return out
+}
+
 async function lookupWordDetails(word) {
   const clean = String(word || '').trim().toLowerCase()
   if (!clean) return { found: false, pos: 'word', pron: '', def: '', synonyms: [] }
+  if (_defMemCache.has(clean)) return _defMemCache.get(clean)
+
+  const mwBatch = await lookupWordsBatch([clean])
+  if (mwBatch.has(clean)) return mwBatch.get(clean)
+
   let def = ''
   let pos = 'word'
   let pron = ''
@@ -318,13 +364,15 @@ async function lookupWordDetails(word) {
     }
   }
 
-  return {
+  const resObj = {
     found,
     pos,
     pron,
     def: found ? def : '',
     synonyms: synonyms.length ? synonyms.slice(0, 4) : []
   }
+  if (found) _defMemCache.set(clean, resObj)
+  return resObj
 }
 
 async function generateTopicWords(topic, limit = 8) {
@@ -388,6 +436,7 @@ async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapter
     return hit2 ? hit2.page : 0
   }
 
+  await lookupWordsBatch(entries.map(c => c.word))
   const built = await Promise.all(entries.map(async (c, i) => {
     const wLower = String(c.word || '').trim().toLowerCase()
     const info = await lookupWordDetails(wLower)
@@ -682,6 +731,7 @@ window.VOCABULUM_BOOKS = {
   getRecommendedWordSet,
   findSentenceForWord,
   lookupWordDetails,
+  lookupWordsBatch,
   generateTopicWords,
   enrichPickedWords,
   generateVocabFromText,

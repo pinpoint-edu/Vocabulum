@@ -3973,9 +3973,11 @@ function render() {
     }
     if (!toAdd.length) return showToast('No new words found')
     dCreateSet.busy = true; render()
+    const needDefs = toAdd.filter(i => !i.def).map(i => i.word)
+    const batchDefs = needDefs.length && BOOKS.lookupWordsBatch ? await BOOKS.lookupWordsBatch(needDefs) : new Map()
     const enriched = await Promise.all(toAdd.map(async item => {
       if (item.def) return { word: item.word, pos: 'word', pron: '', def: item.def, synonyms: [], quote: '' }
-      const info = await BOOKS.lookupWordDetails(item.word)
+      const info = batchDefs.get(item.word.toLowerCase()) || await BOOKS.lookupWordDetails(item.word)
       return { word: item.word, pos: info.pos || 'word', pron: info.pron || '', def: info.def || '', synonyms: info.synonyms || [], quote: '' }
     }))
     const needEx = enriched.filter(w => String(w.def || '').trim() && !String(w.quote || '').trim())
@@ -4021,9 +4023,11 @@ function render() {
     }
     if (!toAdd.length) return showToast('No new words found in CSV')
     dCreateSet.busy = true; render()
+    const needCsvDefs = toAdd.filter(i => !i.def || !i.pos).map(i => i.word)
+    const batchCsvDefs = needCsvDefs.length && BOOKS.lookupWordsBatch ? await BOOKS.lookupWordsBatch(needCsvDefs) : new Map()
     const enriched = await Promise.all(toAdd.map(async item => {
       if (item.def && item.pos) return { word: item.word, pos: item.pos, pron: '', def: item.def, synonyms: [], quote: item.quote }
-      const info = await BOOKS.lookupWordDetails(item.word)
+      const info = batchCsvDefs.get(item.word.toLowerCase()) || await BOOKS.lookupWordDetails(item.word)
       return {
         word: item.word,
         pos: item.pos || info.pos || 'word',
