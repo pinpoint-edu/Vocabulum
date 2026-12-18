@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.32'
-const APP_BUILD = 'vocabulum-pwa-v172'
+const APP_VERSION = '1.2.33'
+const APP_BUILD = 'vocabulum-pwa-v173'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1872,6 +1872,10 @@ function openEditWordModal(wordId) {
   sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll', 'pq-fullscreen')
   bd.classList.remove('fullscreen-mode')
 
+  const stdPos = ['n.', 'v.', 'adj.', 'adv.', 'prep.', 'conj.', 'interj.', 'phrase']
+  const curPos = String(w.pos || '').trim()
+  const isOtherPos = Boolean(curPos && !stdPos.includes(curPos))
+
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
@@ -1887,8 +1891,23 @@ function openEditWordModal(wordId) {
       </div>
       <div>
         <div class="app-pos" style="margin-bottom:5px">PART OF SPEECH</div>
-        <input class="app-input" id="ewPosInp" value="${escapeHtml(w.pos || '')}" placeholder="e.g. adj., n., v.">
+        <select class="app-select" id="ewPosSel">
+          <option value="" ${!curPos ? 'selected' : ''}>Select...</option>
+          <option value="n." ${curPos === 'n.' ? 'selected' : ''}>Noun (n.)</option>
+          <option value="v." ${curPos === 'v.' ? 'selected' : ''}>Verb (v.)</option>
+          <option value="adj." ${curPos === 'adj.' ? 'selected' : ''}>Adjective (adj.)</option>
+          <option value="adv." ${curPos === 'adv.' ? 'selected' : ''}>Adverb (adv.)</option>
+          <option value="prep." ${curPos === 'prep.' ? 'selected' : ''}>Preposition (prep.)</option>
+          <option value="conj." ${curPos === 'conj.' ? 'selected' : ''}>Conjunction (conj.)</option>
+          <option value="interj." ${curPos === 'interj.' ? 'selected' : ''}>Interjection (interj.)</option>
+          <option value="phrase" ${curPos === 'phrase' ? 'selected' : ''}>Phrase / Idiom</option>
+          <option value="other" ${isOtherPos ? 'selected' : ''}>Other...</option>
+        </select>
       </div>
+    </div>
+    <div id="ewPosOtherWrap" style="${isOtherPos ? '' : 'display:none'}">
+      <div class="app-pos" style="margin-bottom:5px">CUSTOM PART OF SPEECH</div>
+      <input class="app-input" id="ewPosInp" value="${escapeHtml(isOtherPos ? curPos : '')}" placeholder="e.g. pron., aux. v., prefix">
     </div>
     <div>
       <div class="app-pos" style="margin-bottom:5px">DEFINITION</div>
@@ -1912,9 +1931,20 @@ function openEditWordModal(wordId) {
 
   content.querySelector('#ewCloseBtn').onclick = closeSheet
   content.querySelector('#ewCancelBtn').onclick = closeSheet
+  const ewPosSel = content.querySelector('#ewPosSel')
+  const ewPosOtherWrap = content.querySelector('#ewPosOtherWrap')
+  if (ewPosSel && ewPosOtherWrap) {
+    ewPosSel.onchange = () => {
+      ewPosOtherWrap.style.display = ewPosSel.value === 'other' ? '' : 'none'
+      if (ewPosSel.value === 'other') content.querySelector('#ewPosInp')?.focus()
+    }
+  }
   content.querySelector('#ewSaveBtn').onclick = () => {
     const nextWord = (content.querySelector('#ewWordInp')?.value || '').trim()
-    const nextPos = (content.querySelector('#ewPosInp')?.value || '').trim()
+    const selPosVal = content.querySelector('#ewPosSel')?.value || ''
+    const nextPos = selPosVal === 'other'
+      ? (content.querySelector('#ewPosInp')?.value || '').trim()
+      : selPosVal.trim()
     const nextDef = (content.querySelector('#ewDefInp')?.value || '').trim()
     const nextQuote = (content.querySelector('#ewQuoteInp')?.value || '').trim()
     const nextSyns = (content.querySelector('#ewSynInp')?.value || '').split(',').map(s => s.trim()).filter(Boolean)
@@ -2007,7 +2037,10 @@ function renderOverlay() {
         </div>
         ${m.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(m.pron)}/</div>` : ''}
         <div class="app-def">${escapeHtml(item.def || '')}</div>
-        ${item.quote ? `<div class="quote-box"><i>"${highlightQuoteWord(item.quote, item)}"</i></div>` : ''}
+        ${(() => {
+          const exTxt = item.quote || item.example || (QUIZ?.getExampleSentence ? QUIZ.getExampleSentence(item, false) : '')
+          return exTxt ? `<div class="quote-box"><i>"${highlightQuoteWord(exTxt, item)}"</i></div>` : ''
+        })()}
         ${Array.isArray(item.synonyms) && item.synonyms.length ? `<div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>` : ''}
         ${m.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(m.root)}</div>` : ''}
         ${(() => {
@@ -8455,6 +8488,7 @@ async function init() {
     ms,
     escapeHtml,
     highlightQuoteWord,
+    getExampleSentence: (w, mask) => QUIZ?.getExampleSentence ? QUIZ.getExampleSentence(w, mask) : '',
     showToast,
     BOOKS,
     DB,

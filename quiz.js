@@ -100,11 +100,13 @@ function openRecallQuiz(wordId) {
 
   const exBtn = content.querySelector('#rqExampleBtn')
   const exWrap = content.querySelector('#rqExampleWrap')
-  exBtn.onclick = () => {
-    const showing = exBtn.classList.toggle('on')
+  const renderRqEx = showing => {
+    exBtn.classList.toggle('on', showing)
     exBtn.innerHTML = `${ms('format_quote', 'ms-sm')} ${showing ? 'Hide Example' : 'Example'}`
     exWrap.innerHTML = showing ? `<div class="example-box">"${deps.highlightQuoteWord ? deps.highlightQuoteWord(getExampleSentence(w, false), w) : escapeHtml(getExampleSentence(w, false))}"</div>` : ''
   }
+  renderRqEx(true)
+  exBtn.onclick = () => renderRqEx(!exBtn.classList.contains('on'))
 
   const tiles = [...content.querySelectorAll('.quiz-tile')]
   tiles.forEach(btn => {
@@ -688,11 +690,13 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
 
   const qzExBtn = content.querySelector('#qzExampleBtn')
   const qzExWrap = content.querySelector('#qzExampleWrap')
-  qzExBtn.onclick = () => {
-    const showing = qzExBtn.classList.toggle('on')
+  const renderQzEx = showing => {
+    qzExBtn.classList.toggle('on', showing)
     qzExBtn.innerHTML = `${ms('format_quote', 'ms-sm')} ${showing ? 'Hide Example' : 'Example'}`
     qzExWrap.innerHTML = showing ? `<div class="example-box">"${qType === 'rev' ? escapeHtml(getExampleSentence(w, true)) : (deps.highlightQuoteWord ? deps.highlightQuoteWord(getExampleSentence(w, false), w) : escapeHtml(getExampleSentence(w, false)))}"</div>` : ''
   }
+  renderQzEx(true)
+  qzExBtn.onclick = () => renderQzEx(!qzExBtn.classList.contains('on'))
 
   let answered = false
   const tiles = [...content.querySelectorAll('[data-oid]')]

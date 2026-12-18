@@ -49,7 +49,9 @@ let dCreateBookMode = false
 let dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
 let dCreateLookupTimer = null
 let dCreateSetMode = false
-let dCreateSet = { name: '', description: '', classId: '', unitId: '', dueDate: '', tab: 'type', wordInp: '', posInp: '', defInp: '', quoteInp: '', pasteInp: '', busy: false, words: [], returnTab: 'add' }
+let dCreateSet = { name: '', description: '', classId: '', unitId: '', dueDate: '', tab: 'type', wordInp: '', posSel: '', posOther: '', defInp: '', quoteInp: '', pasteInp: '', busy: false, words: [], returnTab: 'add' }
+let dClsWordSearch = ''
+let dClsWPosSel = ''
 let dShowPassage = false
 let dPdfScope = 'chapters' // 'chapters' | 'pages'
 let dPdfPagesInp = ''
@@ -629,7 +631,10 @@ function render() {
             </div>
             ${wm.pron ? `<div class="app-pos">/${escapeHtml(wm.pron)}/</div>` : ''}
             <div class="app-def" style="font-size:17px;line-height:1.55">${escapeHtml(mainW.def)}</div>
-            ${mainW.quote ? `<div class="quote-box"><i>"${deps.highlightQuoteWord ? deps.highlightQuoteWord(mainW.quote, mainW) : escapeHtml(mainW.quote)}"</i></div>` : ''}
+            ${(() => {
+              const exTxt = mainW.quote || mainW.example || (deps.getExampleSentence ? deps.getExampleSentence(mainW, false) : '')
+              return exTxt ? `<div class="quote-box"><i>"${deps.highlightQuoteWord ? deps.highlightQuoteWord(exTxt, mainW) : escapeHtml(exTxt)}"</i></div>` : ''
+            })()}
             <div class="dk-syn-block">
               <div class="app-pos" style="margin-bottom:6px">SIMPLER SYNONYMS</div>
               <div class="dk-syn-chips">
@@ -1646,31 +1651,80 @@ function render() {
                 }).join('')}
               </div>
             ` : `<div class="app-card" style="color:var(--mute)">No words in ${escapeHtml(openCls.name)} yet.</div>`}
-          ` : dClassSubTab === 'words' ? `
-            <div class="dk-home-grid">
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow">Add Custom Word to ${escapeHtml(openCls.name)}</div>
-                <div class="name-row">
-                  <input class="app-input" id="dkClsWWord" placeholder="Word (required)">
-                  <input class="app-input" id="dkClsWPos" placeholder="Part of speech (e.g. adj., n., v.)">
+          ` : dClassSubTab === 'words' ? (() => {
+            const q = dClsWordSearch.trim().toLowerCase()
+            const filteredClsWords = q
+              ? clsWords.filter(w =>
+                  String(w.word || '').toLowerCase().includes(q) ||
+                  String(w.def || '').toLowerCase().includes(q) ||
+                  String(w.pos || '').toLowerCase().includes(q)
+                )
+              : clsWords
+            return `
+            <div class="dk-simple-picker">
+              <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+                <div>
+                  <div class="app-eyebrow set-label">${ms('add_circle', 'ms-xs')} Add Word to ${escapeHtml(openCls.name)}</div>
+                  <div class="app-pos" style="font-size:12px;margin-top:2px">Leave definition or part of speech blank to auto-fill from the dictionary.</div>
                 </div>
-                <input class="app-input" id="dkClsWDef" placeholder="Definition (auto-fills if blank)">
-                <input class="app-input" id="dkClsWQuote" placeholder="Example sentence or quote (optional)">
+                <div class="name-row">
+                  <div>
+                    <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">WORD</div>
+                    <input class="app-input" id="dkClsWWord" placeholder="e.g. Pragmatic">
+                  </div>
+                  <div>
+                    <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">PART OF SPEECH</div>
+                    <select class="app-select" id="dkClsWPosSel">
+                      <option value="" ${!dClsWPosSel ? 'selected' : ''}>Auto-detect</option>
+                      <option value="n." ${dClsWPosSel === 'n.' ? 'selected' : ''}>Noun (n.)</option>
+                      <option value="v." ${dClsWPosSel === 'v.' ? 'selected' : ''}>Verb (v.)</option>
+                      <option value="adj." ${dClsWPosSel === 'adj.' ? 'selected' : ''}>Adjective (adj.)</option>
+                      <option value="adv." ${dClsWPosSel === 'adv.' ? 'selected' : ''}>Adverb (adv.)</option>
+                      <option value="prep." ${dClsWPosSel === 'prep.' ? 'selected' : ''}>Preposition (prep.)</option>
+                      <option value="conj." ${dClsWPosSel === 'conj.' ? 'selected' : ''}>Conjunction (conj.)</option>
+                      <option value="interj." ${dClsWPosSel === 'interj.' ? 'selected' : ''}>Interjection (interj.)</option>
+                      <option value="phrase" ${dClsWPosSel === 'phrase' ? 'selected' : ''}>Phrase / Idiom</option>
+                      <option value="other" ${dClsWPosSel === 'other' ? 'selected' : ''}>Other...</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="dkClsWPosOtherWrap" style="${dClsWPosSel === 'other' ? '' : 'display:none'}">
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">CUSTOM PART OF SPEECH</div>
+                  <input class="app-input" id="dkClsWPosOther" placeholder="e.g. pron., aux. v., prefix">
+                </div>
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">DEFINITION</div>
+                  <textarea class="app-textarea" id="dkClsWDef" style="min-height:70px" placeholder="Definition (auto-fills if blank)..."></textarea>
+                </div>
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</div>
+                  <textarea class="app-textarea" id="dkClsWQuote" style="min-height:64px" placeholder="Example sentence or quote from reading..."></textarea>
+                </div>
                 <button class="app-btn p" id="dkClsAddWordBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add Word</button>
               </div>
-              <div class="app-list">
-                ${clsWords.length ? clsWords.map(w => `
-                  <div class="app-item" data-dk-open="${escapeHtml(w.id)}" style="cursor:pointer">
-                    <div style="min-width:0">
-                      <div class="w" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos" style="font-weight:400">${escapeHtml(w.pos || '')}</span></div>
-                      <div class="s">${escapeHtml(w.def || (w.synonyms || []).slice(0, 3).join(', '))}</div>
-                    </div>
-                    <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px"><span class="ic">${ICONS.speaker}</span></button>
+
+              <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                  <div class="app-eyebrow set-label">${ms('spellcheck', 'ms-xs')} Class Words (${filteredClsWords.length}${q ? ` / ${clsWords.length}` : ''})</div>
+                  <input class="app-input" id="dkClsWordSearchInp" value="${escapeHtml(dClsWordSearch)}" placeholder="Filter words..." style="width:180px;padding:6px 10px;font-size:12.5px">
+                </div>
+                ${filteredClsWords.length ? `
+                  <div class="app-list" style="max-height:460px;overflow-y:auto;padding-right:4px">
+                    ${filteredClsWords.map(w => `
+                      <div class="app-item" data-dk-open="${escapeHtml(w.id)}" style="cursor:pointer">
+                        <div style="min-width:0;flex:1">
+                          <div class="w" style="font-size:15.5px">${escapeHtml(w.word)} ${w.pos ? `<span class="app-pos" style="font-weight:400">${escapeHtml(w.pos)}</span>` : ''}</div>
+                          <div class="s" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapeHtml(w.def || (w.synonyms || []).slice(0, 3).join(', '))}</div>
+                        </div>
+                        <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px"><span class="ic">${ICONS.speaker}</span></button>
+                      </div>
+                    `).join('')}
                   </div>
-                `).join('') : `<div class="app-card" style="color:var(--mute)">No vocabulary words in this class yet.</div>`}
+                ` : `<div class="app-pos" style="padding:24px 0;text-align:center">${q ? 'No matching words.' : 'No vocabulary words in this class yet.'}</div>`}
               </div>
             </div>
-          ` : dClassSubTab === 'students' ? `
+          `
+          })() : dClassSubTab === 'students' ? `
             <div class="dk-home-grid">
               <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
                 <div class="app-eyebrow set-label">${ms('person_add', 'ms-xs')} Invite Student by Email or @Username</div>
@@ -2071,8 +2125,23 @@ function render() {
                   </div>
                   <div>
                     <div class="app-pos" style="margin-bottom:5px">PART OF SPEECH</div>
-                    <input class="app-input" id="dkCsPosInp" placeholder="e.g. adj., n., v." value="${escapeHtml(dCreateSet.posInp || '')}">
+                    <select class="app-select" id="dkCsPosSel">
+                      <option value="" ${!dCreateSet.posSel ? 'selected' : ''}>Auto-detect</option>
+                      <option value="n." ${dCreateSet.posSel === 'n.' ? 'selected' : ''}>Noun (n.)</option>
+                      <option value="v." ${dCreateSet.posSel === 'v.' ? 'selected' : ''}>Verb (v.)</option>
+                      <option value="adj." ${dCreateSet.posSel === 'adj.' ? 'selected' : ''}>Adjective (adj.)</option>
+                      <option value="adv." ${dCreateSet.posSel === 'adv.' ? 'selected' : ''}>Adverb (adv.)</option>
+                      <option value="prep." ${dCreateSet.posSel === 'prep.' ? 'selected' : ''}>Preposition (prep.)</option>
+                      <option value="conj." ${dCreateSet.posSel === 'conj.' ? 'selected' : ''}>Conjunction (conj.)</option>
+                      <option value="interj." ${dCreateSet.posSel === 'interj.' ? 'selected' : ''}>Interjection (interj.)</option>
+                      <option value="phrase" ${dCreateSet.posSel === 'phrase' ? 'selected' : ''}>Phrase / Idiom</option>
+                      <option value="other" ${dCreateSet.posSel === 'other' ? 'selected' : ''}>Other...</option>
+                    </select>
                   </div>
+                </div>
+                <div id="dkCsPosOtherWrap" style="${dCreateSet.posSel === 'other' ? '' : 'display:none'}">
+                  <div class="app-pos" style="margin-bottom:5px">CUSTOM PART OF SPEECH</div>
+                  <input class="app-input" id="dkCsPosOther" placeholder="e.g. pron., aux. v., prefix" value="${escapeHtml(dCreateSet.posOther || '')}">
                 </div>
                 <div>
                   <div class="app-pos" style="margin-bottom:5px">DEFINITION (AUTO-FILLS IF BLANK)</div>
@@ -3557,7 +3626,8 @@ function render() {
       dueDate: '',
       tab: 'type',
       wordInp: '',
-      posInp: '',
+      posSel: '',
+      posOther: '',
       defInp: '',
       quoteInp: '',
       pasteInp: '',
@@ -3601,8 +3671,15 @@ function render() {
   })
   const dkCsWInp = shell.querySelector('#dkCsWordInp')
   if (dkCsWInp) dkCsWInp.oninput = e => { dCreateSet.wordInp = e.target.value }
-  const dkCsPosInp = shell.querySelector('#dkCsPosInp')
-  if (dkCsPosInp) dkCsPosInp.oninput = e => { dCreateSet.posInp = e.target.value }
+  const dkCsPosSel = shell.querySelector('#dkCsPosSel')
+  const dkCsPosOtherWrap = shell.querySelector('#dkCsPosOtherWrap')
+  if (dkCsPosSel) dkCsPosSel.onchange = e => {
+    dCreateSet.posSel = e.target.value
+    if (dkCsPosOtherWrap) dkCsPosOtherWrap.style.display = dCreateSet.posSel === 'other' ? '' : 'none'
+    if (dCreateSet.posSel === 'other') shell.querySelector('#dkCsPosOther')?.focus()
+  }
+  const dkCsPosOther = shell.querySelector('#dkCsPosOther')
+  if (dkCsPosOther) dkCsPosOther.oninput = e => { dCreateSet.posOther = e.target.value }
   const dkCsDInp = shell.querySelector('#dkCsDefInp')
   if (dkCsDInp) dkCsDInp.oninput = e => { dCreateSet.defInp = e.target.value }
   const dkCsQInp = shell.querySelector('#dkCsQuoteInp')
@@ -3614,7 +3691,7 @@ function render() {
     if (!raw) return showToast('Enter a word first')
     if (dCreateSet.words.some(x => x.word.toLowerCase() === raw.toLowerCase())) return showToast('Word is already in this set')
     let def = dCreateSet.defInp.trim()
-    let pos = (dCreateSet.posInp || '').trim()
+    let pos = dCreateSet.posSel === 'other' ? (dCreateSet.posOther || '').trim() : (dCreateSet.posSel || '').trim()
     let pron = '', synonyms = []
     if (!def || !pos) {
       dCreateSet.busy = true; render()
@@ -3630,7 +3707,7 @@ function render() {
       pos: pos || 'word', pron, def, synonyms,
       quote: dCreateSet.quoteInp.trim()
     }, ...dCreateSet.words]
-    dCreateSet.wordInp = ''; dCreateSet.posInp = ''; dCreateSet.defInp = ''; dCreateSet.quoteInp = ''
+    dCreateSet.wordInp = ''; dCreateSet.posSel = ''; dCreateSet.posOther = ''; dCreateSet.defInp = ''; dCreateSet.quoteInp = ''
     render()
     shell.querySelector('#dkCsWordInp')?.focus()
   }
@@ -3791,11 +3868,26 @@ function render() {
     state._deskTeacherTab = 'add'
     saveState(); render()
   }
+  const dkClsWordSearch = shell.querySelector('#dkClsWordSearchInp')
+  if (dkClsWordSearch) dkClsWordSearch.oninput = e => {
+    dClsWordSearch = e.target.value
+    render()
+    const n = document.getElementById('dkClsWordSearchInp')
+    if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
+  }
+  const dkClsWPosSelEl = shell.querySelector('#dkClsWPosSel')
+  const dkClsWPosOtherWrap = shell.querySelector('#dkClsWPosOtherWrap')
+  if (dkClsWPosSelEl) dkClsWPosSelEl.onchange = e => {
+    dClsWPosSel = e.target.value
+    if (dkClsWPosOtherWrap) dkClsWPosOtherWrap.style.display = dClsWPosSel === 'other' ? '' : 'none'
+    if (dClsWPosSel === 'other') shell.querySelector('#dkClsWPosOther')?.focus()
+  }
   const dkClsAddW = shell.querySelector('#dkClsAddWordBtn')
   if (dkClsAddW) dkClsAddW.onclick = async () => {
     const openCls = getTeacherClasses().find(c => c.id === dOpenClassId)
     const word = (shell.querySelector('#dkClsWWord')?.value || '').trim()
-    let pos = (shell.querySelector('#dkClsWPos')?.value || '').trim()
+    const selPos = shell.querySelector('#dkClsWPosSel')?.value || ''
+    let pos = selPos === 'other' ? (shell.querySelector('#dkClsWPosOther')?.value || '').trim() : selPos.trim()
     let def = (shell.querySelector('#dkClsWDef')?.value || '').trim()
     const quote = (shell.querySelector('#dkClsWQuote')?.value || '').trim()
     if (!openCls || !word) return showToast('Enter a word first')
@@ -3806,6 +3898,7 @@ function render() {
       synonyms = info.synonyms
       if (!pos) pos = info.pos || 'word'
     }
+    dClsWPosSel = ''
     const targets = getSyncedClasses(openCls.id)
     const syncKey = targets.length > 1 ? ('wsync-' + Date.now()) : ''
     const added = targets.map((cls, idx) => ({
