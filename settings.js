@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.10'
-const APP_BUILD = 'vocabulum-pwa-v150'
+const APP_VERSION = '1.2.11'
+const APP_BUILD = 'vocabulum-pwa-v151'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -111,7 +111,14 @@ function getAppIconUrl(size = 192) {
 
 function getSealLogoUrl(size = 192) {
   const id = state.appIcon || 'mesa'
-  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=140`
+  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=151`
+}
+
+function getWordmarkUrl() {
+  const id = state.appIcon || 'mesa'
+  const resolved = document.documentElement.getAttribute('data-theme') || 'light'
+  const mode = (resolved === 'dark' || resolved === 'mesa') ? 'dark' : 'light'
+  return `assets/logos/wordmark/${id}/vocabulum-wordmark-${id}-${mode}.svg?v=151`
 }
 
 function applyAccessibility() {
@@ -571,12 +578,9 @@ function renderAboutTab() {
     <div class="set-stack">
       <div class="set-grid-2">
         <div class="app-card set-card">
-          <div style="display:flex;align-items:center;gap:12px">
-            <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="width:48px;height:48px;border:none;border-radius:0;background:transparent">
-            <div>
-              <div class="serif" style="font-size:20px;line-height:1.15">Vocabulum</div>
-              <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
-            </div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:44px;align-self:flex-start">
+            <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
           </div>
           <div class="about-row"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
           <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
@@ -690,13 +694,10 @@ function render() {
       <div class="desktop-shell active">
         <aside class="dk-sidebar">
           <div class="dk-brand">
-            <a class="dk-logo-btn" href="${backUrl}" style="text-decoration:none">
-              <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
+            <a href="${backUrl}" style="display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit">
+              <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:36px">
+              <div class="app-pos" style="font-size:11px;padding-left:38px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
             </a>
-            <div class="dk-brand-text">
-              <div class="serif" style="font-size:20px;line-height:1.1">Vocabulum</div>
-              <div class="app-pos" style="font-size:11px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
-            </div>
           </div>
           <nav class="dk-nav">
             ${appLinks.map(l => `

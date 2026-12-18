@@ -221,7 +221,7 @@ function render() {
   if (!shell) return
 
   const {
-    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, getDisplayName, getEffectiveClass,
+    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, getWordmarkUrl, getDisplayName, getEffectiveClass,
     getClassMeta, getFeedWords, getAllWords, getWordById, getWordMeta, getCoverForWord,
     getCollectionName, getAssignedBooks, getCurriculumClasses, getTeacherClasses, getSyncedClasses,
     getIndependentLabel, getScheduledSlotLabel, isSaved, toggleSave, schoolAbbrev,
@@ -2050,20 +2050,25 @@ function render() {
   shell.innerHTML = `
     <aside class="dk-sidebar ${collapsed ? 'collapsed' : ''}">
       <div class="dk-brand">
-        ${inSettings ? `
-          <div class="dk-logo-btn" style="cursor:default">
+        ${collapsed ? `
+          <button class="dk-logo-btn" id="dkSidebarToggle" data-tip="Expand Sidebar" aria-label="Expand Sidebar">
             <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
+            <span class="dk-logo-overlay">${ms('left_panel_open', 'ms-sm')}</span>
+          </button>
+        ` : (inSettings ? `
+          <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+            <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:36px">
+            <div class="app-pos" style="font-size:11px;padding-left:38px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
           </div>
         ` : `
-          <button class="dk-logo-btn" id="dkSidebarToggle" data-tip="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}" aria-label="${collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}">
-            <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
-            <span class="dk-logo-overlay">${ms(collapsed ? 'left_panel_open' : 'left_panel_close', 'ms-sm')}</span>
-          </button>
-        `}
-        <div class="dk-brand-text">
-          <div class="serif" style="font-size:20px;line-height:1.1">Vocabulum</div>
-          <div class="app-pos" style="font-size:11px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
-        </div>
+          <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1">
+            <button class="dk-wm-toggle" id="dkSidebarToggle" data-tip="Collapse Sidebar" aria-label="Collapse Sidebar">
+              <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:36px">
+              <span class="dk-wm-collapse-ic">${ms('left_panel_close', 'ms-sm')}</span>
+            </button>
+            <div class="app-pos" style="font-size:11px;padding-left:38px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
+          </div>
+        `)}
       </div>
 
       <nav class="dk-nav">
@@ -3437,7 +3442,7 @@ function render() {
 
 function renderDesktopEntry(shell) {
   const {
-    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, applyTheme, cleanUsername,
+    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, getWordmarkUrl, applyTheme, cleanUsername,
     generateUsername, toggleInterest, STAGES, INTEREST_OPTIONS, ICONS, ms, escapeHtml, showToast,
     speakWord, DB, SCHOOLS
   } = deps
@@ -3721,8 +3726,7 @@ function renderDesktopEntry(shell) {
     <div class="dk-landing">
       <header class="dk-land-nav">
         <a href="/" class="dk-land-brand" id="dkLandHomeLogo" style="text-decoration:none;color:inherit">
-          <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
-          <span class="serif" style="font-size:22px">Vocabulum</span>
+          <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:38px;width:auto;border:none;border-radius:0;background:transparent">
         </a>
         <div style="display:flex;align-items:center;gap:10px">
           <button class="app-btn" id="dkLandTheme" style="flex:none;padding:8px 12px">${ms(state.theme === 'mesa' ? 'landscape' : (state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast')), 'ms-sm')}</button>

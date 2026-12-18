@@ -2177,6 +2177,45 @@ button, input, select, textarea { font-family: inherit; }
   border-radius: 0;
   background: transparent;
 }
+.app-wordmark {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.dk-wm-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.dk-wm-collapse-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mute);
+  opacity: 0;
+  transition: opacity .15s ease, background .15s ease, color .15s ease;
+  flex: none;
+}
+.dk-wm-toggle:hover .dk-wm-collapse-ic {
+  opacity: 1;
+  background: var(--inset);
+  color: var(--ink);
+}
 .book-pick-row {
   display: flex;
   align-items: center;

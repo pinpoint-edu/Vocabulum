@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.10'
-const APP_BUILD = 'vocabulum-pwa-v150'
+const APP_VERSION = '1.2.11'
+const APP_BUILD = 'vocabulum-pwa-v151'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -230,7 +230,13 @@ function getAppIconUrl(size = 192) {
 }
 function getSealLogoUrl(size = 192) {
   const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
-  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=140`
+  return `assets/logos/seal/${id}/vocabulum-${id}-${size}.png?v=151`
+}
+function getWordmarkUrl() {
+  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
+  const resolved = document.documentElement.dataset.theme || 'light'
+  const mode = (resolved === 'dark' || resolved === 'mesa') ? 'dark' : 'light'
+  return `assets/logos/wordmark/${id}/vocabulum-wordmark-${id}-${mode}.svg?v=151`
 }
 function applyAppIcon() {
   const apple = document.querySelector('link[rel="apple-touch-icon"]')
@@ -4032,7 +4038,7 @@ function renderHomePane() {
   pane.innerHTML = `
     ${ptrMarkup()}
     <div class="app-head">
-      <div class="app-brand app-brand-logo"><img src="${getSealLogoUrl(192)}" alt="" class="app-brand-seal"><span>Vocabulum</span></div>
+      <div class="app-brand app-brand-logo"><img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:34px"></div>
       <div style="display:flex;align-items:center;gap:8px">
         <div class="class-wrap">
           <span>${escapeHtml(meta.label)}</span>
@@ -8070,6 +8076,7 @@ async function init() {
     getMasteryRows: () => tMasteryRows,
     getAppIconUrl,
     getSealLogoUrl,
+    getWordmarkUrl,
     getDisplayName,
     getEffectiveClass,
     getClassMeta,

@@ -70,6 +70,13 @@ function applyTheme() {
   document.body.style.backgroundColor = hex
 }
 
+function getWordmarkUrl() {
+  const id = state.appIcon || 'mesa'
+  const resolved = document.documentElement.getAttribute('data-theme') || 'light'
+  const mode = (resolved === 'dark' || resolved === 'mesa') ? 'dark' : 'light'
+  return `assets/logos/wordmark/${id}/vocabulum-wordmark-${id}-${mode}.svg?v=151`
+}
+
 function genPassword(len = 14) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#$%'
   const arr = crypto.getRandomValues(new Uint32Array(len))
@@ -565,13 +572,10 @@ function render() {
       <div class="desktop-shell active">
         <aside class="dk-sidebar">
           <div class="dk-brand">
-            <a class="dk-logo-btn" href="${backUrl}" style="text-decoration:none">
-              <img src="assets/logos/seal/${state.appIcon || 'mesa'}/vocabulum-${state.appIcon || 'mesa'}-192.png?v=141" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
+            <a href="${backUrl}" style="display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit">
+              <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:36px">
+              <div class="app-pos" style="font-size:11px;padding-left:38px">${status.isPlatformAdmin ? 'Owner Console' : 'District Console'}</div>
             </a>
-            <div class="dk-brand-text">
-              <div class="serif" style="font-size:20px;line-height:1.1">Vocabulum</div>
-              <div class="app-pos" style="font-size:11px">${status.isPlatformAdmin ? 'Owner Console' : 'District Console'}</div>
-            </div>
           </div>
           <nav class="dk-nav">
             ${tabs.map(t => `
