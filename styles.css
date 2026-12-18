@@ -3559,9 +3559,14 @@ body.desktop-mode .topic-strip {
   padding: 2px 0 8px;
 }
 .dk-sidebar.collapsed .dk-brand-text,
+.dk-sidebar.collapsed .dk-side-subhead,
 .dk-sidebar.collapsed .dk-nav-label,
 .dk-sidebar.collapsed .dk-badge {
   display: none;
+}
+.dk-sidebar.collapsed .dk-side-cls-btn {
+  justify-content: center;
+  padding: 7px 0 !important;
 }
 .dk-sidebar.collapsed .dk-nav-btn {
   justify-content: center;
