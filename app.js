@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.14'
-const APP_BUILD = 'vocabulum-pwa-v154'
+const APP_VERSION = '1.2.15'
+const APP_BUILD = 'vocabulum-pwa-v155'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -7950,6 +7950,102 @@ document.getElementById('avatarFileInput').onchange = e => {
   handleAvatarFile(e.target.files?.[0])
 }
 
+function getSubjectIcon(subject = '') {
+  const s = String(subject || '').toLowerCase()
+  if (/ap |honors|rhetoric|literature/.test(s)) return 'history_edu'
+  if (/writing|composition|journalism|essay/.test(s)) return 'edit_note'
+  if (/english|ela|reading|lang/.test(s)) return 'auto_stories'
+  if (/history|social|civics|gov/.test(s)) return 'account_balance'
+  if (/bio|anatomy|life/.test(s)) return 'biotech'
+  if (/chem|science|lab/.test(s)) return 'science'
+  if (/phys|engineer/.test(s)) return 'bolt'
+  if (/math|alg|calc|geom|stat/.test(s)) return 'calculate'
+  if (/span|fren|latin|german|world lang|esl|ell/.test(s)) return 'translate'
+  if (/comp|code|tech|cs/.test(s)) return 'code'
+  if (/art|music|drama|theater/.test(s)) return 'palette'
+  if (/psych|socio|phil/.test(s)) return 'psychology'
+  if (/econ|bus|fin/.test(s)) return 'trending_up'
+  return 'menu_book'
+}
+
+async function addCoTeacherToClass(clsId, rawEmail) {
+  const email = String(rawEmail || '').trim().toLowerCase()
+  if (!email || !email.includes('@')) { showToast('Enter a valid co-teacher email'); return false }
+  const tClasses = getTeacherClasses()
+  const cls = tClasses.find(c => c.id === clsId)
+  if (!cls) return false
+  if (cls.isCoTeacher) { showToast('Only the primary teacher can add co-teachers'); return false }
+  if (!Array.isArray(cls.coTeachers)) cls.coTeachers = []
+  if (cls.coTeachers.some(ct => String(ct.email || '').toLowerCase() === email)) {
+    showToast('Already a co-teacher')
+    return false
+  }
+  cls.coTeachers.push({ email, addedAt: Date.now() })
+  saveState()
+  const books = getAssignedBooks().filter(b => b.classId === cls.id || b.subject === cls.name)
+  const customWords = state.customWords.filter(w => w.classId === cls.id || w.source === cls.name)
+  const sharedSets = (state.customSets || []).filter(s => s.shared && s.classId === cls.id)
+  await DB?.publishTeacherClass?.(cls, books, customWords, state.profile.school || '', sharedSets)
+  renderAll()
+  showToast(`Added ${email} as co-teacher`)
+  return true
+}
+
+async function removeCoTeacherFromClass(clsId, rawEmail) {
+  const email = String(rawEmail || '').trim().toLowerCase()
+  const tClasses = getTeacherClasses()
+  const cls = tClasses.find(c => c.id === clsId)
+  if (!cls || cls.isCoTeacher) return false
+  cls.coTeachers = (cls.coTeachers || []).filter(ct => String(ct.email || '').toLowerCase() !== email)
+  saveState()
+  const books = getAssignedBooks().filter(b => b.classId === cls.id || b.subject === cls.name)
+  const customWords = state.customWords.filter(w => w.classId === cls.id || w.source === cls.name)
+  const sharedSets = (state.customSets || []).filter(s => s.shared && s.classId === cls.id)
+  await DB?.publishTeacherClass?.(cls, books, customWords, state.profile.school || '', sharedSets)
+  renderAll()
+  showToast(`Removed co-teacher ${email}`)
+  return true
+}
+
+async function syncCoTaughtClasses() {
+  const user = DB?.getUser?.()
+  if (!user?.email || !DB?.fetchCoTaughtClasses) return
+  const rows = await DB.fetchCoTaughtClasses(user.email)
+  if (!Array.isArray(state.teacherClasses)) state.teacherClasses = []
+  const remoteIds = new Set(rows.map(r => r.id))
+  // Remove stale co-taught classes if removed by owner
+  state.teacherClasses = state.teacherClasses.filter(c => !c.isCoTeacher || remoteIds.has(c.remoteId || c.id))
+  for (const r of rows) {
+    const existing = state.teacherClasses.find(c => (c.remoteId || c.id) === r.id)
+    if (existing) {
+      existing.name = r.name || existing.name
+      existing.subject = r.subject || existing.subject || ''
+      existing.color = r.color || existing.color || 'terracotta'
+      existing.joinCode = r.join_code || existing.joinCode
+      existing.joinLocked = Boolean(r.join_locked)
+      existing.coTeachers = Array.isArray(r.co_teachers_json) ? r.co_teachers_json : []
+      existing.roster = Array.isArray(r.roster_json) ? r.roster_json : existing.roster
+      existing.units = Array.isArray(r.units_json) ? r.units_json : existing.units
+    } else {
+      state.teacherClasses.push({
+        id: r.id,
+        remoteId: r.id,
+        name: r.name,
+        subject: r.subject || '',
+        color: r.color || 'terracotta',
+        joinCode: r.join_code,
+        joinLocked: Boolean(r.join_locked),
+        coTeachers: Array.isArray(r.co_teachers_json) ? r.co_teachers_json : [],
+        roster: Array.isArray(r.roster_json) ? r.roster_json : [],
+        units: Array.isArray(r.units_json) ? r.units_json : [],
+        isCoTeacher: true
+      })
+    }
+  }
+  saveState()
+  renderAll()
+}
+
 function readCardAloud(wordObj, btn) {
   window.VOCABULUM_AUDIO?.readCardAloud?.(wordObj, btn)
 }
@@ -8173,6 +8269,10 @@ async function init() {
     applyAppUpdate,
     getUpdateInfo: () => ({ updateAvailable, updateStatus }),
     getAdminStatus: () => adminStatus,
+    getSubjectIcon,
+    addCoTeacherToClass,
+    removeCoTeacherFromClass,
+    syncCoTaughtClasses,
     readCardAloud,
     toggleSlowAudio,
     openSmartboardWordModal,
@@ -8316,7 +8416,8 @@ async function init() {
       const pendingInvite = sessionStorage.getItem('vocabulum_pending_invite') || ''
       if (pendingInvite) sessionStorage.removeItem('vocabulum_pending_invite')
       if (state.role === 'teacher') {
-        syncPublishedTeacherClasses(getTeacherClasses())
+        syncPublishedTeacherClasses(getTeacherClasses().filter(c => !c.isCoTeacher))
+        syncCoTaughtClasses()
         refreshTeacherRosters()
         startTeacherRosterRealtime()
       } else if (user.email) {

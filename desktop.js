@@ -1629,6 +1629,29 @@ function render() {
                 ` : `<div class="app-pos">No students on this roster yet. Invite by email or @username on the left, share the class code, or sync from Google Classroom.</div>`}
               </div>
             </div>
+
+            <div class="app-card" style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                <div class="app-eyebrow set-label">${ms('co_present', 'ms-xs')} Co-Teachers (${(openCls.coTeachers || []).length})</div>
+                ${openCls.isCoTeacher ? `<span class="app-pill" style="font-size:11px">You are a Co-Teacher</span>` : ''}
+              </div>
+              ${!openCls.isCoTeacher ? `
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <input class="app-input" id="dkAddCoTeachInp" type="email" placeholder="Invite co-teacher by email..." style="flex:1;min-width:200px">
+                  <button class="app-btn p" id="dkAddCoTeachBtn" style="flex:none;padding:9px 15px">${ms('person_add', 'ms-sm')} Add Co-Teacher</button>
+                </div>
+              ` : ''}
+              ${(openCls.coTeachers || []).length ? `
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  ${(openCls.coTeachers || []).map(ct => `
+                    <div class="about-row">
+                      <span><b>${escapeHtml(ct.email)}</b> <small style="color:var(--mute)">· Co-Teacher</small></span>
+                      ${!openCls.isCoTeacher ? `<button class="sq-del-btn icon-only" data-dk-rmcoteach="${escapeHtml(ct.email)}" title="Remove co-teacher" aria-label="Remove co-teacher">${ms('delete', 'ms-xs')}</button>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="app-pos" style="font-size:12.5px">No co-teachers added yet. Co-teachers can manage books, sets, and words for this class.</div>`}
+            </div>
           ` : `
             ${(() => {
               const trouble = mRows.filter(r => r.missPct > 0).sort((a, b) => b.missPct - a.missPct).slice(0, 3)
@@ -2089,6 +2112,29 @@ function render() {
             </a>
           `
         })()}
+        ${isTeacher && !inSettings ? (() => {
+          const tList = getTeacherClasses()
+          const gcPalette = ['terracotta', 'sage', 'slate', 'ochre']
+          if (!tList.length) return ''
+          return `
+            <div class="dk-side-divider"></div>
+            <div class="dk-side-subhead">Teaching</div>
+            <div class="dk-side-cls-list">
+              ${tList.map((c, idx) => {
+                const cTheme = c.color || gcPalette[idx % gcPalette.length]
+                const subjIc = deps.getSubjectIcon ? deps.getSubjectIcon(c.subject || c.name) : 'menu_book'
+                const isOpen = activeTab === 'classes' && dOpenClassId === c.id
+                return `
+                  <button class="dk-nav-btn dk-side-cls-btn ${isOpen ? 'on' : ''}" data-dk-sidecls="${escapeHtml(c.id)}" data-tip="${escapeHtml(c.name)}${c.isCoTeacher ? ' (Co-Teacher)' : ''}">
+                    <span class="dk-side-cls-ic ${escapeHtml(cTheme)}">${ms(subjIc, 'ms-xs')}</span>
+                    <span class="dk-nav-label" style="flex:1;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.name)}</span>
+                    ${c.isCoTeacher ? `<span class="dk-badge" title="Co-Teacher" style="font-size:9.5px;padding:1px 5px">Co</span>` : ''}
+                  </button>
+                `
+              }).join('')}
+            </div>
+          `
+        })() : ''}
         ${inSettings ? `
           <div class="dk-side-divider"></div>
           <div class="dk-side-subhead">Settings</div>
@@ -2154,6 +2200,7 @@ function render() {
     btn.onclick = () => {
       if (isTeacher) {
         state._deskTeacherTab = btn.dataset.dkNav
+        if (btn.dataset.dkNav === 'classes') dOpenClassId = null
         pushDesktopUrl(btn.dataset.dkNav === 'classes' ? '/teacher' : `/teacher/${btn.dataset.dkNav}`)
       } else {
         state.tab = btn.dataset.dkNav
@@ -2162,6 +2209,31 @@ function render() {
       }
       saveState()
       render()
+    }
+  })
+  shell.querySelectorAll('[data-dk-sidecls]').forEach(btn => {
+    btn.onclick = () => {
+      state._deskTeacherTab = 'classes'
+      dOpenClassId = btn.dataset.dkSidecls
+      dClassSubTab = 'books'
+      saveState()
+      pushDesktopUrl('/teacher')
+      render()
+      deps.refreshTeacherRosters?.(dOpenClassId)
+    }
+  })
+  const addCoBtn = shell.querySelector('#dkAddCoTeachBtn')
+  const addCoInp = shell.querySelector('#dkAddCoTeachInp')
+  if (addCoInp && addCoBtn) addCoInp.onkeydown = e => { if (e.key === 'Enter') addCoBtn.click() }
+  if (addCoBtn && dOpenClassId) addCoBtn.onclick = async () => {
+    const em = (addCoInp?.value || '').trim()
+    if (await deps.addCoTeacherToClass?.(dOpenClassId, em)) {
+      if (addCoInp) addCoInp.value = ''
+    }
+  }
+  shell.querySelectorAll('[data-dk-rmcoteach]').forEach(btn => {
+    btn.onclick = () => {
+      if (dOpenClassId) deps.removeCoTeacherFromClass?.(dOpenClassId, btn.dataset.dkRmcoteach)
     }
   })
   const dkLogin = shell.querySelector('#dkOpenLoginBtn')

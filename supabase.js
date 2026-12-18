@@ -889,11 +889,13 @@ async function publishTeacherClass(cls, books, customWords, school = '', sharedS
       teacher_id: currentUser.id,
       name: cls.name,
       school: school || '',
+      subject: cls.subject || '',
       color: cls.color || 'terracotta',
       sync_group: '',
       books_json: books || [],
       custom_words_json: customWords || [],
       roster_json: Array.isArray(cls.roster) ? cls.roster : [],
+      co_teachers_json: Array.isArray(cls.coTeachers) ? cls.coTeachers : [],
       sets_json: Array.isArray(sharedSets) ? sharedSets : [],
       units_json: Array.isArray(cls.units) ? cls.units : [],
       join_locked: Boolean(cls.joinLocked),
@@ -904,6 +906,25 @@ async function publishTeacherClass(cls, books, customWords, school = '', sharedS
     return { ok: true, joinCode: code, remoteId }
   } catch (e) {
     return { ok: false, error: String(e?.message || e) }
+  }
+}
+
+async function fetchCoTaughtClasses(email) {
+  const sb = await getClient()
+  const clean = String(email || currentUser?.email || '').trim().toLowerCase()
+  if (!sb || !clean) return []
+  try {
+    const { data, error } = await sb
+      .from('classes')
+      .select('id, join_code, teacher_id, name, school, subject, color, join_locked, books_json, custom_words_json, roster_json, co_teachers_json, sets_json, units_json, updated_at')
+      .neq('teacher_id', currentUser?.id || '00000000-0000-0000-0000-000000000000')
+    if (error || !Array.isArray(data)) return []
+    return data.filter(row =>
+      Array.isArray(row.co_teachers_json) &&
+      row.co_teachers_json.some(ct => String(ct?.email || '').trim().toLowerCase() === clean)
+    )
+  } catch {
+    return []
   }
 }
 
@@ -1452,6 +1473,7 @@ window.VOCABULUM_DB = {
   makeJoinCode,
   getRemoteClassId,
   publishTeacherClass,
+  fetchCoTaughtClasses,
   deleteTeacherClass,
   leaveStudentClass,
   syncStudentRemoteClasses,

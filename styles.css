@@ -4138,23 +4138,48 @@ body.desktop-mode textarea:focus-visible {
 }
 
 /* ---------- 5 Rich Dark Class Color Themes + Active Button Tinting ---------- */
-.dk-gc-banner.terracotta, .dk-gc-card-head.terracotta, .stu-cls-hero.terracotta {
+.dk-gc-banner.terracotta, .dk-gc-card-head.terracotta, .stu-cls-hero.terracotta, .dk-side-cls-ic.terracotta {
   background: linear-gradient(135deg, #983928 0%, #b84a36 100%);
 }
-.dk-gc-banner.forest, .dk-gc-card-head.forest, .stu-cls-hero.forest,
-.dk-gc-banner.sage, .dk-gc-card-head.sage, .stu-cls-hero.sage {
+.dk-gc-banner.forest, .dk-gc-card-head.forest, .stu-cls-hero.forest, .dk-side-cls-ic.forest,
+.dk-gc-banner.sage, .dk-gc-card-head.sage, .stu-cls-hero.sage, .dk-side-cls-ic.sage {
   background: linear-gradient(135deg, #214e38 0%, #2f6b4f 100%);
 }
-.dk-gc-banner.amber, .dk-gc-card-head.amber, .stu-cls-hero.amber,
-.dk-gc-banner.ochre, .dk-gc-card-head.ochre, .stu-cls-hero.ochre {
+.dk-gc-banner.amber, .dk-gc-card-head.amber, .stu-cls-hero.amber, .dk-side-cls-ic.amber,
+.dk-gc-banner.ochre, .dk-gc-card-head.ochre, .stu-cls-hero.ochre, .dk-side-cls-ic.ochre {
   background: linear-gradient(135deg, #7a5214 0%, #9c6b1f 100%);
 }
-.dk-gc-banner.navy, .dk-gc-card-head.navy, .stu-cls-hero.navy,
-.dk-gc-banner.slate, .dk-gc-card-head.slate, .stu-cls-hero.slate {
+.dk-gc-banner.navy, .dk-gc-card-head.navy, .stu-cls-hero.navy, .dk-side-cls-ic.navy,
+.dk-gc-banner.slate, .dk-gc-card-head.slate, .stu-cls-hero.slate, .dk-side-cls-ic.slate {
   background: linear-gradient(135deg, #1d3552 0%, #2a4c73 100%);
 }
-.dk-gc-banner.plum, .dk-gc-card-head.plum, .stu-cls-hero.plum {
+.dk-gc-banner.plum, .dk-gc-card-head.plum, .stu-cls-hero.plum, .dk-side-cls-ic.plum {
   background: linear-gradient(135deg, #651f42 0%, #872b59 100%);
+}
+.dk-side-cls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+  max-height: 320px;
+}
+.dk-side-cls-btn {
+  padding: 7px 9px !important;
+  gap: 9px !important;
+}
+.dk-side-cls-ic {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
+}
+.dk-side-cls-ic .material-symbols-rounded {
+  font-size: 16px;
 }
 
 [data-cls-theme="terracotta"] { --red: #b84a36; }
