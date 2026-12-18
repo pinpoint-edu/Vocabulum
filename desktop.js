@@ -45,6 +45,14 @@ let dDevTapCount = 0
 let dClassSubTab = 'books' // 'books' | 'words' | 'students' | 'grades'
 let dFullscreenCode = null // { name, code }
 let dLibExpanded = false
+let dCreateBookMode = false
+let dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
+let dCreateLookupTimer = null
+let dShowPassage = false
+let dPdfScope = 'chapters' // 'chapters' | 'pages'
+let dPdfPagesInp = ''
+let dPdfSelectedChIdxs = new Set([0])
+let dWordCount = 10
 
 function isDesktopViewport() {
   return window.innerWidth >= 860 && !(window.navigator.standalone === true)
@@ -1340,10 +1348,10 @@ function render() {
                 ${[openCls.teacherName || getDisplayName(), openCls.period, openCls.room, openCls.subject].filter(Boolean).length ? `<div style="font-size:13.5px;color:rgba(255,255,255,.88)">${escapeHtml([openCls.teacherName || getDisplayName(), openCls.period, openCls.room, openCls.subject].filter(Boolean).join(' · '))}</div>` : ''}
               </div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                <button class="dk-gc-code-pill ${openCls.joinLocked ? 'locked' : ''}" ${openCls.joinLocked ? 'disabled tabindex="-1" aria-disabled="true"' : `data-dk-fscode="${openCls.id}"`} title="${openCls.joinLocked ? 'Join is locked' : 'Display fullscreen on smartboard'}">
+                <button class="dk-gc-code-pill" data-dk-fscode="${openCls.id}" title="${openCls.joinLocked ? 'Join is locked' : 'Display fullscreen on smartboard'}">
                   <span style="font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:.06em">Class Code</span>
                   <span style="font:700 20px 'Geist',sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums">${escapeHtml(openCls.joinCode || '')}</span>
-                  ${ms('fullscreen', 'ms-sm')}
+                  ${ms(openCls.joinLocked ? 'lock' : 'fullscreen', 'ms-sm')}
                 </button>
                 <div class="cls-dots-wrap">
                   <button class="cls-dots-btn on-dark banner-match" data-dk-tclsmenu-btn="${escapeHtml(openCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-md')}</button>
@@ -1745,13 +1753,11 @@ function render() {
                       </div>
                       <div class="dk-gc-card-body">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                          ${c.joinLocked ? '' : `
-                            <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
-                              <span>${escapeHtml(c.joinCode || '')}</span>
-                              ${ms('fullscreen', 'ms-xs')}
-                            </button>
-                          `}
-                          <button class="app-btn p" data-dk-opencls="${c.id}" style="flex:none;padding:7px 14px;font-size:13px;margin-left:auto">Open Class →</button>
+                          <button class="dk-code-chip" data-dk-fscode="${c.id}" title="${c.joinLocked ? 'Join is locked' : 'Display fullscreen join code'}">
+                            <span>${escapeHtml(c.joinCode || '')}</span>
+                            ${ms(c.joinLocked ? 'lock' : 'fullscreen', 'ms-xs')}
+                          </button>
+                          <button class="app-btn p" data-dk-opencls="${c.id}" style="flex:none;padding:7px 14px;font-size:13px">Open Class →</button>
                         </div>
                       </div>
                     </div>
@@ -1922,21 +1928,94 @@ function render() {
         return `<p class="cr-para"><span class="cr-pnum">¶${p.index}</span>${body}</p>`
       }).join('')
 
-      mainHtml = dSelectedBook ? `
+      const isPdfBook = Boolean(dSelectedBook?.isCustomPdf && Array.isArray(dSelectedBook.pages) && dSelectedBook.pages.length)
+      const hasAnalyzableText = isPdfBook || (Boolean(dSelectedBook?.hasFullText) && dChapters.length > 0 && state.districtPlan)
+
+      mainHtml = dCreateBookMode ? `
+        <div class="dk-top">
+          <div style="display:flex;align-items:center;gap:12px">
+            <button class="app-btn" id="dkCancelCreateBook" style="flex:none;padding:8px 12px">${ms('arrow_back', 'ms-sm')} Back</button>
+            <div>
+              <div class="app-eyebrow">CUSTOM BOOK</div>
+              <h1 class="dk-h1" style="font-size:26px">Create a Book</h1>
+            </div>
+          </div>
+          <button class="app-btn p" id="dkCreateBookContinue" style="flex:none;padding:9px 18px" ${dCreateBook.analyzing || !dCreateBook.title.trim() ? 'disabled' : ''}>
+            ${ms('arrow_forward', 'ms-sm')} Continue to Words
+          </button>
+        </div>
+
+        <div class="app-card" style="display:flex;flex-direction:column;gap:18px;max-width:860px">
+          <div class="cb-grid">
+            <label class="cb-cover-box" title="Upload book cover image">
+              <input type="file" id="dkCbCoverFile" accept="image/*" style="display:none">
+              ${dCreateBook.cover
+                ? `<img src="${escapeHtml(dCreateBook.cover)}" alt="">`
+                : `${ms('add_photo_alternate', 'ms-md')}<span style="font-size:12.5px;font-weight:600">Upload Cover</span><span style="font-size:11px">PNG or JPG</span>`}
+            </label>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div class="name-row">
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px">BOOK TITLE</div>
+                  <input class="app-input" id="dkCbTitle" placeholder="e.g. The Outsiders" value="${escapeHtml(dCreateBook.title)}">
+                </div>
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px">AUTHOR (OPTIONAL)</div>
+                  <input class="app-input" id="dkCbAuthor" placeholder="e.g. S. E. Hinton" value="${escapeHtml(dCreateBook.author)}">
+                </div>
+              </div>
+
+              <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
+                <div class="app-eyebrow set-label">${ms('search', 'ms-xs')} Quick Cover &amp; Title Lookup</div>
+                <input class="app-input" id="dkCbLookupInp" placeholder="Search for a book cover and title..." value="${escapeHtml(dCreateBook.lookupQ)}">
+                ${dCreateBook.lookupBusy ? `<div class="app-pos" style="font-size:12px"><span class="search-dots">Searching</span></div>` : ''}
+                ${dCreateBook.lookupRes.length ? `
+                  <div class="cb-lookup-list">
+                    ${dCreateBook.lookupRes.slice(0, 6).map((b, idx) => `
+                      <button type="button" class="cb-lookup-item" data-dk-cblookup="${idx}">
+                        ${b.cover ? `<img src="${escapeHtml(b.cover)}" alt="">` : `<div style="width:34px;height:48px;border-radius:6px;background:var(--inset);display:flex;align-items:center;justify-content:center">${ms('menu_book', 'ms-xs')}</div>`}
+                        <div style="min-width:0;flex:1">
+                          <div style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
+                          <div class="app-pos" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author || '')}</div>
+                        </div>
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:8px">
+            <div class="app-eyebrow set-label">${ms('picture_as_pdf', 'ms-xs')} Book PDF (Auto-Sort Chapters &amp; Pages)</div>
+            <label class="cb-pdf-drop">
+              <input type="file" id="dkCbPdfFile" accept=".pdf,application/pdf" style="display:none">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                ${ms('upload_file', 'ms-md')}
+                <div style="min-width:0">
+                  <div style="font-weight:600;font-size:13.5px">${dCreateBook.analyzing ? `<span class="search-dots">${escapeHtml(dCreateBook.progress || 'Analyzing PDF')}</span>` : (dCreateBook.pdfName ? escapeHtml(dCreateBook.pdfName) : 'Upload a PDF of the book')}</div>
+                  <div class="app-pos" style="font-size:12px">${dCreateBook.numPages ? `${dCreateBook.numPages} page${dCreateBook.numPages === 1 ? '' : 's'} · ${dCreateBook.chapters.length} chapter${dCreateBook.chapters.length === 1 ? '' : 's'} detected` : 'We sort it by chapter and page so you can pull words from any section.'}</div>
+                </div>
+              </div>
+              <span class="chip-btn">${dCreateBook.pdfName ? 'Replace PDF' : 'Choose PDF'}</span>
+            </label>
+          </div>
+        </div>
+      ` : dSelectedBook ? `
         <div class="dk-top">
           <div style="display:flex;align-items:center;gap:12px">
             <button class="app-btn" id="dkBackBooks" style="flex:none;padding:8px 12px">${ms('arrow_back', 'ms-sm')} Library</button>
-            ${dSelectedBook.cover ? `<img src="${dSelectedBook.cover}" style="width:40px;height:56px;object-fit:cover;border-radius:7px;border:1px solid var(--line)" alt="">` : ''}
+            ${dSelectedBook.cover ? `<img src="${escapeHtml(dSelectedBook.cover)}" style="width:40px;height:56px;object-fit:cover;border-radius:7px;border:1px solid var(--line)" alt="">` : ''}
             <div>
-              <div class="app-eyebrow">${escapeHtml(dSelectedBook.author)} · ${state.districtPlan ? 'FULL TEXT' : 'MANUAL WORDS & QUOTES'}</div>
+              <div class="app-eyebrow">${escapeHtml(dSelectedBook.author || 'Custom Book')}${isPdfBook ? ` · ${dSelectedBook.numPages} PAGES` : ''}</div>
               <h1 class="dk-h1" style="font-size:26px">${escapeHtml(dSelectedBook.title)}</h1>
             </div>
           </div>
-          <div style="display:flex;gap:8px;align-items:center">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <select class="app-select" id="dkTargetClsSel" style="width:auto">
               ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
             </select>
-            ${state.districtPlan ? `
+            ${!isPdfBook && hasAnalyzableText ? `
               <select class="app-select" id="dkChSel" style="width:auto">
                 ${dChapters.map((c, idx) => `<option value="${idx}" ${idx === dChapterIdx ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
               </select>
@@ -1944,29 +2023,78 @@ function render() {
           </div>
         </div>
         ${syncedPeers.length ? `<div class="app-pos set-label" style="color:var(--red);margin-top:-6px">${ms('sync', 'ms-xs')} Changes also sync to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
-        <div class="dk-reader-grid">
-          <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-            ${state.districtPlan ? `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-                <div class="app-seg" style="min-width:250px">
-                  <button class="${dReaderMode === 'reader' ? 'on' : ''}" data-dk-rmode="reader">${ms('auto_stories', 'ms-xs')}Read Chapter</button>
-                  <button class="${dReaderMode === 'paragraphs' ? 'on' : ''}" data-dk-rmode="paragraphs">${ms('format_list_numbered', 'ms-xs')}Paragraphs</button>
+
+        <div class="dk-simple-picker">
+          <div class="app-card" style="display:flex;flex-direction:column;gap:14px">
+            ${hasAnalyzableText ? `
+              ${isPdfBook ? `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                  <div class="app-seg" style="min-width:220px">
+                    <button type="button" class="${dPdfScope === 'chapters' ? 'on' : ''}" data-dk-pdfscope="chapters">${ms('menu_book', 'ms-xs')} Chapters</button>
+                    <button type="button" class="${dPdfScope === 'pages' ? 'on' : ''}" data-dk-pdfscope="pages">${ms('find_in_page', 'ms-xs')} Page Numbers</button>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <select class="app-select" id="dkWordCountSel" style="width:auto;padding:7px 10px;font-size:12.5px">
+                      ${[6, 10, 15, 20].map(n => `<option value="${n}" ${dWordCount === n ? 'selected' : ''}>Top ${n} words</option>`).join('')}
+                    </select>
+                    <button type="button" class="app-btn p" id="dkAutoGen" style="flex:none;padding:8px 14px" ${dBusy ? 'disabled' : ''}>${ms('auto_awesome', 'ms-xs')} ${dBusy ? 'Finding...' : 'Pull Words'}</button>
+                  </div>
                 </div>
-                ${dReaderMode === 'reader'
-                  ? `<button class="app-btn p" id="dkUsePicked" style="flex:none;padding:8px 14px" ${dBusy || !dPickedWords.size ? 'disabled' : ''}>${dBusy ? 'Looking Up…' : `Use Tapped (${dPickedWords.size})`}</button>`
-                  : `<button class="app-btn p" id="dkAutoGen" style="flex:none;padding:8px 14px" ${dBusy ? 'disabled' : ''}>${dBusy ? 'Generating…' : 'Auto-Generate Vocab'}</button>`}
-              </div>
-              ${dReaderMode === 'reader' ? `
-                <div class="app-pos">Highlighted = recommended vocabulary. Click any word to select it.</div>
-                <div class="chapter-reader" id="dkReaderBox" style="max-height:520px">${renderReader()}</div>
+                ${dPdfScope === 'chapters' ? `
+                  <div>
+                    <div class="app-pos" style="font-size:12px;margin-bottom:8px">Pick one or more chapters:</div>
+                    <div class="dk-word-chip-cloud">
+                      ${dChapters.map((ch, idx) => `
+                        <button type="button" class="dk-word-chip ${dPdfSelectedChIdxs.has(idx) ? 'on' : ''}" data-dk-pdfch="${idx}">${escapeHtml(ch.label)}</button>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : `
+                  <div>
+                    <div class="app-pos" style="font-size:12px;margin-bottom:6px">Enter page number(s) from 1 to ${dSelectedBook.numPages} (e.g. 12, 14-18, 25):</div>
+                    <input class="app-input" id="dkPdfPagesInp" placeholder="e.g. 1-5, 12, 18-22" value="${escapeHtml(dPdfPagesInp)}">
+                  </div>
+                `}
               ` : `
-                <select class="app-select" id="dkParaSel">
-                  <option value="-1" ${dParaIdx === -1 ? 'selected' : ''}>All of ${escapeHtml(dChapters[dChapterIdx]?.label || 'Chapter')}</option>
-                  ${dParagraphs.map((p, idx) => `<option value="${idx}" ${idx === dParaIdx ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('')}
-                </select>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                  <div class="app-eyebrow set-label">${ms('auto_awesome', 'ms-xs')} Suggested Words</div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <select class="app-select" id="dkWordCountSel" style="width:auto;padding:7px 10px;font-size:12.5px">
+                      ${[6, 10, 15, 20].map(n => `<option value="${n}" ${dWordCount === n ? 'selected' : ''}>Top ${n} words</option>`).join('')}
+                    </select>
+                    <button type="button" class="app-btn p" id="dkAutoGen" style="flex:none;padding:8px 14px" ${dBusy ? 'disabled' : ''}>${ms('auto_awesome', 'ms-xs')} ${dBusy ? 'Finding...' : 'Auto-Pick'}</button>
+                  </div>
+                </div>
               `}
+
+              ${dRecSet.size ? `
+                <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                    <div class="app-pos" style="font-size:12px">Tap any words below to add them:</div>
+                    ${dPickedWords.size ? `<button type="button" class="app-btn p" id="dkUsePicked" style="flex:none;padding:6px 12px;font-size:12.5px" ${dBusy ? 'disabled' : ''}>${dBusy ? 'Loading...' : `Add Selected (${dPickedWords.size})`}</button>` : ''}
+                  </div>
+                  <div class="dk-word-chip-cloud">
+                    ${[...dRecSet].slice(0, 28).map(w => `
+                      <button type="button" class="dk-word-chip ${dPickedWords.has(w) ? 'on' : ''}" data-dk-rchip="${escapeHtml(w)}">${escapeHtml(w[0].toUpperCase() + w.slice(1))}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              ${dParagraphs.length ? `
+                <div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+                  <button type="button" class="chip-btn" id="dkTogglePassage" style="align-self:flex-start">${ms(dShowPassage ? 'expand_less' : 'menu_book', 'ms-xs')} ${dShowPassage ? 'Hide Passage Text' : 'Browse Passage Text'}</button>
+                  ${dShowPassage ? `<div class="chapter-reader" id="dkReaderBox" style="max-height:360px">${renderReader()}</div>` : ''}
+                </div>
+              ` : ''}
             ` : `
-              <div class="district-lock-pill">${ms('lock', 'ms-xs')} Full-text chapters &amp; auto-extraction are on the District Plan. Add words &amp; quotes manually for free:</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div class="app-eyebrow set-label">${ms('edit_note', 'ms-xs')} Add Words Manually</div>
+                <label class="chip-btn" style="cursor:pointer">
+                  <input type="file" id="dkAttachPdfFile" accept=".pdf,application/pdf" style="display:none">
+                  ${ms('picture_as_pdf', 'ms-xs')} Upload PDF Instead
+                </label>
+              </div>
               <div class="name-row">
                 <div>
                   <div class="app-pos" style="margin-bottom:5px">WORD</div>
@@ -1979,15 +2107,16 @@ function render() {
               </div>
               <div>
                 <div class="app-pos" style="margin-bottom:5px">BOOK QUOTE (OPTIONAL)</div>
-                <textarea class="app-textarea" id="dkFreeQuote" placeholder="Paste or type a quote from ${escapeHtml(dSelectedBook.title)}..." style="min-height:90px"></textarea>
+                <textarea class="app-textarea" id="dkFreeQuote" placeholder="Paste or type a quote from ${escapeHtml(dSelectedBook.title)}..." style="min-height:80px"></textarea>
               </div>
-              <button class="app-btn p" id="dkFreeAddBtn" style="align-self:flex-start;padding:10px 18px" ${dBusy ? 'disabled' : ''}>${ms('add_circle', 'ms-sm')} ${dBusy ? 'Looking Up…' : 'Add Word & Quote'}</button>
+              <button class="app-btn p" id="dkFreeAddBtn" style="align-self:flex-start;padding:9px 16px" ${dBusy ? 'disabled' : ''}>${ms('add_circle', 'ms-sm')} ${dBusy ? 'Looking Up...' : 'Add Word'}</button>
             `}
           </div>
+
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow">Selected Words (${dSelWordIds.size})</div>
+            <div class="app-eyebrow">Words to Assign (${dSelWordIds.size})</div>
             ${dGenWords.length ? `
-              <div class="app-list" style="max-height:460px;overflow-y:auto">
+              <div class="app-list" style="max-height:420px;overflow-y:auto">
                 ${dGenWords.map(w => {
                   const on = dSelWordIds.has(w.id)
                   return `
@@ -1996,7 +2125,6 @@ function render() {
                       <div style="flex:1;min-width:0">
                         <div class="serif" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos">${escapeHtml(w.pos)}</span></div>
                         <div style="font-size:12.5px;margin-top:2px">${escapeHtml(w.def)}</div>
-                        <div class="app-pos" style="margin-top:2px">${escapeHtml((w.synonyms || []).join(', '))}</div>
                       </div>
                       <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:30px;height:30px"><span class="ic">${ICONS.speaker}</span></button>
                     </div>
@@ -2008,18 +2136,21 @@ function render() {
                 <input class="app-input" id="dkDueDateInp" type="date">
               </div>
               <button class="app-btn saved" id="dkAssignBtn" style="width:100%">${ms('check_circle', 'ms-sm')} Assign to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')}</button>
-            ` : `<div class="app-pos" style="padding:20px 0">Tap words in the chapter or click Auto-Generate to review &amp; assign vocabulary.</div>`}
+            ` : `<div class="app-pos" style="padding:18px 0">Pick words on the left or click Pull Words to review and assign them.</div>`}
           </div>
         </div>
       ` : `
         <div class="dk-top">
           <div>
-            <div class="app-eyebrow">70,000+ PUBLIC DOMAIN CLASSICS &amp; MODERN BOOK COVERS</div>
+            <div class="app-eyebrow">LIBRARY &amp; CUSTOM BOOKS</div>
             <h1 class="dk-h1">Add Book</h1>
           </div>
-          <input class="app-input" id="dkBookSearch" placeholder="Search any book or author (Gutendex + Open Library)..." value="${escapeHtml(desktopBookQuery)}" style="width:340px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <input class="app-input" id="dkBookSearch" placeholder="Search books or authors..." value="${escapeHtml(desktopBookQuery)}" style="width:280px">
+            <button type="button" class="app-btn p" id="dkOpenCreateBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Create Book</button>
+          </div>
         </div>
-        ${dExtBusy ? `<div class="app-pos" style="font-size:12.5px">Searching 70,000+ public domain classics &amp; Open Library...</div>` : ''}
+        ${dExtBusy ? `<div class="app-pos" style="font-size:12.5px"><span class="search-dots">Searching</span></div>` : ''}
         <div class="dk-word-grid">
           ${results.map((b, i) => `
             <button class="book-pick-row" data-dk-bpick="${i}">
@@ -3232,7 +3363,10 @@ function render() {
     btn.onclick = e => {
       e.stopPropagation()
       const cls = getTeacherClasses().find(c => c.id === btn.dataset.dkFscode)
-      if (cls && !cls.joinLocked) { dFullscreenCode = { id: cls.id, name: cls.name, code: cls.joinCode || '' }; render() }
+      if (!cls) return
+      if (cls.joinLocked) return showToast('Join is locked. Unlock to project code.')
+      dFullscreenCode = { id: cls.id, name: cls.name, code: cls.joinCode || '' }
+      render()
     }
   })
   shell.querySelectorAll('[data-dk-copyinv]').forEach(btn => {
@@ -3361,11 +3495,177 @@ function render() {
     const n = document.getElementById('dkBookSearch')
     if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
   }
+  const getActiveBookTextAndLabel = () => {
+    const isPdf = Boolean(dSelectedBook?.isCustomPdf && Array.isArray(dSelectedBook.pages) && dSelectedBook.pages.length)
+    if (isPdf) {
+      if (dPdfScope === 'pages') {
+        const nums = BOOKS.parsePageSelection(dPdfPagesInp, dSelectedBook.numPages)
+        if (!nums.length) return { text: '', label: '' }
+        const set = new Set(nums)
+        const text = dSelectedBook.pages.filter(p => set.has(p.page)).map(p => p.text).join('\n\n')
+        return { text, label: nums.length === 1 ? `Page ${nums[0]}` : `Pages ${dPdfPagesInp.trim()}` }
+      }
+      const idxs = [...dPdfSelectedChIdxs].filter(i => dChapters[i]).sort((a, b) => a - b)
+      if (!idxs.length && dChapters.length) idxs.push(0)
+      const text = idxs.map(i => dChapters[i].text).join('\n\n')
+      const label = idxs.length === 1 ? dChapters[idxs[0]].label : `${idxs.length} Chapters`
+      return { text, label }
+    }
+    const ch = dChapters[dChapterIdx]
+    return ch ? { text: ch.text, label: ch.label } : { text: '', label: '' }
+  }
   const loadDeskCh = idx => {
-    const ch = dChapters[idx]
-    dParagraphs = ch ? BOOKS.splitChapterParagraphs(ch.text) : []
-    dRecSet = ch ? BOOKS.getRecommendedWordSet(ch.text, 34) : new Set()
+    dChapterIdx = idx
+    const { text } = getActiveBookTextAndLabel()
+    dParagraphs = text ? BOOKS.splitChapterParagraphs(text) : []
+    dRecSet = text ? BOOKS.getRecommendedWordSet(text, 34) : new Set()
     dPickedWords = new Set()
+  }
+  const compressCoverFile = file => new Promise(resolve => {
+    const fr = new FileReader()
+    fr.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const maxW = 360, maxH = 540
+        const sc = Math.min(1, maxW / img.width, maxH / img.height)
+        const cv = document.createElement('canvas')
+        cv.width = Math.max(1, Math.round(img.width * sc))
+        cv.height = Math.max(1, Math.round(img.height * sc))
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height)
+        resolve(cv.toDataURL('image/jpeg', 0.82))
+      }
+      img.onerror = () => resolve(String(fr.result || ''))
+      img.src = String(fr.result || '')
+    }
+    fr.onerror = () => resolve('')
+    fr.readAsDataURL(file)
+  })
+  const dkOpenCb = shell.querySelector('#dkOpenCreateBook')
+  if (dkOpenCb) dkOpenCb.onclick = () => {
+    dCreateBookMode = true
+    dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
+    render()
+  }
+  const dkCancelCb = shell.querySelector('#dkCancelCreateBook')
+  if (dkCancelCb) dkCancelCb.onclick = () => { dCreateBookMode = false; render() }
+  const dkCbTitle = shell.querySelector('#dkCbTitle')
+  if (dkCbTitle) dkCbTitle.oninput = e => {
+    dCreateBook.title = e.target.value
+    const btn = shell.querySelector('#dkCreateBookContinue')
+    if (btn) btn.disabled = dCreateBook.analyzing || !dCreateBook.title.trim()
+  }
+  const dkCbAuthor = shell.querySelector('#dkCbAuthor')
+  if (dkCbAuthor) dkCbAuthor.oninput = e => { dCreateBook.author = e.target.value }
+  const dkCbCoverFile = shell.querySelector('#dkCbCoverFile')
+  if (dkCbCoverFile) dkCbCoverFile.onchange = async e => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    dCreateBook.cover = await compressCoverFile(f)
+    render()
+  }
+  const dkCbLookup = shell.querySelector('#dkCbLookupInp')
+  if (dkCbLookup) dkCbLookup.oninput = e => {
+    dCreateBook.lookupQ = e.target.value
+    clearTimeout(dCreateLookupTimer)
+    const q = dCreateBook.lookupQ.trim()
+    if (q.length < 2) {
+      dCreateBook.lookupRes = []
+      dCreateBook.lookupBusy = false
+      render()
+    } else {
+      dCreateBook.lookupBusy = true
+      render()
+      dCreateLookupTimer = setTimeout(async () => {
+        const local = BOOKS.searchBooks(q)
+        const ext = await BOOKS.searchExternalBooks(q)
+        if (dCreateBook.lookupQ.trim() !== q) return
+        dCreateBook.lookupRes = [...local, ...ext]
+        dCreateBook.lookupBusy = false
+        render()
+        const inp = document.getElementById('dkCbLookupInp')
+        if (inp) { inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length }
+      }, 340)
+    }
+    const inp = document.getElementById('dkCbLookupInp')
+    if (inp) { inp.focus(); inp.selectionStart = inp.selectionEnd = inp.value.length }
+  }
+  shell.querySelectorAll('[data-dk-cblookup]').forEach(btn => {
+    btn.onclick = () => {
+      const hit = dCreateBook.lookupRes[Number(btn.dataset.dkCblookup)]
+      if (!hit) return
+      dCreateBook.title = hit.title || dCreateBook.title
+      dCreateBook.author = hit.author || dCreateBook.author
+      if (hit.cover) dCreateBook.cover = hit.cover
+      dCreateBook.lookupRes = []
+      render()
+    }
+  })
+  const dkCbPdf = shell.querySelector('#dkCbPdfFile')
+  if (dkCbPdf) dkCbPdf.onchange = async e => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    dCreateBook.pdfName = f.name
+    if (!dCreateBook.title.trim()) dCreateBook.title = f.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim()
+    dCreateBook.analyzing = true
+    dCreateBook.progress = 'Reading PDF'
+    render()
+    try {
+      const res = await BOOKS.analyzePdfBook(f, (cur, tot) => {
+        dCreateBook.progress = `Analyzing page ${cur} of ${tot}`
+        render()
+      })
+      dCreateBook.numPages = res.numPages
+      dCreateBook.pages = res.pages
+      dCreateBook.chapters = res.chapters
+      showToast(`Analyzed ${res.numPages} pages and ${res.chapters.length} chapters`)
+    } catch (err) {
+      showToast('Could not read that PDF file')
+    }
+    dCreateBook.analyzing = false
+    dCreateBook.progress = ''
+    render()
+  }
+  const dkCbCont = shell.querySelector('#dkCreateBookContinue')
+  if (dkCbCont) dkCbCont.onclick = () => {
+    if (!dCreateBook.title.trim()) return showToast('Enter a book title first')
+    const hasPdf = dCreateBook.pages.length > 0
+    dSelectedBook = {
+      id: 'custom-book-' + Date.now(),
+      title: dCreateBook.title.trim(),
+      author: dCreateBook.author.trim() || 'Custom Book',
+      cover: dCreateBook.cover || '',
+      subject: 'Custom Book',
+      hasFullText: hasPdf,
+      isCustomPdf: hasPdf,
+      numPages: dCreateBook.numPages,
+      pages: dCreateBook.pages
+    }
+    dChapters = hasPdf ? dCreateBook.chapters : []
+    dPdfScope = 'chapters'
+    dPdfPagesInp = hasPdf ? `1-${Math.min(10, dCreateBook.numPages)}` : ''
+    dPdfSelectedChIdxs = new Set(dChapters.length ? [0] : [])
+    dChapterIdx = 0; dParaIdx = -1; dShowPassage = false; dGenWords = []; dSelWordIds = new Set()
+    dCreateBookMode = false
+    loadDeskCh(0); render()
+  }
+  const dkAttachPdf = shell.querySelector('#dkAttachPdfFile')
+  if (dkAttachPdf) dkAttachPdf.onchange = async e => {
+    const f = e.target.files?.[0]
+    if (!f || !dSelectedBook) return
+    showToast('Analyzing PDF...')
+    try {
+      const res = await BOOKS.analyzePdfBook(f)
+      dSelectedBook = { ...dSelectedBook, hasFullText: true, isCustomPdf: true, numPages: res.numPages, pages: res.pages }
+      dChapters = res.chapters
+      dPdfScope = 'chapters'
+      dPdfPagesInp = `1-${Math.min(10, res.numPages)}`
+      dPdfSelectedChIdxs = new Set(dChapters.length ? [0] : [])
+      dChapterIdx = 0; dShowPassage = false
+      loadDeskCh(0); render()
+      showToast(`Loaded ${res.numPages} pages and ${res.chapters.length} chapters`)
+    } catch {
+      showToast('Could not read that PDF file')
+    }
   }
   shell.querySelectorAll('[data-dk-bpick]').forEach(btn => {
     btn.onclick = async () => {
@@ -3378,20 +3678,45 @@ function render() {
       } else {
         dChapters = []
       }
-      dChapterIdx = 0; dParaIdx = -1; dGenWords = []; dSelWordIds = new Set()
+      dChapterIdx = 0; dParaIdx = -1; dShowPassage = false; dGenWords = []; dSelWordIds = new Set()
       loadDeskCh(0); render()
     }
   })
   const dkBack = shell.querySelector('#dkBackBooks')
-  if (dkBack) dkBack.onclick = () => { dSelectedBook = null; dGenWords = []; render() }
+  if (dkBack) dkBack.onclick = () => { dSelectedBook = null; dGenWords = []; dShowPassage = false; render() }
   const dkTCls = shell.querySelector('#dkTargetClsSel')
   if (dkTCls) dkTCls.onchange = e => { dTargetClassId = e.target.value; render() }
   const dkCh = shell.querySelector('#dkChSel')
   if (dkCh) dkCh.onchange = e => { dChapterIdx = Number(e.target.value); dParaIdx = -1; loadDeskCh(dChapterIdx); render() }
-  const dkPara = shell.querySelector('#dkParaSel')
-  if (dkPara) dkPara.onchange = e => { dParaIdx = Number(e.target.value) }
-  shell.querySelectorAll('[data-dk-rmode]').forEach(btn => {
-    btn.onclick = () => { dReaderMode = btn.dataset.dkRmode; render() }
+  const dkWcSel = shell.querySelector('#dkWordCountSel')
+  if (dkWcSel) dkWcSel.onchange = e => { dWordCount = Number(e.target.value) || 10 }
+  shell.querySelectorAll('[data-dk-pdfscope]').forEach(btn => {
+    btn.onclick = () => { dPdfScope = btn.dataset.dkPdfscope; loadDeskCh(dChapterIdx); render() }
+  })
+  shell.querySelectorAll('[data-dk-pdfch]').forEach(btn => {
+    btn.onclick = () => {
+      const idx = Number(btn.dataset.dkPdfch)
+      if (dPdfSelectedChIdxs.has(idx) && dPdfSelectedChIdxs.size > 1) dPdfSelectedChIdxs.delete(idx)
+      else dPdfSelectedChIdxs.add(idx)
+      loadDeskCh(dChapterIdx); render()
+    }
+  })
+  const dkPdfPages = shell.querySelector('#dkPdfPagesInp')
+  if (dkPdfPages) dkPdfPages.oninput = e => {
+    dPdfPagesInp = e.target.value
+    const { text } = getActiveBookTextAndLabel()
+    dParagraphs = text ? BOOKS.splitChapterParagraphs(text) : []
+    dRecSet = text ? BOOKS.getRecommendedWordSet(text, 34) : new Set()
+  }
+  const dkTogPass = shell.querySelector('#dkTogglePassage')
+  if (dkTogPass) dkTogPass.onclick = () => { dShowPassage = !dShowPassage; render() }
+  shell.querySelectorAll('[data-dk-rchip]').forEach(btn => {
+    btn.onclick = () => {
+      const w = btn.dataset.dkRchip
+      if (dPickedWords.has(w)) dPickedWords.delete(w)
+      else dPickedWords.add(w)
+      render()
+    }
   })
   const dkRBox = shell.querySelector('#dkReaderBox')
   if (dkRBox) dkRBox.onclick = e => {
@@ -3400,20 +3725,21 @@ function render() {
     const w = tok.dataset.dkRword
     if (dPickedWords.has(w)) dPickedWords.delete(w)
     else dPickedWords.add(w)
-    const on = dPickedWords.has(w)
-    dkRBox.querySelectorAll(`[data-dk-rword="${w}"]`).forEach(sp => sp.classList.toggle('rw-picked', on))
-    const uBtn = shell.querySelector('#dkUsePicked')
-    if (uBtn) { uBtn.disabled = !dPickedWords.size; uBtn.textContent = `Use Tapped (${dPickedWords.size})` }
+    render()
   }
   const dkUse = shell.querySelector('#dkUsePicked')
   if (dkUse) dkUse.onclick = async () => {
-    const ch = dChapters[dChapterIdx]
-    if (!ch || !dPickedWords.size) return
+    const { text, label } = getActiveBookTextAndLabel()
+    if (!text || !dPickedWords.size) return
     dBusy = true; render()
-    dGenWords = await BOOKS.enrichPickedWords([...dPickedWords].map(w => ({ word: w, quote: BOOKS.findSentenceForWord(ch.text, w) })), {
-      bookTitle: dSelectedBook.title, chapterLabel: ch.label
+    const enriched = await BOOKS.enrichPickedWords([...dPickedWords].map(w => ({ word: w, quote: BOOKS.findSentenceForWord(text, w) })), {
+      bookTitle: dSelectedBook.title, chapterLabel: label || 'Reading'
     })
-    dSelWordIds = new Set(dGenWords.map(w => w.id))
+    const existingWords = new Set(dGenWords.map(x => x.word.toLowerCase()))
+    const added = enriched.filter(x => !existingWords.has(x.word.toLowerCase()))
+    dGenWords = [...added, ...dGenWords]
+    added.forEach(w => dSelWordIds.add(w.id))
+    dPickedWords = new Set()
     dBusy = false; render()
   }
   const dkFreeAdd = shell.querySelector('#dkFreeAddBtn')
@@ -3436,12 +3762,11 @@ function render() {
   }
   const dkAuto = shell.querySelector('#dkAutoGen')
   if (dkAuto) dkAuto.onclick = async () => {
-    const ch = dChapters[dChapterIdx]
-    if (!ch) return
-    const para = dParaIdx >= 0 ? dParagraphs[dParaIdx] : null
+    const { text, label } = getActiveBookTextAndLabel()
+    if (!text) return showToast(dPdfScope === 'pages' ? 'Enter valid page numbers first' : 'Select at least one chapter first')
     dBusy = true; render()
-    dGenWords = await BOOKS.generateVocabFromText(para ? para.text : ch.text, {
-      bookTitle: dSelectedBook.title, chapterLabel: para ? `${ch.label} · ¶ ${para.index}` : ch.label, limit: 6
+    dGenWords = await BOOKS.generateVocabFromText(text, {
+      bookTitle: dSelectedBook.title, chapterLabel: label || 'Reading', limit: dWordCount || 10
     })
     dSelWordIds = new Set(dGenWords.map(w => w.id))
     dBusy = false; render()

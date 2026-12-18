@@ -387,6 +387,133 @@ async function generateVocabFromText(text, { bookTitle = 'Class Reading', chapte
   return enrichPickedWords(candidates, { bookTitle, chapterLabel })
 }
 
+let _pdfjsPromise = null
+async function loadPdfJs() {
+  if (_pdfjsPromise) return _pdfjsPromise
+  _pdfjsPromise = (async () => {
+    const mod = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs')
+    try {
+      const wRes = await fetch('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs')
+      if (wRes.ok) {
+        const wText = await wRes.text()
+        const blobUrl = URL.createObjectURL(new Blob([wText], { type: 'text/javascript' }))
+        mod.GlobalWorkerOptions.workerSrc = blobUrl
+      }
+    } catch {}
+    return mod
+  })()
+  return _pdfjsPromise
+}
+
+function parsePageSelection(raw, maxPage) {
+  const str = String(raw || '').trim()
+  if (!str) return []
+  const out = new Set()
+  for (const part of str.split(/[,;]+/)) {
+    const seg = part.trim()
+    if (!seg) continue
+    const m = seg.match(/^(\d+)\s*[-–]\s*(\d+)$/)
+    if (m) {
+      let a = Math.max(1, Math.min(maxPage, Number(m[1])))
+      let b = Math.max(1, Math.min(maxPage, Number(m[2])))
+      if (a > b) [a, b] = [b, a]
+      for (let p = a; p <= b; p++) out.add(p)
+    } else if (/^\d+$/.test(seg)) {
+      const n = Number(seg)
+      if (n >= 1 && n <= maxPage) out.add(n)
+    }
+  }
+  return [...out].sort((a, b) => a - b)
+}
+
+function detectPdfChapters(pages) {
+  const chRe = /^(?:chapter|ch\.|part|section|book|act)\s+(?:\d+|[ivxlcdm]+)(?:\s*[:.\-]\s*[^\n]{1,60})?$|^(?:prologue|epilogue|introduction|preface|foreword)$/i
+  const starts = []
+  for (const pg of pages) {
+    const lines = String(pg.text || '').split(/\n+/).map(l => l.trim()).filter(Boolean).slice(0, 6)
+    let matched = ''
+    for (const line of lines) {
+      if (line.length <= 72 && chRe.test(line)) {
+        matched = line
+        break
+      }
+    }
+    if (matched) {
+      starts.push({ page: pg.page, label: matched })
+    }
+  }
+
+  if (starts.length >= 2) {
+    const chapters = []
+    if (starts[0].page > 1) {
+      const prePages = pages.filter(p => p.page < starts[0].page)
+      const preText = prePages.map(p => p.text).join('\n\n').trim()
+      if (preText.length > 120) {
+        chapters.push({
+          label: `Opening (pp. 1-${starts[0].page - 1})`,
+          startPage: 1,
+          endPage: starts[0].page - 1,
+          text: preText
+        })
+      }
+    }
+    for (let i = 0; i < starts.length; i++) {
+      const s = starts[i]
+      const endPage = i + 1 < starts.length ? starts[i + 1].page - 1 : pages.length
+      const slice = pages.filter(p => p.page >= s.page && p.page <= endPage)
+      chapters.push({
+        label: `${s.label} (pp. ${s.page}${endPage > s.page ? `-${endPage}` : ''})`,
+        startPage: s.page,
+        endPage,
+        text: slice.map(p => p.text).join('\n\n')
+      })
+    }
+    return chapters
+  }
+
+  // Fallback: chunk by 15 pages
+  const step = Math.max(10, Math.min(20, Math.ceil(pages.length / 12) || 15))
+  const chunks = []
+  for (let i = 0; i < pages.length; i += step) {
+    const slice = pages.slice(i, i + step)
+    const a = slice[0].page
+    const b = slice[slice.length - 1].page
+    chunks.push({
+      label: a === b ? `Page ${a}` : `Pages ${a}-${b}`,
+      startPage: a,
+      endPage: b,
+      text: slice.map(p => p.text).join('\n\n')
+    })
+  }
+  return chunks
+}
+
+async function analyzePdfBook(file, onProgress) {
+  const pdfjs = await loadPdfJs()
+  const buf = await file.arrayBuffer()
+  const doc = await pdfjs.getDocument({ data: buf }).promise
+  const total = doc.numPages
+  const pages = []
+  for (let i = 1; i <= total; i++) {
+    const page = await doc.getPage(i)
+    const content = await page.getTextContent()
+    let text = ''
+    let lastY = null
+    for (const item of content.items || []) {
+      const str = String(item.str || '')
+      const y = item.transform ? Math.round(item.transform[5]) : null
+      if (lastY !== null && y !== null && Math.abs(y - lastY) > 6) text += '\n'
+      else if (text && !text.endsWith(' ') && !text.endsWith('\n')) text += ' '
+      text += str
+      lastY = y
+    }
+    pages.push({ page: i, text: text.replace(/[ \t]+/g, ' ').trim() })
+    if (onProgress && (i === total || i % 5 === 0)) onProgress(i, total)
+  }
+  const chapters = detectPdfChapters(pages)
+  return { numPages: total, pages, chapters }
+}
+
 window.VOCABULUM_BOOKS = {
   PUBLIC_DOMAIN_PACK,
   searchBooks,
@@ -399,6 +526,8 @@ window.VOCABULUM_BOOKS = {
   lookupWordDetails,
   generateTopicWords,
   enrichPickedWords,
-  generateVocabFromText
+  generateVocabFromText,
+  analyzePdfBook,
+  parsePageSelection
 }
 })()
