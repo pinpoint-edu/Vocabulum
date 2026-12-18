@@ -1732,7 +1732,10 @@ function render() {
                           <div class="w" style="font-size:15.5px">${escapeHtml(w.word)} ${w.pos ? `<span class="app-pos" style="font-weight:400">${escapeHtml(w.pos)}</span>` : ''}</div>
                           <div class="s" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapeHtml(w.def || (w.synonyms || []).slice(0, 3).join(', '))}</div>
                         </div>
-                        <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px"><span class="ic">${ICONS.speaker}</span></button>
+                        <div style="display:flex;gap:5px;flex:none;align-items:center">
+                          <button type="button" class="speak-btn" data-dk-editword="${escapeHtml(w.id)}" style="width:30px;height:30px" title="Edit word" aria-label="Edit word">${ms('edit', 'ms-xs')}</button>
+                          <button type="button" class="sq-del-btn icon-only" data-dk-delclsword="${escapeHtml(w.id)}" title="Delete word" aria-label="Delete word">${ms('delete', 'ms-xs')}</button>
+                        </div>
                       </div>
                     `).join('')}
                   </div>
@@ -2502,7 +2505,7 @@ function render() {
                         <div class="serif" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos">${escapeHtml(w.pos)}</span></div>
                         <div style="font-size:12.5px;margin-top:2px">${escapeHtml(w.def)}</div>
                       </div>
-                      <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:30px;height:30px"><span class="ic">${ICONS.speaker}</span></button>
+                      <button type="button" class="sq-del-btn icon-only" data-dk-delgenw="${escapeHtml(w.id)}" title="Remove word" aria-label="Remove word">${ms('delete', 'ms-xs')}</button>
                     </div>
                   `
                 }).join('')}
@@ -2564,7 +2567,7 @@ function render() {
                   <div class="s">${escapeHtml(w.source || 'Class')} · ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center">
-                  <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px"><span class="ic">${ICONS.speaker}</span></button>
+                  <button type="button" class="speak-btn" data-dk-editword="${escapeHtml(w.id)}" style="width:32px;height:32px" title="Edit word" aria-label="Edit word">${ms('edit', 'ms-xs')}</button>
                   <button class="sq-del-btn" data-dk-delw="${w.id}" aria-label="Delete word">${ms('delete', 'ms-xs')} Delete</button>
                 </div>
               </div>
@@ -4821,13 +4824,49 @@ function render() {
     saveState(); renderAll(); generateWordAudio(word)
     showToast(added.length > 1 ? `Added to ${added.length} synced classes` : `Added ${word}`)
   }
+  shell.querySelectorAll('[data-dk-editword]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      deps.openEditWordModal?.(btn.dataset.dkEditword)
+    }
+  })
+  shell.querySelectorAll('[data-dk-delclsword]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const wid = btn.dataset.dkDelclsword
+      if (!wid) return
+      const cw = (state.customWords || []).find(w => w.id === wid)
+      state.customWords = cw?.syncKey
+        ? (state.customWords || []).filter(w => w.syncKey !== cw.syncKey)
+        : (state.customWords || []).filter(w => w.id !== wid)
+      for (const b of (state.assignedBooks || [])) {
+        if (Array.isArray(b.words)) b.words = b.words.filter(w => w && w.id !== wid)
+      }
+      for (const s of (state.customSets || [])) {
+        if (Array.isArray(s.words)) s.words = s.words.filter(w => w && w.id !== wid)
+      }
+      if (dDetailWordId === wid) dDetailWordId = null
+      saveState()
+      deps.syncPublishedTeacherClasses?.(getTeacherClasses())
+      renderAll()
+      showToast('Deleted word')
+    }
+  })
+  shell.querySelectorAll('[data-dk-delgenw]').forEach(btn => {
+    btn.onclick = () => {
+      const wid = btn.dataset.dkDelgenw
+      dGenWords = dGenWords.filter(w => w.id !== wid)
+      dSelWordIds.delete(wid)
+      render()
+    }
+  })
   shell.querySelectorAll('[data-dk-delw]').forEach(btn => {
     btn.onclick = () => {
       const target = state.customWords.find(w => w.id === btn.dataset.dkDelw)
       state.customWords = target?.syncKey
         ? state.customWords.filter(w => w.syncKey !== target.syncKey)
         : state.customWords.filter(w => w.id !== btn.dataset.dkDelw)
-      saveState(); renderAll(); showToast('Deleted word')
+      saveState(); deps.syncPublishedTeacherClasses?.(getTeacherClasses()); renderAll(); showToast('Deleted word')
     }
   })
 }
