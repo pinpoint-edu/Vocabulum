@@ -49,7 +49,7 @@ let dCreateBookMode = false
 let dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
 let dCreateLookupTimer = null
 let dCreateSetMode = false
-let dCreateSet = { name: '', description: '', classId: '', unitId: '', dueDate: '', tab: 'type', wordInp: '', posSel: '', posOther: '', defInp: '', quoteInp: '', pasteInp: '', busy: false, words: [], returnTab: 'add' }
+let dCreateSet = { name: '', description: '', classId: '', unitId: '', dueDate: '', tab: 'type', wordInp: '', posSel: '', posOther: '', defInp: '', quoteInp: '', pasteInp: '', topicPrompt: '', topicCount: 10, busy: false, words: [], returnTab: 'add' }
 let dClsWordSearch = ''
 let dClsWPosSel = ''
 let dShowPassage = false
@@ -2120,8 +2120,9 @@ function render() {
             <div style="border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:12px">
               <div class="app-seg">
                 <button type="button" class="${dCreateSet.tab === 'type' ? 'on' : ''}" data-dk-cstab="type">${ms('edit_note', 'ms-xs')} Add Word</button>
+                <button type="button" class="${dCreateSet.tab === 'topic' ? 'on' : ''}" data-dk-cstab="topic">${ms('library_add', 'ms-xs')} From Topic</button>
                 <button type="button" class="${dCreateSet.tab === 'paste' ? 'on' : ''}" data-dk-cstab="paste">${ms('content_paste', 'ms-xs')} Paste List</button>
-                <button type="button" class="${dCreateSet.tab === 'pick' ? 'on' : ''}" data-dk-cstab="pick">${ms('playlist_add', 'ms-xs')} Pick Existing</button>
+                <button type="button" class="${dCreateSet.tab === 'pick' ? 'on' : ''}" data-dk-cstab="pick">${ms('playlist_add', 'ms-xs')} Existing</button>
               </div>
 
               ${dCreateSet.tab === 'type' ? `
@@ -2164,6 +2165,17 @@ function render() {
                 <button type="button" class="app-btn p" id="dkCsAddWordBtn" style="align-self:flex-start;padding:9px 16px" ${dCreateSet.busy ? 'disabled' : ''}>
                   ${ms('add_circle', 'ms-sm')} ${dCreateSet.busy ? 'Looking Up...' : 'Add Word'}
                 </button>
+              ` : dCreateSet.tab === 'topic' ? `
+                <div class="app-pos" style="font-size:12px">Describe a chapter, unit, or topic to build a full set with definitions and short examples in one step.</div>
+                <textarea class="app-textarea" id="dkCsTopicInp" style="min-height:92px" placeholder="e.g. The Great Gatsby Ch. 1-3 wealth and illusion, or 8th grade ecosystems...">${escapeHtml(dCreateSet.topicPrompt || '')}</textarea>
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <select class="app-select" id="dkCsTopicCount" style="width:auto;padding:8px 12px;font-size:13px">
+                    ${[6, 10, 15, 20].map(n => `<option value="${n}" ${(dCreateSet.topicCount || 10) === n ? 'selected' : ''}>${n} words</option>`).join('')}
+                  </select>
+                  <button type="button" class="app-btn p" id="dkCsGenSetBtn" style="flex:none;padding:9px 18px" ${dCreateSet.busy ? 'disabled' : ''}>
+                    ${ms('library_add', 'ms-sm')} ${dCreateSet.busy ? 'Building Set...' : 'Build Set'}
+                  </button>
+                </div>
               ` : dCreateSet.tab === 'paste' ? `
                 <div class="app-pos" style="font-size:12px">Paste one word per line (<b>word - definition</b>, <b>word, definition</b>, tab-separated from Quizlet, or just words to auto-define).</div>
                 <textarea class="app-textarea" id="dkCsPasteInp" style="min-height:130px" placeholder="Pragmatic - dealing with things sensibly and realistically&#10;Ephemeral - lasting for a very short time&#10;Ubiquitous">${escapeHtml(dCreateSet.pasteInp)}</textarea>
@@ -3644,6 +3656,8 @@ function render() {
       defInp: '',
       quoteInp: '',
       pasteInp: '',
+      topicPrompt: '',
+      topicCount: 10,
       busy: false,
       words: [],
       returnTab
@@ -3735,6 +3749,25 @@ function render() {
   }
   const dkCsPInp = shell.querySelector('#dkCsPasteInp')
   if (dkCsPInp) dkCsPInp.oninput = e => { dCreateSet.pasteInp = e.target.value }
+  const dkCsTInp = shell.querySelector('#dkCsTopicInp')
+  if (dkCsTInp) dkCsTInp.oninput = e => { dCreateSet.topicPrompt = e.target.value }
+  const dkCsTCnt = shell.querySelector('#dkCsTopicCount')
+  if (dkCsTCnt) dkCsTCnt.onchange = e => { dCreateSet.topicCount = Number(e.target.value) || 10 }
+  const dkCsGenSetBtn = shell.querySelector('#dkCsGenSetBtn')
+  if (dkCsGenSetBtn) dkCsGenSetBtn.onclick = async () => {
+    const pr = (dCreateSet.topicPrompt || '').trim()
+    if (!pr) return showToast('Describe a topic or unit first')
+    dCreateSet.busy = true; render()
+    const res = await deps.DB?.generateVocabSet?.(pr, dCreateSet.topicCount || 10)
+    dCreateSet.busy = false
+    if (!res?.ok || !res.words?.length) { render(); return showToast(res?.error || 'Could not build set') }
+    if (!dCreateSet.name.trim() && res.title) dCreateSet.name = res.title
+    const existing = new Set(dCreateSet.words.map(x => x.word.toLowerCase()))
+    const added = res.words.filter(w => !existing.has(w.word.toLowerCase()))
+    dCreateSet.words = [...added, ...dCreateSet.words]
+    render()
+    showToast(`Added ${added.length} word${added.length === 1 ? '' : 's'} to set`)
+  }
   const runAddSetWord = async () => {
     const raw = dCreateSet.wordInp.trim()
     if (!raw) return showToast('Enter a word first')

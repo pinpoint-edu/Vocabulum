@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.38'
-const APP_BUILD = 'vocabulum-pwa-v178'
+const APP_VERSION = '1.2.39'
+const APP_BUILD = 'vocabulum-pwa-v179'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -8456,7 +8456,7 @@ function openSmartboardWordModal(words, startIdx = 0) {
   const list = Array.isArray(words) ? words.filter(Boolean) : []
   if (!list.length) return showToast('No words to project')
   let idx = Math.max(0, Math.min(list.length - 1, Number(startIdx) || 0))
-  let showDef = false
+  let showDef = true
 
   const overlay = document.createElement('div')
   overlay.className = 'dk-code-fs'
@@ -8464,11 +8464,12 @@ function openSmartboardWordModal(words, startIdx = 0) {
 
   const renderSlide = () => {
     const w = list[idx]
+    const exTxt = String(w.quote || w.example || '').trim()
     overlay.innerHTML = `
       <div class="dk-code-fs-top">
         <div>
-          <div class="app-eyebrow" style="color:var(--red)">BELL RINGER · WORD ${idx + 1} OF ${list.length}</div>
-          <div class="app-pos">${escapeHtml(w.source || 'Vocabulary')}</div>
+          <div class="app-eyebrow" style="color:var(--red)">WORD ${idx + 1} OF ${list.length}</div>
+          ${w.source ? `<div class="app-pos">${escapeHtml(w.source)}</div>` : ''}
         </div>
         <div style="display:flex;gap:8px;align-items:center">
           <button type="button" class="app-btn ${state.slowAudio ? 'p' : ''}" id="sbSlowBtn" style="flex:none;padding:9px 13px">0.75x</button>
@@ -8477,18 +8478,18 @@ function openSmartboardWordModal(words, startIdx = 0) {
       </div>
       <div class="dk-code-fs-center" style="max-width:900px;margin:0 auto">
         <div class="serif" style="font-size:clamp(44px, 7.5vw, 96px);line-height:1.05;color:var(--ink)">${escapeHtml(w.word)}</div>
-        <div class="app-pos" style="font-size:clamp(16px, 2vw, 24px);margin-top:6px">${escapeHtml(w.pos || '')}${w.pron ? ' · ' + escapeHtml(w.pron) : ''}</div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:16px">
-          <button type="button" class="app-btn p" id="sbSpeakBtn" style="flex:none;padding:12px 22px;font-size:15px">${ms('volume_up', 'ms-sm')} Pronounce</button>
-          <button type="button" class="app-btn" id="sbToggleDefBtn" style="flex:none;padding:12px 22px;font-size:15px">${ms(showDef ? 'visibility_off' : 'visibility', 'ms-sm')} ${showDef ? 'Hide Definition' : 'Reveal Definition (Space)'}</button>
-        </div>
+        ${(w.pos || w.pron) ? `<div class="app-pos" style="font-size:clamp(16px, 2vw, 24px);margin-top:6px">${escapeHtml(w.pos || '')}${w.pron ? ' · ' + escapeHtml(w.pron) : ''}</div>` : ''}
         ${showDef ? `
-          <div class="app-card" style="margin-top:18px;padding:24px 28px;max-width:760px;width:100%;text-align:left">
+          <div class="app-card" style="margin-top:18px;padding:24px 28px;max-width:780px;width:100%;text-align:left;display:flex;flex-direction:column;gap:12px">
             <div style="font-size:clamp(19px, 2.2vw, 26px);line-height:1.45;color:var(--ink)">${escapeHtml(w.def || 'No definition set.')}</div>
-            ${w.example ? `<div class="app-pos" style="font-size:16px;margin-top:12px;font-style:italic">"${highlightQuoteWord(w.example, w)}"</div>` : ''}
+            ${exTxt ? `<div class="quote-box" style="font-size:clamp(16px, 1.8vw, 21px);margin:0"><i>"${highlightQuoteWord(exTxt, w)}"</i></div>` : ''}
           </div>
         ` : ''}
-        <div style="display:flex;gap:12px;margin-top:20px">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:18px">
+          <button type="button" class="app-btn p" id="sbSpeakBtn" style="flex:none;padding:12px 22px;font-size:15px">${ms('volume_up', 'ms-sm')} Pronounce</button>
+          <button type="button" class="app-btn" id="sbToggleDefBtn" style="flex:none;padding:12px 22px;font-size:15px">${ms(showDef ? 'visibility_off' : 'visibility', 'ms-sm')} ${showDef ? 'Hide Definition' : 'Show Definition'} (Space)</button>
+        </div>
+        <div style="display:flex;gap:12px;margin-top:14px">
           <button type="button" class="app-btn" id="sbPrevBtn" style="flex:none;padding:10px 18px">← Prev</button>
           <button type="button" class="app-btn" id="sbNextBtn" style="flex:none;padding:10px 18px">Next →</button>
         </div>
@@ -8498,15 +8499,15 @@ function openSmartboardWordModal(words, startIdx = 0) {
     overlay.querySelector('#sbSlowBtn').onclick = () => { toggleSlowAudio(); renderSlide() }
     overlay.querySelector('#sbSpeakBtn').onclick = e => speakWord(w.word, e.currentTarget)
     overlay.querySelector('#sbToggleDefBtn').onclick = () => { showDef = !showDef; renderSlide() }
-    overlay.querySelector('#sbPrevBtn').onclick = () => { idx = (idx - 1 + list.length) % list.length; showDef = false; renderSlide() }
-    overlay.querySelector('#sbNextBtn').onclick = () => { idx = (idx + 1) % list.length; showDef = false; renderSlide() }
+    overlay.querySelector('#sbPrevBtn').onclick = () => { idx = (idx - 1 + list.length) % list.length; renderSlide() }
+    overlay.querySelector('#sbNextBtn').onclick = () => { idx = (idx + 1) % list.length; renderSlide() }
   }
 
   const onKey = e => {
     if (e.key === 'Escape') { e.preventDefault(); cleanup() }
     else if (e.key === ' ') { e.preventDefault(); showDef = !showDef; renderSlide() }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); idx = (idx + 1) % list.length; showDef = false; renderSlide() }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); idx = (idx - 1 + list.length) % list.length; showDef = false; renderSlide() }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); idx = (idx + 1) % list.length; renderSlide() }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); idx = (idx - 1 + list.length) % list.length; renderSlide() }
   }
   const cleanup = () => {
     window.removeEventListener('keydown', onKey)

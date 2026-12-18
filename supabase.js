@@ -1472,6 +1472,26 @@ async function generateWordExamples(items) {
   return { ok: true, results, makeKey: makeExampleKey }
 }
 
+async function generateVocabSet(prompt, count = 10) {
+  const cleanPrompt = String(prompt || '').trim()
+  if (!cleanPrompt) return { ok: false, error: 'Enter a topic or prompt first', words: [] }
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/generate-examples`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_PUBLISHABLE_KEY
+      },
+      body: JSON.stringify({ mode: 'set', prompt: cleanPrompt, count })
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) return { ok: false, error: data?.error || `Request failed (${res.status})`, words: [] }
+    return { ok: true, title: data?.title || cleanPrompt, words: Array.isArray(data?.words) ? data.words : [] }
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err), words: [] }
+  }
+}
+
 window.VOCABULUM_DB = {
   SUPABASE_URL,
   VAPID_PUBLIC_KEY,
@@ -1548,6 +1568,7 @@ window.VOCABULUM_DB = {
   isPushSubscribed: () => pushSubscribed,
   getLastSyncAt: () => lastSyncAt,
   generateWordExamples,
+  generateVocabSet,
   makeExampleKey
 }
 })()

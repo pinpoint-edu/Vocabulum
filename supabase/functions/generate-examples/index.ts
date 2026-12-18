@@ -24,6 +24,64 @@ Deno.serve(async req => {
 
   try {
     const body = await req.json().catch(() => ({}))
+    const groqKey = Deno.env.get('GROQ_API_KEY') || ''
+
+    // Mode: generate an entire vocabulary set from 1 prompt
+    if (body?.mode === 'set') {
+      const prompt = String(body?.prompt || '').trim().slice(0, 260)
+      const count = Math.max(4, Math.min(25, Number(body?.count) || 10))
+      if (!prompt) return json({ error: 'Enter a topic or prompt first.' }, 400)
+      if (!groqKey) return json({ error: 'Generator is not configured yet (missing GROQ_API_KEY).' }, 503)
+
+      const setSysPrompt =
+        `You create classroom vocabulary sets. Given a topic or reading prompt, return a JSON object with a concise set title and exactly ${count} strong, relevant vocabulary words. ` +
+        'For each word include: "word" (Title Case), "pos" (short like "n.", "v.", "adj.", "adv."), "def" (clear, concise student-friendly definition, 6 to 16 words), "quote" (one natural example sentence strictly 8 to 14 words long using the word in lowercase mid-sentence unless proper noun or start of sentence), and "synonyms" (array of 2 to 3 simpler synonyms). ' +
+        'Never use em-dashes. ' +
+        'Return ONLY valid JSON: { "title": "Short Set Title", "words": [{ "word": "...", "pos": "adj.", "def": "...", "quote": "...", "synonyms": ["...", "..."] }] }.'
+
+      const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${groqKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'openai/gpt-oss-20b',
+          temperature: 0.7,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: setSysPrompt },
+            { role: 'user', content: `Topic: ${prompt}\nNumber of words: ${count}` }
+          ]
+        })
+      })
+      if (!groqRes.ok) {
+        const errTxt = await groqRes.text().catch(() => '')
+        return json({ error: `Upstream generation failed (${groqRes.status}): ${errTxt.slice(0, 160)}` }, 502)
+      }
+      const groqData = await groqRes.json().catch(() => null)
+      const content = groqData?.choices?.[0]?.message?.content || '{}'
+      let parsed: Record<string, unknown> = {}
+      try { parsed = JSON.parse(content) } catch { parsed = {} }
+      const rawWords = Array.isArray(parsed?.words) ? parsed.words : []
+      const words = rawWords.map((w: Record<string, unknown>) => {
+        const wordStr = String(w?.word || '').trim()
+        return {
+          word: wordStr ? wordStr[0].toUpperCase() + wordStr.slice(1) : '',
+          pos: String(w?.pos || 'word').trim(),
+          def: String(w?.def || '').replace(/\u2014/g, ', ').trim(),
+          quote: String(w?.quote || '').replace(/\u2014/g, ', ').trim(),
+          synonyms: Array.isArray(w?.synonyms) ? w.synonyms.map(s => String(s || '').trim()).filter(Boolean).slice(0, 3) : []
+        }
+      }).filter((w: { word: string; def: string }) => w.word && w.def)
+
+      return json({
+        ok: true,
+        title: String(parsed?.title || prompt).replace(/\u2014/g, ' - ').trim().slice(0, 80),
+        words
+      })
+    }
+
     const rawItems = Array.isArray(body?.items) ? body.items : []
     const items = rawItems
       .map((x: Record<string, unknown>) => ({
@@ -77,7 +135,6 @@ Deno.serve(async req => {
     let generatedCount = 0
 
     if (missing.length) {
-      const groqKey = Deno.env.get('GROQ_API_KEY') || ''
       if (!groqKey) {
         return json({
           error: 'Example generator is not configured yet (missing GROQ_API_KEY).',
@@ -95,9 +152,10 @@ Deno.serve(async req => {
       }))
 
       const sysPrompt =
-        'You write natural, student-friendly example sentences for vocabulary words. ' +
-        'For every item in the input JSON array, write 3 distinct, vivid, everyday or literary example sentences (10 to 22 words each) that accurately use the word in context matching its given definition. ' +
-        'Include the vocabulary word (or a clean inflected form) in each sentence using normal English sentence capitalization (keep the word lowercase in the middle of a sentence unless it is a proper noun or begins the sentence). ' +
+        'You write concise, natural, student-friendly example sentences for vocabulary words. ' +
+        'For every item in the input JSON array, write 3 distinct example sentences that accurately use the word in context matching its given definition. ' +
+        'STRICT LENGTH LIMIT: every sentence must be 8 to 14 words long (never longer than 14 words). ' +
+        'Use normal English sentence capitalization (keep the word lowercase in the middle of a sentence unless it is a proper noun or begins the sentence). ' +
         'Never use em-dashes. ' +
         'Return ONLY a valid JSON object matching this exact structure: { "items": { "<key>": ["sentence 1", "sentence 2", "sentence 3"] } }.'
 
