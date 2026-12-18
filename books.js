@@ -406,6 +406,7 @@ async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapter
       chapter: cleanCh.replace(/^Chapter\s+/i, 'Ch. '),
       pageNum: pgNum || undefined,
       quote: safeQuote,
+      originalBookQuote: String(c.quote || '').trim(),
       quoteFromBook: Boolean(safeQuote),
       schedule: i === 0 ? 'NOW' : 'NEXT',
       track: 'ela'

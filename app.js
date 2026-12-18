@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.44'
-const APP_BUILD = 'vocabulum-pwa-v184'
+const APP_VERSION = '1.2.45'
+const APP_BUILD = 'vocabulum-pwa-v185'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1904,6 +1904,12 @@ function openEditWordModal(wordId) {
   const stdPos = ['n.', 'v.', 'adj.', 'adv.', 'prep.', 'conj.', 'interj.', 'phrase']
   const curPos = String(w.pos || '').trim()
   const isOtherPos = Boolean(curPos && !stdPos.includes(curPos))
+  const assignedBk = getAssignedBooks().find(b => (b.words || []).some(x => x && x.id === w.id))
+  const origBookQuote = String(
+    w.originalBookQuote ||
+    ((w.quoteFromBook === true || (w.quoteFromBook !== false && assignedBk)) ? (w.quote || '') : '')
+  ).trim()
+  let quoteFromBookDraft = Boolean(origBookQuote && String(w.quote || '').trim() === origBookQuote && w.quoteFromBook !== false)
 
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
@@ -1943,9 +1949,12 @@ function openEditWordModal(wordId) {
       <textarea class="app-textarea" id="ewDefInp" style="min-height:92px" placeholder="Enter definition...">${escapeHtml(w.def || '')}</textarea>
     </div>
     <div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">
         <span class="app-pos">QUOTE / EXAMPLE (OPTIONAL)</span>
-        <button type="button" class="chip-btn" id="ewGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+        <div style="display:flex;align-items:center;gap:6px">
+          ${origBookQuote ? `<button type="button" class="chip-btn" id="ewRestoreBookQuoteBtn" style="padding:3px 9px;font-size:11.5px;${quoteFromBookDraft ? 'display:none' : ''}">${ms('menu_book', 'ms-xs')} Use Book Quote</button>` : ''}
+          <button type="button" class="chip-btn" id="ewGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+        </div>
       </div>
       <textarea class="app-textarea" id="ewQuoteInp" style="min-height:68px" placeholder="Optional quote or example sentence...">${escapeHtml(w.quote || '')}</textarea>
     </div>
@@ -1972,6 +1981,22 @@ function openEditWordModal(wordId) {
     }
   }
   let ewExIdx = 0
+  const ewQuoteEl = content.querySelector('#ewQuoteInp')
+  const ewRestoreBtn = content.querySelector('#ewRestoreBookQuoteBtn')
+  const syncRestoreVisibility = () => {
+    if (!ewRestoreBtn || !origBookQuote) return
+    const curVal = (ewQuoteEl?.value || '').trim()
+    quoteFromBookDraft = Boolean(curVal && curVal === origBookQuote)
+    ewRestoreBtn.style.display = quoteFromBookDraft ? 'none' : ''
+  }
+  if (ewQuoteEl) ewQuoteEl.oninput = syncRestoreVisibility
+  if (ewRestoreBtn) ewRestoreBtn.onclick = () => {
+    if (ewQuoteEl && origBookQuote) {
+      ewQuoteEl.value = origBookQuote
+      quoteFromBookDraft = true
+      syncRestoreVisibility()
+    }
+  }
   const ewGenExBtn = content.querySelector('#ewGenExBtn')
   if (ewGenExBtn) ewGenExBtn.onclick = async () => {
     const wTxt = (content.querySelector('#ewWordInp')?.value || '').trim()
@@ -1989,8 +2014,9 @@ function openEditWordModal(wordId) {
     if (!list.length) return showToast('No example returned')
     const picked = list[ewExIdx % list.length]
     ewExIdx++
-    const qInp = content.querySelector('#ewQuoteInp')
-    if (qInp) qInp.value = picked
+    if (ewQuoteEl) ewQuoteEl.value = picked
+    quoteFromBookDraft = false
+    syncRestoreVisibility()
   }
   content.querySelector('#ewSaveBtn').onclick = () => {
     const nextWord = (content.querySelector('#ewWordInp')?.value || '').trim()
@@ -2008,7 +2034,9 @@ function openEditWordModal(wordId) {
       item.word = nextWord
       item.pos = nextPos || item.pos || ''
       item.def = nextDef
+      if (origBookQuote && !item.originalBookQuote) item.originalBookQuote = origBookQuote
       item.quote = nextQuote
+      item.quoteFromBook = Boolean(origBookQuote && nextQuote && nextQuote === origBookQuote)
       item.synonyms = nextSyns
     }
 
