@@ -1566,7 +1566,7 @@ function render() {
                 ${clsWords.map(w => {
                   const wCover = getCoverForWord(w)
                   return `
-                    <div class="app-card cls-hword-card">
+                    <div class="app-card cls-hword-card" data-dk-open="${escapeHtml(w.id)}" style="cursor:pointer">
                       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
                         <div style="min-width:0">
                           <div class="serif" style="font-size:19px;line-height:1.15">${escapeHtml(w.word)}</div>
@@ -1595,7 +1595,7 @@ function render() {
               </div>
               <div class="app-list">
                 ${clsWords.length ? clsWords.map(w => `
-                  <div class="app-item" style="cursor:default">
+                  <div class="app-item" data-dk-open="${escapeHtml(w.id)}" style="cursor:pointer">
                     <div style="min-width:0">
                       <div class="w" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos" style="font-weight:400">${escapeHtml(w.pos || '')}</span></div>
                       <div class="s">${escapeHtml(w.def || (w.synonyms || []).slice(0, 3).join(', '))}</div>

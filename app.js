@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.25'
-const APP_BUILD = 'vocabulum-pwa-v165'
+const APP_VERSION = '1.2.26'
+const APP_BUILD = 'vocabulum-pwa-v166'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1823,6 +1823,100 @@ function openOverlay(spec) {
   requestAnimationFrame(() => el.classList.add('open'))
 }
 
+function openEditWordModal(wordId) {
+  const w = getWordById(wordId)
+  if (!w) return
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll', 'pq-fullscreen')
+  bd.classList.remove('fullscreen-mode')
+
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <div class="app-eyebrow">EDIT CLASS WORD</div>
+        <div class="serif" style="font-size:24px;line-height:1.15">${escapeHtml(w.word)}</div>
+      </div>
+      <button class="sheet-icon-btn" id="ewCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+    </div>
+    <div class="name-row">
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">WORD</div>
+        <input class="app-input" id="ewWordInp" value="${escapeHtml(w.word || '')}" placeholder="Word">
+      </div>
+      <div>
+        <div class="app-pos" style="margin-bottom:5px">PART OF SPEECH</div>
+        <input class="app-input" id="ewPosInp" value="${escapeHtml(w.pos || '')}" placeholder="e.g. adj., n., v.">
+      </div>
+    </div>
+    <div>
+      <div class="app-pos" style="margin-bottom:5px">DEFINITION</div>
+      <textarea class="app-textarea" id="ewDefInp" style="min-height:92px" placeholder="Enter definition...">${escapeHtml(w.def || '')}</textarea>
+    </div>
+    <div>
+      <div class="app-pos" style="margin-bottom:5px">QUOTE / EXAMPLE (OPTIONAL)</div>
+      <textarea class="app-textarea" id="ewQuoteInp" style="min-height:68px" placeholder="Optional quote or example sentence...">${escapeHtml(w.quote || '')}</textarea>
+    </div>
+    <div>
+      <div class="app-pos" style="margin-bottom:5px">SYNONYMS (COMMA-SEPARATED)</div>
+      <input class="app-input" id="ewSynInp" value="${escapeHtml((Array.isArray(w.synonyms) ? w.synonyms : []).join(', '))}" placeholder="e.g. practical, realistic, sensible">
+    </div>
+    <div class="app-btns" style="margin-top:4px">
+      <button type="button" class="app-btn" id="ewCancelBtn">Cancel</button>
+      <button type="button" class="app-btn p" id="ewSaveBtn">${ms('check', 'ms-sm')} Save Changes</button>
+    </div>
+  `
+  sheet.style.transform = ''
+  bd.classList.add('open')
+
+  content.querySelector('#ewCloseBtn').onclick = closeSheet
+  content.querySelector('#ewCancelBtn').onclick = closeSheet
+  content.querySelector('#ewSaveBtn').onclick = () => {
+    const nextWord = (content.querySelector('#ewWordInp')?.value || '').trim()
+    const nextPos = (content.querySelector('#ewPosInp')?.value || '').trim()
+    const nextDef = (content.querySelector('#ewDefInp')?.value || '').trim()
+    const nextQuote = (content.querySelector('#ewQuoteInp')?.value || '').trim()
+    const nextSyns = (content.querySelector('#ewSynInp')?.value || '').split(',').map(s => s.trim()).filter(Boolean)
+    if (!nextWord) return showToast('Word cannot be empty')
+    if (!nextDef) return showToast('Definition cannot be empty')
+
+    const patch = item => {
+      item.word = nextWord
+      item.pos = nextPos || item.pos || ''
+      item.def = nextDef
+      item.quote = nextQuote
+      item.synonyms = nextSyns
+    }
+
+    let updated = false
+    for (const cw of (state.customWords || [])) {
+      if (cw && cw.id === wordId) { patch(cw); updated = true }
+    }
+    for (const bk of getAssignedBooks()) {
+      for (const bw of (bk.words || [])) {
+        if (bw && bw.id === wordId) { patch(bw); updated = true }
+      }
+    }
+    for (const st of (state.customSets || [])) {
+      for (const sw of (st.words || [])) {
+        if (sw && sw.id === wordId) { patch(sw); updated = true }
+      }
+    }
+    if (!updated) {
+      // Fallback: also patch base object if it came from built-in catalog
+      patch(w)
+    }
+
+    saveState()
+    if (state.role === 'teacher') syncPublishedTeacherClasses(getTeacherClasses())
+    closeSheet()
+    renderAll()
+    if (activeOverlay?.type === 'detail') renderOverlay()
+    showToast(`Updated "${nextWord}"`)
+  }
+}
+
 function closeOverlay() {
   const el = document.getElementById('overlayView')
   el.classList.remove('open', 'dragging')
@@ -1864,14 +1958,17 @@ function renderOverlay() {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
             <div class="app-word">${escapeHtml(item.word)}</div>
-            <div class="app-pos">${escapeHtml(item.pos)}</div>
+            <div class="app-pos">${escapeHtml(item.pos || '')}</div>
           </div>
-          <button class="speak-btn" data-action="speak" data-word="${escapeHtml(item.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+          <div style="display:flex;align-items:center;gap:6px;flex:none">
+            ${state.role === 'teacher' ? `<button class="speak-btn" data-action="edit-word-def" data-id="${escapeHtml(item.id)}" title="Edit definition" aria-label="Edit word">${ms('edit', 'ms-sm')}</button>` : ''}
+            <button class="speak-btn" data-action="speak" data-word="${escapeHtml(item.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+          </div>
         </div>
         ${m.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(m.pron)}/</div>` : ''}
-        <div class="app-def">${escapeHtml(item.def)}</div>
+        <div class="app-def">${escapeHtml(item.def || '')}</div>
         ${item.quote ? `<div class="quote-box"><i>"${escapeHtml(item.quote)}"</i></div>` : ''}
-        <div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>
+        ${Array.isArray(item.synonyms) && item.synonyms.length ? `<div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>` : ''}
         ${m.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(m.root)}</div>` : ''}
         ${(() => {
           const roots = getWordRoots(item)
@@ -7369,6 +7466,9 @@ function bindCommonHandlers(root, skipOpenWord = false) {
   }
   root.querySelectorAll('[data-action="close-overlay"]').forEach(el => {
     el.onclick = () => closeOverlay()
+  })
+  root.querySelectorAll('[data-action="edit-word-def"]').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); openEditWordModal(el.dataset.id) }
   })
   root.querySelectorAll('[data-action="toggle-save"]').forEach(el => {
     el.onclick = e => { e.stopPropagation(); toggleSave(el.dataset.id) }
