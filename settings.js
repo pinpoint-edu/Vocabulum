@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.13'
-const APP_BUILD = 'vocabulum-pwa-v153'
+const APP_VERSION = '1.2.14'
+const APP_BUILD = 'vocabulum-pwa-v154'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -119,11 +119,10 @@ function getSealLogoUrl() {
   return `assets/logos/seal/${id}/vocabulum-${id}.svg?v=153`
 }
 
-function getWordmarkUrl() {
+function getWordmarkHtml(height = 36) {
   const id = state.appIcon || 'mesa'
-  const resolved = document.documentElement.getAttribute('data-theme') || 'light'
-  const mode = (resolved === 'dark' || resolved === 'mesa') ? 'dark' : 'light'
-  return `assets/logos/wordmark/${id}/vocabulum-wordmark-${id}-${mode}.svg?v=153`
+  if (window.VOCABULUM_WORDMARK?.renderWordmark) return window.VOCABULUM_WORDMARK.renderWordmark(id, height)
+  return `<span class="serif">Vocabulum</span>`
 }
 
 function applyAccessibility() {
@@ -585,8 +584,8 @@ function renderAboutTab() {
     <div class="set-stack">
       <div class="set-grid-2">
         <div class="app-card set-card">
-          <div style="display:flex;flex-direction:column;gap:4px">
-            <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:44px;align-self:flex-start">
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
+            ${getWordmarkHtml(44)}
             <div class="app-pos" style="margin-top:2px">Daily English &amp; curriculum vocabulary</div>
           </div>
           <div class="about-row"><span>${ms('tag', 'ms-sm ms-mute')} Version</span><span class="mono">v${APP_VERSION}</span></div>
@@ -701,9 +700,9 @@ function render() {
       <div class="desktop-shell active">
         <aside class="dk-sidebar">
           <div class="dk-brand">
-            <a href="${backUrl}" style="display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit">
-              <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:36px">
-              <div class="app-pos" style="font-size:11px;padding-left:38px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
+            <a href="${backUrl}" style="display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit;align-items:flex-start">
+              ${getWordmarkHtml(36)}
+              <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
             </a>
           </div>
           <nav class="dk-nav">

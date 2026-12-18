@@ -221,7 +221,7 @@ function render() {
   if (!shell) return
 
   const {
-    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, getWordmarkUrl, getDisplayName, getEffectiveClass,
+    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, getWordmarkHtml, getDisplayName, getEffectiveClass,
     getClassMeta, getFeedWords, getAllWords, getWordById, getWordMeta, getCoverForWord,
     getCollectionName, getAssignedBooks, getCurriculumClasses, getTeacherClasses, getSyncedClasses,
     getIndependentLabel, getScheduledSlotLabel, isSaved, toggleSave, schoolAbbrev,
@@ -2056,17 +2056,17 @@ function render() {
             <span class="dk-logo-overlay">${ms('left_panel_open', 'ms-sm')}</span>
           </button>
         ` : (inSettings ? `
-          <div style="display:flex;flex-direction:column;gap:2px;min-width:0">
-            <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:36px">
-            <div class="app-pos" style="font-size:11px;padding-left:38px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
+          <div style="display:flex;flex-direction:column;gap:3px;min-width:0;align-items:flex-start">
+            ${getWordmarkHtml(36)}
+            <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
           </div>
         ` : `
-          <div style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1">
+          <div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;align-items:flex-start">
             <button class="dk-wm-toggle" id="dkSidebarToggle" data-tip="Collapse Sidebar" aria-label="Collapse Sidebar">
-              <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:36px">
+              ${getWordmarkHtml(36)}
               <span class="dk-wm-collapse-ic">${ms('left_panel_close', 'ms-sm')}</span>
             </button>
-            <div class="app-pos" style="font-size:11px;padding-left:38px">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
+            <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
           </div>
         `)}
       </div>
@@ -3442,7 +3442,7 @@ function render() {
 
 function renderDesktopEntry(shell) {
   const {
-    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, getWordmarkUrl, applyTheme, cleanUsername,
+    getState, saveState, renderAll, getAppIconUrl, getSealLogoUrl, getWordmarkHtml, applyTheme, cleanUsername,
     generateUsername, toggleInterest, STAGES, INTEREST_OPTIONS, ICONS, ms, escapeHtml, showToast,
     speakWord, DB, SCHOOLS
   } = deps
@@ -3726,7 +3726,7 @@ function renderDesktopEntry(shell) {
     <div class="dk-landing">
       <header class="dk-land-nav">
         <a href="/" class="dk-land-brand" id="dkLandHomeLogo" style="text-decoration:none;color:inherit">
-          <img src="${getWordmarkUrl()}" alt="Vocabulum" class="app-wordmark" style="height:38px;width:auto;border:none;border-radius:0;background:transparent">
+          ${getWordmarkHtml(40)}
         </a>
         <div style="display:flex;align-items:center;gap:10px">
           <button class="app-btn" id="dkLandTheme" style="flex:none;padding:8px 12px">${ms(state.theme === 'mesa' ? 'landscape' : (state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast')), 'ms-sm')}</button>

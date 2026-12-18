@@ -42,13 +42,12 @@ function render() {
   const root = document.getElementById('districtsRoot')
   if (!root) return
 
-  const resolvedTheme = document.documentElement.getAttribute('data-theme') || 'light'
-  const wmMode = (resolvedTheme === 'dark' || resolvedTheme === 'mesa') ? 'dark' : 'light'
+  const wmHtml = window.VOCABULUM_WORDMARK?.renderWordmark ? window.VOCABULUM_WORDMARK.renderWordmark('mesa', 40) : '<span class="serif" style="font-size:22px">Vocabulum</span>'
   root.innerHTML = `
     <div class="dk-landing" style="max-width:1120px;margin:0 auto;padding:0 20px">
       <header class="dk-land-nav" style="padding:18px 0">
         <a href="/" class="dk-land-brand" style="text-decoration:none;color:inherit">
-          <img src="assets/logos/wordmark/mesa/vocabulum-wordmark-mesa-${wmMode}.svg?v=151" alt="Vocabulum" class="app-wordmark" style="height:38px;width:auto;border:none;border-radius:0;background:transparent">
+          ${wmHtml}
         </a>
         <div style="display:flex;align-items:center;gap:10px">
           <a href="/" class="app-btn" style="flex:none;padding:8px 15px;text-decoration:none">Home</a>

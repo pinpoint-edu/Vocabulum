@@ -2181,12 +2181,13 @@ button, input, select, textarea { font-family: inherit; }
   display: block;
   width: auto !important;
   max-width: 100%;
-  object-fit: contain;
+  color: var(--ink);
   border: none !important;
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
   flex: none;
+  overflow: visible;
 }
 .dk-wm-toggle {
   position: relative;
@@ -2359,7 +2360,7 @@ body.desktop-mode .desktop-shell.active {
   background: var(--paper);
 }
 .dk-sidebar {
-  width: 248px;
+  width: 214px;
   flex: none;
   height: 100%;
   background: var(--card);
