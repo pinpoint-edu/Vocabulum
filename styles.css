@@ -4142,6 +4142,48 @@ body.desktop-mode .topic-strip {
   color: var(--ink);
   font-style: italic;
 }
+.quote-book-attr {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  font-style: normal;
+}
+.quote-book-attr img {
+  width: 22px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.sb-ex-card .quote-book-attr img {
+  width: 30px;
+  height: 44px;
+  border-radius: 5px;
+}
+.quote-book-attr-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.quote-book-attr-title {
+  font: 600 12.5px/1.2 'Geist', sans-serif;
+  color: var(--ink);
+}
+.sb-ex-card .quote-book-attr-title {
+  font-size: 14.5px;
+}
+.quote-book-attr-loc {
+  font: 500 11.5px/1.2 'Geist Mono', monospace;
+  color: var(--mute);
+}
+.sb-ex-card .quote-book-attr-loc {
+  font-size: 13px;
+}
 .dk-code-fs-val {
   font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: clamp(78px, 14.5vw, 190px);

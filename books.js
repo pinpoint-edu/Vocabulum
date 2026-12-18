@@ -371,12 +371,27 @@ async function generateTopicWords(topic, limit = 8) {
   return enriched.filter(Boolean)
 }
 
-async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapterLabel = 'Ch. 1' } = {}) {
+async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapterLabel = 'Ch. 1', bookCover = '', pages = null } = {}) {
+  const findPageNum = (quoteTxt, word) => {
+    if (!Array.isArray(pages) || !pages.length) return 0
+    const needle = String(quoteTxt || '').trim().slice(0, 40).toLowerCase()
+    if (needle) {
+      const hit = pages.find(p => String(p.text || '').replace(/\s+/g, ' ').toLowerCase().includes(needle))
+      if (hit) return hit.page
+    }
+    const re = new RegExp(`\\b${String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
+    const hit2 = pages.find(p => re.test(String(p.text || '')))
+    return hit2 ? hit2.page : 0
+  }
+
   const built = await Promise.all(entries.map(async (c, i) => {
     const wLower = String(c.word || '').trim().toLowerCase()
     const info = await lookupWordDetails(wLower)
     const cap = wLower[0].toUpperCase() + wLower.slice(1)
     const safeQuote = (c.quote && !GRIM_SENTENCE_RE.test(c.quote)) ? c.quote : ''
+    const pgNum = safeQuote ? findPageNum(safeQuote, wLower) : 0
+    const cleanCh = String(chapterLabel || 'Ch. 1').replace(/\s*\(pp\.\s*[\d-]+\)/i, '').trim()
+    const locLabel = pgNum ? `${cleanCh} · p. ${pgNum}` : chapterLabel
     return {
       id: 'bk-' + Date.now() + '-' + i + '-' + wLower,
       word: cap,
@@ -385,9 +400,13 @@ async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapter
       def: info.def || 'Vocabulary term from class reading.',
       synonyms: info.synonyms.length ? info.synonyms : ['term'],
       source: bookTitle,
-      loc: chapterLabel,
-      chapter: chapterLabel.replace(/^Chapter\s+/i, 'Ch. '),
+      bookTitle,
+      bookCover: bookCover || '',
+      loc: locLabel,
+      chapter: cleanCh.replace(/^Chapter\s+/i, 'Ch. '),
+      pageNum: pgNum || undefined,
       quote: safeQuote,
+      quoteFromBook: Boolean(safeQuote),
       schedule: i === 0 ? 'NOW' : 'NEXT',
       track: 'ela'
     }
@@ -400,7 +419,10 @@ async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapter
       if (res?.ok && res.results) {
         for (const w of needEx) {
           const arr = res.results[window.VOCABULUM_DB.makeExampleKey(w.word, w.def)] || []
-          if (arr.length) w.quote = arr[0]
+          if (arr.length) {
+            w.quote = arr[0]
+            w.quoteFromBook = false
+          }
         }
       }
     } catch {}
@@ -408,9 +430,9 @@ async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapter
   return built
 }
 
-async function generateVocabFromText(text, { bookTitle = 'Class Reading', chapterLabel = 'Ch. 1', limit = 6 } = {}) {
+async function generateVocabFromText(text, { bookTitle = 'Class Reading', chapterLabel = 'Ch. 1', bookCover = '', pages = null, limit = 6 } = {}) {
   const candidates = extractVocabCandidates(text, limit)
-  return enrichPickedWords(candidates, { bookTitle, chapterLabel })
+  return enrichPickedWords(candidates, { bookTitle, chapterLabel, bookCover, pages })
 }
 
 let _pdfjsPromise = null

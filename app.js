@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.43'
-const APP_BUILD = 'vocabulum-pwa-v183'
+const APP_VERSION = '1.2.44'
+const APP_BUILD = 'vocabulum-pwa-v184'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1258,6 +1258,33 @@ function highlightQuoteWord(text, wordOrObj) {
   }
 }
 
+function buildBookQuoteAttributionHtml(w) {
+  if (!w) return ''
+  const cover = w.bookCover || getCoverForWord(w) || ''
+  const assignedBk = getAssignedBooks().find(b =>
+    (b.words || []).some(x => x && x.id === w.id) ||
+    (w.source && b.title && b.title.toLowerCase() === String(w.source).toLowerCase())
+  )
+  const isFromBook = w.quoteFromBook === true || Boolean(assignedBk) || Boolean(cover && w.source && w.chapter && w.chapter !== 'Custom' && w.chapter !== 'Set')
+  if (!isFromBook || w.quoteFromBook === false) return ''
+  const title = w.bookTitle || assignedBk?.title || w.source || ''
+  if (!title) return ''
+  const locBits = []
+  if (w.loc && w.loc.toLowerCase() !== title.toLowerCase()) locBits.push(w.loc)
+  else if (w.chapter && w.chapter !== 'Custom' && w.chapter !== 'Set') locBits.push(w.chapter)
+  if (w.pageNum && !locBits.join(' ').includes(`p. ${w.pageNum}`)) locBits.push(`p. ${w.pageNum}`)
+  const coverSrc = cover || assignedBk?.cover || ''
+  return `
+    <div class="quote-book-attr">
+      ${coverSrc ? `<img src="${escapeHtml(coverSrc)}" alt="">` : ''}
+      <div class="quote-book-attr-meta">
+        <span class="quote-book-attr-title">${escapeHtml(title)}</span>
+        ${locBits.length ? `<span class="quote-book-attr-loc">${escapeHtml(locBits.join(' · '))}</span>` : ''}
+      </div>
+    </div>
+  `
+}
+
 function getWordById(id) {
   return getAllWords().find(w => w.id === id) || getFeedWords()[0]
 }
@@ -2065,7 +2092,7 @@ function renderOverlay() {
         <div class="app-def">${escapeHtml(item.def || '')}</div>
         ${(() => {
           const exTxt = String(item.quote || item.example || '').trim()
-          return exTxt ? `<div class="quote-box"><i>"${highlightQuoteWord(exTxt, item)}"</i></div>` : ''
+          return exTxt ? `<div class="quote-box"><i>"${highlightQuoteWord(exTxt, item)}"</i>${buildBookQuoteAttributionHtml(item)}</div>` : ''
         })()}
         ${Array.isArray(item.synonyms) && item.synonyms.length ? `<div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>` : ''}
         ${m.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(m.root)}</div>` : ''}
@@ -8509,7 +8536,7 @@ function openSmartboardWordModal(words, startIdx = 0) {
           ${hasRight ? `
             <div class="sb-right-col">
               ${showDef ? `<div class="sb-def-card">${escapeHtml(w.def || 'No definition set.')}</div>` : ''}
-              ${showEx && exTxt ? `<div class="sb-ex-card">"${escapeHtml(exTxt)}"</div>` : ''}
+              ${showEx && exTxt ? `<div class="sb-ex-card">"${escapeHtml(exTxt)}"${buildBookQuoteAttributionHtml(w)}</div>` : ''}
             </div>
           ` : ''}
         </div>
@@ -8710,6 +8737,7 @@ async function init() {
     ms,
     escapeHtml,
     highlightQuoteWord,
+    buildBookQuoteAttributionHtml,
     getExampleSentence: (w, mask) => QUIZ?.getExampleSentence ? QUIZ.getExampleSentence(w, mask) : '',
     showToast,
     BOOKS,

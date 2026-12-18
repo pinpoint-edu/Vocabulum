@@ -633,7 +633,8 @@ function render() {
             <div class="app-def" style="font-size:17px;line-height:1.55">${escapeHtml(mainW.def)}</div>
             ${(() => {
               const exTxt = String(mainW.quote || mainW.example || '').trim()
-              return exTxt ? `<div class="quote-box"><i>"${deps.highlightQuoteWord ? deps.highlightQuoteWord(exTxt, mainW) : escapeHtml(exTxt)}"</i></div>` : ''
+              const attr = deps.buildBookQuoteAttributionHtml ? deps.buildBookQuoteAttributionHtml(mainW) : ''
+              return exTxt ? `<div class="quote-box"><i>"${deps.highlightQuoteWord ? deps.highlightQuoteWord(exTxt, mainW) : escapeHtml(exTxt)}"</i>${attr}</div>` : ''
             })()}
             <div class="dk-syn-block">
               <div class="app-pos" style="margin-bottom:6px">SIMPLER SYNONYMS</div>
@@ -4319,7 +4320,7 @@ function render() {
     if (!text || !dPickedWords.size) return
     dBusy = true; render()
     const enriched = await BOOKS.enrichPickedWords([...dPickedWords].map(w => ({ word: w, quote: BOOKS.findSentenceForWord(text, w) })), {
-      bookTitle: dSelectedBook.title, chapterLabel: label || 'Reading'
+      bookTitle: dSelectedBook.title, chapterLabel: label || 'Reading', bookCover: dSelectedBook.cover || '', pages: dSelectedBook.pages || null
     })
     const existingWords = new Set(dGenWords.map(x => x.word.toLowerCase()))
     const added = enriched.filter(x => !existingWords.has(x.word.toLowerCase()))
@@ -4352,7 +4353,7 @@ function render() {
     if (!text) return showToast(dPdfScope === 'pages' ? 'Enter valid page numbers first' : 'Select at least one chapter first')
     dBusy = true; render()
     dGenWords = await BOOKS.generateVocabFromText(text, {
-      bookTitle: dSelectedBook.title, chapterLabel: label || 'Reading', limit: dWordCount || 10
+      bookTitle: dSelectedBook.title, chapterLabel: label || 'Reading', bookCover: dSelectedBook.cover || '', pages: dSelectedBook.pages || null, limit: dWordCount || 10
     })
     dSelWordIds = new Set(dGenWords.map(w => w.id))
     dBusy = false; render()
