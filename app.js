@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.30'
-const APP_BUILD = 'vocabulum-pwa-v170'
+const APP_VERSION = '1.2.31'
+const APP_BUILD = 'vocabulum-pwa-v171'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1219,6 +1219,45 @@ function exportMasteryCsv(rows, label = 'vocabulum-mastery') {
   showToast('Exported gradebook CSV')
 }
 
+function shouldHighlightWordInQuotes(wordObj) {
+  if (!wordObj) return true
+  const cid = wordObj.classId || wordObj.remoteClassId || ''
+  if (cid) {
+    const tCls = getTeacherClasses().find(c => c.id === cid)
+    if (tCls && tCls.highlightWordsInQuotes === false) return false
+    const sCls = (state.joinedClasses || []).find(c => c.id === cid)
+    if (sCls && sCls.highlightWordsInQuotes === false) return false
+  }
+  return true
+}
+
+function highlightQuoteWord(text, wordOrObj) {
+  const raw = String(text || '')
+  if (!raw) return ''
+  const wordObj = (wordOrObj && typeof wordOrObj === 'object') ? wordOrObj : null
+  const target = String(wordObj ? (wordObj.word || '') : (wordOrObj || '')).trim()
+  if (!target || (wordObj && !shouldHighlightWordInQuotes(wordObj))) return escapeHtml(raw)
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const stem = target.length >= 6 && /[ey]$/i.test(target) ? target.slice(0, -1) : target
+  const pat = stem.toLowerCase() !== target.toLowerCase()
+    ? `\\b(?:${esc(target)}[a-z]*|${esc(stem)}[a-z]+)\\b`
+    : `\\b${esc(target)}[a-z]*\\b`
+  try {
+    const re = new RegExp(pat, 'gi')
+    let out = ''
+    let last = 0
+    let m
+    while ((m = re.exec(raw)) !== null) {
+      out += escapeHtml(raw.slice(last, m.index))
+      out += `<mark class="q-word-hl">${escapeHtml(m[0])}</mark>`
+      last = m.index + m[0].length
+    }
+    return out + escapeHtml(raw.slice(last))
+  } catch {
+    return escapeHtml(raw)
+  }
+}
+
 function getWordById(id) {
   return getAllWords().find(w => w.id === id) || getFeedWords()[0]
 }
@@ -1557,7 +1596,8 @@ function applyStudentSyncPayload(res, { notifyNew = false, focusInviteId = '' } 
     period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
     room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
     roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed),
-    units: Array.isArray(r.units_json) ? r.units_json : []
+    units: Array.isArray(r.units_json) ? r.units_json : [],
+    highlightWordsInQuotes: !(Array.isArray(r.books_json) && r.books_json[0]?.highlightWordsInQuotes === false)
   }))
   const localOnlyBooks = getAssignedBooks().filter(b => !b.remoteClassId)
   const remoteBooks = syncedRows.flatMap(r => (Array.isArray(r.books_json) ? r.books_json : []).map(b => ({ ...b, remoteClassId: r.id })))
@@ -1967,7 +2007,7 @@ function renderOverlay() {
         </div>
         ${m.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(m.pron)}/</div>` : ''}
         <div class="app-def">${escapeHtml(item.def || '')}</div>
-        ${item.quote ? `<div class="quote-box"><i>"${escapeHtml(item.quote)}"</i></div>` : ''}
+        ${item.quote ? `<div class="quote-box"><i>"${highlightQuoteWord(item.quote, item)}"</i></div>` : ''}
         ${Array.isArray(item.synonyms) && item.synonyms.length ? `<div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>` : ''}
         ${m.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(m.root)}</div>` : ''}
         ${(() => {
@@ -5897,7 +5937,12 @@ function openAddClassWizard() {
     { id: 'forest', label: 'Forest', hex: '#2f6b4f' },
     { id: 'amber', label: 'Gold', hex: '#9c6b1f' },
     { id: 'navy', label: 'Navy', hex: '#2a4c73' },
-    { id: 'plum', label: 'Plum', hex: '#872b59' }
+    { id: 'plum', label: 'Plum', hex: '#872b59' },
+    { id: 'teal', label: 'Deep Teal', hex: '#1f6870' },
+    { id: 'indigo', label: 'Indigo', hex: '#3c3f87' },
+    { id: 'crimson', label: 'Crimson', hex: '#8f2430' },
+    { id: 'espresso', label: 'Espresso', hex: '#5c4033' },
+    { id: 'charcoal', label: 'Charcoal', hex: '#3a3d42' }
   ]
   const draft = { name: '', subject: (state.profile.subjects || [])[0] || 'English / ELA', period: '', room: '', color: 'terracotta', linkedIds: [] }
   const existing = getTeacherClasses()
@@ -6072,14 +6117,20 @@ function openEditClassModal(classId) {
     { id: 'forest', label: 'Forest', hex: '#2f6b4f' },
     { id: 'amber', label: 'Gold', hex: '#9c6b1f' },
     { id: 'navy', label: 'Navy', hex: '#2a4c73' },
-    { id: 'plum', label: 'Plum', hex: '#872b59' }
+    { id: 'plum', label: 'Plum', hex: '#872b59' },
+    { id: 'teal', label: 'Deep Teal', hex: '#1f6870' },
+    { id: 'indigo', label: 'Indigo', hex: '#3c3f87' },
+    { id: 'crimson', label: 'Crimson', hex: '#8f2430' },
+    { id: 'espresso', label: 'Espresso', hex: '#5c4033' },
+    { id: 'charcoal', label: 'Charcoal', hex: '#3a3d42' }
   ]
   const draft = {
     name: cls.name || '',
     subject: cls.subject || 'English / ELA',
     period: cls.period || '',
     room: cls.room || '',
-    color: cls.color || 'terracotta'
+    color: cls.color || 'terracotta',
+    highlightWordsInQuotes: cls.highlightWordsInQuotes !== false
   }
 
   const renderEdit = () => {
@@ -6128,6 +6179,13 @@ function openEditClassModal(classId) {
               `).join('')}
             </div>
           </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
+            <div>
+              <div style="font-weight:600;font-size:13px">Highlight Word in Examples</div>
+              <div class="app-pos" style="font-size:11.5px">Highlight vocabulary words inside quotes &amp; examples</div>
+            </div>
+            <button type="button" class="sq-toggle ${draft.highlightWordsInQuotes ? 'on' : ''}" id="ecHlToggle" aria-label="Toggle word highlight in examples"></button>
+          </div>
           <div class="app-btns" style="margin-top:auto">
             <button type="button" class="app-btn" id="ecCancelBtn">Cancel</button>
             <button type="button" class="app-btn p" id="ecSaveBtn">${ms('check', 'ms-sm')} Save Class</button>
@@ -6149,6 +6207,8 @@ function openEditClassModal(classId) {
     content.querySelectorAll('[data-ec-subj]').forEach(b => {
       b.onclick = () => { draft.subject = b.dataset.ecSubj; renderEdit() }
     })
+    const hlTog = content.querySelector('#ecHlToggle')
+    if (hlTog) hlTog.onclick = () => { draft.highlightWordsInQuotes = !draft.highlightWordsInQuotes; renderEdit() }
     content.querySelector('#ecSaveBtn').onclick = () => {
       if (!draft.name.trim()) { showToast('Class name cannot be empty'); return }
       const oldName = cls.name
@@ -6157,6 +6217,10 @@ function openEditClassModal(classId) {
       cls.room = draft.room.trim()
       cls.subject = draft.subject
       cls.color = draft.color || 'terracotta'
+      cls.highlightWordsInQuotes = draft.highlightWordsInQuotes
+      for (const b of getAssignedBooks()) {
+        if (b.classId === cls.id) b.highlightWordsInQuotes = cls.highlightWordsInQuotes
+      }
       if (oldName !== cls.name) {
         for (const b of getAssignedBooks()) {
           if (b.classId === cls.id) b.subject = cls.name
@@ -6869,7 +6933,7 @@ function renderTeacherShell() {
                     </div>
                     <div style="font-size:12.5px;line-height:1.35;margin-top:2px">${escapeHtml(w.def)}</div>
                     <div class="app-pos" style="margin-top:3px">Synonyms: ${escapeHtml((w.synonyms || []).join(', '))}</div>
-                    ${w.quote ? `<div class="app-pos" style="margin-top:3px;font-style:italic">"${escapeHtml(w.quote.slice(0, 120))}${w.quote.length > 120 ? '…' : ''}"</div>` : ''}
+                    ${w.quote ? `<div class="app-pos" style="margin-top:3px;font-style:italic">"${highlightQuoteWord(w.quote.slice(0, 120), w)}${w.quote.length > 120 ? '…' : ''}"</div>` : ''}
                   </div>
                   <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
                 </div>
@@ -8205,7 +8269,7 @@ function openSmartboardWordModal(words, startIdx = 0) {
         ${showDef ? `
           <div class="app-card" style="margin-top:18px;padding:24px 28px;max-width:760px;width:100%;text-align:left">
             <div style="font-size:clamp(19px, 2.2vw, 26px);line-height:1.45;color:var(--ink)">${escapeHtml(w.def || 'No definition set.')}</div>
-            ${w.example ? `<div class="app-pos" style="font-size:16px;margin-top:12px;font-style:italic">"${escapeHtml(w.example)}"</div>` : ''}
+            ${w.example ? `<div class="app-pos" style="font-size:16px;margin-top:12px;font-style:italic">"${highlightQuoteWord(w.example, w)}"</div>` : ''}
           </div>
         ` : ''}
         <div style="display:flex;gap:12px;margin-top:20px">
@@ -8246,6 +8310,7 @@ async function init() {
     getAllWords,
     getWordById,
     getWordMeta,
+    highlightQuoteWord,
     renderAll,
     renderSavedPane,
     closeSheet,
@@ -8389,6 +8454,7 @@ async function init() {
     ICONS,
     ms,
     escapeHtml,
+    highlightQuoteWord,
     showToast,
     BOOKS,
     DB,

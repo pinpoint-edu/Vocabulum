@@ -49,7 +49,7 @@ let dCreateBookMode = false
 let dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
 let dCreateLookupTimer = null
 let dCreateSetMode = false
-let dCreateSet = { name: '', description: '', classId: '', unitId: '', dueDate: '', tab: 'type', wordInp: '', defInp: '', quoteInp: '', pasteInp: '', busy: false, words: [], returnTab: 'add' }
+let dCreateSet = { name: '', description: '', classId: '', unitId: '', dueDate: '', tab: 'type', wordInp: '', posInp: '', defInp: '', quoteInp: '', pasteInp: '', busy: false, words: [], returnTab: 'add' }
 let dShowPassage = false
 let dPdfScope = 'chapters' // 'chapters' | 'pages'
 let dPdfPagesInp = ''
@@ -594,7 +594,7 @@ function render() {
             </div>
             ${wm.pron ? `<div class="app-pos">/${escapeHtml(wm.pron)}/</div>` : ''}
             <div class="app-def" style="font-size:17px;line-height:1.55">${escapeHtml(mainW.def)}</div>
-            ${mainW.quote ? `<div class="quote-box"><i>"${escapeHtml(mainW.quote)}"</i></div>` : ''}
+            ${mainW.quote ? `<div class="quote-box"><i>"${deps.highlightQuoteWord ? deps.highlightQuoteWord(mainW.quote, mainW) : escapeHtml(mainW.quote)}"</i></div>` : ''}
             <div class="dk-syn-block">
               <div class="app-pos" style="margin-bottom:6px">SIMPLER SYNONYMS</div>
               <div class="dk-syn-chips">
@@ -1615,9 +1615,12 @@ function render() {
             <div class="dk-home-grid">
               <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
                 <div class="app-eyebrow">Add Custom Word to ${escapeHtml(openCls.name)}</div>
-                <input class="app-input" id="dkClsWWord" placeholder="Word (auto-fills definition if blank)">
-                <input class="app-input" id="dkClsWDef" placeholder="Definition (optional)">
-                <input class="app-input" id="dkClsWQuote" placeholder="Quote from reading (optional)">
+                <div class="name-row">
+                  <input class="app-input" id="dkClsWWord" placeholder="Word (required)">
+                  <input class="app-input" id="dkClsWPos" placeholder="Part of speech (e.g. adj., n., v.)">
+                </div>
+                <input class="app-input" id="dkClsWDef" placeholder="Definition (auto-fills if blank)">
+                <input class="app-input" id="dkClsWQuote" placeholder="Example sentence or quote (optional)">
                 <button class="app-btn p" id="dkClsAddWordBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add Word</button>
               </div>
               <div class="app-list">
@@ -2032,9 +2035,13 @@ function render() {
                     <input class="app-input" id="dkCsWordInp" placeholder="e.g. Pragmatic" value="${escapeHtml(dCreateSet.wordInp)}">
                   </div>
                   <div>
-                    <div class="app-pos" style="margin-bottom:5px">DEFINITION (AUTO-FILLS IF BLANK)</div>
-                    <input class="app-input" id="dkCsDefInp" placeholder="Optional custom definition..." value="${escapeHtml(dCreateSet.defInp)}">
+                    <div class="app-pos" style="margin-bottom:5px">PART OF SPEECH</div>
+                    <input class="app-input" id="dkCsPosInp" placeholder="e.g. adj., n., v." value="${escapeHtml(dCreateSet.posInp || '')}">
                   </div>
+                </div>
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px">DEFINITION (AUTO-FILLS IF BLANK)</div>
+                  <input class="app-input" id="dkCsDefInp" placeholder="Optional custom definition..." value="${escapeHtml(dCreateSet.defInp)}">
                 </div>
                 <div>
                   <div class="app-pos" style="margin-bottom:5px">EXAMPLE / QUOTE (OPTIONAL)</div>
@@ -3515,6 +3522,7 @@ function render() {
       dueDate: '',
       tab: 'type',
       wordInp: '',
+      posInp: '',
       defInp: '',
       quoteInp: '',
       pasteInp: '',
@@ -3558,6 +3566,8 @@ function render() {
   })
   const dkCsWInp = shell.querySelector('#dkCsWordInp')
   if (dkCsWInp) dkCsWInp.oninput = e => { dCreateSet.wordInp = e.target.value }
+  const dkCsPosInp = shell.querySelector('#dkCsPosInp')
+  if (dkCsPosInp) dkCsPosInp.oninput = e => { dCreateSet.posInp = e.target.value }
   const dkCsDInp = shell.querySelector('#dkCsDefInp')
   if (dkCsDInp) dkCsDInp.oninput = e => { dCreateSet.defInp = e.target.value }
   const dkCsQInp = shell.querySelector('#dkCsQuoteInp')
@@ -3569,22 +3579,23 @@ function render() {
     if (!raw) return showToast('Enter a word first')
     if (dCreateSet.words.some(x => x.word.toLowerCase() === raw.toLowerCase())) return showToast('Word is already in this set')
     let def = dCreateSet.defInp.trim()
-    let pos = 'word', pron = '', synonyms = []
-    if (!def) {
+    let pos = (dCreateSet.posInp || '').trim()
+    let pron = '', synonyms = []
+    if (!def || !pos) {
       dCreateSet.busy = true; render()
       const info = await BOOKS.lookupWordDetails(raw)
-      def = info.def || ''
-      pos = info.pos || 'word'
+      if (!def) def = info.def || ''
+      if (!pos) pos = info.pos || 'word'
       pron = info.pron || ''
       synonyms = Array.isArray(info.synonyms) ? info.synonyms : []
       dCreateSet.busy = false
     }
     dCreateSet.words = [{
       word: raw[0].toUpperCase() + raw.slice(1),
-      pos, pron, def, synonyms,
+      pos: pos || 'word', pron, def, synonyms,
       quote: dCreateSet.quoteInp.trim()
     }, ...dCreateSet.words]
-    dCreateSet.wordInp = ''; dCreateSet.defInp = ''; dCreateSet.quoteInp = ''
+    dCreateSet.wordInp = ''; dCreateSet.posInp = ''; dCreateSet.defInp = ''; dCreateSet.quoteInp = ''
     render()
     shell.querySelector('#dkCsWordInp')?.focus()
   }
@@ -3749,13 +3760,16 @@ function render() {
   if (dkClsAddW) dkClsAddW.onclick = async () => {
     const openCls = getTeacherClasses().find(c => c.id === dOpenClassId)
     const word = (shell.querySelector('#dkClsWWord')?.value || '').trim()
+    let pos = (shell.querySelector('#dkClsWPos')?.value || '').trim()
     let def = (shell.querySelector('#dkClsWDef')?.value || '').trim()
     const quote = (shell.querySelector('#dkClsWQuote')?.value || '').trim()
     if (!openCls || !word) return showToast('Enter a word first')
-    let synonyms = [], pos = 'word'
-    if (!def) {
+    let synonyms = []
+    if (!def || !pos) {
       const info = await BOOKS.lookupWordDetails(word)
-      def = info.def; synonyms = info.synonyms; pos = info.pos
+      if (!def) def = info.def
+      synonyms = info.synonyms
+      if (!pos) pos = info.pos || 'word'
     }
     const targets = getSyncedClasses(openCls.id)
     const syncKey = targets.length > 1 ? ('wsync-' + Date.now()) : ''

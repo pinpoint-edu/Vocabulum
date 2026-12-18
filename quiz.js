@@ -103,7 +103,7 @@ function openRecallQuiz(wordId) {
   exBtn.onclick = () => {
     const showing = exBtn.classList.toggle('on')
     exBtn.innerHTML = `${ms('format_quote', 'ms-sm')} ${showing ? 'Hide Example' : 'Example'}`
-    exWrap.innerHTML = showing ? `<div class="example-box">"${escapeHtml(getExampleSentence(w, false))}"</div>` : ''
+    exWrap.innerHTML = showing ? `<div class="example-box">"${deps.highlightQuoteWord ? deps.highlightQuoteWord(getExampleSentence(w, false), w) : escapeHtml(getExampleSentence(w, false))}"</div>` : ''
   }
 
   const tiles = [...content.querySelectorAll('.quiz-tile')]
@@ -691,7 +691,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
   qzExBtn.onclick = () => {
     const showing = qzExBtn.classList.toggle('on')
     qzExBtn.innerHTML = `${ms('format_quote', 'ms-sm')} ${showing ? 'Hide Example' : 'Example'}`
-    qzExWrap.innerHTML = showing ? `<div class="example-box">"${escapeHtml(getExampleSentence(w, qType === 'rev'))}"</div>` : ''
+    qzExWrap.innerHTML = showing ? `<div class="example-box">"${qType === 'rev' ? escapeHtml(getExampleSentence(w, true)) : (deps.highlightQuoteWord ? deps.highlightQuoteWord(getExampleSentence(w, false), w) : escapeHtml(getExampleSentence(w, false)))}"</div>` : ''
   }
 
   let answered = false
