@@ -1418,8 +1418,8 @@ function render() {
                     <div class="unit-pill-bar">
                       <button class="unit-tab ${dTeacherUnitTab === 'all' ? 'on' : ''}" data-dk-tunit="all">All (${clsSets.length + clsBooks.length})</button>
                       ${clsUnits.map(u => `
-                        <div class="unit-chip-wrap">
-                          <button class="unit-tab ${dTeacherUnitTab === u.id ? 'on' : ''} ${u.active ? '' : 'archived'}" data-dk-tunit="${escapeHtml(u.id)}">${!u.active ? ms('visibility_off', 'ms-xs') : ''}<span>${escapeHtml(u.name)}</span></button>
+                        <div class="unit-chip-wrap ${dTeacherUnitTab === u.id ? 'on' : ''} ${u.active ? '' : 'archived'}">
+                          <button type="button" class="unit-chip-main" data-dk-tunit="${escapeHtml(u.id)}">${!u.active ? ms('visibility_off', 'ms-xs') : ''}<span>${escapeHtml(u.name)}</span></button>
                           <div class="cls-dots-wrap">
                             <button type="button" class="cls-dots-btn unit-dots-btn" data-dk-unitmenu-btn="${escapeHtml(u.id)}" title="Group options" aria-label="Group options">${ms('more_vert', 'ms-xs')}</button>
                             <div class="cls-dots-menu translucent unit-dots-menu" data-dk-unitmenu="${escapeHtml(u.id)}">

@@ -3125,6 +3125,7 @@ body.desktop-mode .topic-strip {
 :root[data-theme="mesa"] .interest-box.on,
 :root[data-theme="mesa"] .dk-int-pill.on,
 :root[data-theme="mesa"] .unit-tab.on,
+:root[data-theme="mesa"] .unit-chip-wrap.on,
 :root[data-theme="mesa"] .sheet-icon-btn.confirm,
 :root[data-theme="mesa"] .speak-btn.speaking,
 :root[data-theme="mesa"] .avatar-badge,
@@ -4403,7 +4404,35 @@ body.desktop-mode textarea:focus-visible {
 .unit-chip-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  height: 32px;
+  padding: 0 4px 0 0;
+  gap: 2px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  transition: all .14s ease;
+}
+.unit-chip-wrap.on {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+.unit-chip-wrap.archived {
+  opacity: .55;
+  border-style: dashed;
+}
+.unit-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 6px 0 11px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 600 12.5px 'Geist', sans-serif;
+  cursor: pointer;
 }
 .unit-tab {
   display: inline-flex;
@@ -4511,13 +4540,26 @@ body.desktop-mode textarea:focus-visible {
   border-radius: 14px;
 }
 .cls-dots-btn.unit-dots-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--inset);
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: .75;
+}
+.cls-dots-btn.unit-dots-btn .material-symbols-rounded {
+  font-size: 15px;
 }
 .cls-dots-btn.unit-dots-btn:hover {
-  border-color: var(--ink);
+  opacity: 1;
+  background: rgba(0, 0, 0, .09);
+}
+.unit-chip-wrap.on .cls-dots-btn.unit-dots-btn:hover {
+  background: rgba(255, 255, 255, .18);
+}
+:root[data-theme="mesa"] .unit-chip-wrap.on .cls-dots-btn.unit-dots-btn:hover {
+  background: rgba(122, 38, 24, .14);
 }
 .cls-dots-menu {
   position: absolute;
