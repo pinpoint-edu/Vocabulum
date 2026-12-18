@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.31'
-const APP_BUILD = 'vocabulum-pwa-v171'
+const APP_VERSION = '1.2.32'
+const APP_BUILD = 'vocabulum-pwa-v172'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {

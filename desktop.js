@@ -162,6 +162,41 @@ function pushDesktopUrl(url, replace = false) {
 function init(d) {
   deps = d
   syncRouteFromUrl()
+  // Global unclippable floating tooltip for collapsed sidebar items
+  const getTipEl = () => {
+    let el = document.getElementById('dkFloatTip')
+    if (!el) {
+      el = document.createElement('div')
+      el.id = 'dkFloatTip'
+      el.className = 'dk-float-tip'
+      document.body.appendChild(el)
+    }
+    return el
+  }
+  const hideFloatTip = () => {
+    const el = document.getElementById('dkFloatTip')
+    if (el) el.classList.remove('show')
+  }
+  const showFloatTipFor = target => {
+    const host = target?.closest?.('.dk-sidebar.collapsed [data-tip]')
+    if (!host) { hideFloatTip(); return }
+    const txt = (host.getAttribute('data-tip') || '').trim()
+    if (!txt) { hideFloatTip(); return }
+    const r = host.getBoundingClientRect()
+    const tip = getTipEl()
+    tip.textContent = txt
+    tip.style.left = Math.round(r.right + 12) + 'px'
+    tip.style.top = Math.round(r.top + r.height / 2) + 'px'
+    tip.classList.add('show')
+  }
+  document.addEventListener('mouseover', e => showFloatTipFor(e.target))
+  document.addEventListener('focusin', e => showFloatTipFor(e.target))
+  document.addEventListener('mouseout', e => {
+    if (!e.relatedTarget || !e.relatedTarget.closest?.('.dk-sidebar.collapsed [data-tip]')) hideFloatTip()
+  })
+  document.addEventListener('focusout', hideFloatTip)
+  document.addEventListener('scroll', hideFloatTip, true)
+  document.addEventListener('click', hideFloatTip, true)
   window.addEventListener('popstate', () => {
     syncRouteFromUrl()
     if (isDesktopViewport()) render()

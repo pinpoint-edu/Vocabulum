@@ -228,20 +228,17 @@ function printVocabQuiz(defaultTitle, words) {
       }
     }
 
-    const bankWords = [...picked].sort((a, b) => {
-      const ha = (String(a.word || '').charCodeAt(0) * 31 + shuffledBankSeed * 100) % 97
-      const hb = (String(b.word || '').charCodeAt(0) * 31 + shuffledBankSeed * 100) % 97
-      return ha - hb
-    })
     const allPool = getAllWords()
     const letters = ['A', 'B', 'C', 'D']
     const itemsHtml = []
     const keyItemsHtml = []
+    const bankNeededWords = []
 
     picked.forEach((w, idx) => {
       const qType = selectedTypes[idx % selectedTypes.length]
       const num = idx + 1
       if (qType === 'matching') {
+        bankNeededWords.push(w)
         itemsHtml.push(`
           <div class="pq-item">
             <b>${num}.</b> <span class="pq-blank"></span>
@@ -251,6 +248,7 @@ function printVocabQuiz(defaultTitle, words) {
         `)
         keyItemsHtml.push(`<div class="pq-item"><b>${num}. ${escapeHtml(w.word)}</b> ${w.pos ? `<i>(${escapeHtml(w.pos)})</i>` : ''} - ${escapeHtml(w.def || '')}</div>`)
       } else if (qType === 'blank') {
+        bankNeededWords.push(w)
         itemsHtml.push(`
           <div class="pq-item">
             <b>${num}.</b> ${escapeHtml(buildExampleBlank(w))}
@@ -284,6 +282,12 @@ function printVocabQuiz(defaultTitle, words) {
       }
     })
 
+    const bankWords = [...bankNeededWords].sort((a, b) => {
+      const ha = (String(a.word || '').charCodeAt(0) * 31 + shuffledBankSeed * 100) % 97
+      const hb = (String(b.word || '').charCodeAt(0) * 31 + shuffledBankSeed * 100) % 97
+      return ha - hb
+    })
+
     const quizLead = `
       <div class="pq-header">
         <div>
@@ -296,9 +300,9 @@ function printVocabQuiz(defaultTitle, words) {
           <span>Period: <span class="pq-field-line short"></span></span>
         </div>
       </div>
-      ${opts.wordBank ? `
+      ${opts.wordBank && bankWords.length ? `
         <div class="pq-bank">
-          <b>Word Bank (${picked.length}):</b> ${bankWords.map(w => escapeHtml(w.word)).join(' &nbsp;·&nbsp; ')}
+          <b>Word Bank (${bankWords.length}):</b> ${bankWords.map(w => escapeHtml(w.word)).join(' &nbsp;·&nbsp; ')}
         </div>
       ` : ''}
     `

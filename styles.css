@@ -3613,14 +3613,10 @@ body.desktop-mode .topic-strip {
   justify-content: center;
   padding: 10px 0;
 }
-.dk-sidebar.collapsed [data-tip] {
-  position: relative;
-}
-.dk-sidebar.collapsed [data-tip]::after {
-  content: attr(data-tip);
-  position: absolute;
-  left: calc(100% + 12px);
-  top: 50%;
+.dk-float-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
   transform: translateY(-50%) translateX(-4px);
   background: var(--ink);
   color: var(--paper);
@@ -3630,12 +3626,11 @@ body.desktop-mode .topic-strip {
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .2);
-  transition: opacity .14s ease, transform .14s ease;
-  z-index: 40;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .24);
+  transition: opacity .12s ease, transform .12s ease;
+  z-index: 9999;
 }
-.dk-sidebar.collapsed [data-tip]:hover::after,
-.dk-sidebar.collapsed [data-tip]:focus-visible::after {
+.dk-float-tip.show {
   opacity: 1;
   transform: translateY(-50%) translateX(0);
 }
