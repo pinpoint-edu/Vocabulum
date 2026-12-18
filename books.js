@@ -578,16 +578,22 @@ async function analyzePdfBook(file, onProgress) {
 }
 
 const _genericCoverCache = new Map()
-const TEXTBOOK_PALETTES = [
-  { bg: '#273B4F', spine: '#1C2B3A', rule: 'rgba(244,241,234,0.34)' },
-  { bg: '#2A463B', spine: '#1E332B', rule: 'rgba(244,241,234,0.34)' },
-  { bg: '#5D2D31', spine: '#452023', rule: 'rgba(244,241,234,0.34)' },
-  { bg: '#393E44', spine: '#282C30', rule: 'rgba(244,241,234,0.34)' },
-  { bg: '#5C432B', spine: '#44311E', rule: 'rgba(244,241,234,0.34)' },
-  { bg: '#49344E', spine: '#352539', rule: 'rgba(244,241,234,0.34)' },
-  { bg: '#2F4C5E', spine: '#213745', rule: 'rgba(244,241,234,0.34)' },
-  { bg: '#404A34', spine: '#2E3625', rule: 'rgba(244,241,234,0.34)' }
-]
+const CLASS_BANNER_PALETTES = {
+  terracotta: { bg: '#b84a36', spine: '#863020', rule: 'rgba(255,255,255,0.34)' },
+  forest:     { bg: '#2f6b4f', spine: '#1e4834', rule: 'rgba(255,255,255,0.34)' },
+  sage:       { bg: '#2f6b4f', spine: '#1e4834', rule: 'rgba(255,255,255,0.34)' },
+  amber:      { bg: '#9c6b1f', spine: '#714c12', rule: 'rgba(255,255,255,0.34)' },
+  ochre:      { bg: '#9c6b1f', spine: '#714c12', rule: 'rgba(255,255,255,0.34)' },
+  navy:       { bg: '#2a4c73', spine: '#1b334f', rule: 'rgba(255,255,255,0.34)' },
+  slate:      { bg: '#2a4c73', spine: '#1b334f', rule: 'rgba(255,255,255,0.34)' },
+  plum:       { bg: '#872b59', spine: '#5e1c3d', rule: 'rgba(255,255,255,0.34)' },
+  teal:       { bg: '#1f6870', spine: '#13474d', rule: 'rgba(255,255,255,0.34)' },
+  indigo:     { bg: '#3c3f87', spine: '#26285c', rule: 'rgba(255,255,255,0.34)' },
+  crimson:    { bg: '#8f2430', spine: '#63151e', rule: 'rgba(255,255,255,0.34)' },
+  espresso:   { bg: '#5c4033', spine: '#3d2920', rule: 'rgba(255,255,255,0.34)' },
+  charcoal:   { bg: '#3a3d42', spine: '#23262a', rule: 'rgba(255,255,255,0.34)' }
+}
+const TEXTBOOK_PALETTES = Object.values(CLASS_BANNER_PALETTES)
 
 function escSvgText(s) {
   return String(s || '')
@@ -617,36 +623,40 @@ function wrapCoverLines(text, maxChars, maxLines) {
   return lines.slice(0, maxLines)
 }
 
-function generateGenericBookCover(title, author) {
+function generateGenericBookCover(title, author, colorKey) {
   const cleanTitle = String(title || '').trim() || 'Untitled Book'
   const cleanAuthor = String(author || '').trim()
-  const cacheKey = `${cleanTitle}|${cleanAuthor}`
+  const cKey = String(colorKey || '').trim().toLowerCase()
+  const cacheKey = `${cleanTitle}|${cleanAuthor}|${cKey}`
   if (_genericCoverCache.has(cacheKey)) return _genericCoverCache.get(cacheKey)
 
-  let hash = 0
-  for (let i = 0; i < cleanTitle.length; i++) hash = ((hash << 5) - hash + cleanTitle.charCodeAt(i)) | 0
-  const pal = TEXTBOOK_PALETTES[Math.abs(hash) % TEXTBOOK_PALETTES.length]
+  let pal = CLASS_BANNER_PALETTES[cKey]
+  if (!pal) {
+    let hash = 0
+    for (let i = 0; i < cleanTitle.length; i++) hash = ((hash << 5) - hash + cleanTitle.charCodeAt(i)) | 0
+    pal = TEXTBOOK_PALETTES[Math.abs(hash) % TEXTBOOK_PALETTES.length]
+  }
 
   const isLong = cleanTitle.length > 28
-  const titleSize = isLong ? 19 : 23
-  const titleLead = isLong ? 25 : 29
+  const titleSize = isLong ? 19 : 22
+  const titleLead = isLong ? 25 : 28
   const titleLines = wrapCoverLines(cleanTitle, isLong ? 16 : 13, 4)
   const titleSvg = titleLines.map((ln, idx) =>
-    `<text x="38" y="${62 + idx * titleLead}" fill="#F4F1EA" font-family="Georgia, 'Times New Roman', serif" font-size="${titleSize}" font-weight="600">${escSvgText(ln)}</text>`
+    `<text x="38" y="${62 + idx * titleLead}" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="${titleSize}" font-weight="700">${escSvgText(ln)}</text>`
   ).join('')
   const ruleY = 62 + Math.max(1, titleLines.length) * titleLead + 6
 
   const authorLines = cleanAuthor ? wrapCoverLines(cleanAuthor, 22, 2) : []
   const authorStartY = authorLines.length > 1 ? 314 : 326
   const authorSvg = authorLines.map((ln, idx) =>
-    `<text x="38" y="${authorStartY + idx * 17}" fill="rgba(244,241,234,0.84)" font-family="system-ui, -apple-system, 'Helvetica Neue', sans-serif" font-size="13" font-weight="500" letter-spacing="0.3">${escSvgText(ln)}</text>`
+    `<text x="38" y="${authorStartY + idx * 17}" fill="rgba(255,255,255,0.84)" font-family="system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="500" letter-spacing="0.2">${escSvgText(ln)}</text>`
   ).join('')
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 360" width="240" height="360">
 <rect width="240" height="360" fill="${pal.bg}"/>
 <rect x="0" y="0" width="20" height="360" fill="${pal.spine}"/>
 <line x1="20" y1="0" x2="20" y2="360" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>
-<line x1="21.5" y1="0" x2="21.5" y2="360" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+<line x1="21.5" y1="0" x2="21.5" y2="360" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
 ${titleSvg}
 <line x1="38" y1="${ruleY}" x2="206" y2="${ruleY}" stroke="${pal.rule}" stroke-width="1.2"/>
 ${authorSvg}
@@ -656,10 +666,10 @@ ${authorSvg}
   return uri
 }
 
-function getBookCover(book) {
-  if (!book) return generateGenericBookCover('Untitled Book', '')
-  if (book.cover) return book.cover
-  return generateGenericBookCover(book.title || 'Untitled Book', book.author || '')
+function getBookCover(book, colorKey) {
+  if (!book) return generateGenericBookCover('Untitled Book', '', colorKey)
+  if (book.cover && !String(book.cover).startsWith('data:image/svg+xml')) return book.cover
+  return generateGenericBookCover(book.title || 'Untitled Book', book.author || '', colorKey || book.bannerColor || '')
 }
 
 window.VOCABULUM_BOOKS = {

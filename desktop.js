@@ -1002,7 +1002,7 @@ function render() {
                           ${visBooks.map(b => `
                             <div class="app-card cls-hbook-card">
                               <div class="curr-book-top">
-                                <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b))}" alt="">
+                                <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openStuCls?.color))}" alt="">
                                 <div style="min-width:0;flex:1">
                                   <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
                                   <div class="serif" style="font-size:19px;margin:2px 0;line-height:1.2">${escapeHtml(b.title)}</div>
@@ -1580,7 +1580,7 @@ function render() {
                     ${visBooks.map(b => `
                       <div class="app-card cls-hbook-card">
                         <div style="display:flex;gap:12px;align-items:flex-start">
-                      <img src="${escapeHtml(BOOKS.getBookCover(b))}" style="width:54px;height:78px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none" alt="">
+                      <img src="${escapeHtml(BOOKS.getBookCover(b, openCls?.color))}" style="width:54px;height:78px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none" alt="">
                           <div style="flex:1;min-width:0">
                             <div class="app-eyebrow">${(b.words || []).length} words${b.syncKey ? ' · SYNCED' : ''}</div>
                             <div class="serif" style="font-size:18px;margin:2px 0;line-height:1.2">${escapeHtml(b.title)}</div>
@@ -1988,7 +1988,7 @@ function render() {
             ${groupedBooks.length ? groupedBooks.map(g => `
               <div class="app-card" style="display:flex;flex-direction:column;gap:12px;padding:18px 20px">
                 <div style="display:flex;gap:16px;align-items:flex-start">
-                  <img src="${escapeHtml(BOOKS.getBookCover(g))}" style="width:62px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:none" alt="">
+                  <img src="${escapeHtml(BOOKS.getBookCover(g, (tClasses.find(c => c.id === g.classes[0]?.id) || {}).color))}" style="width:62px;height:88px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:none" alt="">
                   <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:5px">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
                       <div style="min-width:0">
@@ -2209,7 +2209,7 @@ function render() {
                 ${dCreateSet.bookSel ? `
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
                     <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                      <img src="${escapeHtml(BOOKS.getBookCover(dCreateSet.bookSel))}" style="width:32px;height:46px;object-fit:cover;border-radius:5px;border:1px solid var(--line)" alt="">
+                      <img src="${escapeHtml(BOOKS.getBookCover(dCreateSet.bookSel, setCls?.color))}" style="width:32px;height:46px;object-fit:cover;border-radius:5px;border:1px solid var(--line)" alt="">
                       <div style="min-width:0">
                         <div class="serif" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(dCreateSet.bookSel.title)}</div>
                         <div class="app-pos" style="font-size:11.5px">${escapeHtml(dCreateSet.bookSel.author || '')}</div>
@@ -2322,7 +2322,7 @@ function render() {
             <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch">
               <label class="cb-cover-box" title="Click to upload book cover image" style="border-style:${dCreateBook.cover ? 'solid' : 'solid'}">
                 <input type="file" id="dkCbCoverFile" accept="image/*" style="display:none">
-                <img id="dkCbCoverPreview" src="${escapeHtml(dCreateBook.cover || BOOKS.generateGenericBookCover(dCreateBook.title, dCreateBook.author))}" alt="">
+                <img id="dkCbCoverPreview" src="${escapeHtml(dCreateBook.cover || BOOKS.generateGenericBookCover(dCreateBook.title, dCreateBook.author, targetCls?.color))}" alt="">
               </label>
               <div style="display:flex;gap:6px">
                 <button type="button" class="chip-btn" id="dkCbUploadCoverBtn" style="flex:1;justify-content:center;font-size:11.5px;padding:5px 8px">${ms('upload', 'ms-xs')} ${dCreateBook.cover ? 'Replace' : 'Upload'}</button>
@@ -2381,7 +2381,7 @@ function render() {
         <div class="dk-top">
           <div style="display:flex;align-items:center;gap:12px">
             <button class="app-btn" id="dkBackBooks" style="flex:none;padding:8px 12px">${ms('arrow_back', 'ms-sm')} Library</button>
-            <img src="${escapeHtml(BOOKS.getBookCover(dSelectedBook))}" style="width:40px;height:56px;object-fit:cover;border-radius:7px;border:1px solid var(--line)" alt="">
+            <img src="${escapeHtml(BOOKS.getBookCover(dSelectedBook, targetCls?.color))}" style="width:40px;height:56px;object-fit:cover;border-radius:7px;border:1px solid var(--line)" alt="">
             <div>
               <div class="app-eyebrow">${escapeHtml(dSelectedBook.author || 'Custom Book')}${isPdfBook ? ` · ${dSelectedBook.numPages} PAGES` : ''}</div>
               <h1 class="dk-h1" style="font-size:26px">${escapeHtml(dSelectedBook.title)}</h1>
@@ -4493,7 +4493,8 @@ function render() {
   const syncCbGenericPreview = () => {
     if (dCreateBook.cover) return
     const img = shell.querySelector('#dkCbCoverPreview')
-    if (img) img.src = BOOKS.generateGenericBookCover(dCreateBook.title, dCreateBook.author)
+    const cbCls = getTeacherClasses().find(c => c.id === (dTargetClassId || dOpenClassId)) || getTeacherClasses()[0]
+    if (img) img.src = BOOKS.generateGenericBookCover(dCreateBook.title, dCreateBook.author, cbCls?.color)
   }
   const dkCbTitle = shell.querySelector('#dkCbTitle')
   if (dkCbTitle) dkCbTitle.oninput = e => {
@@ -4591,7 +4592,7 @@ function render() {
       id: 'custom-book-' + Date.now(),
       title: dCreateBook.title.trim(),
       author: dCreateBook.author.trim() || 'Custom Book',
-      cover: dCreateBook.cover || BOOKS.generateGenericBookCover(dCreateBook.title.trim(), dCreateBook.author.trim()),
+      cover: dCreateBook.cover || '',
       subject: 'Custom Book',
       hasFullText: hasPdf,
       isCustomPdf: hasPdf,
