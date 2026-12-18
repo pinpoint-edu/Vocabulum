@@ -3,18 +3,34 @@ const { DEFAULT_STATE } = window.VOCABULUM_DATA
 const DB = window.VOCABULUM_DB
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 
+const ADMIN_DRAFTS_KEY = 'vocabulum_admin_drafts_v1'
+const _savedAdminDraft = (() => {
+  try { return JSON.parse(localStorage.getItem(ADMIN_DRAFTS_KEY) || '{}') || {} } catch { return {} }
+})()
 let state = loadState()
 let status = { loaded: false, isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
-let activeTab = 'mail' // 'mail' | 'districts' | 'admins' | 'dev' | 'school'
+let activeTab = _savedAdminDraft.activeTab || 'mail' // 'mail' | 'districts' | 'admins' | 'dev' | 'school'
 let mailData = { fromOptions: [], logs: [], resendRecent: [], received: [] }
-let mailFolder = 'inbox' // 'inbox' | 'sent'
+let mailFolder = _savedAdminDraft.mailFolder || 'inbox' // 'inbox' | 'sent'
 let mailQuery = ''
 let openMsg = null // { kind: 'received'|'sent', id, from, to, subject, text, html, created_at, status }
 let loadingMsgId = ''
-let composeOpen = false
-let composeMode = 'new' // 'new' | 'reply' | 'forward'
-let composeDraft = { fromIdx: 1, lockedFrom: '', to: '', subject: '', body: '', replyToName: '', branded: true }
+let composeOpen = Boolean(_savedAdminDraft.composeOpen)
+let composeMode = _savedAdminDraft.composeMode || 'new' // 'new' | 'reply' | 'forward'
+let composeDraft = {
+  fromIdx: 1, lockedFrom: '', to: '', subject: '', body: '', replyToName: '', branded: true,
+  ...(_savedAdminDraft.composeDraft && typeof _savedAdminDraft.composeDraft === 'object' ? _savedAdminDraft.composeDraft : {})
+}
 let inlineReplyOpen = false
+function saveAdminDrafts() {
+  try {
+    localStorage.setItem(ADMIN_DRAFTS_KEY, JSON.stringify({
+      activeTab, mailFolder, composeOpen, composeMode, composeDraft
+    }))
+  } catch {}
+}
+window.addEventListener('pagehide', saveAdminDrafts)
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveAdminDrafts() })
 
 function resolveLockedFrom(msg) {
   if (!msg) return 'wyatt@v.demopendium.org'
@@ -606,6 +622,7 @@ function renderSchoolOverviewTab() {
 
 function render() {
   applyTheme()
+  saveAdminDrafts()
   const root = document.getElementById('adminPageRoot')
   if (!root) return
 
@@ -840,6 +857,23 @@ function bindEvents(root) {
     render()
   }
 
+  const syncComposeInputs = () => {
+    const f = root.querySelector('#admMailFrom')
+    const t = root.querySelector('#admMailTo')
+    const s = root.querySelector('#admMailSubj')
+    const b = root.querySelector('#admMailBody')
+    const br = root.querySelector('#admMailBranded')
+    if (f) composeDraft.fromIdx = Number(f.value || 0)
+    if (t) composeDraft.to = t.value
+    if (s) composeDraft.subject = s.value
+    if (b) composeDraft.body = b.value
+    if (br) composeDraft.branded = Boolean(br.checked)
+    saveAdminDrafts()
+  }
+  ;['#admMailFrom', '#admMailTo', '#admMailSubj', '#admMailBody', '#admMailBranded'].forEach(sel => {
+    const el = root.querySelector(sel)
+    if (el) { el.addEventListener('input', syncComposeInputs); el.addEventListener('change', syncComposeInputs) }
+  })
   const sendBtn = root.querySelector('#admSendMailBtn')
   if (sendBtn) sendBtn.onclick = async () => {
     const fromIdx = Number(root.querySelector('#admMailFrom')?.value || 0)

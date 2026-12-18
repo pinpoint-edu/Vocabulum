@@ -34,32 +34,125 @@ let dSchoolRes = []
 let dSchoolErr = ''
 let dForceEntry = false
 let dUserManualEdit = false
-let dOpenClassId = null
-let dOpenStuClassId = null
-let dStuClassSubTab = (() => { try { return sessionStorage.getItem('vocabulum_scls_tab') || 'sets' } catch { return 'sets' } })() // 'sets' | 'words' | 'people'
-let dStuUnitTab = 'all'
-let dTeacherUnitTab = 'all'
+const DESK_DRAFTS_KEY = 'vocabulum_ui_drafts_v1'
+const PERSIST_FORM_IDS = [
+  'dkClsWWord', 'dkClsWPosSel', 'dkClsWPosOther', 'dkClsWDef', 'dkClsWQuote',
+  'dkWWord', 'dkWDef', 'dkWSyn',
+  'dkAddStuEmail', 'dkAddStuName',
+  'dkFreeWord', 'dkFreeLoc', 'dkFreeQuote'
+]
+const _savedDeskDrafts = (() => {
+  try { return JSON.parse(localStorage.getItem(DESK_DRAFTS_KEY) || '{}') || {} } catch { return {} }
+})()
+let dFormDrafts = (_savedDeskDrafts.forms && typeof _savedDeskDrafts.forms === 'object') ? { ..._savedDeskDrafts.forms } : {}
+let dOpenClassId = _savedDeskDrafts.dOpenClassId || null
+let dOpenStuClassId = _savedDeskDrafts.dOpenStuClassId || null
+let dStuClassSubTab = _savedDeskDrafts.dStuClassSubTab || (() => { try { return localStorage.getItem('vocabulum_scls_tab') || 'sets' } catch { return 'sets' } })() // 'sets' | 'words' | 'people'
+let dStuUnitTab = _savedDeskDrafts.dStuUnitTab || 'all'
+let dTeacherUnitTab = _savedDeskDrafts.dTeacherUnitTab || 'all'
 let dSettingsTab = 'account'
 let dPasskeyState = { loaded: false, list: [] } // 'account' | 'personalization' | 'notifications' | 'classes' | 'about'
 let dDevTapCount = 0
-let dClassSubTab = (() => { try { return sessionStorage.getItem('vocabulum_tcls_tab') || 'books' } catch { return 'books' } })() // 'books' | 'words' | 'students' | 'grades'
+let dClassSubTab = _savedDeskDrafts.dClassSubTab || (() => { try { return localStorage.getItem('vocabulum_tcls_tab') || 'books' } catch { return 'books' } })() // 'books' | 'words' | 'students' | 'grades'
 let dFullscreenCode = null // { name, code }
 let dLibExpanded = false
-let dCreateBookMode = false
-let dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
+let dCreateBookMode = Boolean(_savedDeskDrafts.dCreateBookMode)
+let dCreateBook = {
+  title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false,
+  ...(_savedDeskDrafts.dCreateBook && typeof _savedDeskDrafts.dCreateBook === 'object' ? _savedDeskDrafts.dCreateBook : {}),
+  pages: [], chapters: [], analyzing: false, progress: '', lookupRes: [], lookupBusy: false
+}
 let dCreateLookupTimer = null
-let dCreateSetMode = false
+let dCreateSetMode = Boolean(_savedDeskDrafts.dCreateSetMode)
 let dCreateSet = {
   name: '', description: '', classId: '', unitId: '', dueDate: '',
   tab: 'list', // 'list' | 'manual' | 'csv' | 'book' | 'existing'
   wordInp: '', posSel: '', posOther: '', defInp: '', quoteInp: '',
   pasteInp: '', csvInp: '', existingQ: '',
   bookQ: '', bookExt: [], bookBusy: false, bookSel: null, bookChs: [], bookChIdx: 0, bookLimit: 10,
-  editingIdx: -1, busy: false, words: [], returnTab: 'add'
+  editingIdx: -1, busy: false, words: [], returnTab: 'add',
+  ...(_savedDeskDrafts.dCreateSet && typeof _savedDeskDrafts.dCreateSet === 'object' ? _savedDeskDrafts.dCreateSet : {}),
+  bookExt: [], bookBusy: false, bookSel: null, bookChs: [], busy: false, editingIdx: -1
 }
 let dCsBookTimer = null
 let dClsWordSearch = ''
-let dClsWPosSel = ''
+let dClsWPosSel = dFormDrafts.dkClsWPosSel || ''
+
+function saveDesktopDrafts() {
+  try {
+    const safeCover = (dCreateBook.cover && String(dCreateBook.cover).length < 220000) ? dCreateBook.cover : ''
+    const payload = {
+      dOpenClassId,
+      dOpenStuClassId,
+      dClassSubTab,
+      dStuClassSubTab,
+      dTeacherUnitTab,
+      dStuUnitTab,
+      dCreateBookMode,
+      dCreateBook: {
+        title: dCreateBook.title || '',
+        author: dCreateBook.author || '',
+        cover: safeCover,
+        lookupQ: dCreateBook.lookupQ || ''
+      },
+      dCreateSetMode,
+      dCreateSet: {
+        name: dCreateSet.name || '',
+        description: dCreateSet.description || '',
+        classId: dCreateSet.classId || '',
+        unitId: dCreateSet.unitId || '',
+        dueDate: dCreateSet.dueDate || '',
+        tab: dCreateSet.tab || 'list',
+        wordInp: dCreateSet.wordInp || '',
+        posSel: dCreateSet.posSel || '',
+        posOther: dCreateSet.posOther || '',
+        defInp: dCreateSet.defInp || '',
+        quoteInp: dCreateSet.quoteInp || '',
+        pasteInp: dCreateSet.pasteInp || '',
+        csvInp: dCreateSet.csvInp || '',
+        existingQ: dCreateSet.existingQ || '',
+        bookQ: dCreateSet.bookQ || '',
+        bookLimit: dCreateSet.bookLimit || 10,
+        words: Array.isArray(dCreateSet.words) ? dCreateSet.words.slice(0, 120) : [],
+        returnTab: dCreateSet.returnTab || 'add'
+      },
+      forms: dFormDrafts
+    }
+    localStorage.setItem(DESK_DRAFTS_KEY, JSON.stringify(payload))
+    localStorage.setItem('vocabulum_tcls_tab', dClassSubTab || 'books')
+    localStorage.setItem('vocabulum_scls_tab', dStuClassSubTab || 'sets')
+  } catch {}
+}
+
+function clearFormDrafts(ids) {
+  for (const id of ids) delete dFormDrafts[id]
+  saveDesktopDrafts()
+}
+
+function bindAndRestoreFormDrafts(root) {
+  if (!root) return
+  for (const id of PERSIST_FORM_IDS) {
+    const el = root.querySelector(`#${id}`)
+    if (!el) continue
+    if (dFormDrafts[id] !== undefined && el.value !== dFormDrafts[id]) {
+      el.value = dFormDrafts[id]
+      if (id === 'dkClsWPosSel') {
+        dClsWPosSel = dFormDrafts[id]
+        const wrap = root.querySelector('#dkClsWPosOtherWrap')
+        if (wrap) wrap.style.display = dClsWPosSel === 'other' ? '' : 'none'
+      }
+    }
+    const saveEl = () => {
+      dFormDrafts[id] = el.value
+      saveDesktopDrafts()
+    }
+    el.addEventListener('input', saveEl)
+    el.addEventListener('change', saveEl)
+  }
+}
+
+window.addEventListener('pagehide', saveDesktopDrafts)
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveDesktopDrafts() })
 let dShowPassage = false
 let dPdfScope = 'chapters' // 'chapters' | 'pages'
 let dPdfPagesInp = ''
@@ -315,11 +408,8 @@ function render() {
   const fav = document.querySelector('link[rel="icon"]')
   if (fav) fav.href = getAppIconUrl(192)
 
-  // Sync URL bar & sub-tab persistence to current desktop route
-  try {
-    sessionStorage.setItem('vocabulum_tcls_tab', dClassSubTab || 'books')
-    sessionStorage.setItem('vocabulum_scls_tab', dStuClassSubTab || 'sets')
-  } catch {}
+  // Sync URL bar & draft/menu persistence to current desktop route
+  saveDesktopDrafts()
   pushDesktopUrl(getDesktopUrlForState(state, isTeacher, activeTab), true)
 
   // Block app access if not logged in; always show Home or Login until authenticated
@@ -3693,6 +3783,7 @@ function render() {
   if (dkAddStu) dkAddStu.onclick = () => {
     const email = (shell.querySelector('#dkAddStuEmail')?.value || '').trim()
     const name = (shell.querySelector('#dkAddStuName')?.value || '').trim()
+    if (email) clearFormDrafts(['dkAddStuEmail', 'dkAddStuName'])
     deps.addStudentToClassByEmail?.(dOpenClassId, email, name)
   }
   const dkStuGcSync = shell.querySelector('#dkStuGcSyncBtn')
@@ -3789,9 +3880,9 @@ function render() {
       showToast(`Exported ${s.name}.csv`)
     }
   })
-  const openDesktopCreateSet = (clsId = '', unitId = '', returnTab = 'add') => {
+  const freshCreateSet = (clsId = '', unitId = '', returnTab = 'add') => {
     const tList = getTeacherClasses()
-    dCreateSet = {
+    return {
       name: '',
       description: '',
       classId: clsId || dTargetClassId || tList[0]?.id || '',
@@ -3817,6 +3908,23 @@ function render() {
       busy: false,
       words: [],
       returnTab
+    }
+  }
+  const openDesktopCreateSet = (clsId = '', unitId = '', returnTab = 'add') => {
+    const hasDraft = Boolean(
+      (dCreateSet.name || '').trim() ||
+      (dCreateSet.words || []).length ||
+      (dCreateSet.pasteInp || '').trim() ||
+      (dCreateSet.csvInp || '').trim() ||
+      (dCreateSet.wordInp || '').trim() ||
+      (dCreateSet.description || '').trim()
+    )
+    if (!hasDraft) {
+      dCreateSet = freshCreateSet(clsId, unitId, returnTab)
+    } else {
+      if (clsId && !dCreateSet.classId) dCreateSet.classId = clsId
+      if (unitId && unitId !== 'all' && !dCreateSet.unitId) dCreateSet.unitId = unitId
+      dCreateSet.returnTab = returnTab
     }
     dCreateBookMode = false
     dSelectedBook = null
@@ -3847,33 +3955,35 @@ function render() {
     dCreateSet.name = e.target.value
     const btn = shell.querySelector('#dkSaveCreateSet')
     if (btn) btn.disabled = dCreateSet.busy || !dCreateSet.name.trim() || !dCreateSet.words.length
+    saveDesktopDrafts()
   }
   const dkCsClsSel = shell.querySelector('#dkCsClassSel')
   if (dkCsClsSel) dkCsClsSel.onchange = e => { dCreateSet.classId = e.target.value; dCreateSet.unitId = ''; render() }
   const dkCsUnitSel = shell.querySelector('#dkCsUnitSel')
-  if (dkCsUnitSel) dkCsUnitSel.onchange = e => { dCreateSet.unitId = e.target.value }
+  if (dkCsUnitSel) dkCsUnitSel.onchange = e => { dCreateSet.unitId = e.target.value; saveDesktopDrafts() }
   const dkCsDue = shell.querySelector('#dkCsDue')
-  if (dkCsDue) dkCsDue.onchange = e => { dCreateSet.dueDate = e.target.value }
+  if (dkCsDue) dkCsDue.onchange = e => { dCreateSet.dueDate = e.target.value; saveDesktopDrafts() }
   const dkCsDesc = shell.querySelector('#dkCsDesc')
-  if (dkCsDesc) dkCsDesc.oninput = e => { dCreateSet.description = e.target.value }
+  if (dkCsDesc) dkCsDesc.oninput = e => { dCreateSet.description = e.target.value; saveDesktopDrafts() }
   shell.querySelectorAll('[data-dk-cstab]').forEach(btn => {
     btn.onclick = () => { dCreateSet.tab = btn.dataset.dkCstab; render() }
   })
   const dkCsWInp = shell.querySelector('#dkCsWordInp')
-  if (dkCsWInp) dkCsWInp.oninput = e => { dCreateSet.wordInp = e.target.value }
+  if (dkCsWInp) dkCsWInp.oninput = e => { dCreateSet.wordInp = e.target.value; saveDesktopDrafts() }
   const dkCsPosSel = shell.querySelector('#dkCsPosSel')
   const dkCsPosOtherWrap = shell.querySelector('#dkCsPosOtherWrap')
   if (dkCsPosSel) dkCsPosSel.onchange = e => {
     dCreateSet.posSel = e.target.value
     if (dkCsPosOtherWrap) dkCsPosOtherWrap.style.display = dCreateSet.posSel === 'other' ? '' : 'none'
     if (dCreateSet.posSel === 'other') shell.querySelector('#dkCsPosOther')?.focus()
+    saveDesktopDrafts()
   }
   const dkCsPosOther = shell.querySelector('#dkCsPosOther')
-  if (dkCsPosOther) dkCsPosOther.oninput = e => { dCreateSet.posOther = e.target.value }
+  if (dkCsPosOther) dkCsPosOther.oninput = e => { dCreateSet.posOther = e.target.value; saveDesktopDrafts() }
   const dkCsDInp = shell.querySelector('#dkCsDefInp')
-  if (dkCsDInp) dkCsDInp.oninput = e => { dCreateSet.defInp = e.target.value }
+  if (dkCsDInp) dkCsDInp.oninput = e => { dCreateSet.defInp = e.target.value; saveDesktopDrafts() }
   const dkCsQInp = shell.querySelector('#dkCsQuoteInp')
-  if (dkCsQInp) dkCsQInp.oninput = e => { dCreateSet.quoteInp = e.target.value }
+  if (dkCsQInp) dkCsQInp.oninput = e => { dCreateSet.quoteInp = e.target.value; saveDesktopDrafts() }
   const dkCsGenExBtn = shell.querySelector('#dkCsGenExBtn')
   if (dkCsGenExBtn) {
     const syncCsGenLbl = async () => {
@@ -3925,7 +4035,7 @@ function render() {
     showToast(`Added examples for ${filled} word${filled === 1 ? '' : 's'}`)
   }
   const dkCsPInp = shell.querySelector('#dkCsPasteInp')
-  if (dkCsPInp) dkCsPInp.oninput = e => { dCreateSet.pasteInp = e.target.value }
+  if (dkCsPInp) dkCsPInp.oninput = e => { dCreateSet.pasteInp = e.target.value; saveDesktopDrafts() }
   const runAddSetWord = async () => {
     const raw = dCreateSet.wordInp.trim()
     if (!raw) return showToast('Enter a word first')
@@ -4000,7 +4110,7 @@ function render() {
     showToast(`Added ${enriched.length} word${enriched.length === 1 ? '' : 's'} with definitions and examples`)
   }
   const dkCsCsvInp = shell.querySelector('#dkCsCsvInp')
-  if (dkCsCsvInp) dkCsCsvInp.oninput = e => { dCreateSet.csvInp = e.target.value }
+  if (dkCsCsvInp) dkCsCsvInp.oninput = e => { dCreateSet.csvInp = e.target.value; saveDesktopDrafts() }
   const runCsvImport = async () => {
     const raw = (dCreateSet.csvInp || '').trim()
     if (!raw) return showToast('Choose a CSV file or paste CSV rows first')
@@ -4242,7 +4352,9 @@ function render() {
     saveState()
     if (list.length) deps.syncPublishedTeacherClasses?.(list)
     const targetOpenId = dCreateSet.classId || list[0]?.id || dOpenClassId
+    dCreateSet = freshCreateSet('', '', 'add')
     dCreateSetMode = false
+    saveDesktopDrafts()
     state._deskTeacherTab = 'classes'
     if (targetOpenId) { dOpenClassId = targetOpenId; dClassSubTab = 'books' }
     renderAll()
@@ -4346,6 +4458,8 @@ function render() {
       dkClsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Use Example`
       const qEl = shell.querySelector('#dkClsWQuote')
       if (qEl) qEl.value = list[0]
+      dFormDrafts.dkClsWQuote = list[0]
+      saveDesktopDrafts()
     }
   }
   const dkClsAddW = shell.querySelector('#dkClsAddWordBtn')
@@ -4365,6 +4479,7 @@ function render() {
       if (!pos) pos = info.pos || 'word'
     }
     dClsWPosSel = ''
+    clearFormDrafts(['dkClsWWord', 'dkClsWPosSel', 'dkClsWPosOther', 'dkClsWDef', 'dkClsWQuote'])
     const targets = getSyncedClasses(openCls.id)
     const syncKey = targets.length > 1 ? ('wsync-' + Date.now()) : ''
     const added = targets.map((cls, idx) => ({
@@ -4492,7 +4607,10 @@ function render() {
   const dkOpenCb = shell.querySelector('#dkOpenCreateBook')
   if (dkOpenCb) dkOpenCb.onclick = () => {
     dCreateBookMode = true
-    dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
+    const hasDraft = Boolean((dCreateBook.title || '').trim() || (dCreateBook.author || '').trim() || dCreateBook.cover)
+    if (!hasDraft) {
+      dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
+    }
     render()
   }
   const dkCancelCb = shell.querySelector('#dkCancelCreateBook')
@@ -4509,11 +4627,13 @@ function render() {
     const btn = shell.querySelector('#dkCreateBookContinue')
     if (btn) btn.disabled = dCreateBook.analyzing || !dCreateBook.title.trim()
     syncCbGenericPreview()
+    saveDesktopDrafts()
   }
   const dkCbAuthor = shell.querySelector('#dkCbAuthor')
   if (dkCbAuthor) dkCbAuthor.oninput = e => {
     dCreateBook.author = e.target.value
     syncCbGenericPreview()
+    saveDesktopDrafts()
   }
   const dkCbCoverFile = shell.querySelector('#dkCbCoverFile')
   if (dkCbCoverFile) dkCbCoverFile.onchange = async e => {
@@ -4611,7 +4731,9 @@ function render() {
     dPdfPagesInp = hasPdf ? `1-${Math.min(10, dCreateBook.numPages)}` : ''
     dPdfSelectedChIdxs = new Set(dChapters.length ? [0] : [])
     dChapterIdx = 0; dParaIdx = -1; dShowPassage = false; dGenWords = []; dSelWordIds = new Set()
+    dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
     dCreateBookMode = false
+    saveDesktopDrafts()
     loadDeskCh(0); render()
   }
   const dkAttachPdf = shell.querySelector('#dkAttachPdfFile')
@@ -4724,6 +4846,7 @@ function render() {
     }
     dGenWords = [wObj, ...dGenWords]
     dSelWordIds.add(wObj.id)
+    clearFormDrafts(['dkFreeWord', 'dkFreeLoc', 'dkFreeQuote'])
     dBusy = false; render()
   }
   const dkAuto = shell.querySelector('#dkAutoGen')
@@ -4821,6 +4944,7 @@ function render() {
     }))
     state.customWords = [...added, ...state.customWords]
     state.schoolConnected = true
+    clearFormDrafts(['dkWWord', 'dkWDef', 'dkWSyn'])
     saveState(); renderAll(); generateWordAudio(word)
     showToast(added.length > 1 ? `Added to ${added.length} synced classes` : `Added ${word}`)
   }
@@ -4860,6 +4984,7 @@ function render() {
       render()
     }
   })
+  bindAndRestoreFormDrafts(shell)
   shell.querySelectorAll('[data-dk-delw]').forEach(btn => {
     btn.onclick = () => {
       const target = state.customWords.find(w => w.id === btn.dataset.dkDelw)

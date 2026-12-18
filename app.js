@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.54'
-const APP_BUILD = 'vocabulum-pwa-v194'
+const APP_VERSION = '1.2.55'
+const APP_BUILD = 'vocabulum-pwa-v195'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -136,9 +136,23 @@ let versionTapCount = 0
 let versionTapTimer = null
 let returnToSettings = false
 
-// Teacher UI state
-let teacherTab = 'classes' // 'classes' | 'books' | 'add' | 'words'
-let openTeacherClassId = null
+// Teacher UI state (persisted across page close/reopen)
+const MOB_NAV_KEY = 'vocabulum_mob_nav_v1'
+const OPEN_MODAL_KEY = 'vocabulum_open_modal_v1'
+const _savedMobNav = (() => {
+  try { return JSON.parse(localStorage.getItem(MOB_NAV_KEY) || '{}') || {} } catch { return {} }
+})()
+let teacherTab = _savedMobNav.teacherTab || 'classes' // 'classes' | 'books' | 'add' | 'words'
+let openTeacherClassId = _savedMobNav.openTeacherClassId || null
+function saveMobNavState() {
+  try { localStorage.setItem(MOB_NAV_KEY, JSON.stringify({ teacherTab, openTeacherClassId })) } catch {}
+}
+function setOpenModalPersist(name) {
+  try {
+    if (name) localStorage.setItem(OPEN_MODAL_KEY, name)
+    else localStorage.removeItem(OPEN_MODAL_KEY)
+  } catch {}
+}
 let tFilterClassId = 'all'
 let tTargetClassId = ''
 let tBookQuery = ''
@@ -3588,6 +3602,7 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
 
 /* ---------- Recall Quiz & Review Deck (Full-Screen Practice) ---------- */
 function closeSheet() {
+  setOpenModalPersist('')
   remWheelOpen = false
   if (returnToSettings) {
     returnToSettings = false
@@ -5518,10 +5533,13 @@ function deleteCustomSet(setId) {
 }
 
 function openCreateWordModal(defaultSetId = '', onCreated = null) {
+  const CW_DRAFT_KEY = 'vocabulum_create_word_draft_v1'
+  const savedCw = (() => { try { return JSON.parse(localStorage.getItem(CW_DRAFT_KEY) || '{}') || {} } catch { return {} } })()
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
   const editableSets = (state.customSets || []).filter(s => !s.remoteClassId)
   sheet.classList.remove('tall', 'full', 'fullscreen')
+  if (typeof onCreated !== 'function') setOpenModalPersist('create-word')
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
@@ -5572,6 +5590,30 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
   const quoteInp = content.querySelector('#cwQuoteInp')
   const lookupBtn = content.querySelector('#cwLookupBtn')
   const saveBtn = content.querySelector('#cwSaveBtn')
+  const setSel = content.querySelector('#cwSetSel')
+  if (savedCw.word) wordInp.value = savedCw.word
+  if (savedCw.def) defInp.value = savedCw.def
+  if (savedCw.pos) posInp.value = savedCw.pos
+  if (savedCw.syn) synInp.value = savedCw.syn
+  if (savedCw.quote) quoteInp.value = savedCw.quote
+  if (setSel && savedCw.setId) setSel.value = savedCw.setId
+  const saveCwDraft = () => {
+    try {
+      localStorage.setItem(CW_DRAFT_KEY, JSON.stringify({
+        word: wordInp?.value || '',
+        def: defInp?.value || '',
+        pos: posInp?.value || '',
+        syn: synInp?.value || '',
+        quote: quoteInp?.value || '',
+        setId: setSel?.value || ''
+      }))
+    } catch {}
+  }
+  ;[wordInp, defInp, posInp, synInp, quoteInp, setSel].forEach(el => {
+    if (!el) return
+    el.addEventListener('input', saveCwDraft)
+    el.addEventListener('change', saveCwDraft)
+  })
 
   const showWarn = msg => {
     if (!alertEl) return
@@ -5606,6 +5648,7 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
       posInp.value = info.pos && info.pos !== 'word' ? info.pos : ''
       synInp.value = Array.isArray(info.synonyms) ? info.synonyms.join(', ') : ''
       defInp.style.borderColor = ''
+      saveCwDraft()
       showToast(`Found "${raw}" in dictionary`)
     } else {
       defInp.value = ''
@@ -5677,6 +5720,7 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
       state.personalWords = [wObj, ...(state.personalWords || [])]
     }
     if (!state.savedIds.includes(wObj.id)) state.savedIds = [wObj.id, ...state.savedIds]
+    try { localStorage.removeItem(CW_DRAFT_KEY) } catch {}
     saveState()
     if (typeof onCreated === 'function') {
       renderAll()
@@ -5695,23 +5739,31 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
 }
 
 function openCreateSetModal(defaultClassId = '', editSetId = '') {
+  const CS_DRAFT_KEY = 'vocabulum_create_set_draft_v1'
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
   const isTeacher = state.role === 'teacher'
   const tClasses = isTeacher ? getTeacherClasses() : []
   const editingSet = editSetId ? (state.customSets || []).find(s => s.id === editSetId) : null
   sheet.classList.remove('tall', 'full', 'fullscreen')
+  if (!editingSet) setOpenModalPersist('create-set')
+  const savedCs = !editingSet ? (() => { try { return JSON.parse(localStorage.getItem(CS_DRAFT_KEY) || '{}') || {} } catch { return {} } })() : {}
 
-  let draftName = editingSet ? (editingSet.name || '') : ''
-  let draftDesc = editingSet ? (editingSet.description || '') : ''
-  let draftClassId = editingSet ? (editingSet.classId || '') : (isTeacher ? defaultClassId : '')
+  let draftName = editingSet ? (editingSet.name || '') : (savedCs.name || '')
+  let draftDesc = editingSet ? (editingSet.description || '') : (savedCs.desc || '')
+  let draftClassId = editingSet ? (editingSet.classId || '') : (savedCs.classId || (isTeacher ? defaultClassId : ''))
   let draftWords = editingSet
     ? (editingSet.words || []).map(w => ({ word: w.word, pos: w.pos || 'word', pron: w.pron || '', def: w.def || '', synonyms: Array.isArray(w.synonyms) ? w.synonyms : [], found: true }))
-    : []
+    : (Array.isArray(savedCs.words) ? savedCs.words : [])
+  const saveCsDraft = () => {
+    if (editingSet) return
+    try { localStorage.setItem(CS_DRAFT_KEY, JSON.stringify({ name: draftName, desc: draftDesc, classId: draftClassId, words: draftWords })) } catch {}
+  }
   let draftWarn = ''
   let busyMsg = ''
 
   const renderBuilder = () => {
+    saveCsDraft()
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
@@ -5813,9 +5865,9 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
     const addInp = content.querySelector('#csAddWordInp')
     const clsSel = content.querySelector('#csClassSel')
 
-    nameInp.oninput = e => { draftName = e.target.value }
-    descInp.oninput = e => { draftDesc = e.target.value }
-    if (clsSel) clsSel.onchange = e => { draftClassId = e.target.value }
+    nameInp.oninput = e => { draftName = e.target.value; saveCsDraft() }
+    descInp.oninput = e => { draftDesc = e.target.value; saveCsDraft() }
+    if (clsSel) clsSel.onchange = e => { draftClassId = e.target.value; saveCsDraft() }
 
     content.querySelectorAll('[data-cs-def]').forEach(inp => {
       inp.oninput = e => {
@@ -5823,6 +5875,7 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
         if (draftWords[i]) {
           draftWords[i].def = e.target.value
           if (e.target.value.trim()) inp.style.borderColor = ''
+          saveCsDraft()
         }
       }
     })
@@ -5991,6 +6044,7 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
         return
       }
       if (isTeacher && draftClassId) {
+        try { localStorage.removeItem(CS_DRAFT_KEY) } catch {}
         const targets = getSyncedClasses(draftClassId)
         const list = targets.length ? targets : getTeacherClasses().filter(c => c.id === draftClassId)
         for (const cls of list) {
@@ -6011,6 +6065,7 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
         renderAll()
         showToast(`Shared "${name}" (${builtWords.length} words) with ${list.map(c => c.name).join(', ')}`)
       } else {
+        try { localStorage.removeItem(CS_DRAFT_KEY) } catch {}
         const setObj = {
           id: 'cset-' + now + '-' + Math.random().toString(36).slice(2, 6),
           name,
@@ -6123,8 +6178,11 @@ function openAddClassWizard() {
   const content = document.getElementById('sheetContent')
   sheet.classList.remove('tall', 'fullscreen', 'fixed-scroll', 'lock-scroll')
   bd.classList.remove('fullscreen-mode')
+  const CLS_DRAFT_KEY = 'vocabulum_create_cls_draft_v1'
+  const savedCls = (() => { try { return JSON.parse(localStorage.getItem(CLS_DRAFT_KEY) || '{}') || {} } catch { return {} } })()
+  setOpenModalPersist('create-class')
 
-  let step = 0
+  let step = Number.isInteger(savedCls.step) ? Math.max(0, Math.min(2, savedCls.step)) : 0
   const CLASS_COLORS = [
     { id: 'terracotta', label: 'Mesa Red', hex: '#b84a36' },
     { id: 'forest', label: 'Forest', hex: '#2f6b4f' },
@@ -6138,10 +6196,17 @@ function openAddClassWizard() {
     { id: 'charcoal', label: 'Charcoal', hex: '#3a3d42' }
   ]
   const PRESET_SUBJS = TEACHER_SUBJECTS.slice(0, 7)
-  const draft = { name: '', subject: PRESET_SUBJS[0] || 'English / ELA', isOther: false, customSubject: '', icon: '', iconQ: '', period: '', room: '', color: 'terracotta', linkedIds: [] }
+  const draft = {
+    name: '', subject: PRESET_SUBJS[0] || 'English / ELA', isOther: false, customSubject: '', icon: '', iconQ: '', period: '', room: '', color: 'terracotta', linkedIds: [],
+    ...(savedCls.draft && typeof savedCls.draft === 'object' ? savedCls.draft : {})
+  }
+  const saveClsDraft = () => {
+    try { localStorage.setItem(CLS_DRAFT_KEY, JSON.stringify({ step, draft })) } catch {}
+  }
   const existing = getTeacherClasses()
 
   const renderWiz = () => {
+    saveClsDraft()
     const total = 3
     let panel = ''
     if (step === 0) {
@@ -6262,7 +6327,7 @@ function openAddClassWizard() {
     const nInp = content.querySelector('#wizClsName')
     if (nInp) {
       nInp.focus()
-      nInp.oninput = e => { draft.name = e.target.value }
+      nInp.oninput = e => { draft.name = e.target.value; saveClsDraft() }
       nInp.onkeydown = e => { if (e.key === 'Enter') content.querySelector('#wizNextBtn').click() }
     }
     content.querySelectorAll('[data-wiz-subj]').forEach(b => {
@@ -6279,22 +6344,23 @@ function openAddClassWizard() {
       }
     })
     const wCs = content.querySelector('#wizCustomSubj')
-    if (wCs) wCs.oninput = e => { draft.customSubject = e.target.value }
+    if (wCs) wCs.oninput = e => { draft.customSubject = e.target.value; saveClsDraft() }
     const wIq = content.querySelector('#wizIconQ')
     if (wIq) wIq.oninput = e => {
-      draft.iconQ = e.target.value
+      draft.iconQ = e.target.value; saveClsDraft()
       const grid = content.querySelector('#wizIconGrid')
       if (grid) {
         const hits = searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 6)
         grid.innerHTML = hits.map(ic => `<button type="button" class="cls-icon-pick-btn ${draft.icon === ic.id ? 'on' : ''}" data-wiz-icon="${ic.id}" title="${escapeHtml(ic.label)}">${ms(ic.id, 'ms-sm')}</button>`).join('')
         grid.querySelectorAll('[data-wiz-icon]').forEach(ib => {
-          ib.onclick = () => { draft.icon = ib.dataset.wizIcon; grid.querySelectorAll('[data-wiz-icon]').forEach(x => x.classList.toggle('on', x.dataset.wizIcon === draft.icon)) }
+          ib.onclick = () => { draft.icon = ib.dataset.wizIcon; saveClsDraft(); grid.querySelectorAll('[data-wiz-icon]').forEach(x => x.classList.toggle('on', x.dataset.wizIcon === draft.icon)) }
         })
       }
     }
     content.querySelectorAll('[data-wiz-icon]').forEach(ib => {
       ib.onclick = () => {
         draft.icon = ib.dataset.wizIcon
+        saveClsDraft()
         content.querySelectorAll('[data-wiz-icon]').forEach(x => x.classList.toggle('on', x.dataset.wizIcon === draft.icon))
       }
     })
@@ -6302,9 +6368,9 @@ function openAddClassWizard() {
       b.onclick = () => { draft.color = b.dataset.wizColor; renderWiz() }
     })
     const pInp = content.querySelector('#wizClsPer')
-    if (pInp) pInp.oninput = e => { draft.period = e.target.value }
+    if (pInp) pInp.oninput = e => { draft.period = e.target.value; saveClsDraft() }
     const rInp = content.querySelector('#wizClsRoom')
-    if (rInp) rInp.oninput = e => { draft.room = e.target.value }
+    if (rInp) rInp.oninput = e => { draft.room = e.target.value; saveClsDraft() }
     content.querySelectorAll('[data-wiz-link]').forEach(b => {
       b.onclick = () => {
         const id = b.dataset.wizLink
@@ -6342,6 +6408,7 @@ function openAddClassWizard() {
         }
       }
       state.teacherClasses = nextList
+      try { localStorage.removeItem(CLS_DRAFT_KEY) } catch {}
       saveState()
       syncPublishedTeacherClasses([newCls])
       closeSheet()
@@ -8959,8 +9026,19 @@ async function init() {
 
   state.lastActiveAt = Date.now()
   saveState()
+  // Restore any modal that was open when the page was closed/refreshed
+  if (state.onboarded && DB?.isAuthenticated?.() && !wParam) {
+    try {
+      const pendingModal = localStorage.getItem(OPEN_MODAL_KEY) || ''
+      if (pendingModal === 'create-class' && state.role === 'teacher') openCreateClassModal()
+      else if (pendingModal === 'create-word') openCreateWordModal()
+      else if (pendingModal === 'create-set') openCreateSetModal()
+    } catch {}
+  }
+  window.addEventListener('pagehide', saveMobNavState)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      saveMobNavState()
       state.lastActiveAt = Date.now()
       saveState()
     }
