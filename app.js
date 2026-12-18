@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.26'
-const APP_BUILD = 'vocabulum-pwa-v166'
+const APP_VERSION = '1.2.27'
+const APP_BUILD = 'vocabulum-pwa-v167'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1994,7 +1994,7 @@ function renderOverlay() {
     el.innerHTML = `
       <div class="app-head">
         <button class="detail-back" data-action="close-overlay"><span class="ic">${ICONS.chevLeft}</span>Back</button>
-        <div class="app-pill">${escapeHtml(schedLabel)}</div>
+        ${schedLabel ? `<div class="app-pill">${escapeHtml(schedLabel)}</div>` : ''}
       </div>
       <div class="swipe-deck" id="detailSwipeDeck">
         <div class="app-card swipe-ghost" id="detailGhostPrev">${buildDetailCard(prevW)}</div>
