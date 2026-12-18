@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.46'
-const APP_BUILD = 'vocabulum-pwa-v186'
+const APP_VERSION = '1.2.47'
+const APP_BUILD = 'vocabulum-pwa-v187'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -8556,9 +8556,14 @@ function openSmartboardWordModal(words, startIdx = 0) {
   const list = Array.isArray(words) ? words.filter(Boolean) : []
   if (!list.length) return showToast('No words to project')
   let idx = Math.max(0, Math.min(list.length - 1, Number(startIdx) || 0))
-  let showDef = true
-  let showEx = true
-  let showPronBtn = false
+  const savedSb = state.smartboardPrefs || {}
+  let showDef = savedSb.showDef !== false
+  let showEx = savedSb.showEx !== false
+  let showPronBtn = Boolean(savedSb.showPronBtn)
+  const persistSbPrefs = () => {
+    state.smartboardPrefs = { showDef, showEx, showPronBtn }
+    saveState()
+  }
 
   const overlay = document.createElement('div')
   overlay.className = 'dk-code-fs'
@@ -8631,9 +8636,9 @@ function openSmartboardWordModal(words, startIdx = 0) {
     overlay.onclick = e => {
       if (!e.target.closest('.cls-dots-wrap') && menuDrop) menuDrop.classList.remove('open')
     }
-    overlay.querySelector('#sbOptDef').onclick = () => { showDef = !showDef; renderSlide() }
-    overlay.querySelector('#sbOptEx').onclick = () => { showEx = !showEx; renderSlide() }
-    overlay.querySelector('#sbOptPron').onclick = () => { showPronBtn = !showPronBtn; renderSlide() }
+    overlay.querySelector('#sbOptDef').onclick = () => { showDef = !showDef; persistSbPrefs(); renderSlide() }
+    overlay.querySelector('#sbOptEx').onclick = () => { showEx = !showEx; persistSbPrefs(); renderSlide() }
+    overlay.querySelector('#sbOptPron').onclick = () => { showPronBtn = !showPronBtn; persistSbPrefs(); renderSlide() }
     overlay.querySelector('#sbOptSlow').onclick = () => { toggleSlowAudio(); renderSlide() }
     const spBtn = overlay.querySelector('#sbSpeakBtn')
     if (spBtn) spBtn.onclick = e => speakWord(w.word, e.currentTarget)
