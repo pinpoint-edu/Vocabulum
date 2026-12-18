@@ -2179,12 +2179,14 @@ button, input, select, textarea { font-family: inherit; }
 }
 .app-wordmark {
   display: block;
-  width: auto;
+  width: auto !important;
   max-width: 100%;
   object-fit: contain;
-  border: none;
-  border-radius: 0;
-  background: transparent;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  flex: none;
 }
 .dk-wm-toggle {
   position: relative;
@@ -2374,11 +2376,15 @@ body.desktop-mode .desktop-shell.active {
   padding: 4px 6px 10px;
   border-bottom: 1px solid var(--line);
 }
-.dk-brand img {
+.dk-brand img:not(.app-wordmark) {
   width: 36px;
   height: 36px;
   border-radius: 10px;
   border: 1px solid var(--line);
+}
+.dk-brand img.app-wordmark {
+  height: 38px;
+  max-width: 178px;
 }
 .dk-nav {
   display: flex;
@@ -2687,11 +2693,14 @@ body.desktop-mode .topic-strip {
   align-items: center;
   gap: 11px;
 }
-.dk-land-brand img {
+.dk-land-brand img:not(.app-wordmark) {
   width: 36px;
   height: 36px;
   border-radius: 10px;
   border: 1px solid var(--line);
+}
+.dk-land-brand img.app-wordmark {
+  height: 42px;
 }
 .dk-land-body {
   flex: 1;
