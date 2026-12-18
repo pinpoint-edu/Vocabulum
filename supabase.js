@@ -1449,7 +1449,7 @@ async function generateWordExamples(items) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'apikey': SUPABASE_ANON_KEY
+          'apikey': SUPABASE_PUBLISHABLE_KEY
         },
         body: JSON.stringify({ items: chunk })
       })
