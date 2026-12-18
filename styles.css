@@ -4186,6 +4186,12 @@ body.desktop-mode textarea:focus-visible {
 .dk-side-cls-ic .material-symbols-rounded {
   font-size: 16px;
 }
+.dk-side-cls-btn.on .dk-side-cls-ic {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--red);
+}
+:root[data-theme="mesa"] .dk-side-cls-btn.on .dk-side-cls-ic {
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #fbf4e4;
+}
 
 [data-cls-theme="terracotta"] { --red: #b84a36; }
 [data-cls-theme="forest"], [data-cls-theme="sage"] { --red: #2f6b4f; }

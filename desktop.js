@@ -252,7 +252,7 @@ function render() {
 
   // Sidebar nav items
   const navItems = isTeacher ? [
-    { id: 'classes', icon: 'groups', label: 'Classes' },
+    { id: 'classes', icon: 'groups', label: 'All Classes' },
     { id: 'add', icon: 'add_circle', label: 'Assign' }
   ] : [
     { id: 'home', icon: 'home', label: 'Home' },
@@ -2095,13 +2095,22 @@ function render() {
       </div>
 
       <nav class="dk-nav">
-        ${navItems.map(n => `
-          <button class="dk-nav-btn ${activeTab === n.id ? 'on' : ''}" data-dk-nav="${n.id}" data-tip="${escapeHtml(n.label)}">
+        ${(() => {
+          const tClasses = isTeacher ? getTeacherClasses() : []
+          const hasOpenTeacherClass = isTeacher && activeTab === 'classes' && Boolean(dOpenClassId && tClasses.some(c => c.id === dOpenClassId))
+          return navItems.map(n => {
+            const isNavOn = (isTeacher && n.id === 'classes')
+              ? (activeTab === 'classes' && !hasOpenTeacherClass)
+              : (activeTab === n.id)
+            return `
+          <button class="dk-nav-btn ${isNavOn ? 'on' : ''}" data-dk-nav="${n.id}" data-tip="${escapeHtml(n.label)}">
             ${ms(n.icon, 'ms-sm')}
             <span class="dk-nav-label" style="flex:1;text-align:left">${n.label}</span>
             ${n.badge ? `<span class="dk-badge">${n.badge}</span>` : ''}
           </button>
-        `).join('')}
+        `
+          }).join('')
+        })()}
         ${(() => {
           const adm = deps.getAdminStatus ? deps.getAdminStatus() : null
           if (!adm || (!adm.isPlatformAdmin && !adm.isDistrictAdmin)) return ''
@@ -2118,7 +2127,7 @@ function render() {
           if (!tList.length) return ''
           return `
             <div class="dk-side-divider"></div>
-            <div class="dk-side-subhead">Teaching</div>
+            <div class="dk-side-subhead">Classes</div>
             <div class="dk-side-cls-list">
               ${tList.map((c, idx) => {
                 const cTheme = c.color || gcPalette[idx % gcPalette.length]
