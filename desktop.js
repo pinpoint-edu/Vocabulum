@@ -363,7 +363,7 @@ function render() {
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
                   <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
-                    <img src="assets/icon-${ic.id}-192.png?v=140" alt="${ic.label}">
+                    <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}.svg?v=153" alt="${ic.label}">
                     <span>${ic.label}</span>
                   </button>
                 `).join('')}
