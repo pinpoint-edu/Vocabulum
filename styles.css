@@ -4030,6 +4030,35 @@ body.desktop-mode .topic-strip {
   border-color: #fbf4e4;
   color: #7a2618;
 }
+.cs-mode-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cs-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--ink);
+  font: 600 12.5px 'Geist', sans-serif;
+  cursor: pointer;
+  transition: all .12s ease;
+}
+.cs-mode-tab:hover { border-color: var(--ink); }
+.cs-mode-tab.on {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+:root[data-theme="mesa"] .cs-mode-tab.on {
+  background: #f7ecd6;
+  border-color: #fbf4e4;
+  color: #7a2618;
+}
 .dk-gc-tabs {
   display: flex;
   gap: 6px;

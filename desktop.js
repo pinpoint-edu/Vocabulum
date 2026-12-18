@@ -49,7 +49,15 @@ let dCreateBookMode = false
 let dCreateBook = { title: '', author: '', cover: '', pdfName: '', numPages: 0, pages: [], chapters: [], analyzing: false, progress: '', lookupQ: '', lookupRes: [], lookupBusy: false }
 let dCreateLookupTimer = null
 let dCreateSetMode = false
-let dCreateSet = { name: '', description: '', classId: '', unitId: '', dueDate: '', tab: 'type', wordInp: '', posSel: '', posOther: '', defInp: '', quoteInp: '', pasteInp: '', topicPrompt: '', topicCount: 10, busy: false, words: [], returnTab: 'add' }
+let dCreateSet = {
+  name: '', description: '', classId: '', unitId: '', dueDate: '',
+  tab: 'list', // 'list' | 'manual' | 'csv' | 'book' | 'existing'
+  wordInp: '', posSel: '', posOther: '', defInp: '', quoteInp: '',
+  pasteInp: '', csvInp: '', existingQ: '',
+  bookQ: '', bookExt: [], bookBusy: false, bookSel: null, bookChs: [], bookChIdx: 0, bookLimit: 10,
+  editingIdx: -1, busy: false, words: [], returnTab: 'add'
+}
+let dCsBookTimer = null
 let dClsWordSearch = ''
 let dClsWPosSel = ''
 let dShowPassage = false
@@ -1544,7 +1552,8 @@ function render() {
                             ${clsUnits.map(u => `<option value="${escapeHtml(u.id)}" ${s.unitId === u.id ? 'selected' : ''}>Group: ${escapeHtml(u.name)}</option>`).join('')}
                           </select>
                         ` : ''}
-                        <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:auto">
+                        <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:auto;flex-wrap:wrap">
+                          <button class="chip-btn" data-dk-exportset="${escapeHtml(s.id)}" title="Export CSV to share">${ms('download', 'ms-xs')} CSV</button>
                           <button class="chip-btn" data-dk-printset="${escapeHtml(s.id)}">${ms('print', 'ms-xs')} Print</button>
                           <button class="chip-btn" data-dk-editset="${escapeHtml(s.id)}">${ms('edit', 'ms-xs')} Edit</button>
                           <button class="sq-del-btn" data-dk-delset="${escapeHtml(s.id)}" aria-label="Delete set">${ms('delete', 'ms-xs')} Delete</button>
@@ -2061,8 +2070,10 @@ function render() {
       mainHtml = dCreateSetMode ? (() => {
         const setCls = tClasses.find(c => c.id === dCreateSet.classId) || targetCls
         const setUnits = Array.isArray(setCls?.units) ? setCls.units : []
-        const existingPool = getAllWords().slice(0, 40)
+        const eq = (dCreateSet.existingQ || '').trim().toLowerCase()
+        const existingPool = getAllWords().filter(w => !eq || String(w.word || '').toLowerCase().includes(eq) || String(w.def || '').toLowerCase().includes(eq)).slice(0, 48)
         const addedLower = new Set(dCreateSet.words.map(w => String(w.word || '').toLowerCase()))
+        const csBookResults = [...BOOKS.searchBooks(dCreateSet.bookQ || ''), ...((dCreateSet.bookQ || '').trim().length >= 2 ? (dCreateSet.bookExt || []) : [])].slice(0, 12)
         return `
         <div class="dk-top">
           <div style="display:flex;align-items:center;gap:12px">
@@ -2072,68 +2083,82 @@ function render() {
               <h1 class="dk-h1" style="font-size:26px">Create a Set</h1>
             </div>
           </div>
-          <button class="app-btn p" id="dkSaveCreateSet" style="flex:none;padding:9px 18px" ${dCreateSet.busy || !dCreateSet.name.trim() || !dCreateSet.words.length ? 'disabled' : ''}>
-            ${ms('check_circle', 'ms-sm')} Create &amp; Share Set (${dCreateSet.words.length})
-          </button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            ${dCreateSet.words.length ? `<button type="button" class="app-btn" id="dkCsExportCsvBtn" style="flex:none;padding:9px 14px">${ms('download', 'ms-sm')} Export CSV</button>` : ''}
+            <button class="app-btn p" id="dkSaveCreateSet" style="flex:none;padding:9px 18px" ${dCreateSet.busy || !dCreateSet.name.trim() || !dCreateSet.words.length ? 'disabled' : ''}>
+              ${ms('check_circle', 'ms-sm')} Create &amp; Share Set (${dCreateSet.words.length})
+            </button>
+          </div>
         </div>
 
         <div class="dk-simple-picker">
-          <div class="app-card" style="display:flex;flex-direction:column;gap:14px">
-            <div class="name-row">
-              <div>
-                <div class="app-pos" style="margin-bottom:5px">SET TITLE</div>
-                <input class="app-input" id="dkCsName" placeholder="e.g. Week 4 Vocabulary" value="${escapeHtml(dCreateSet.name)}">
-              </div>
-              <div>
-                <div class="app-pos" style="margin-bottom:5px">ASSIGN TO CLASS</div>
-                <select class="app-select" id="dkCsClassSel">
-                  ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === setCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-            <div class="name-row">
-              ${setUnits.length ? `
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+              <div class="app-eyebrow">SET DETAILS</div>
+              <div class="name-row">
                 <div>
-                  <div class="app-pos" style="margin-bottom:5px">SYLLABUS GROUP (OPTIONAL)</div>
-                  <select class="app-select" id="dkCsUnitSel">
-                    <option value="">General / No group</option>
-                    ${setUnits.map(u => `<option value="${escapeHtml(u.id)}" ${dCreateSet.unitId === u.id ? 'selected' : ''}>${escapeHtml(u.name)}</option>`).join('')}
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">SET TITLE</div>
+                  <input class="app-input" id="dkCsName" placeholder="e.g. Week 4 Vocabulary" value="${escapeHtml(dCreateSet.name)}">
+                </div>
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">ASSIGN TO CLASS</div>
+                  <select class="app-select" id="dkCsClassSel">
+                    ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === setCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
                   </select>
                 </div>
-              ` : `
+              </div>
+              <div class="name-row">
+                ${setUnits.length ? `
+                  <div>
+                    <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">SYLLABUS GROUP</div>
+                    <select class="app-select" id="dkCsUnitSel">
+                      <option value="">General / No group</option>
+                      ${setUnits.map(u => `<option value="${escapeHtml(u.id)}" ${dCreateSet.unitId === u.id ? 'selected' : ''}>${escapeHtml(u.name)}</option>`).join('')}
+                    </select>
+                  </div>
+                ` : `
+                  <div>
+                    <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">DESCRIPTION (OPTIONAL)</div>
+                    <input class="app-input" id="dkCsDesc" placeholder="Short note or unit focus..." value="${escapeHtml(dCreateSet.description)}">
+                  </div>
+                `}
                 <div>
-                  <div class="app-pos" style="margin-bottom:5px">DESCRIPTION (OPTIONAL)</div>
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">DUE DATE (OPTIONAL)</div>
+                  <input class="app-input" id="dkCsDue" type="date" value="${escapeHtml(dCreateSet.dueDate)}">
+                </div>
+              </div>
+              ${setUnits.length ? `
+                <div>
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">DESCRIPTION (OPTIONAL)</div>
                   <input class="app-input" id="dkCsDesc" placeholder="Short note or unit focus..." value="${escapeHtml(dCreateSet.description)}">
                 </div>
-              `}
-              <div>
-                <div class="app-pos" style="margin-bottom:5px">DUE DATE (OPTIONAL)</div>
-                <input class="app-input" id="dkCsDue" type="date" value="${escapeHtml(dCreateSet.dueDate)}">
-              </div>
+              ` : ''}
             </div>
-            ${setUnits.length ? `
-              <div>
-                <div class="app-pos" style="margin-bottom:5px">DESCRIPTION (OPTIONAL)</div>
-                <input class="app-input" id="dkCsDesc" placeholder="Short note or unit focus..." value="${escapeHtml(dCreateSet.description)}">
-              </div>
-            ` : ''}
 
-            <div style="border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:12px">
-              <div class="app-seg">
-                <button type="button" class="${dCreateSet.tab === 'type' ? 'on' : ''}" data-dk-cstab="type">${ms('edit_note', 'ms-xs')} Add Word</button>
-                <button type="button" class="${dCreateSet.tab === 'topic' ? 'on' : ''}" data-dk-cstab="topic">${ms('library_add', 'ms-xs')} From Topic</button>
-                <button type="button" class="${dCreateSet.tab === 'paste' ? 'on' : ''}" data-dk-cstab="paste">${ms('content_paste', 'ms-xs')} Paste List</button>
-                <button type="button" class="${dCreateSet.tab === 'pick' ? 'on' : ''}" data-dk-cstab="pick">${ms('playlist_add', 'ms-xs')} Existing</button>
+            <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+              <div class="app-eyebrow">ADD WORDS</div>
+              <div class="cs-mode-tabs">
+                <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'list' ? 'on' : ''}" data-dk-cstab="list">${ms('format_list_bulleted', 'ms-xs')} From List</button>
+                <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'manual' ? 'on' : ''}" data-dk-cstab="manual">${ms('edit_note', 'ms-xs')} Manual</button>
+                <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'csv' ? 'on' : ''}" data-dk-cstab="csv">${ms('upload_file', 'ms-xs')} Import CSV</button>
+                <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'book' ? 'on' : ''}" data-dk-cstab="book">${ms('menu_book', 'ms-xs')} From Book</button>
+                <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'existing' ? 'on' : ''}" data-dk-cstab="existing">${ms('playlist_add', 'ms-xs')} Existing</button>
               </div>
 
-              ${dCreateSet.tab === 'type' ? `
+              ${dCreateSet.tab === 'list' ? `
+                <div class="app-pos" style="font-size:12px;line-height:1.45">Enter one word per line. Plain words auto-fetch definitions and generate example sentences in one batch. Add <b>- definition</b> to supply your own definition.</div>
+                <textarea class="app-textarea" id="dkCsPasteInp" style="min-height:148px" placeholder="Pragmatic&#10;Ephemeral&#10;Ubiquitous - present, appearing, or found everywhere">${escapeHtml(dCreateSet.pasteInp)}</textarea>
+                <button type="button" class="app-btn p" id="dkCsImportBtn" style="align-self:flex-start;padding:9px 18px" ${dCreateSet.busy ? 'disabled' : ''}>
+                  ${ms('add_circle', 'ms-sm')} ${dCreateSet.busy ? 'Building Words...' : 'Build Words from List'}
+                </button>
+              ` : dCreateSet.tab === 'manual' ? `
                 <div class="name-row">
                   <div>
-                    <div class="app-pos" style="margin-bottom:5px">WORD</div>
+                    <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">WORD</div>
                     <input class="app-input" id="dkCsWordInp" placeholder="e.g. Pragmatic" value="${escapeHtml(dCreateSet.wordInp)}">
                   </div>
                   <div>
-                    <div class="app-pos" style="margin-bottom:5px">PART OF SPEECH</div>
+                    <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">PART OF SPEECH</div>
                     <select class="app-select" id="dkCsPosSel">
                       <option value="" ${!dCreateSet.posSel ? 'selected' : ''}>Auto-detect</option>
                       <option value="n." ${dCreateSet.posSel === 'n.' ? 'selected' : ''}>Noun (n.)</option>
@@ -2149,16 +2174,16 @@ function render() {
                   </div>
                 </div>
                 <div id="dkCsPosOtherWrap" style="${dCreateSet.posSel === 'other' ? '' : 'display:none'}">
-                  <div class="app-pos" style="margin-bottom:5px">CUSTOM PART OF SPEECH</div>
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">CUSTOM PART OF SPEECH</div>
                   <input class="app-input" id="dkCsPosOther" placeholder="e.g. pron., aux. v., prefix" value="${escapeHtml(dCreateSet.posOther || '')}">
                 </div>
                 <div>
-                  <div class="app-pos" style="margin-bottom:5px">DEFINITION (AUTO-FILLS IF BLANK)</div>
+                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">DEFINITION (AUTO-FILLS IF BLANK)</div>
                   <input class="app-input" id="dkCsDefInp" placeholder="Optional custom definition..." value="${escapeHtml(dCreateSet.defInp)}">
                 </div>
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-                    <span class="app-pos">EXAMPLE / QUOTE (OPTIONAL)</span>
+                    <span class="app-pos" style="font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</span>
                     <button type="button" class="chip-btn" id="dkCsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
                   </div>
                   <input class="app-input" id="dkCsQuoteInp" placeholder="Optional example sentence..." value="${escapeHtml(dCreateSet.quoteInp)}">
@@ -2166,26 +2191,63 @@ function render() {
                 <button type="button" class="app-btn p" id="dkCsAddWordBtn" style="align-self:flex-start;padding:9px 16px" ${dCreateSet.busy ? 'disabled' : ''}>
                   ${ms('add_circle', 'ms-sm')} ${dCreateSet.busy ? 'Looking Up...' : 'Add Word'}
                 </button>
-              ` : dCreateSet.tab === 'topic' ? `
-                <div class="app-pos" style="font-size:12px">Describe a chapter, unit, or topic to build a full set with definitions and short examples in one step.</div>
-                <textarea class="app-textarea" id="dkCsTopicInp" style="min-height:92px" placeholder="e.g. The Great Gatsby Ch. 1-3 wealth and illusion, or 8th grade ecosystems...">${escapeHtml(dCreateSet.topicPrompt || '')}</textarea>
-                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                  <select class="app-select" id="dkCsTopicCount" style="width:auto;padding:8px 12px;font-size:13px">
-                    ${[6, 10, 15, 20].map(n => `<option value="${n}" ${(dCreateSet.topicCount || 10) === n ? 'selected' : ''}>${n} words</option>`).join('')}
-                  </select>
-                  <button type="button" class="app-btn p" id="dkCsGenSetBtn" style="flex:none;padding:9px 18px" ${dCreateSet.busy ? 'disabled' : ''}>
-                    ${ms('library_add', 'ms-sm')} ${dCreateSet.busy ? 'Building Set...' : 'Build Set'}
-                  </button>
-                </div>
-              ` : dCreateSet.tab === 'paste' ? `
-                <div class="app-pos" style="font-size:12px">Paste one word per line (<b>word - definition</b>, <b>word, definition</b>, tab-separated from Quizlet, or just words to auto-define).</div>
-                <textarea class="app-textarea" id="dkCsPasteInp" style="min-height:130px" placeholder="Pragmatic - dealing with things sensibly and realistically&#10;Ephemeral - lasting for a very short time&#10;Ubiquitous">${escapeHtml(dCreateSet.pasteInp)}</textarea>
-                <button type="button" class="app-btn p" id="dkCsImportBtn" style="align-self:flex-start;padding:9px 16px" ${dCreateSet.busy ? 'disabled' : ''}>
-                  ${ms('upload', 'ms-sm')} ${dCreateSet.busy ? 'Importing...' : 'Import Words'}
+              ` : dCreateSet.tab === 'csv' ? `
+                <div class="app-pos" style="font-size:12px;line-height:1.45">Upload a shared Vocabulum <b>.csv</b> file (columns: <b>word, pos, definition, example</b>) or paste CSV rows below. Missing definitions and examples fill in automatically.</div>
+                <label class="cb-pdf-drop" style="padding:11px 14px">
+                  <input type="file" id="dkCsCsvFile" accept=".csv,text/csv" style="display:none">
+                  <div style="display:flex;align-items:center;gap:9px">
+                    ${ms('upload_file', 'ms-sm')}
+                    <span style="font-weight:600;font-size:13px">Choose .csv File</span>
+                  </div>
+                  <span class="chip-btn">Browse</span>
+                </label>
+                <textarea class="app-textarea" id="dkCsCsvInp" style="min-height:100px;font-family:'Geist Mono',monospace;font-size:12px" placeholder="word,pos,definition,example&#10;Pragmatic,adj.,&quot;dealing with things sensibly&quot;,&quot;She took a pragmatic approach to the project.&quot;">${escapeHtml(dCreateSet.csvInp || '')}</textarea>
+                <button type="button" class="app-btn p" id="dkCsCsvImportBtn" style="align-self:flex-start;padding:9px 16px" ${dCreateSet.busy ? 'disabled' : ''}>
+                  ${ms('upload', 'ms-sm')} ${dCreateSet.busy ? 'Importing CSV...' : 'Import CSV'}
                 </button>
+              ` : dCreateSet.tab === 'book' ? `
+                ${dCreateSet.bookSel ? `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                      ${dCreateSet.bookSel.cover ? `<img src="${escapeHtml(dCreateSet.bookSel.cover)}" style="width:32px;height:46px;object-fit:cover;border-radius:5px" alt="">` : ''}
+                      <div style="min-width:0">
+                        <div class="serif" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(dCreateSet.bookSel.title)}</div>
+                        <div class="app-pos" style="font-size:11.5px">${escapeHtml(dCreateSet.bookSel.author || '')}</div>
+                      </div>
+                    </div>
+                    <button type="button" class="chip-btn" id="dkCsBookClearBtn">Change Book</button>
+                  </div>
+                  ${dCreateSet.bookChs.length ? `
+                    <div class="name-row">
+                      <select class="app-select" id="dkCsBookChSel">
+                        ${dCreateSet.bookChs.map((c, ci) => `<option value="${ci}" ${ci === dCreateSet.bookChIdx ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+                      </select>
+                      <select class="app-select" id="dkCsBookLimitSel">
+                        ${[6, 10, 15, 20].map(n => `<option value="${n}" ${(dCreateSet.bookLimit || 10) === n ? 'selected' : ''}>Top ${n} words</option>`).join('')}
+                      </select>
+                    </div>
+                    <button type="button" class="app-btn p" id="dkCsBookPullBtn" style="align-self:flex-start;padding:9px 16px" ${dCreateSet.busy ? 'disabled' : ''}>
+                      ${ms('auto_awesome', 'ms-sm')} ${dCreateSet.busy ? 'Pulling Words...' : 'Pull Words into Set'}
+                    </button>
+                  ` : `<div class="app-pos" style="font-size:12.5px">This book does not have full text attached. Pick a public-domain classic or upload a PDF in <b>Create Book</b>.</div>`}
+                ` : `
+                  <input class="app-input" id="dkCsBookSearchInp" placeholder="Search books or authors..." value="${escapeHtml(dCreateSet.bookQ || '')}">
+                  ${dCreateSet.bookBusy ? `<div class="app-pos" style="font-size:12px"><span class="search-dots">Searching</span></div>` : ''}
+                  <div class="cb-lookup-list" style="max-height:240px">
+                    ${csBookResults.map((b, bi) => `
+                      <button type="button" class="cb-lookup-item" data-dk-csbookpick="${bi}">
+                        ${b.cover ? `<img src="${escapeHtml(b.cover)}" alt="">` : `<div style="width:34px;height:48px;border-radius:6px;background:var(--inset);display:flex;align-items:center;justify-content:center">${ms('menu_book', 'ms-xs')}</div>`}
+                        <div style="min-width:0;flex:1">
+                          <div style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
+                          <div class="app-pos" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author || '')}${b.hasFullText ? ' · Full Text' : ''}</div>
+                        </div>
+                      </button>
+                    `).join('')}
+                  </div>
+                `}
               ` : `
-                <div class="app-pos" style="font-size:12px">Click any existing word below to add or remove it from this set:</div>
-                <div class="dk-word-chip-cloud">
+                <input class="app-input" id="dkCsExistingQ" placeholder="Filter existing words..." value="${escapeHtml(dCreateSet.existingQ || '')}">
+                <div class="dk-word-chip-cloud" style="max-height:220px;overflow-y:auto">
                   ${existingPool.map(w => `
                     <button type="button" class="dk-word-chip ${addedLower.has(String(w.word || '').toLowerCase()) ? 'on' : ''}" data-dk-cspick="${escapeHtml(w.id)}">${escapeHtml(w.word)}</button>
                   `).join('')}
@@ -2200,24 +2262,44 @@ function render() {
               ${dCreateSet.words.some(w => w.def && !w.quote) ? `<button type="button" class="chip-btn" id="dkCsBatchExBtn" style="padding:4px 10px;font-size:11.5px" ${dCreateSet.busy ? 'disabled' : ''}>${ms('format_quote', 'ms-xs')} ${dCreateSet.busy ? 'Generating...' : 'Fill Missing Examples'}</button>` : ''}
             </div>
             ${dCreateSet.words.length ? `
-              <div class="app-list" style="max-height:480px;overflow-y:auto">
-                ${dCreateSet.words.map((w, idx) => `
-                  <div class="gen-word-row" style="align-items:flex-start">
-                    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px">
-                      <div style="display:flex;align-items:baseline;gap:6px">
-                        <span class="serif" style="font-size:16px">${escapeHtml(w.word)}</span>
-                        ${w.pos ? `<span class="app-pos">${escapeHtml(w.pos)}</span>` : ''}
+              <div class="app-list" style="max-height:540px;overflow-y:auto;padding-right:4px">
+                ${dCreateSet.words.map((w, idx) => {
+                  const isEd = dCreateSet.editingIdx === idx
+                  if (isEd) {
+                    return `
+                      <div style="border:1.5px solid var(--red);border-radius:12px;padding:12px;background:var(--inset);display:flex;flex-direction:column;gap:8px">
+                        <div class="name-row">
+                          <input class="app-input" id="dkCsEdWord" value="${escapeHtml(w.word || '')}" placeholder="Word">
+                          <input class="app-input" id="dkCsEdPos" value="${escapeHtml(w.pos || '')}" placeholder="PoS (e.g. adj., n.)">
+                        </div>
+                        <textarea class="app-textarea" id="dkCsEdDef" style="min-height:60px" placeholder="Definition">${escapeHtml(w.def || '')}</textarea>
+                        <textarea class="app-textarea" id="dkCsEdQuote" style="min-height:54px" placeholder="Example sentence (optional)">${escapeHtml(w.quote || '')}</textarea>
+                        <div style="display:flex;justify-content:flex-end;gap:6px">
+                          <button type="button" class="chip-btn" id="dkCsEdCancel">Cancel</button>
+                          <button type="button" class="app-btn p" id="dkCsEdSave" style="flex:none;padding:6px 14px;font-size:12.5px">${ms('check', 'ms-xs')} Save</button>
+                        </div>
                       </div>
-                      <input class="app-input" data-dk-cseditdef="${idx}" value="${escapeHtml(w.def || '')}" placeholder="Definition..." style="padding:6px 9px;font-size:12.5px">
+                    `
+                  }
+                  return `
+                    <div class="gen-word-row" style="align-items:flex-start">
+                      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+                        <div style="display:flex;align-items:baseline;gap:6px">
+                          <span class="serif" style="font-size:16px">${escapeHtml(w.word)}</span>
+                          ${w.pos ? `<span class="app-pos">${escapeHtml(w.pos)}</span>` : ''}
+                        </div>
+                        <div style="font-size:12.5px;line-height:1.4;color:var(--ink)">${escapeHtml(w.def || 'No definition yet')}</div>
+                        ${w.quote ? `<div class="app-pos" style="font-size:11.5px;font-style:italic;margin-top:2px">"${escapeHtml(w.quote)}"</div>` : ''}
+                      </div>
+                      <div style="display:flex;gap:5px;flex:none;margin-top:2px">
+                        <button type="button" class="speak-btn" data-dk-csedit="${idx}" style="width:30px;height:30px" title="Edit word" aria-label="Edit word">${ms('edit', 'ms-xs')}</button>
+                        <button type="button" class="sq-del-btn icon-only" data-dk-csdel="${idx}" aria-label="Remove word">${ms('delete', 'ms-xs')}</button>
+                      </div>
                     </div>
-                    <div style="display:flex;gap:5px;flex:none;margin-top:2px">
-                      <button type="button" class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:30px;height:30px"><span class="ic">${ICONS.speaker}</span></button>
-                      <button type="button" class="sq-del-btn icon-only" data-dk-csdel="${idx}" aria-label="Remove word">${ms('delete', 'ms-xs')}</button>
-                    </div>
-                  </div>
-                `).join('')}
+                  `
+                }).join('')}
               </div>
-            ` : `<div class="app-pos" style="padding:20px 0">Add words on the left to build your set. You can edit any definition right here before sharing.</div>`}
+            ` : `<div class="app-pos" style="padding:24px 0;text-align:center">Add words on the left from a list, manually, CSV, book, or existing class words.</div>`}
           </div>
         </div>
       `
@@ -3642,6 +3724,64 @@ function render() {
   })
   const dkBackCls = shell.querySelector('#dkBackClasses')
   if (dkBackCls) dkBackCls.onclick = () => { dOpenClassId = null; render() }
+  const csvCell = v => {
+    const s = String(v ?? '')
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const downloadSetCsv = (name, words) => {
+    const rows = [['word', 'pos', 'definition', 'example']]
+    for (const w of (words || [])) {
+      rows.push([w.word || '', w.pos || '', w.def || '', w.quote || ''])
+    }
+    const csv = rows.map(r => r.map(csvCell).join(',')).join('\r\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    const slug = (name || 'vocabulary-set').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'vocabulary-set'
+    a.href = url
+    a.download = `${slug}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const parseCsvRows = raw => {
+    const rows = []
+    let row = [], cell = '', inQ = false
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i]
+      if (inQ) {
+        if (ch === '"') {
+          if (raw[i + 1] === '"') { cell += '"'; i++ }
+          else inQ = false
+        } else {
+          cell += ch
+        }
+      } else if (ch === '"') {
+        inQ = true
+      } else if (ch === ',') {
+        row.push(cell); cell = ''
+      } else if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && raw[i + 1] === '\n') i++
+        row.push(cell); cell = ''
+        if (row.some(c => c.trim() !== '')) rows.push(row)
+        row = []
+      } else {
+        cell += ch
+      }
+    }
+    row.push(cell)
+    if (row.some(c => c.trim() !== '')) rows.push(row)
+    return rows
+  }
+  shell.querySelectorAll('[data-dk-exportset]').forEach(btn => {
+    btn.onclick = () => {
+      const s = (state.customSets || []).find(x => x.id === btn.dataset.dkExportset)
+      if (!s) return
+      downloadSetCsv(s.name, s.words || [])
+      showToast(`Exported ${s.name}.csv`)
+    }
+  })
   const openDesktopCreateSet = (clsId = '', unitId = '', returnTab = 'add') => {
     const tList = getTeacherClasses()
     dCreateSet = {
@@ -3650,15 +3790,23 @@ function render() {
       classId: clsId || dTargetClassId || tList[0]?.id || '',
       unitId: unitId && unitId !== 'all' ? unitId : '',
       dueDate: '',
-      tab: 'type',
+      tab: 'list',
       wordInp: '',
       posSel: '',
       posOther: '',
       defInp: '',
       quoteInp: '',
       pasteInp: '',
-      topicPrompt: '',
-      topicCount: 10,
+      csvInp: '',
+      existingQ: '',
+      bookQ: '',
+      bookExt: [],
+      bookBusy: false,
+      bookSel: null,
+      bookChs: [],
+      bookChIdx: 0,
+      bookLimit: 10,
+      editingIdx: -1,
       busy: false,
       words: [],
       returnTab
@@ -3679,6 +3827,13 @@ function render() {
     dCreateSetMode = false
     if (dCreateSet.returnTab === 'classes') state._deskTeacherTab = 'classes'
     render()
+  }
+  const dkCsExportBtn = shell.querySelector('#dkCsExportCsvBtn')
+  if (dkCsExportBtn) dkCsExportBtn.onclick = () => {
+    if (!dCreateSet.words.length) return
+    const nm = dCreateSet.name.trim() || 'vocabulary-set'
+    downloadSetCsv(nm, dCreateSet.words)
+    showToast(`Exported ${nm}.csv`)
   }
   const dkCsName = shell.querySelector('#dkCsName')
   if (dkCsName) dkCsName.oninput = e => {
@@ -3764,25 +3919,6 @@ function render() {
   }
   const dkCsPInp = shell.querySelector('#dkCsPasteInp')
   if (dkCsPInp) dkCsPInp.oninput = e => { dCreateSet.pasteInp = e.target.value }
-  const dkCsTInp = shell.querySelector('#dkCsTopicInp')
-  if (dkCsTInp) dkCsTInp.oninput = e => { dCreateSet.topicPrompt = e.target.value }
-  const dkCsTCnt = shell.querySelector('#dkCsTopicCount')
-  if (dkCsTCnt) dkCsTCnt.onchange = e => { dCreateSet.topicCount = Number(e.target.value) || 10 }
-  const dkCsGenSetBtn = shell.querySelector('#dkCsGenSetBtn')
-  if (dkCsGenSetBtn) dkCsGenSetBtn.onclick = async () => {
-    const pr = (dCreateSet.topicPrompt || '').trim()
-    if (!pr) return showToast('Describe a topic or unit first')
-    dCreateSet.busy = true; render()
-    const res = await deps.DB?.generateVocabSet?.(pr, dCreateSet.topicCount || 10)
-    dCreateSet.busy = false
-    if (!res?.ok || !res.words?.length) { render(); return showToast(res?.error || 'Could not build set') }
-    if (!dCreateSet.name.trim() && res.title) dCreateSet.name = res.title
-    const existing = new Set(dCreateSet.words.map(x => x.word.toLowerCase()))
-    const added = res.words.filter(w => !existing.has(w.word.toLowerCase()))
-    dCreateSet.words = [...added, ...dCreateSet.words]
-    render()
-    showToast(`Added ${added.length} word${added.length === 1 ? '' : 's'} to set`)
-  }
   const runAddSetWord = async () => {
     const raw = dCreateSet.wordInp.trim()
     if (!raw) return showToast('Enter a word first')
@@ -3838,11 +3974,174 @@ function render() {
       const info = await BOOKS.lookupWordDetails(item.word)
       return { word: item.word, pos: info.pos || 'word', pron: info.pron || '', def: info.def || '', synonyms: info.synonyms || [], quote: '' }
     }))
+    const needEx = enriched.filter(w => String(w.def || '').trim() && !String(w.quote || '').trim())
+    if (needEx.length && deps.DB?.generateWordExamples) {
+      const exRes = await deps.DB.generateWordExamples(needEx.map(w => ({ word: w.word, def: w.def, pos: w.pos || '' })))
+      if (exRes?.ok && exRes.results) {
+        for (const w of needEx) {
+          const arr = exRes.results[deps.DB.makeExampleKey(w.word, w.def)] || []
+          if (arr.length) w.quote = arr[0]
+        }
+      }
+    }
     dCreateSet.words = [...enriched, ...dCreateSet.words]
     dCreateSet.pasteInp = ''
     dCreateSet.busy = false
     render()
-    showToast(`Imported ${enriched.length} word${enriched.length === 1 ? '' : 's'}`)
+    showToast(`Added ${enriched.length} word${enriched.length === 1 ? '' : 's'} with definitions and examples`)
+  }
+  const dkCsCsvInp = shell.querySelector('#dkCsCsvInp')
+  if (dkCsCsvInp) dkCsCsvInp.oninput = e => { dCreateSet.csvInp = e.target.value }
+  const runCsvImport = async () => {
+    const raw = (dCreateSet.csvInp || '').trim()
+    if (!raw) return showToast('Choose a CSV file or paste CSV rows first')
+    const rows = parseCsvRows(raw)
+    if (!rows.length) return showToast('No CSV rows found')
+    const startIdx = String(rows[0][0] || '').trim().toLowerCase() === 'word' ? 1 : 0
+    const existing = new Set(dCreateSet.words.map(x => x.word.toLowerCase()))
+    const toAdd = []
+    for (let i = startIdx; i < rows.length; i++) {
+      const r = rows[i]
+      const wTxt = String(r[0] || '').trim()
+      if (!wTxt || existing.has(wTxt.toLowerCase())) continue
+      existing.add(wTxt.toLowerCase())
+      let pos = '', def = '', quote = ''
+      if (r.length === 2) {
+        def = String(r[1] || '').trim()
+      } else {
+        pos = String(r[1] || '').trim()
+        def = String(r[2] || '').trim()
+        quote = String(r[3] || '').trim()
+      }
+      toAdd.push({ word: wTxt[0].toUpperCase() + wTxt.slice(1), pos, def, quote })
+    }
+    if (!toAdd.length) return showToast('No new words found in CSV')
+    dCreateSet.busy = true; render()
+    const enriched = await Promise.all(toAdd.map(async item => {
+      if (item.def && item.pos) return { word: item.word, pos: item.pos, pron: '', def: item.def, synonyms: [], quote: item.quote }
+      const info = await BOOKS.lookupWordDetails(item.word)
+      return {
+        word: item.word,
+        pos: item.pos || info.pos || 'word',
+        pron: info.pron || '',
+        def: item.def || info.def || '',
+        synonyms: info.synonyms || [],
+        quote: item.quote || ''
+      }
+    }))
+    const needEx = enriched.filter(w => String(w.def || '').trim() && !String(w.quote || '').trim())
+    if (needEx.length && deps.DB?.generateWordExamples) {
+      const exRes = await deps.DB.generateWordExamples(needEx.map(w => ({ word: w.word, def: w.def, pos: w.pos || '' })))
+      if (exRes?.ok && exRes.results) {
+        for (const w of needEx) {
+          const arr = exRes.results[deps.DB.makeExampleKey(w.word, w.def)] || []
+          if (arr.length) w.quote = arr[0]
+        }
+      }
+    }
+    dCreateSet.words = [...enriched, ...dCreateSet.words]
+    dCreateSet.csvInp = ''
+    dCreateSet.busy = false
+    render()
+    showToast(`Imported ${enriched.length} word${enriched.length === 1 ? '' : 's'} from CSV`)
+  }
+  const dkCsCsvFile = shell.querySelector('#dkCsCsvFile')
+  if (dkCsCsvFile) dkCsCsvFile.onchange = async e => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    try {
+      const txt = await f.text()
+      dCreateSet.csvInp = txt
+      if (!dCreateSet.name.trim()) dCreateSet.name = f.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').trim()
+      await runCsvImport()
+    } catch {
+      showToast('Could not read that CSV file')
+    }
+  }
+  const dkCsCsvImpBtn = shell.querySelector('#dkCsCsvImportBtn')
+  if (dkCsCsvImpBtn) dkCsCsvImpBtn.onclick = runCsvImport
+  const dkCsBookSearch = shell.querySelector('#dkCsBookSearchInp')
+  if (dkCsBookSearch) dkCsBookSearch.oninput = e => {
+    dCreateSet.bookQ = e.target.value
+    clearTimeout(dCsBookTimer)
+    const q = dCreateSet.bookQ.trim()
+    if (q.length < 2) {
+      dCreateSet.bookExt = []
+      dCreateSet.bookBusy = false
+      render()
+    } else {
+      dCreateSet.bookBusy = true
+      render()
+      dCsBookTimer = setTimeout(async () => {
+        const hits = await BOOKS.searchExternalBooks(q)
+        if ((dCreateSet.bookQ || '').trim() !== q) return
+        dCreateSet.bookExt = hits
+        dCreateSet.bookBusy = false
+        render()
+        const n = document.getElementById('dkCsBookSearchInp')
+        if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
+      }, 360)
+    }
+    const n = document.getElementById('dkCsBookSearchInp')
+    if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
+  }
+  shell.querySelectorAll('[data-dk-csbookpick]').forEach(btn => {
+    btn.onclick = async () => {
+      const list = [...BOOKS.searchBooks(dCreateSet.bookQ || ''), ...((dCreateSet.bookQ || '').trim().length >= 2 ? (dCreateSet.bookExt || []) : [])].slice(0, 12)
+      const picked = list[Number(btn.dataset.dkCsbookpick)]
+      if (!picked) return
+      dCreateSet.bookSel = picked
+      dCreateSet.bookChIdx = 0
+      if (picked.hasFullText) {
+        showToast(`Loading ${picked.title}...`)
+        dCreateSet.bookChs = await BOOKS.loadBookChapters(picked.id)
+      } else {
+        dCreateSet.bookChs = []
+      }
+      render()
+    }
+  })
+  const dkCsBookClear = shell.querySelector('#dkCsBookClearBtn')
+  if (dkCsBookClear) dkCsBookClear.onclick = () => { dCreateSet.bookSel = null; dCreateSet.bookChs = []; dCreateSet.bookChIdx = 0; render() }
+  const dkCsBookCh = shell.querySelector('#dkCsBookChSel')
+  if (dkCsBookCh) dkCsBookCh.onchange = e => { dCreateSet.bookChIdx = Number(e.target.value) || 0 }
+  const dkCsBookLim = shell.querySelector('#dkCsBookLimitSel')
+  if (dkCsBookLim) dkCsBookLim.onchange = e => { dCreateSet.bookLimit = Number(e.target.value) || 10 }
+  const dkCsBookPull = shell.querySelector('#dkCsBookPullBtn')
+  if (dkCsBookPull) dkCsBookPull.onclick = async () => {
+    const ch = dCreateSet.bookChs[dCreateSet.bookChIdx]
+    if (!dCreateSet.bookSel || !ch?.text) return showToast('Select a chapter first')
+    dCreateSet.busy = true; render()
+    const pulled = await BOOKS.generateVocabFromText(ch.text, {
+      bookTitle: dCreateSet.bookSel.title,
+      chapterLabel: ch.label || 'Reading',
+      bookCover: dCreateSet.bookSel.cover || '',
+      pages: dCreateSet.bookSel.pages || null,
+      limit: dCreateSet.bookLimit || 10
+    })
+    const existing = new Set(dCreateSet.words.map(x => x.word.toLowerCase()))
+    const added = (pulled || []).filter(w => !existing.has(String(w.word || '').toLowerCase())).map(w => ({
+      word: w.word, pos: w.pos || 'word', pron: w.pron || '', def: w.def || '',
+      synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
+      quote: w.quote || '',
+      bookTitle: w.bookTitle || dCreateSet.bookSel.title,
+      bookCover: w.bookCover || dCreateSet.bookSel.cover || '',
+      bookChapter: w.bookChapter || ch.label || '',
+      bookPage: w.bookPage || '',
+      bookQuote: w.bookQuote || w.quote || ''
+    }))
+    dCreateSet.words = [...added, ...dCreateSet.words]
+    if (!dCreateSet.name.trim()) dCreateSet.name = `${dCreateSet.bookSel.title} - ${ch.label || 'Vocabulary'}`
+    dCreateSet.busy = false
+    render()
+    showToast(`Added ${added.length} word${added.length === 1 ? '' : 's'} from ${dCreateSet.bookSel.title}`)
+  }
+  const dkCsExQ = shell.querySelector('#dkCsExistingQ')
+  if (dkCsExQ) dkCsExQ.oninput = e => {
+    dCreateSet.existingQ = e.target.value
+    render()
+    const n = document.getElementById('dkCsExistingQ')
+    if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
   }
   shell.querySelectorAll('[data-dk-cspick]').forEach(btn => {
     btn.onclick = () => {
@@ -3854,15 +4153,38 @@ function render() {
       render()
     }
   })
-  shell.querySelectorAll('[data-dk-cseditdef]').forEach(inp => {
-    inp.oninput = e => {
-      const i = Number(inp.dataset.dkCseditdef)
-      if (dCreateSet.words[i]) dCreateSet.words[i].def = e.target.value
+  shell.querySelectorAll('[data-dk-csedit]').forEach(btn => {
+    btn.onclick = () => {
+      dCreateSet.editingIdx = Number(btn.dataset.dkCsedit)
+      render()
+      shell.querySelector('#dkCsEdWord')?.focus()
     }
   })
+  const dkCsEdCancel = shell.querySelector('#dkCsEdCancel')
+  if (dkCsEdCancel) dkCsEdCancel.onclick = () => { dCreateSet.editingIdx = -1; render() }
+  const dkCsEdSave = shell.querySelector('#dkCsEdSave')
+  if (dkCsEdSave) dkCsEdSave.onclick = () => {
+    const idx = dCreateSet.editingIdx
+    const item = dCreateSet.words[idx]
+    if (!item) { dCreateSet.editingIdx = -1; render(); return }
+    const wTxt = (shell.querySelector('#dkCsEdWord')?.value || '').trim()
+    const pTxt = (shell.querySelector('#dkCsEdPos')?.value || '').trim()
+    const dTxt = (shell.querySelector('#dkCsEdDef')?.value || '').trim()
+    const qTxt = (shell.querySelector('#dkCsEdQuote')?.value || '').trim()
+    if (!wTxt) return showToast('Word cannot be empty')
+    item.word = wTxt[0].toUpperCase() + wTxt.slice(1)
+    item.pos = pTxt || 'word'
+    item.def = dTxt
+    item.quote = qTxt
+    dCreateSet.editingIdx = -1
+    render()
+  }
   shell.querySelectorAll('[data-dk-csdel]').forEach(btn => {
     btn.onclick = () => {
-      dCreateSet.words.splice(Number(btn.dataset.dkCsdel), 1)
+      const di = Number(btn.dataset.dkCsdel)
+      dCreateSet.words.splice(di, 1)
+      if (dCreateSet.editingIdx === di) dCreateSet.editingIdx = -1
+      else if (dCreateSet.editingIdx > di) dCreateSet.editingIdx--
       render()
     }
   })
@@ -3881,10 +4203,11 @@ function render() {
       pron: w.pron || '',
       def: w.def.trim(),
       synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
-      source: name,
-      loc: name,
-      chapter: 'Set',
+      source: w.bookTitle || name,
+      loc: w.bookChapter || name,
+      chapter: w.bookChapter || 'Set',
       quote: w.quote || '',
+      ...(w.bookTitle ? { bookTitle: w.bookTitle, bookCover: w.bookCover || '', bookChapter: w.bookChapter || '', bookPage: w.bookPage || '', bookQuote: w.bookQuote || '' } : {}),
       schedule: 'SAVED',
       track: 'everyday'
     }))

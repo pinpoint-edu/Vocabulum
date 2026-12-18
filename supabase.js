@@ -933,6 +933,8 @@ async function deleteTeacherClass(localClassId) {
   if (!sb || !currentUser || !localClassId) return { ok: false }
   try {
     const remoteId = getRemoteClassId(localClassId)
+    await sb.from('word_progress').delete().eq('class_id', remoteId).catch(() => {})
+    await sb.from('class_enrollments').delete().eq('class_id', remoteId).catch(() => {})
     const { error } = await sb.from('classes').delete().eq('id', remoteId).eq('teacher_id', currentUser.id)
     if (error) return { ok: false, error: error.message }
     return { ok: true }

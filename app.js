@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.48'
-const APP_BUILD = 'vocabulum-pwa-v188'
+const APP_VERSION = '1.2.49'
+const APP_BUILD = 'vocabulum-pwa-v189'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -5275,18 +5275,52 @@ function getTeacherClasses() {
 function deleteTeacherClassById(classId) {
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (!cls) return
+  const remoteId = DB?.getRemoteClassId ? DB.getRemoteClassId(classId) : classId
+  const deadIds = new Set([classId, remoteId].filter(Boolean))
+
+  // Gather every word ID created inside this class (books, custom words, and sets)
+  const deadWordIds = new Set()
+  const deadBooks = getAssignedBooks().filter(b => deadIds.has(b.classId) || deadIds.has(b.remoteClassId) || b.subject === cls.name)
+  for (const b of deadBooks) {
+    for (const w of (b.words || [])) if (w?.id) deadWordIds.add(w.id)
+  }
+  const deadWords = (state.customWords || []).filter(w => deadIds.has(w.classId) || deadIds.has(w.remoteClassId) || w.source === cls.name)
+  for (const w of deadWords) if (w?.id) deadWordIds.add(w.id)
+  const deadSets = (state.customSets || []).filter(s => deadIds.has(s.classId) || deadIds.has(s.remoteClassId))
+  for (const s of deadSets) {
+    for (const w of (s.words || [])) if (w?.id) deadWordIds.add(w.id)
+  }
+
   state.teacherClasses = getTeacherClasses()
-    .filter(c => c.id !== classId)
-    .map(c => ({ ...c, syncedWith: (c.syncedWith || []).filter(x => x !== classId) }))
-  state.assignedBooks = getAssignedBooks().filter(b => b.classId !== classId && b.subject !== cls.name)
-  state.customWords = state.customWords.filter(w => w.classId !== classId && w.source !== cls.name)
-  if (tTargetClassId === classId) tTargetClassId = state.teacherClasses[0]?.id || ''
-  if (tFilterClassId === classId) tFilterClassId = 'all'
-  if (openTeacherClassId === classId) openTeacherClassId = null
+    .filter(c => !deadIds.has(c.id))
+    .map(c => ({ ...c, syncedWith: (c.syncedWith || []).filter(x => !deadIds.has(x)) }))
+  state.assignedBooks = getAssignedBooks().filter(b => !deadIds.has(b.classId) && !deadIds.has(b.remoteClassId) && b.subject !== cls.name)
+  state.customWords = (state.customWords || []).filter(w => !deadIds.has(w.classId) && !deadIds.has(w.remoteClassId) && w.source !== cls.name)
+  state.customSets = (state.customSets || []).filter(s => !deadIds.has(s.classId) && !deadIds.has(s.remoteClassId))
+
+  if (deadWordIds.size) {
+    state.savedIds = (state.savedIds || []).filter(id => !deadWordIds.has(id))
+    state.recalledIds = (state.recalledIds || []).filter(id => !deadWordIds.has(id))
+    if (state.wordProgress && typeof state.wordProgress === 'object') {
+      for (const id of deadWordIds) delete state.wordProgress[id]
+    }
+    if (state.wordNotes && typeof state.wordNotes === 'object') {
+      for (const id of deadWordIds) delete state.wordNotes[id]
+    }
+  }
+  if (Array.isArray(tMasteryRows)) {
+    tMasteryRows = tMasteryRows.filter(r => !deadIds.has(r.class_id))
+  }
+
+  if (deadIds.has(tTargetClassId)) tTargetClassId = state.teacherClasses[0]?.id || ''
+  if (deadIds.has(tFilterClassId)) tFilterClassId = 'all'
+  if (deadIds.has(openTeacherClassId)) openTeacherClassId = null
+  if (deadIds.has(state.activeClass)) state.activeClass = 'all'
+
   saveState()
   DB?.deleteTeacherClass?.(classId)
   renderAll()
-  showToast(`Deleted ${cls.name} (removed for students)`)
+  showToast(`Deleted ${cls.name} and all class data`)
 }
 
 function leaveStudentClassById(classId) {
