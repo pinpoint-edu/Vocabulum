@@ -1346,8 +1346,8 @@ function render() {
                   ${ms('fullscreen', 'ms-sm')}
                 </button>
                 <div class="cls-dots-wrap">
-                  <button class="cls-dots-btn on-dark" data-dk-tclsmenu-btn="${escapeHtml(openCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
-                  <div class="cls-dots-menu" data-dk-tclsmenu="${escapeHtml(openCls.id)}">
+                  <button class="cls-dots-btn on-dark banner-match" data-dk-tclsmenu-btn="${escapeHtml(openCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-md')}</button>
+                  <div class="cls-dots-menu translucent" data-dk-tclsmenu="${escapeHtml(openCls.id)}">
                     <button type="button" data-dk-copyinv="${escapeHtml(openCls.id)}">${ms('link', 'ms-xs')} Invite Link</button>
                     <button type="button" data-dk-regencode="${escapeHtml(openCls.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
                     <button type="button" data-dk-editcls="${escapeHtml(openCls.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
@@ -1394,11 +1394,11 @@ function render() {
               const visSets = dTeacherUnitTab === 'all' ? clsSets : clsSets.filter(s => s.unitId === dTeacherUnitTab)
               const visBooks = dTeacherUnitTab === 'all' ? clsBooks : clsBooks.filter(b => b.unitId === dTeacherUnitTab)
               return `
-                <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px">
+                <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;overflow:visible">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
                     <div>
                       <div class="app-eyebrow set-label">${ms('folder_open', 'ms-xs')} Syllabus Groups / Units (${clsUnits.filter(u => u.active).length} active)</div>
-                      <div class="app-pos" style="font-size:12px;margin-top:2px">Group books and sets by unit or book. Toggle eye icons to show or hide groups for students.</div>
+                      <div class="app-pos" style="font-size:12px;margin-top:2px">Group books and sets by unit or book. Open a group's menu to show, hide, or remove it.</div>
                     </div>
                     <div style="display:flex;gap:6px;align-items:center">
                       <input class="app-input" id="dkNewUnitInp" placeholder="New group (e.g. Gatsby Unit)" style="width:200px;padding:7px 11px;font-size:13px">
@@ -1418,10 +1418,15 @@ function render() {
                     <div class="unit-pill-bar">
                       <button class="unit-tab ${dTeacherUnitTab === 'all' ? 'on' : ''}" data-dk-tunit="all">All (${clsSets.length + clsBooks.length})</button>
                       ${clsUnits.map(u => `
-                        <div style="display:inline-flex;align-items:center;gap:2px">
-                          <button class="unit-tab ${dTeacherUnitTab === u.id ? 'on' : ''} ${u.active ? '' : 'archived'}" data-dk-tunit="${escapeHtml(u.id)}">${escapeHtml(u.name)}</button>
-                          <button class="chip-btn" data-dk-togunit="${escapeHtml(u.id)}" title="${u.active ? 'Visible to students (click to hide)' : 'Hidden from students (click to show)'}" style="padding:4px 7px">${ms(u.active ? 'visibility' : 'visibility_off', 'ms-xs')}</button>
-                          <button class="chip-btn" data-dk-delunit="${escapeHtml(u.id)}" title="Remove group" style="padding:4px 6px;color:var(--red)">${ms('close', 'ms-xs')}</button>
+                        <div class="unit-chip-wrap">
+                          <button class="unit-tab ${dTeacherUnitTab === u.id ? 'on' : ''} ${u.active ? '' : 'archived'}" data-dk-tunit="${escapeHtml(u.id)}">${!u.active ? ms('visibility_off', 'ms-xs') : ''}<span>${escapeHtml(u.name)}</span></button>
+                          <div class="cls-dots-wrap">
+                            <button type="button" class="cls-dots-btn unit-dots-btn" data-dk-unitmenu-btn="${escapeHtml(u.id)}" title="Group options" aria-label="Group options">${ms('more_vert', 'ms-xs')}</button>
+                            <div class="cls-dots-menu translucent unit-dots-menu" data-dk-unitmenu="${escapeHtml(u.id)}">
+                              <button type="button" data-dk-togunit="${escapeHtml(u.id)}">${ms(u.active ? 'visibility_off' : 'visibility', 'ms-xs')} ${u.active ? 'Hide from students' : 'Show to students'}</button>
+                              <button type="button" class="danger" data-dk-delunit="${escapeHtml(u.id)}">${ms('delete', 'ms-xs')} Remove group</button>
+                            </div>
+                          </div>
                         </div>
                       `).join('')}
                     </div>
@@ -2862,11 +2867,27 @@ function render() {
   }
   if (dkAddUnit) dkAddUnit.onclick = runAddUnit
   if (dkNewUnitInp) dkNewUnitInp.onkeydown = e => { if (e.key === 'Enter') runAddUnit() }
+  shell.querySelectorAll('[data-dk-unitmenu-btn]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const m = shell.querySelector(`[data-dk-unitmenu="${btn.dataset.dkUnitmenuBtn}"]`)
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => { if (x !== m) x.classList.remove('open') })
+      if (m) m.classList.toggle('open')
+    }
+  })
   shell.querySelectorAll('[data-dk-togunit]').forEach(btn => {
-    btn.onclick = () => deps.toggleClassUnitActive?.(dOpenClassId, btn.dataset.dkTogunit)
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      deps.toggleClassUnitActive?.(dOpenClassId, btn.dataset.dkTogunit)
+    }
   })
   shell.querySelectorAll('[data-dk-delunit]').forEach(btn => {
-    btn.onclick = () => deps.deleteClassUnit?.(dOpenClassId, btn.dataset.dkDelunit)
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      deps.deleteClassUnit?.(dOpenClassId, btn.dataset.dkDelunit)
+    }
   })
   const dkTransferGen = shell.querySelector('#dkTransferGenSel')
   if (dkTransferGen) dkTransferGen.onchange = e => {
