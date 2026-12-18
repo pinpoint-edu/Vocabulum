@@ -218,15 +218,26 @@ function getRecommendedWordSet(text, limit = 28) {
   return new Set(extractVocabCandidates(text, limit).map(c => c.word.toLowerCase()))
 }
 
+const GRIM_SENTENCE_RE = /\b(death|dead|died|dying|griev\w*|corpse|murder\w*|suicid\w*|tortur\w*|starv\w*|blood\w*|kill\w*|drown\w*|funeral|slaughter\w*|abus\w*|beaten|sobbing|weeping|graveyard|coffin)\b/i
+
 function findSentenceForWord(text, word) {
   const cleanText = String(text || '').replace(/\s+/g, ' ')
   const sentences = cleanText.match(/[^.!?]+[.!?]/g) || [cleanText]
   const re = new RegExp(`\\b${String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
+  let best = ''
+  let bestScore = Infinity
   for (const s of sentences) {
     const t = s.trim()
-    if (re.test(t) && t.length <= 280) return t
+    if (!re.test(t) || t.length > 200 || t.length < 18) continue
+    if (GRIM_SENTENCE_RE.test(t)) continue
+    const wc = t.split(/\s+/).length
+    const score = Math.abs(wc - 13) + (t.startsWith('"') ? 4 : 0)
+    if (score < bestScore) {
+      bestScore = score
+      best = t
+    }
   }
-  return ''
+  return best
 }
 
 function pickSimpleDefinition(meanings) {
@@ -361,10 +372,11 @@ async function generateTopicWords(topic, limit = 8) {
 }
 
 async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapterLabel = 'Ch. 1' } = {}) {
-  return Promise.all(entries.map(async (c, i) => {
+  const built = await Promise.all(entries.map(async (c, i) => {
     const wLower = String(c.word || '').trim().toLowerCase()
     const info = await lookupWordDetails(wLower)
     const cap = wLower[0].toUpperCase() + wLower.slice(1)
+    const safeQuote = (c.quote && !GRIM_SENTENCE_RE.test(c.quote)) ? c.quote : ''
     return {
       id: 'bk-' + Date.now() + '-' + i + '-' + wLower,
       word: cap,
@@ -375,11 +387,25 @@ async function enrichPickedWords(entries, { bookTitle = 'Class Reading', chapter
       source: bookTitle,
       loc: chapterLabel,
       chapter: chapterLabel.replace(/^Chapter\s+/i, 'Ch. '),
-      quote: c.quote || '',
+      quote: safeQuote,
       schedule: i === 0 ? 'NOW' : 'NEXT',
       track: 'ela'
     }
   }))
+  // Batch-fill clean classroom-appropriate examples for any words whose book quote was skipped
+  const needEx = built.filter(w => !w.quote && w.def && w.def !== 'Vocabulary term from class reading.')
+  if (needEx.length && window.VOCABULUM_DB?.generateWordExamples) {
+    try {
+      const res = await window.VOCABULUM_DB.generateWordExamples(needEx.map(w => ({ word: w.word, def: w.def, pos: w.pos })))
+      if (res?.ok && res.results) {
+        for (const w of needEx) {
+          const arr = res.results[window.VOCABULUM_DB.makeExampleKey(w.word, w.def)] || []
+          if (arr.length) w.quote = arr[0]
+        }
+      }
+    } catch {}
+  }
+  return built
 }
 
 async function generateVocabFromText(text, { bookTitle = 'Class Reading', chapterLabel = 'Ch. 1', limit = 6 } = {}) {

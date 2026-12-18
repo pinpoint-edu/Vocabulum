@@ -35,7 +35,7 @@ Deno.serve(async req => {
 
       const setSysPrompt =
         `You create classroom vocabulary sets. Given a topic or reading prompt, return a JSON object with a concise set title and exactly ${count} strong, relevant vocabulary words. ` +
-        'For each word include: "word" (Title Case), "pos" (short like "n.", "v.", "adj.", "adv."), "def" (clear, concise student-friendly definition, 6 to 16 words), "quote" (one natural example sentence strictly 8 to 14 words long using the word in lowercase mid-sentence unless proper noun or start of sentence), and "synonyms" (array of 2 to 3 simpler synonyms). ' +
+        'For each word include: "word" (Title Case), "pos" (short like "n.", "v.", "adj.", "adv."), "def" (clear, concise student-friendly definition, 6 to 16 words), "quote" (one upbeat or neutral classroom-appropriate example sentence strictly 8 to 14 words long using the word in lowercase mid-sentence unless proper noun or start of sentence; never mention death, grieving, violence, or tragedy), and "synonyms" (array of 2 to 3 simpler synonyms). ' +
         'Never use em-dashes. ' +
         'Return ONLY valid JSON: { "title": "Short Set Title", "words": [{ "word": "...", "pos": "adj.", "def": "...", "quote": "...", "synonyms": ["...", "..."] }] }.'
 
@@ -155,6 +155,7 @@ Deno.serve(async req => {
         'You write concise, natural, student-friendly example sentences for vocabulary words. ' +
         'For every item in the input JSON array, write 3 distinct example sentences that accurately use the word in context matching its given definition. ' +
         'STRICT LENGTH LIMIT: every sentence must be 8 to 14 words long (never longer than 14 words). ' +
+        'Keep the tone neutral, everyday, or upbeat and classroom-appropriate (never mention death, grieving, violence, illness, or tragedy). ' +
         'Use normal English sentence capitalization (keep the word lowercase in the middle of a sentence unless it is a proper noun or begins the sentence). ' +
         'Never use em-dashes. ' +
         'Return ONLY a valid JSON object matching this exact structure: { "items": { "<key>": ["sentence 1", "sentence 2", "sentence 3"] } }.'
