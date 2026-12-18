@@ -316,9 +316,12 @@ function speakWord(word, btn) {
     return
   }
 
-  // 2. If Piper isn't warm and not cached, speak SYNCHRONOUSLY with instant native OS voice (zero 60MB WASM lag!)
+  // 2. If Piper isn't warm and not cached, speak SYNCHRONOUSLY with instant native OS voice while warming Piper in background
   if (!piperSession && !cachedPiperSlugs.has(slug)) {
     speakSystem(clean, btn)
+    getPiperSession(false).then(s => {
+      if (s) s.predict(clean).then(b => savePiperAudio(slug, b)).catch(() => {})
+    })
     return
   }
 

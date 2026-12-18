@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.23'
-const APP_BUILD = 'vocabulum-pwa-v163'
+const APP_VERSION = '1.2.24'
+const APP_BUILD = 'vocabulum-pwa-v164'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -8357,8 +8357,9 @@ async function init() {
     }
   }, 15000)
 
-  // Warm up cached audio slug index + Supabase auth + Realtime + Web Push in background
+  // Warm up cached audio slug index + Piper neural voice (background) + Supabase auth + Realtime + Web Push
   loadCachedPiperIndex()
+  setTimeout(() => getPiperSession(false), 2200)
   startRealtimeClassSync()
   DB?.onPasswordRecovery?.(() => {
     openForgotPasswordModal('', true)
