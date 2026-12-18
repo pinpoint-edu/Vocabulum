@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.22'
-const APP_BUILD = 'vocabulum-pwa-v162'
+const APP_VERSION = '1.2.23'
+const APP_BUILD = 'vocabulum-pwa-v163'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -3299,7 +3299,7 @@ function closeSheet() {
   const bd = document.getElementById('sheetBackdrop')
   bd.classList.remove('open', 'fullscreen-mode')
   const sheet = document.getElementById('sheet')
-  sheet.classList.remove('dragging', 'tall', 'lock-scroll', 'fixed-scroll', 'fullscreen')
+  sheet.classList.remove('dragging', 'tall', 'lock-scroll', 'fixed-scroll', 'fullscreen', 'pq-fullscreen')
   sheet.style.transform = ''
 }
 
