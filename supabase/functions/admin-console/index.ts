@@ -263,6 +263,40 @@ Deno.serve(async req => {
     return json({ ok: true, userId: targetUserId })
   }
 
+  if (action === 'list-example-reports') {
+    const { data, error } = await admin
+      .from('example_reports')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true, reports: data || [] })
+  }
+
+  if (action === 'resolve-example-report') {
+    const id = String(body.id || '').trim()
+    const resolution = String(body.resolution || 'dismissed').trim() // 'dismissed' | 'clear_cache' | 'replace'
+    const replacement = String(body.replacement || '').trim().slice(0, 260)
+    if (!id) return json({ error: 'Missing report id' }, 400)
+    const { data: rep } = await admin.from('example_reports').select('*').eq('id', id).maybeSingle()
+    if (!rep) return json({ error: 'Report not found' }, 404)
+    if (resolution === 'clear_cache' && rep.word_key) {
+      await admin.from('word_examples_cache').delete().eq('word_key', rep.word_key)
+    } else if (resolution === 'replace' && rep.word_key && replacement) {
+      await admin.from('word_examples_cache').upsert({
+        word_key: rep.word_key,
+        word: rep.word,
+        def: rep.def || '',
+        pos: '',
+        examples: [replacement]
+      }, { onConflict: 'word_key' })
+    }
+    const nextStatus = resolution === 'dismissed' ? 'dismissed' : 'resolved'
+    const { error } = await admin.from('example_reports').update({ status: nextStatus }).eq('id', id)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true })
+  }
+
   if (action === 'revoke-district-admin') {
     const id = String(body.id || '')
     if (!id) return json({ error: 'Missing id' }, 400)

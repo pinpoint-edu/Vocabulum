@@ -24,6 +24,7 @@ function resolveLockedFrom(msg) {
 }
 let districtAdmins = []
 let platformAdmins = []
+let exampleReports = []
 let schoolOverview = null
 let schoolLookup = ''
 
@@ -93,6 +94,9 @@ async function loadTabData() {
     } else if (activeTab === 'admins') {
       const r = await DB.callAdminConsole({ action: 'list-admins' })
       if (!r?.error) platformAdmins = r.admins || []
+    } else if (activeTab === 'reports') {
+      const r = await DB.callAdminConsole({ action: 'list-example-reports' })
+      if (!r?.error) exampleReports = r.reports || []
     } else if (activeTab === 'school') {
       const r = await DB.callAdminConsole({ action: 'district-overview', school: schoolLookup || state.profile?.school || '' })
       if (!r?.error) schoolOverview = r
@@ -456,6 +460,53 @@ function renderAdminsTab() {
   `
 }
 
+function renderReportsTab() {
+  const openReps = exampleReports.filter(r => r.status === 'open')
+  const closedReps = exampleReports.filter(r => r.status !== 'open')
+  return `
+    <div class="dk-top">
+      <div>
+        <div class="app-eyebrow">CONTENT MODERATION</div>
+        <h1 class="dk-h1">Example Reports</h1>
+      </div>
+      <button type="button" class="app-btn" id="admRefReportsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
+    </div>
+    <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+      <div class="app-eyebrow set-label">${ms('flag', 'ms-xs')} Open Reports (${openReps.length})</div>
+      ${openReps.length ? openReps.map(r => `
+        <div style="border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--inset);display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+            <div class="serif" style="font-size:18px">${escapeHtml(r.word)}</div>
+            <div class="app-pos" style="font-size:11.5px">${escapeHtml(r.reporter_email || 'Anonymous')} · ${new Date(r.created_at).toLocaleString()}</div>
+          </div>
+          ${r.def ? `<div class="app-pos" style="font-size:12.5px"><b>Def:</b> ${escapeHtml(r.def)}</div>` : ''}
+          <div class="quote-box" style="margin:2px 0"><i>"${escapeHtml(r.example_text)}"</i></div>
+          ${r.reason ? `<div class="app-pos" style="font-size:12.5px;color:var(--red)"><b>Reason:</b> ${escapeHtml(r.reason)}</div>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            <button type="button" class="app-btn p" data-rep-act="clear_cache" data-rep-id="${escapeHtml(r.id)}" style="flex:none;padding:7px 12px;font-size:12.5px">${ms('delete_sweep', 'ms-xs')} Remove from Cache</button>
+            <button type="button" class="app-btn" data-rep-act="replace" data-rep-id="${escapeHtml(r.id)}" style="flex:none;padding:7px 12px;font-size:12.5px">${ms('edit', 'ms-xs')} Replace Example</button>
+            <button type="button" class="chip-btn" data-rep-act="dismissed" data-rep-id="${escapeHtml(r.id)}" style="padding:7px 12px;font-size:12.5px">Dismiss</button>
+          </div>
+        </div>
+      `).join('') : `<div class="app-pos" style="padding:12px 0">No open example reports.</div>`}
+    </div>
+    ${closedReps.length ? `
+      <div class="app-card" style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+        <div class="app-eyebrow">Recently Handled (${closedReps.length})</div>
+        ${closedReps.slice(0, 15).map(r => `
+          <div class="about-row">
+            <div style="min-width:0">
+              <div style="font-weight:600;font-size:13.5px">${escapeHtml(r.word)} <span class="app-pill" style="font-size:10px;margin-left:4px">${escapeHtml(r.status)}</span></div>
+              <div class="app-pos" style="font-size:12px">"${escapeHtml(r.example_text)}"</div>
+            </div>
+            <span class="app-pos" style="font-size:11px;flex:none">${new Date(r.created_at).toLocaleDateString()}</span>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+  `
+}
+
 function renderDevTab() {
   const isTeacher = state.role === 'teacher'
   return `
@@ -547,6 +598,7 @@ function render() {
 
   const tabs = status.isPlatformAdmin ? [
     { id: 'mail', icon: 'mail', label: 'Mail Center' },
+    { id: 'reports', icon: 'flag', label: 'Reports' },
     { id: 'districts', icon: 'domain', label: 'District Admins' },
     { id: 'school', icon: 'account_balance', label: 'School Control' },
     { id: 'admins', icon: 'admin_panel_settings', label: 'Approved Admins' },
@@ -558,6 +610,7 @@ function render() {
 
   let bodyHtml = ''
   if (activeTab === 'mail') bodyHtml = renderMailTab()
+  else if (activeTab === 'reports') bodyHtml = renderReportsTab()
   else if (activeTab === 'districts') bodyHtml = renderDistrictsTab()
   else if (activeTab === 'admins') bodyHtml = renderAdminsTab()
   else if (activeTab === 'dev') bodyHtml = renderDevTab()
@@ -832,6 +885,26 @@ function bindEvents(root) {
       const res = await DB.callAdminConsole({ action: 'remove-admin', email: btn.dataset.rmAdmin })
       if (res?.error) { btn.disabled = false; return showToast(res.error) }
       showToast('Admin removed')
+      loadTabData()
+    }
+  })
+
+  const refRepBtn = root.querySelector('#admRefReportsBtn')
+  if (refRepBtn) refRepBtn.onclick = () => loadTabData()
+  root.querySelectorAll('[data-rep-act]').forEach(btn => {
+    btn.onclick = async () => {
+      const id = btn.dataset.repId
+      const resolution = btn.dataset.repAct
+      let replacement = ''
+      if (resolution === 'replace') {
+        const entered = window.prompt('Enter the clean replacement example sentence:', '')
+        if (!entered || !entered.trim()) return
+        replacement = entered.trim()
+      }
+      btn.disabled = true
+      const res = await DB.callAdminConsole({ action: 'resolve-example-report', id, resolution, replacement })
+      if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      showToast(resolution === 'clear_cache' ? 'Removed from public cache' : resolution === 'replace' ? 'Replaced public example' : 'Report dismissed')
       loadTabData()
     }
   })

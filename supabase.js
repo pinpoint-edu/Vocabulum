@@ -1472,6 +1472,50 @@ async function generateWordExamples(items) {
   return { ok: true, results, makeKey: makeExampleKey }
 }
 
+async function peekCachedExample(word, def) {
+  const k = makeExampleKey(word, def)
+  if (!k || k === '::') return ''
+  if (_exampleMemCache.has(k)) return (_exampleMemCache.get(k) || [])[0] || ''
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/word_examples_cache?word_key=eq.${encodeURIComponent(k)}&select=examples&limit=1`, {
+      headers: { 'apikey': SUPABASE_PUBLISHABLE_KEY }
+    })
+    if (!res.ok) return ''
+    const rows = await res.json().catch(() => [])
+    const arr = Array.isArray(rows) && Array.isArray(rows[0]?.examples) ? rows[0].examples : []
+    if (arr.length) {
+      _exampleMemCache.set(k, arr)
+      return arr[0] || ''
+    }
+  } catch {}
+  return ''
+}
+
+async function reportWordExample({ word, def, example, reason = '' }) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/generate-examples`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_PUBLISHABLE_KEY
+      },
+      body: JSON.stringify({
+        mode: 'report',
+        word: String(word || '').trim(),
+        def: String(def || '').trim(),
+        example: String(example || '').trim(),
+        reason: String(reason || '').trim(),
+        reporterEmail: currentUser?.email || ''
+      })
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) return { ok: false, error: data?.error || 'Could not submit report' }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: String(err?.message || err) }
+  }
+}
+
 async function generateVocabSet(prompt, count = 10) {
   const cleanPrompt = String(prompt || '').trim()
   if (!cleanPrompt) return { ok: false, error: 'Enter a topic or prompt first', words: [] }
@@ -1568,6 +1612,8 @@ window.VOCABULUM_DB = {
   isPushSubscribed: () => pushSubscribed,
   getLastSyncAt: () => lastSyncAt,
   generateWordExamples,
+  peekCachedExample,
+  reportWordExample,
   generateVocabSet,
   makeExampleKey
 }

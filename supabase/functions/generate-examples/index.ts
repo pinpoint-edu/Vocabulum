@@ -25,6 +25,32 @@ Deno.serve(async req => {
   try {
     const body = await req.json().catch(() => ({}))
     const groqKey = Deno.env.get('GROQ_API_KEY') || ''
+    const sbUrl = Deno.env.get('SUPABASE_URL') || ''
+    const sbService = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+    const sb = (sbUrl && sbService) ? createClient(sbUrl, sbService) : null
+
+    // Mode: report an inappropriate generated example
+    if (body?.mode === 'report') {
+      const word = String(body?.word || '').trim().slice(0, 80)
+      const def = String(body?.def || '').trim().slice(0, 300)
+      const exampleText = String(body?.example || '').trim().slice(0, 400)
+      const reason = String(body?.reason || '').trim().slice(0, 240)
+      const reporterEmail = String(body?.reporterEmail || '').trim().slice(0, 120)
+      if (!word || !exampleText) return json({ error: 'Missing word or example to report.' }, 400)
+      if (!sb) return json({ error: 'Database unavailable.' }, 500)
+      const wordKey = makeKey(word, def)
+      const { error } = await sb.from('example_reports').insert({
+        word_key: wordKey,
+        word,
+        def,
+        example_text: exampleText,
+        reason,
+        reporter_email: reporterEmail,
+        status: 'open'
+      })
+      if (error) return json({ error: error.message }, 500)
+      return json({ ok: true })
+    }
 
     // Mode: generate an entire vocabulary set from 1 prompt
     if (body?.mode === 'set') {
@@ -106,10 +132,6 @@ Deno.serve(async req => {
     }
     const uniqueItems = [...uniqueMap.values()]
     const allKeys = uniqueItems.map(i => i.key)
-
-    const sbUrl = Deno.env.get('SUPABASE_URL') || ''
-    const sbService = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-    const sb = (sbUrl && sbService) ? createClient(sbUrl, sbService) : null
 
     const results: Record<string, string[]> = {}
     let cachedCount = 0

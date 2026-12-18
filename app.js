@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.45'
-const APP_BUILD = 'vocabulum-pwa-v185'
+const APP_VERSION = '1.2.46'
+const APP_BUILD = 'vocabulum-pwa-v186'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1951,9 +1951,10 @@ function openEditWordModal(wordId) {
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">
         <span class="app-pos">QUOTE / EXAMPLE (OPTIONAL)</span>
-        <div style="display:flex;align-items:center;gap:6px">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           ${origBookQuote ? `<button type="button" class="chip-btn" id="ewRestoreBookQuoteBtn" style="padding:3px 9px;font-size:11.5px;${quoteFromBookDraft ? 'display:none' : ''}">${ms('menu_book', 'ms-xs')} Use Book Quote</button>` : ''}
           <button type="button" class="chip-btn" id="ewGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+          <button type="button" class="chip-btn" id="ewReportExBtn" style="padding:3px 8px;font-size:11.5px;color:var(--red);${(!w.quote || quoteFromBookDraft) ? 'display:none' : ''}" title="Report inappropriate example">${ms('flag', 'ms-xs')} Report</button>
         </div>
       </div>
       <textarea class="app-textarea" id="ewQuoteInp" style="min-height:68px" placeholder="Optional quote or example sentence...">${escapeHtml(w.quote || '')}</textarea>
@@ -1980,16 +1981,37 @@ function openEditWordModal(wordId) {
       if (ewPosSel.value === 'other') content.querySelector('#ewPosInp')?.focus()
     }
   }
-  let ewExIdx = 0
   const ewQuoteEl = content.querySelector('#ewQuoteInp')
   const ewRestoreBtn = content.querySelector('#ewRestoreBookQuoteBtn')
+  const ewReportBtn = content.querySelector('#ewReportExBtn')
+  const ewGenExBtn = content.querySelector('#ewGenExBtn')
+  let ewCachedEx = ''
+
+  const syncGenLabel = async () => {
+    if (!ewGenExBtn) return
+    const wTxt = (content.querySelector('#ewWordInp')?.value || '').trim()
+    const dTxt = (content.querySelector('#ewDefInp')?.value || '').trim()
+    if (!wTxt || !dTxt) {
+      ewCachedEx = ''
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      return
+    }
+    const hit = await DB.peekCachedExample?.(wTxt, dTxt)
+    ewCachedEx = hit || ''
+    ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${ewCachedEx ? 'Use Example' : 'Generate Example'}`
+  }
+
   const syncRestoreVisibility = () => {
-    if (!ewRestoreBtn || !origBookQuote) return
     const curVal = (ewQuoteEl?.value || '').trim()
-    quoteFromBookDraft = Boolean(curVal && curVal === origBookQuote)
-    ewRestoreBtn.style.display = quoteFromBookDraft ? 'none' : ''
+    quoteFromBookDraft = Boolean(origBookQuote && curVal && curVal === origBookQuote)
+    if (ewRestoreBtn && origBookQuote) ewRestoreBtn.style.display = quoteFromBookDraft ? 'none' : ''
+    if (ewReportBtn) ewReportBtn.style.display = (curVal && !quoteFromBookDraft) ? '' : 'none'
   }
   if (ewQuoteEl) ewQuoteEl.oninput = syncRestoreVisibility
+  content.querySelector('#ewWordInp')?.addEventListener('blur', syncGenLabel)
+  content.querySelector('#ewDefInp')?.addEventListener('blur', syncGenLabel)
+  syncGenLabel()
+
   if (ewRestoreBtn) ewRestoreBtn.onclick = () => {
     if (ewQuoteEl && origBookQuote) {
       ewQuoteEl.value = origBookQuote
@@ -1997,24 +2019,47 @@ function openEditWordModal(wordId) {
       syncRestoreVisibility()
     }
   }
-  const ewGenExBtn = content.querySelector('#ewGenExBtn')
+  if (ewReportBtn) ewReportBtn.onclick = async () => {
+    const curVal = (ewQuoteEl?.value || '').trim()
+    if (!curVal) return
+    const wTxt = (content.querySelector('#ewWordInp')?.value || w.word || '').trim()
+    const dTxt = (content.querySelector('#ewDefInp')?.value || w.def || '').trim()
+    const reason = window.prompt('Report this example sentence as inappropriate? (Optional reason):', '')
+    if (reason === null) return
+    ewReportBtn.disabled = true
+    const res = await DB.reportWordExample?.({ word: wTxt, def: dTxt, example: curVal, reason })
+    ewReportBtn.disabled = false
+    if (!res?.ok) return showToast(res?.error || 'Could not send report')
+    showToast('Reported example to admin review')
+  }
   if (ewGenExBtn) ewGenExBtn.onclick = async () => {
     const wTxt = (content.querySelector('#ewWordInp')?.value || '').trim()
     const dTxt = (content.querySelector('#ewDefInp')?.value || '').trim()
     const pSel = content.querySelector('#ewPosSel')?.value || ''
     const pTxt = pSel === 'other' ? (content.querySelector('#ewPosInp')?.value || '').trim() : pSel
     if (!wTxt || !dTxt) return showToast('Enter a word and definition first')
+    if (ewCachedEx) {
+      if (ewQuoteEl) ewQuoteEl.value = ewCachedEx
+      quoteFromBookDraft = false
+      syncRestoreVisibility()
+      return
+    }
     ewGenExBtn.disabled = true
     ewGenExBtn.textContent = 'Generating...'
     const res = await DB.generateWordExamples([{ word: wTxt, def: dTxt, pos: pTxt }])
     ewGenExBtn.disabled = false
-    ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
-    if (!res.ok) return showToast(res.error || 'Could not generate example')
+    if (!res.ok) {
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      return showToast(res.error || 'Could not generate example')
+    }
     const list = res.results[DB.makeExampleKey(wTxt, dTxt)] || []
-    if (!list.length) return showToast('No example returned')
-    const picked = list[ewExIdx % list.length]
-    ewExIdx++
-    if (ewQuoteEl) ewQuoteEl.value = picked
+    if (!list.length) {
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      return showToast('No example returned')
+    }
+    ewCachedEx = list[0]
+    ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Use Example`
+    if (ewQuoteEl) ewQuoteEl.value = ewCachedEx
     quoteFromBookDraft = false
     syncRestoreVisibility()
   }

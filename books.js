@@ -243,16 +243,20 @@ function findSentenceForWord(text, word) {
 function pickSimpleDefinition(meanings) {
   if (!Array.isArray(meanings)) return { pos: 'word', def: '', synonyms: [] }
   const pMap = { noun: 'n.', verb: 'v.', adjective: 'adj.', adverb: 'adv.' }
+  const obscureRe = /\b(archaic|obsolete|dated|rare|slang|dialect|humorous|jocular|collective noun|plural of|past tense of|present participle of|alternative (?:spelling|form) of|initialism|abbreviation)\b|^a\s+(?:flock|group|pack|herd|school|swarm|pod)\s+of\b/i
   let best = null
-  for (const m of meanings) {
+  for (let mIdx = 0; mIdx < meanings.length; mIdx++) {
+    const m = meanings[mIdx]
     const pos = pMap[m.partOfSpeech] || m.partOfSpeech || 'word'
     const syns = Array.isArray(m.synonyms) ? m.synonyms.slice(0, 4) : []
-    for (const d of (m.definitions || [])) {
-      const raw = String(d?.definition || '').trim()
-      if (!raw) continue
-      // Prefer plain, concise definitions (avoid archaic/obsolete when possible)
-      const isArchaic = /\b(archaic|obsolete|dated|rare|slang)\b/i.test(raw)
-      const score = (isArchaic ? 200 : 0) + Math.abs(raw.length - 65)
+    const defs = Array.isArray(m.definitions) ? m.definitions : []
+    for (let dIdx = 0; dIdx < defs.length; dIdx++) {
+      const raw = String(defs[dIdx]?.definition || '').trim()
+      if (!raw || raw.length < 6) continue
+      const isObscure = obscureRe.test(raw)
+      const orderPenalty = mIdx * 36 + dIdx * 32
+      const lenPenalty = Math.min(24, Math.abs(raw.length - 75) * 0.14)
+      const score = orderPenalty + (isObscure ? 260 : 0) + lenPenalty
       if (!best || score < best.score) {
         best = { pos, def: raw, synonyms: syns, score }
       }
