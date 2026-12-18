@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.39'
-const APP_BUILD = 'vocabulum-pwa-v179'
+const APP_VERSION = '1.2.40'
+const APP_BUILD = 'vocabulum-pwa-v180'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -8457,6 +8457,8 @@ function openSmartboardWordModal(words, startIdx = 0) {
   if (!list.length) return showToast('No words to project')
   let idx = Math.max(0, Math.min(list.length - 1, Number(startIdx) || 0))
   let showDef = true
+  let showEx = true
+  let showPronBtn = false
 
   const overlay = document.createElement('div')
   overlay.className = 'dk-code-fs'
@@ -8465,6 +8467,7 @@ function openSmartboardWordModal(words, startIdx = 0) {
   const renderSlide = () => {
     const w = list[idx]
     const exTxt = String(w.quote || w.example || '').trim()
+    const hasRight = showDef || (showEx && Boolean(exTxt))
     overlay.innerHTML = `
       <div class="dk-code-fs-top">
         <div>
@@ -8472,33 +8475,60 @@ function openSmartboardWordModal(words, startIdx = 0) {
           ${w.source ? `<div class="app-pos">${escapeHtml(w.source)}</div>` : ''}
         </div>
         <div style="display:flex;gap:8px;align-items:center">
-          <button type="button" class="app-btn ${state.slowAudio ? 'p' : ''}" id="sbSlowBtn" style="flex:none;padding:9px 13px">0.75x</button>
-          <button type="button" class="app-btn" id="sbCloseBtn" style="flex:none;padding:9px 16px">${ms('close', 'ms-sm')} Close (Esc)</button>
+          <div class="cls-dots-wrap">
+            <button type="button" class="cls-dots-btn" id="sbMenuBtn" style="width:38px;height:38px;border-radius:11px" aria-label="Smartboard options">${ms('more_vert', 'ms-sm')}</button>
+            <div class="cls-dots-menu translucent" id="sbMenuDrop" style="min-width:210px">
+              <button type="button" id="sbOptDef">${ms(showDef ? 'visibility_off' : 'visibility', 'ms-xs')} ${showDef ? 'Hide Definition' : 'Show Definition'}</button>
+              <button type="button" id="sbOptEx">${ms(showEx ? 'visibility_off' : 'format_quote', 'ms-xs')} ${showEx ? 'Hide Example' : 'Show Example'}</button>
+              <button type="button" id="sbOptPron">${ms(showPronBtn ? 'volume_off' : 'volume_up', 'ms-xs')} ${showPronBtn ? 'Hide Pronounce Button' : 'Show Pronounce Button'}</button>
+              <button type="button" id="sbOptSlow">${ms('speed', 'ms-xs')} Slow Speed (0.75x): ${state.slowAudio ? 'ON' : 'OFF'}</button>
+            </div>
+          </div>
+          <button type="button" class="app-btn" id="sbCloseBtn" style="flex:none;padding:9px 16px">${ms('close', 'ms-sm')} Close</button>
         </div>
       </div>
-      <div class="dk-code-fs-center" style="max-width:900px;margin:0 auto">
-        <div class="serif" style="font-size:clamp(44px, 7.5vw, 96px);line-height:1.05;color:var(--ink)">${escapeHtml(w.word)}</div>
-        ${(w.pos || w.pron) ? `<div class="app-pos" style="font-size:clamp(16px, 2vw, 24px);margin-top:6px">${escapeHtml(w.pos || '')}${w.pron ? ' · ' + escapeHtml(w.pron) : ''}</div>` : ''}
-        ${showDef ? `
-          <div class="app-card" style="margin-top:18px;padding:24px 28px;max-width:780px;width:100%;text-align:left;display:flex;flex-direction:column;gap:12px">
-            <div style="font-size:clamp(19px, 2.2vw, 26px);line-height:1.45;color:var(--ink)">${escapeHtml(w.def || 'No definition set.')}</div>
-            ${exTxt ? `<div class="quote-box" style="font-size:clamp(16px, 1.8vw, 21px);margin:0"><i>"${highlightQuoteWord(exTxt, w)}"</i></div>` : ''}
+      <div class="dk-code-fs-center" style="width:100%;padding:0 clamp(16px, 4vw, 48px)">
+        <div class="sb-split-grid ${hasRight ? '' : 'single'}">
+          <div class="sb-left-col">
+            <div class="serif" style="font-size:clamp(46px, 6.5vw, 92px);line-height:1.05;color:var(--ink)">${escapeHtml(w.word)}</div>
+            ${(w.pos || w.pron) ? `<div class="app-pos" style="font-size:clamp(18px, 2vw, 26px)">${escapeHtml(w.pos || '')}${w.pron ? ' · ' + escapeHtml(w.pron) : ''}</div>` : ''}
+            ${showPronBtn ? `
+              <div style="margin-top:10px">
+                <button type="button" class="app-btn p" id="sbSpeakBtn" style="flex:none;padding:11px 20px;font-size:15px">${ms('volume_up', 'ms-sm')} Pronounce</button>
+              </div>
+            ` : ''}
           </div>
-        ` : ''}
-        <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:18px">
-          <button type="button" class="app-btn p" id="sbSpeakBtn" style="flex:none;padding:12px 22px;font-size:15px">${ms('volume_up', 'ms-sm')} Pronounce</button>
-          <button type="button" class="app-btn" id="sbToggleDefBtn" style="flex:none;padding:12px 22px;font-size:15px">${ms(showDef ? 'visibility_off' : 'visibility', 'ms-sm')} ${showDef ? 'Hide Definition' : 'Show Definition'} (Space)</button>
+          ${hasRight ? `
+            <div class="sb-right-col">
+              ${showDef ? `<div class="sb-def-card">${escapeHtml(w.def || 'No definition set.')}</div>` : ''}
+              ${showEx && exTxt ? `<div class="sb-ex-card">"${highlightQuoteWord(exTxt, w)}"</div>` : ''}
+            </div>
+          ` : ''}
         </div>
-        <div style="display:flex;gap:12px;margin-top:14px">
+        <div style="display:flex;gap:12px;margin-top:26px">
           <button type="button" class="app-btn" id="sbPrevBtn" style="flex:none;padding:10px 18px">← Prev</button>
           <button type="button" class="app-btn" id="sbNextBtn" style="flex:none;padding:10px 18px">Next →</button>
         </div>
       </div>
     `
     overlay.querySelector('#sbCloseBtn').onclick = cleanup
-    overlay.querySelector('#sbSlowBtn').onclick = () => { toggleSlowAudio(); renderSlide() }
-    overlay.querySelector('#sbSpeakBtn').onclick = e => speakWord(w.word, e.currentTarget)
-    overlay.querySelector('#sbToggleDefBtn').onclick = () => { showDef = !showDef; renderSlide() }
+    const menuBtn = overlay.querySelector('#sbMenuBtn')
+    const menuDrop = overlay.querySelector('#sbMenuDrop')
+    if (menuBtn && menuDrop) {
+      menuBtn.onclick = e => {
+        e.stopPropagation()
+        menuDrop.classList.toggle('open')
+      }
+    }
+    overlay.onclick = e => {
+      if (!e.target.closest('.cls-dots-wrap') && menuDrop) menuDrop.classList.remove('open')
+    }
+    overlay.querySelector('#sbOptDef').onclick = () => { showDef = !showDef; renderSlide() }
+    overlay.querySelector('#sbOptEx').onclick = () => { showEx = !showEx; renderSlide() }
+    overlay.querySelector('#sbOptPron').onclick = () => { showPronBtn = !showPronBtn; renderSlide() }
+    overlay.querySelector('#sbOptSlow').onclick = () => { toggleSlowAudio(); renderSlide() }
+    const spBtn = overlay.querySelector('#sbSpeakBtn')
+    if (spBtn) spBtn.onclick = e => speakWord(w.word, e.currentTarget)
     overlay.querySelector('#sbPrevBtn').onclick = () => { idx = (idx - 1 + list.length) % list.length; renderSlide() }
     overlay.querySelector('#sbNextBtn').onclick = () => { idx = (idx + 1) % list.length; renderSlide() }
   }
@@ -8740,6 +8770,18 @@ async function init() {
       showToast('Signed out due to inactivity (Shared Device Mode)')
     }
   }, 15000)
+
+  // Fade out boot splash only after fonts (including Material Symbols icons) and initial render are ready
+  const dismissBootSplash = () => {
+    const sp = document.getElementById('appBootSplash')
+    if (!sp || sp.classList.contains('hide')) return
+    sp.classList.add('hide')
+    setTimeout(() => sp.remove(), 260)
+  }
+  const fontsReady = document.fonts?.ready || Promise.resolve()
+  Promise.race([fontsReady, new Promise(r => setTimeout(r, 900))]).then(() => {
+    requestAnimationFrame(() => requestAnimationFrame(dismissBootSplash))
+  })
 
   // Warm up cached audio slug index + Piper neural voice (background) + Supabase auth + Realtime + Web Push
   loadCachedPiperIndex()

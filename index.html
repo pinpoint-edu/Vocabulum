@@ -19,9 +19,25 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,500;0,700;1,400&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,500,1,0&display=swap" rel="stylesheet">
+<script>
+try{var s=JSON.parse(localStorage.getItem('vocabulum_pwa_v2')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.setAttribute('data-theme',s.theme);}catch(e){}
+</script>
+<style>
+#appBootSplash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#efe5cf;transition:opacity .22s ease,visibility .22s ease}
+html[data-theme="dark"] #appBootSplash{background:#161310}
+html[data-theme="mesa"] #appBootSplash{background:#8a3122}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]):not([data-theme="mesa"]) #appBootSplash{background:#161310}}
+#appBootSplash.hide{opacity:0;visibility:hidden;pointer-events:none}
+#appBootSplash .boot-seal{width:64px;height:64px;animation:bootPulse 1.3s ease-in-out infinite}
+@keyframes bootPulse{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.06);opacity:1}}
+</style>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+
+<div id="appBootSplash" aria-hidden="true">
+  <img class="boot-seal" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="">
+</div>
 
 <div class="app-shell" id="appShell">
   <!-- 4-Page Horizontal Pager -->
