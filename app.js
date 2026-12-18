@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.41'
-const APP_BUILD = 'vocabulum-pwa-v181'
+const APP_VERSION = '1.2.42'
+const APP_BUILD = 'vocabulum-pwa-v182'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -8468,6 +8468,14 @@ function openSmartboardWordModal(words, startIdx = 0) {
     const w = list[idx]
     const exTxt = String(w.quote || w.example || '').trim()
     const hasRight = showDef || (showEx && Boolean(exTxt))
+    const wLen = String(w.word || '').length
+    const wordSize = wLen >= 16
+      ? 'clamp(26px, 3vw, 44px)'
+      : wLen >= 13
+        ? 'clamp(30px, 3.6vw, 54px)'
+        : wLen >= 10
+          ? 'clamp(36px, 4.4vw, 66px)'
+          : 'clamp(44px, 5.8vw, 84px)'
     overlay.innerHTML = `
       <div class="dk-code-fs-top">
         <div>
@@ -8490,7 +8498,7 @@ function openSmartboardWordModal(words, startIdx = 0) {
       <div class="dk-code-fs-center" style="width:100%;padding:0 clamp(16px, 4vw, 48px)">
         <div class="sb-split-grid ${hasRight ? '' : 'single'}">
           <div class="sb-left-col">
-            <div class="serif" style="font-size:clamp(46px, 6.5vw, 92px);line-height:1.05;color:var(--ink)">${escapeHtml(w.word)}</div>
+            <div class="serif" style="font-size:${wordSize};line-height:1.08;color:var(--ink);overflow-wrap:break-word;max-width:100%">${escapeHtml(w.word)}</div>
             ${(w.pos || w.pron) ? `<div class="app-pos" style="font-size:clamp(18px, 2vw, 26px)">${escapeHtml(w.pos || '')}${w.pron ? ' · ' + escapeHtml(w.pron) : ''}</div>` : ''}
             ${showPronBtn ? `
               <div style="margin-top:10px">
@@ -8501,7 +8509,7 @@ function openSmartboardWordModal(words, startIdx = 0) {
           ${hasRight ? `
             <div class="sb-right-col">
               ${showDef ? `<div class="sb-def-card">${escapeHtml(w.def || 'No definition set.')}</div>` : ''}
-              ${showEx && exTxt ? `<div class="sb-ex-card">"${highlightQuoteWord(exTxt, w)}"</div>` : ''}
+              ${showEx && exTxt ? `<div class="sb-ex-card">"${escapeHtml(exTxt)}"</div>` : ''}
             </div>
           ` : ''}
         </div>
@@ -8535,7 +8543,7 @@ function openSmartboardWordModal(words, startIdx = 0) {
 
   const onKey = e => {
     if (e.key === 'Escape') { e.preventDefault(); cleanup() }
-    else if (e.key === ' ') { e.preventDefault(); showDef = !showDef; renderSlide() }
+    else if (e.key === ' ') { e.preventDefault(); const cur = list[idx]; if (cur) speakWord(cur.word, overlay.querySelector('#sbSpeakBtn')) }
     else if (e.key === 'ArrowRight') { e.preventDefault(); idx = (idx + 1) % list.length; renderSlide() }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); idx = (idx - 1 + list.length) % list.length; renderSlide() }
   }
