@@ -3826,27 +3826,55 @@ body.desktop-mode .topic-strip {
 }
 .dk-banner-wm {
   position: absolute;
-  right: -28px;
+  right: -18px;
   top: 50%;
-  width: 245px;
-  height: 245px;
+  font-size: 235px !important;
+  line-height: 1;
+  color: #ffffff;
   transform: translateY(-50%) rotate(14deg);
-  opacity: .16;
-  filter: grayscale(1) brightness(1.95) contrast(1.1);
+  opacity: .15;
   pointer-events: none;
   user-select: none;
 }
 .dk-gc-card-head .dk-banner-wm {
-  right: -22px;
-  width: 142px;
-  height: 142px;
-  opacity: .16;
+  right: -14px;
+  font-size: 140px !important;
+  opacity: .15;
 }
 .stu-cls-hero .dk-banner-wm {
-  right: -24px;
-  width: 180px;
-  height: 180px;
-  opacity: .16;
+  right: -16px;
+  font-size: 176px !important;
+  opacity: .15;
+}
+.cls-icon-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.cls-icon-pick-btn {
+  aspect-ratio: 1;
+  border-radius: 11px;
+  border: 1.5px solid var(--line);
+  background: var(--inset);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all .12s ease;
+}
+.cls-icon-pick-btn:hover {
+  border-color: var(--red);
+}
+.cls-icon-pick-btn.on {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+:root[data-theme="mesa"] .cls-icon-pick-btn.on {
+  background: #f7ecd6;
+  border-color: #fbf4e4;
+  color: #7a2618;
 }
 .dk-gc-back {
   align-self: flex-start;

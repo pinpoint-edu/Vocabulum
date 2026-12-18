@@ -858,7 +858,7 @@ function render() {
         mainHtml = `
           <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:20px">
           <div class="dk-gc-banner ${escapeHtml(themeKey)}">
-            <div class="dk-banner-wm-clip"><img class="dk-banner-wm" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="" aria-hidden="true"></div>
+            <div class="dk-banner-wm-clip"><span class="material-symbols-rounded dk-banner-wm" aria-hidden="true">${escapeHtml(deps.getSubjectIcon ? deps.getSubjectIcon(openStuCls.subject || openStuCls.name, openStuCls.icon) : 'menu_book')}</span></div>
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
               <div style="display:flex;flex-direction:column;gap:6px">
                 <button class="dk-gc-back" id="dkStuBackClasses">${ms('arrow_back', 'ms-xs')} All Classes</button>
@@ -1163,7 +1163,7 @@ function render() {
                 return `
                   <div class="dk-gc-card" data-dk-openscls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
                     <div class="dk-gc-card-head ${escapeHtml(c.color || gcThemes[idx % gcThemes.length])}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-                      <div class="dk-banner-wm-clip"><img class="dk-banner-wm" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="" aria-hidden="true"></div>
+                      <div class="dk-banner-wm-clip"><span class="material-symbols-rounded dk-banner-wm" aria-hidden="true">${escapeHtml(deps.getSubjectIcon ? deps.getSubjectIcon(c.subject || c.name, c.icon) : 'menu_book')}</span></div>
                       <div style="min-width:0">
                         <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
                         <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
@@ -1409,7 +1409,7 @@ function render() {
         mainHtml = `
           <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:20px">
           <div class="dk-gc-banner ${escapeHtml(themeKey)}">
-            <div class="dk-banner-wm-clip"><img class="dk-banner-wm" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="" aria-hidden="true"></div>
+            <div class="dk-banner-wm-clip"><span class="material-symbols-rounded dk-banner-wm" aria-hidden="true">${escapeHtml(deps.getSubjectIcon ? deps.getSubjectIcon(openCls.subject || openCls.name, openCls.icon) : 'menu_book')}</span></div>
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
               <div style="display:flex;flex-direction:column;gap:6px">
                 <button class="dk-gc-back" id="dkBackClasses">${ms('arrow_back', 'ms-xs')} All Classes</button>
@@ -1861,7 +1861,7 @@ function render() {
                   return `
                     <div class="dk-gc-card" style="overflow:visible">
                       <div class="dk-gc-card-head ${theme}" data-dk-opencls="${c.id}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-                        <div class="dk-banner-wm-clip"><img class="dk-banner-wm" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="" aria-hidden="true"></div>
+                        <div class="dk-banner-wm-clip"><span class="material-symbols-rounded dk-banner-wm" aria-hidden="true">${escapeHtml(deps.getSubjectIcon ? deps.getSubjectIcon(c.subject || c.name, c.icon) : 'menu_book')}</span></div>
                         <div style="min-width:0">
                           <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.05em">${escapeHtml([c.period, c.room, `${cBooks.length} book${cBooks.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</div>
                           <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
@@ -2547,7 +2547,7 @@ function render() {
             <div class="dk-side-cls-list">
               ${tList.map((c, idx) => {
                 const cTheme = c.color || gcPalette[idx % gcPalette.length]
-                const subjIc = deps.getSubjectIcon ? deps.getSubjectIcon(c.subject || c.name) : 'menu_book'
+                const subjIc = deps.getSubjectIcon ? deps.getSubjectIcon(c.subject || c.name, c.icon) : 'menu_book'
                 const isOpen = activeTab === 'classes' && dOpenClassId === c.id
                 return `
                   <button class="dk-nav-btn dk-side-cls-btn ${isOpen ? 'on' : ''}" data-dk-sidecls="${escapeHtml(c.id)}" data-tip="${escapeHtml(c.name)}${c.isCoTeacher ? ' (Co-Teacher)' : ''}">

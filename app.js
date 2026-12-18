@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.36'
-const APP_BUILD = 'vocabulum-pwa-v176'
+const APP_VERSION = '1.2.37'
+const APP_BUILD = 'vocabulum-pwa-v177'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1595,6 +1595,8 @@ function applyStudentSyncPayload(res, { notifyNew = false, focusInviteId = '' } 
     teacherName: (Array.isArray(r.books_json) && r.books_json[0]?.teacherName) || 'Teacher',
     period: (Array.isArray(r.books_json) && r.books_json[0]?.period) || '',
     room: (Array.isArray(r.books_json) && r.books_json[0]?.room) || '',
+    subject: (Array.isArray(r.books_json) && r.books_json[0]?.subject) || '',
+    icon: (Array.isArray(r.books_json) && r.books_json[0]?.classIcon) || '',
     roster: (Array.isArray(r.roster_json) ? r.roster_json : []).filter(x => x && !x.removed),
     units: Array.isArray(r.units_json) ? r.units_json : [],
     highlightWordsInQuotes: !(Array.isArray(r.books_json) && r.books_json[0]?.highlightWordsInQuotes === false)
@@ -6001,7 +6003,8 @@ function openAddClassWizard() {
     { id: 'espresso', label: 'Espresso', hex: '#5c4033' },
     { id: 'charcoal', label: 'Charcoal', hex: '#3a3d42' }
   ]
-  const draft = { name: '', subject: (state.profile.subjects || [])[0] || 'English / ELA', period: '', room: '', color: 'terracotta', linkedIds: [] }
+  const PRESET_SUBJS = TEACHER_SUBJECTS.slice(0, 7)
+  const draft = { name: '', subject: PRESET_SUBJS[0] || 'English / ELA', isOther: false, customSubject: '', icon: '', iconQ: '', period: '', room: '', color: 'terracotta', linkedIds: [] }
   const existing = getTeacherClasses()
 
   const renderWiz = () => {
@@ -6029,11 +6032,25 @@ function openAddClassWizard() {
         <div>
           <div class="app-pos" style="margin-bottom:6px">SUBJECT</div>
           <div class="interest-grid" style="grid-template-columns:repeat(2,1fr)">
-            ${TEACHER_SUBJECTS.slice(0, 8).map(s => `
-              <button class="interest-box ${draft.subject === s ? 'on' : ''}" data-wiz-subj="${escapeHtml(s)}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(s)}</button>
+            ${PRESET_SUBJS.map(s => `
+              <button type="button" class="interest-box ${!draft.isOther && draft.subject === s ? 'on' : ''}" data-wiz-subj="${escapeHtml(s)}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(s)}</button>
             `).join('')}
+            <button type="button" class="interest-box ${draft.isOther ? 'on' : ''}" data-wiz-subj="__other__" style="padding:9px 8px;font-size:12.5px">Other</button>
           </div>
         </div>
+        ${draft.isOther ? `
+          <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
+            <div class="name-row">
+              <input class="app-input" id="wizCustomSubj" placeholder="Subject name (e.g. Drama)" value="${escapeHtml(draft.customSubject)}">
+              <input class="app-input" id="wizIconQ" placeholder="Search icon (e.g. theater, music)" value="${escapeHtml(draft.iconQ)}">
+            </div>
+            <div class="cls-icon-pick-grid" id="wizIconGrid">
+              ${searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 6).map(ic => `
+                <button type="button" class="cls-icon-pick-btn ${draft.icon === ic.id ? 'on' : ''}" data-wiz-icon="${ic.id}" title="${escapeHtml(ic.label)}">${ms(ic.id, 'ms-sm')}</button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
       `
     } else if (step === 1) {
       panel = `
@@ -6102,7 +6119,37 @@ function openAddClassWizard() {
       nInp.onkeydown = e => { if (e.key === 'Enter') content.querySelector('#wizNextBtn').click() }
     }
     content.querySelectorAll('[data-wiz-subj]').forEach(b => {
-      b.onclick = () => { draft.subject = b.dataset.wizSubj; renderWiz() }
+      b.onclick = () => {
+        if (b.dataset.wizSubj === '__other__') {
+          draft.isOther = true
+          if (!draft.icon) draft.icon = searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 1)[0]?.id || 'school'
+        } else {
+          draft.isOther = false
+          draft.subject = b.dataset.wizSubj
+          draft.icon = ''
+        }
+        renderWiz()
+      }
+    })
+    const wCs = content.querySelector('#wizCustomSubj')
+    if (wCs) wCs.oninput = e => { draft.customSubject = e.target.value }
+    const wIq = content.querySelector('#wizIconQ')
+    if (wIq) wIq.oninput = e => {
+      draft.iconQ = e.target.value
+      const grid = content.querySelector('#wizIconGrid')
+      if (grid) {
+        const hits = searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 6)
+        grid.innerHTML = hits.map(ic => `<button type="button" class="cls-icon-pick-btn ${draft.icon === ic.id ? 'on' : ''}" data-wiz-icon="${ic.id}" title="${escapeHtml(ic.label)}">${ms(ic.id, 'ms-sm')}</button>`).join('')
+        grid.querySelectorAll('[data-wiz-icon]').forEach(ib => {
+          ib.onclick = () => { draft.icon = ib.dataset.wizIcon; grid.querySelectorAll('[data-wiz-icon]').forEach(x => x.classList.toggle('on', x.dataset.wizIcon === draft.icon)) }
+        })
+      }
+    }
+    content.querySelectorAll('[data-wiz-icon]').forEach(ib => {
+      ib.onclick = () => {
+        draft.icon = ib.dataset.wizIcon
+        content.querySelectorAll('[data-wiz-icon]').forEach(x => x.classList.toggle('on', x.dataset.wizIcon === draft.icon))
+      }
     })
     content.querySelectorAll('[data-wiz-color]').forEach(b => {
       b.onclick = () => { draft.color = b.dataset.wizColor; renderWiz() }
@@ -6131,7 +6178,8 @@ function openAddClassWizard() {
         name: draft.name.trim(),
         period: draft.period.trim(),
         room: (draft.room || state.profile.room || '').trim(),
-        subject: draft.subject,
+        subject: draft.isOther ? (draft.customSubject.trim() || 'Other') : draft.subject,
+        icon: draft.isOther ? (draft.icon || '') : '',
         color: draft.color || 'terracotta',
         teacherName: getDisplayName(),
         joinCode: DB?.makeJoinCode() || 'CLS101',
@@ -6181,9 +6229,15 @@ function openEditClassModal(classId) {
     { id: 'espresso', label: 'Espresso', hex: '#5c4033' },
     { id: 'charcoal', label: 'Charcoal', hex: '#3a3d42' }
   ]
+  const PRESET_SUBJS = TEACHER_SUBJECTS.slice(0, 7)
+  const initIsOther = Boolean(cls.icon || (cls.subject && !PRESET_SUBJS.includes(cls.subject)))
   const draft = {
     name: cls.name || '',
-    subject: cls.subject || 'English / ELA',
+    subject: initIsOther ? 'Other' : (cls.subject || 'English / ELA'),
+    isOther: initIsOther,
+    customSubject: initIsOther ? (cls.subject || '') : '',
+    icon: cls.icon || '',
+    iconQ: '',
     period: cls.period || '',
     room: cls.room || '',
     color: cls.color || 'terracotta',
@@ -6231,11 +6285,25 @@ function openEditClassModal(classId) {
           <div>
             <div class="app-pos" style="margin-bottom:6px">SUBJECT</div>
             <div class="interest-grid" style="grid-template-columns:repeat(2,1fr)">
-              ${TEACHER_SUBJECTS.slice(0, 8).map(s => `
-                <button type="button" class="interest-box ${draft.subject === s ? 'on' : ''}" data-ec-subj="${escapeHtml(s)}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(s)}</button>
+              ${PRESET_SUBJS.map(s => `
+                <button type="button" class="interest-box ${!draft.isOther && draft.subject === s ? 'on' : ''}" data-ec-subj="${escapeHtml(s)}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(s)}</button>
               `).join('')}
+              <button type="button" class="interest-box ${draft.isOther ? 'on' : ''}" data-ec-subj="__other__" style="padding:9px 8px;font-size:12.5px">Other</button>
             </div>
           </div>
+          ${draft.isOther ? `
+            <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
+              <div class="name-row">
+                <input class="app-input" id="ecCustomSubj" placeholder="Subject name (e.g. Drama)" value="${escapeHtml(draft.customSubject)}">
+                <input class="app-input" id="ecIconQ" placeholder="Search icon (e.g. theater, music)" value="${escapeHtml(draft.iconQ)}">
+              </div>
+              <div class="cls-icon-pick-grid" id="ecIconGrid">
+                ${searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 6).map(ic => `
+                  <button type="button" class="cls-icon-pick-btn ${draft.icon === ic.id ? 'on' : ''}" data-ec-icon="${ic.id}" title="${escapeHtml(ic.label)}">${ms(ic.id, 'ms-sm')}</button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
             <div>
               <div style="font-weight:600;font-size:13px">Highlight Word in Examples</div>
@@ -6262,7 +6330,37 @@ function openEditClassModal(classId) {
       b.onclick = () => { draft.color = b.dataset.ecColor; renderEdit() }
     })
     content.querySelectorAll('[data-ec-subj]').forEach(b => {
-      b.onclick = () => { draft.subject = b.dataset.ecSubj; renderEdit() }
+      b.onclick = () => {
+        if (b.dataset.ecSubj === '__other__') {
+          draft.isOther = true
+          if (!draft.icon) draft.icon = searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 1)[0]?.id || 'school'
+        } else {
+          draft.isOther = false
+          draft.subject = b.dataset.ecSubj
+          draft.icon = ''
+        }
+        renderEdit()
+      }
+    })
+    const ecCs = content.querySelector('#ecCustomSubj')
+    if (ecCs) ecCs.oninput = e => { draft.customSubject = e.target.value }
+    const ecIq = content.querySelector('#ecIconQ')
+    if (ecIq) ecIq.oninput = e => {
+      draft.iconQ = e.target.value
+      const grid = content.querySelector('#ecIconGrid')
+      if (grid) {
+        const hits = searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 6)
+        grid.innerHTML = hits.map(ic => `<button type="button" class="cls-icon-pick-btn ${draft.icon === ic.id ? 'on' : ''}" data-ec-icon="${ic.id}" title="${escapeHtml(ic.label)}">${ms(ic.id, 'ms-sm')}</button>`).join('')
+        grid.querySelectorAll('[data-ec-icon]').forEach(ib => {
+          ib.onclick = () => { draft.icon = ib.dataset.ecIcon; grid.querySelectorAll('[data-ec-icon]').forEach(x => x.classList.toggle('on', x.dataset.ecIcon === draft.icon)) }
+        })
+      }
+    }
+    content.querySelectorAll('[data-ec-icon]').forEach(ib => {
+      ib.onclick = () => {
+        draft.icon = ib.dataset.ecIcon
+        content.querySelectorAll('[data-ec-icon]').forEach(x => x.classList.toggle('on', x.dataset.ecIcon === draft.icon))
+      }
     })
     const hlTog = content.querySelector('#ecHlToggle')
     if (hlTog) hlTog.onclick = () => { draft.highlightWordsInQuotes = !draft.highlightWordsInQuotes; renderEdit() }
@@ -6272,11 +6370,15 @@ function openEditClassModal(classId) {
       cls.name = draft.name.trim()
       cls.period = draft.period.trim()
       cls.room = draft.room.trim()
-      cls.subject = draft.subject
+      cls.subject = draft.isOther ? (draft.customSubject.trim() || 'Other') : draft.subject
+      cls.icon = draft.isOther ? (draft.icon || '') : ''
       cls.color = draft.color || 'terracotta'
       cls.highlightWordsInQuotes = draft.highlightWordsInQuotes
       for (const b of getAssignedBooks()) {
-        if (b.classId === cls.id) b.highlightWordsInQuotes = cls.highlightWordsInQuotes
+        if (b.classId === cls.id) {
+          b.highlightWordsInQuotes = cls.highlightWordsInQuotes
+          b.classIcon = cls.icon || ''
+        }
       }
       if (oldName !== cls.name) {
         for (const b of getAssignedBooks()) {
@@ -8171,7 +8273,64 @@ document.getElementById('avatarFileInput').onchange = e => {
   handleAvatarFile(e.target.files?.[0])
 }
 
-function getSubjectIcon(subject = '') {
+const CLASS_ICON_CATALOG = [
+  { id: 'auto_stories', label: 'Books & Reading', tags: 'english ela reading literature novel book story library' },
+  { id: 'history_edu', label: 'Literature & Quill', tags: 'ap honors rhetoric classic literature poetry writing quill' },
+  { id: 'edit_note', label: 'Writing & Composition', tags: 'writing essay composition journalism creative notes' },
+  { id: 'account_balance', label: 'History & Civics', tags: 'history social studies civics government law politics museum' },
+  { id: 'public', label: 'World & Geography', tags: 'geography global world earth culture international' },
+  { id: 'science', label: 'Chemistry & Lab', tags: 'chemistry science lab beaker experiment stem' },
+  { id: 'biotech', label: 'Biology & Life', tags: 'biology anatomy microscope life genetics ecology' },
+  { id: 'bolt', label: 'Physics & Energy', tags: 'physics energy electricity mechanics stem' },
+  { id: 'calculate', label: 'Mathematics', tags: 'math algebra calculus geometry statistics numbers' },
+  { id: 'translate', label: 'World Languages', tags: 'spanish french german latin chinese japanese esl ell language' },
+  { id: 'code', label: 'Computer Science', tags: 'coding programming computer software tech cs web' },
+  { id: 'smart_toy', label: 'Robotics & AI', tags: 'robotics robot engineering automation stem' },
+  { id: 'palette', label: 'Visual Art', tags: 'art painting drawing studio design illustration' },
+  { id: 'music_note', label: 'Music & Band', tags: 'music band choir orchestra singing theory' },
+  { id: 'theater_comedy', label: 'Drama & Theater', tags: 'drama theater acting stage play improv speech' },
+  { id: 'movie', label: 'Film & Media', tags: 'film cinema video media broadcasting production' },
+  { id: 'photo_camera', label: 'Photography', tags: 'photography camera photo yearbook media' },
+  { id: 'psychology', label: 'Psychology & Mind', tags: 'psychology philosophy sociology mind brain behavior' },
+  { id: 'gavel', label: 'Law & Debate', tags: 'law debate mock trial forensics speech argument' },
+  { id: 'campaign', label: 'Public Speaking', tags: 'speech debate communications journalism rhetoric' },
+  { id: 'trending_up', label: 'Economics & Finance', tags: 'economics finance business accounting marketing stocks' },
+  { id: 'storefront', label: 'Business & Entrepreneurship', tags: 'business entrepreneurship commerce retail management' },
+  { id: 'fitness_center', label: 'PE & Athletics', tags: 'pe gym sports fitness athletics health workout' },
+  { id: 'medical_services', label: 'Health & Medicine', tags: 'health medicine nursing anatomy first aid wellness' },
+  { id: 'restaurant', label: 'Culinary & Cooking', tags: 'culinary cooking food baking nutrition home ec' },
+  { id: 'construction', label: 'Woodshop & Trades', tags: 'woodshop shop carpentry trades auto mechanics engineering' },
+  { id: 'architecture', label: 'Architecture & Drafting', tags: 'architecture drafting cad design blueprint geometry' },
+  { id: 'rocket_launch', label: 'Astronomy & Space', tags: 'astronomy space astrophysics aerospace planet stars' },
+  { id: 'eco', label: 'Environmental Science', tags: 'environment ecology botany agriculture garden nature earth' },
+  { id: 'pets', label: 'Animal & Vet Science', tags: 'veterinary animal zoology biology agriculture' },
+  { id: 'newspaper', label: 'Journalism & Press', tags: 'journalism newspaper press yearbook media writing' },
+  { id: 'extension', label: 'Logic & Puzzles', tags: 'logic chess puzzle game strategy critical thinking' },
+  { id: 'school', label: 'General Classroom', tags: 'school class study homeroom advisory seminar' },
+  { id: 'menu_book', label: 'Study Hall & Seminar', tags: 'study textbook reading seminar course' }
+]
+
+function searchClassIcons(query = '', limit = 6) {
+  const q = String(query || '').trim().toLowerCase()
+  if (!q) return CLASS_ICON_CATALOG.slice(0, limit)
+  const toks = q.split(/\s+/).filter(Boolean)
+  const scored = CLASS_ICON_CATALOG.map((item, idx) => {
+    const hay = `${item.id.replace(/_/g, ' ')} ${item.label.toLowerCase()} ${item.tags}`
+    let score = 0
+    if (hay.includes(q)) score += 30
+    for (const t of toks) {
+      if (item.tags.split(/\s+/).includes(t)) score += 20
+      else if (hay.includes(t)) score += 10
+      else if (t.length >= 3 && item.tags.split(/\s+/).some(w => w.startsWith(t.slice(0, 3)))) score += 4
+    }
+    return { item, score, idx }
+  })
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx)
+  return scored.slice(0, limit).map(s => s.item)
+}
+
+function getSubjectIcon(subject = '', customIcon = '') {
+  if (customIcon && String(customIcon).trim()) return String(customIcon).trim()
   const s = String(subject || '').toLowerCase()
   if (/ap |honors|rhetoric|literature/.test(s)) return 'history_edu'
   if (/writing|composition|journalism|essay/.test(s)) return 'edit_note'
