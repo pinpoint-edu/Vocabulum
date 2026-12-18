@@ -4430,7 +4430,10 @@ body.desktop-mode textarea:focus-visible {
   .pq-key { page-break-before: always; }
 }
 
-.sheet.pq-fullscreen {
+.sheet.pq-fullscreen,
+body.desktop-mode .sheet.pq-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
   width: 100vw !important;
   max-width: 100vw !important;
   height: 100dvh !important;
@@ -4439,6 +4442,7 @@ body.desktop-mode textarea:focus-visible {
   padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
+  box-shadow: none !important;
   background: var(--paper) !important;
   overflow: hidden !important;
 }

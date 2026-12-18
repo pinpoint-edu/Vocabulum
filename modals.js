@@ -395,7 +395,6 @@ function printVocabQuiz(defaultTitle, words) {
       <div class="pq-studio">
         <div class="pq-topbar">
           <div style="display:flex;align-items:center;gap:12px;min-width:0">
-            <button class="sheet-icon-btn" id="pqCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
             <div style="min-width:0">
               <div class="serif" style="font-size:21px;line-height:1.1">Print Studio</div>
               <div class="app-pos" id="pqPageMeta" style="font-size:12px">US Letter (8.5 × 11 in)</div>
@@ -407,6 +406,7 @@ function printVocabQuiz(defaultTitle, words) {
               <button type="button" class="app-btn" id="pqPrintKeyBtn" style="flex:none;padding:9px 14px">${ms('key', 'ms-sm')} Print Answer Key</button>
             ` : ''}
             <button type="button" class="app-btn p" id="pqPrintNowBtn" style="flex:none;padding:9px 18px">${ms('print', 'ms-sm')} Print ${opts.format === 'guide' ? 'Study Guide' : (opts.answerKey ? 'Paper + Key' : 'Paper')}</button>
+            <button class="sheet-icon-btn" id="pqCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
           </div>
         </div>
 
