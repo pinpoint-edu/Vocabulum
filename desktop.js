@@ -36,13 +36,13 @@ let dForceEntry = false
 let dUserManualEdit = false
 let dOpenClassId = null
 let dOpenStuClassId = null
-let dStuClassSubTab = 'sets' // 'sets' | 'words' | 'people'
+let dStuClassSubTab = (() => { try { return sessionStorage.getItem('vocabulum_scls_tab') || 'sets' } catch { return 'sets' } })() // 'sets' | 'words' | 'people'
 let dStuUnitTab = 'all'
 let dTeacherUnitTab = 'all'
 let dSettingsTab = 'account'
 let dPasskeyState = { loaded: false, list: [] } // 'account' | 'personalization' | 'notifications' | 'classes' | 'about'
 let dDevTapCount = 0
-let dClassSubTab = 'books' // 'books' | 'words' | 'students' | 'grades'
+let dClassSubTab = (() => { try { return sessionStorage.getItem('vocabulum_tcls_tab') || 'books' } catch { return 'books' } })() // 'books' | 'words' | 'students' | 'grades'
 let dFullscreenCode = null // { name, code }
 let dLibExpanded = false
 let dCreateBookMode = false
@@ -78,9 +78,12 @@ function getDesktopUrlForState(state, isTeacher, activeTab) {
     return '/'
   }
   if (isTeacher) {
+    if (activeTab === 'classes' && dOpenClassId) return `/teacher/class/${encodeURIComponent(dOpenClassId)}`
     return activeTab === 'classes' ? '/teacher' : `/teacher/${activeTab}`
   }
-  if (activeTab === 'curriculum') return '/app/classes'
+  if (activeTab === 'curriculum') {
+    return dOpenStuClassId ? `/app/classes/${encodeURIComponent(dOpenStuClassId)}` : '/app/classes'
+  }
   return activeTab === 'home' ? '/app' : `/app/${activeTab}`
 }
 
@@ -88,6 +91,23 @@ function syncRouteFromUrl() {
   if (!deps || !isDesktopViewport()) return
   const state = deps.getState()
   const p = (window.location.pathname || '/').replace(/\/+$/, '') || '/'
+  if (p.startsWith('/teacher/class/')) {
+    const cid = decodeURIComponent(p.split('/')[3] || '').trim()
+    if (cid) {
+      state._deskTeacherTab = 'classes'
+      dOpenClassId = cid
+    }
+  } else if (p === '/teacher' || p === '/teacher/classes') {
+    dOpenClassId = null
+  } else if (p.startsWith('/app/classes/')) {
+    const sid = decodeURIComponent(p.split('/')[3] || '').trim()
+    if (sid) {
+      state.tab = 'curriculum'
+      dOpenStuClassId = sid
+    }
+  } else if (p === '/app/classes') {
+    dOpenStuClassId = null
+  }
   if (p === '/terms') {
     dEntryMode = 'terms'
     dForceEntry = true
@@ -120,7 +140,8 @@ function syncRouteFromUrl() {
   } else if (p.startsWith('/teacher')) {
     dForceEntry = false
     const sub = p.split('/')[2] || 'classes'
-    if (['classes', 'books', 'add', 'words', 'settings'].includes(sub)) state._deskTeacherTab = sub
+    if (sub === 'class') state._deskTeacherTab = 'classes'
+    else if (['classes', 'books', 'add', 'words', 'settings'].includes(sub)) state._deskTeacherTab = sub
   }
 }
 
@@ -247,7 +268,11 @@ function render() {
   const fav = document.querySelector('link[rel="icon"]')
   if (fav) fav.href = getAppIconUrl(192)
 
-  // Sync URL bar to current desktop route
+  // Sync URL bar & sub-tab persistence to current desktop route
+  try {
+    sessionStorage.setItem('vocabulum_tcls_tab', dClassSubTab || 'books')
+    sessionStorage.setItem('vocabulum_scls_tab', dStuClassSubTab || 'sets')
+  } catch {}
   pushDesktopUrl(getDesktopUrlForState(state, isTeacher, activeTab), true)
 
   // Block app access if not logged in; always show Home or Login until authenticated
