@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v187'
+const CACHE_NAME = 'vocabulum-pwa-v188'
 const ASSETS = [
   './',
   './index.html',

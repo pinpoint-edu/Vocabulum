@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.47'
-const APP_BUILD = 'vocabulum-pwa-v187'
+const APP_VERSION = '1.2.48'
+const APP_BUILD = 'vocabulum-pwa-v188'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -6112,45 +6112,58 @@ function openAddClassWizard() {
     let panel = ''
     if (step === 0) {
       panel = `
-        <div class="serif" style="font-size:26px;line-height:1.15">What is this class called?</div>
-        <div class="app-pos">Give your classroom a clear name, subject, and banner color.</div>
-        ${state.districtPlan ? `
-          <button type="button" class="app-btn" id="wizGcImportBtn" style="width:100%">${ms('download', 'ms-sm')} Import from Google Classroom Instead</button>
-        ` : ''}
-        <input class="app-input" id="wizClsName" placeholder="e.g. Honors ELA 11" value="${escapeHtml(draft.name)}" style="font-size:16px;padding:12px 14px">
-        <div>
-          <div class="app-pos" style="margin-bottom:6px">BANNER &amp; ACCENT COLOR</div>
-          <div class="cls-color-row">
-            ${CLASS_COLORS.map(c => `
-              <button type="button" class="cls-color-swatch ${draft.color === c.id ? 'on' : ''}" data-wiz-color="${c.id}">
-                <span class="cls-color-dot" style="background:${c.hex}"></span>
-                <span>${c.label}</span>
-              </button>
-            `).join('')}
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+          <div>
+            <div class="serif" style="font-size:24px;line-height:1.15">Create a Classroom</div>
+            <div class="app-pos" style="margin-top:2px">Give your class a name, banner color, and subject.</div>
           </div>
+          ${state.districtPlan ? `
+            <button type="button" class="chip-btn" id="wizGcImportBtn" style="padding:7px 12px">${ms('download', 'ms-xs')} Import from Google Classroom</button>
+          ` : ''}
         </div>
-        <div>
-          <div class="app-pos" style="margin-bottom:6px">SUBJECT</div>
-          <div class="interest-grid" style="grid-template-columns:repeat(2,1fr)">
-            ${PRESET_SUBJS.map(s => `
-              <button type="button" class="interest-box ${!draft.isOther && draft.subject === s ? 'on' : ''}" data-wiz-subj="${escapeHtml(s)}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(s)}</button>
-            `).join('')}
-            <button type="button" class="interest-box ${draft.isOther ? 'on' : ''}" data-wiz-subj="__other__" style="padding:9px 8px;font-size:12.5px">Other</button>
-          </div>
-        </div>
-        ${draft.isOther ? `
-          <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
-            <div class="name-row">
-              <input class="app-input" id="wizCustomSubj" placeholder="Subject name (e.g. Drama)" value="${escapeHtml(draft.customSubject)}">
-              <input class="app-input" id="wizIconQ" placeholder="Search icon (e.g. theater, music)" value="${escapeHtml(draft.iconQ)}">
+        <div class="dk-modal-2col" style="margin-top:2px">
+          <div class="dk-modal-col">
+            <div>
+              <div class="app-pos" style="margin-bottom:5px">CLASS NAME</div>
+              <input class="app-input" id="wizClsName" placeholder="e.g. Honors ELA 11" value="${escapeHtml(draft.name)}" style="font-size:15px;padding:10px 13px">
             </div>
-            <div class="cls-icon-pick-grid" id="wizIconGrid">
-              ${searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 6).map(ic => `
-                <button type="button" class="cls-icon-pick-btn ${draft.icon === ic.id ? 'on' : ''}" data-wiz-icon="${ic.id}" title="${escapeHtml(ic.label)}">${ms(ic.id, 'ms-sm')}</button>
-              `).join('')}
+            <div>
+              <div class="app-pos" style="margin-bottom:6px">BANNER &amp; ACCENT COLOR</div>
+              <div class="cls-color-row">
+                ${CLASS_COLORS.map(c => `
+                  <button type="button" class="cls-color-swatch ${draft.color === c.id ? 'on' : ''}" data-wiz-color="${c.id}">
+                    <span class="cls-color-dot" style="background:${c.hex}"></span>
+                    <span>${c.label}</span>
+                  </button>
+                `).join('')}
+              </div>
             </div>
           </div>
-        ` : ''}
+          <div class="dk-modal-col">
+            <div>
+              <div class="app-pos" style="margin-bottom:6px">SUBJECT</div>
+              <div class="interest-grid" style="grid-template-columns:repeat(2,1fr)">
+                ${PRESET_SUBJS.map(s => `
+                  <button type="button" class="interest-box ${!draft.isOther && draft.subject === s ? 'on' : ''}" data-wiz-subj="${escapeHtml(s)}" style="padding:9px 8px;font-size:12.5px">${escapeHtml(s)}</button>
+                `).join('')}
+                <button type="button" class="interest-box ${draft.isOther ? 'on' : ''}" data-wiz-subj="__other__" style="padding:9px 8px;font-size:12.5px">Other</button>
+              </div>
+            </div>
+            ${draft.isOther ? `
+              <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
+                <div class="name-row">
+                  <input class="app-input" id="wizCustomSubj" placeholder="Subject name (e.g. Drama)" value="${escapeHtml(draft.customSubject)}">
+                  <input class="app-input" id="wizIconQ" placeholder="Search icon (e.g. space, sports)" value="${escapeHtml(draft.iconQ)}">
+                </div>
+                <div class="cls-icon-pick-grid" id="wizIconGrid">
+                  ${searchClassIcons(draft.iconQ || draft.customSubject || draft.name, 6).map(ic => `
+                    <button type="button" class="cls-icon-pick-btn ${draft.icon === ic.id ? 'on' : ''}" data-wiz-icon="${ic.id}" title="${escapeHtml(ic.label)}">${ms(ic.id, 'ms-sm')}</button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
       `
     } else if (step === 1) {
       panel = `
@@ -6202,7 +6215,7 @@ function openAddClassWizard() {
         </div>
         <button class="sheet-icon-btn" id="wizCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:12px;padding:4px 0">${panel}</div>
+      <div style="display:flex;flex-direction:column;gap:12px;padding:4px 0;overflow-y:auto;max-height:calc(82vh - 135px)">${panel}</div>
       <div class="app-btns" style="margin-top:4px">
         <button class="app-btn" id="wizBackBtn" style="${step === 0 ? 'visibility:hidden' : ''}">Back</button>
         <button class="app-btn p" id="wizNextBtn">${step === 2 ? 'Create Class' : (step === 1 && !draft.period && !draft.room ? 'Skip →' : 'Next →')}</button>
@@ -8374,54 +8387,104 @@ document.getElementById('avatarFileInput').onchange = e => {
 }
 
 const CLASS_ICON_CATALOG = [
-  { id: 'auto_stories', label: 'Books & Reading', tags: 'english ela reading literature novel book story library' },
-  { id: 'history_edu', label: 'Literature & Quill', tags: 'ap honors rhetoric classic literature poetry writing quill' },
-  { id: 'edit_note', label: 'Writing & Composition', tags: 'writing essay composition journalism creative notes' },
-  { id: 'account_balance', label: 'History & Civics', tags: 'history social studies civics government law politics museum' },
-  { id: 'public', label: 'World & Geography', tags: 'geography global world earth culture international' },
-  { id: 'science', label: 'Chemistry & Lab', tags: 'chemistry science lab beaker experiment stem' },
-  { id: 'biotech', label: 'Biology & Life', tags: 'biology anatomy microscope life genetics ecology' },
-  { id: 'bolt', label: 'Physics & Energy', tags: 'physics energy electricity mechanics stem' },
-  { id: 'calculate', label: 'Mathematics', tags: 'math algebra calculus geometry statistics numbers' },
-  { id: 'translate', label: 'World Languages', tags: 'spanish french german latin chinese japanese esl ell language' },
-  { id: 'code', label: 'Computer Science', tags: 'coding programming computer software tech cs web' },
-  { id: 'smart_toy', label: 'Robotics & AI', tags: 'robotics robot engineering automation stem' },
-  { id: 'palette', label: 'Visual Art', tags: 'art painting drawing studio design illustration' },
-  { id: 'music_note', label: 'Music & Band', tags: 'music band choir orchestra singing theory' },
-  { id: 'theater_comedy', label: 'Drama & Theater', tags: 'drama theater acting stage play improv speech' },
-  { id: 'movie', label: 'Film & Media', tags: 'film cinema video media broadcasting production' },
-  { id: 'photo_camera', label: 'Photography', tags: 'photography camera photo yearbook media' },
-  { id: 'psychology', label: 'Psychology & Mind', tags: 'psychology philosophy sociology mind brain behavior' },
-  { id: 'gavel', label: 'Law & Debate', tags: 'law debate mock trial forensics speech argument' },
-  { id: 'campaign', label: 'Public Speaking', tags: 'speech debate communications journalism rhetoric' },
-  { id: 'trending_up', label: 'Economics & Finance', tags: 'economics finance business accounting marketing stocks' },
-  { id: 'storefront', label: 'Business & Entrepreneurship', tags: 'business entrepreneurship commerce retail management' },
-  { id: 'fitness_center', label: 'PE & Athletics', tags: 'pe gym sports fitness athletics health workout' },
-  { id: 'medical_services', label: 'Health & Medicine', tags: 'health medicine nursing anatomy first aid wellness' },
-  { id: 'restaurant', label: 'Culinary & Cooking', tags: 'culinary cooking food baking nutrition home ec' },
-  { id: 'construction', label: 'Woodshop & Trades', tags: 'woodshop shop carpentry trades auto mechanics engineering' },
-  { id: 'architecture', label: 'Architecture & Drafting', tags: 'architecture drafting cad design blueprint geometry' },
-  { id: 'rocket_launch', label: 'Astronomy & Space', tags: 'astronomy space astrophysics aerospace planet stars' },
-  { id: 'eco', label: 'Environmental Science', tags: 'environment ecology botany agriculture garden nature earth' },
-  { id: 'pets', label: 'Animal & Vet Science', tags: 'veterinary animal zoology biology agriculture' },
-  { id: 'newspaper', label: 'Journalism & Press', tags: 'journalism newspaper press yearbook media writing' },
-  { id: 'extension', label: 'Logic & Puzzles', tags: 'logic chess puzzle game strategy critical thinking' },
-  { id: 'school', label: 'General Classroom', tags: 'school class study homeroom advisory seminar' },
-  { id: 'menu_book', label: 'Study Hall & Seminar', tags: 'study textbook reading seminar course' }
+  // Humanities, Reading, Writing & Social Studies
+  { id: 'auto_stories', label: 'Books & Reading', tags: 'english ela reading literature novel book story library fiction' },
+  { id: 'history_edu', label: 'Literature & Quill', tags: 'ap honors rhetoric classic literature poetry writing quill humanities' },
+  { id: 'edit_note', label: 'Writing & Composition', tags: 'writing essay composition creative notes grammar journal' },
+  { id: 'local_library', label: 'Library & Research', tags: 'library research study reading reference literacy' },
+  { id: 'account_balance', label: 'History & Civics', tags: 'history social studies civics government politics constitution museum' },
+  { id: 'public', label: 'World & Geography', tags: 'geography global world earth culture international map travel' },
+  { id: 'explore', label: 'Exploration & Maps', tags: 'geography compass navigation adventure map orienteering' },
+  { id: 'gavel', label: 'Law & Debate', tags: 'law legal debate mock trial forensics court justice argument' },
+  { id: 'balance', label: 'Ethics & Philosophy', tags: 'ethics philosophy justice law civics morality logic' },
+  { id: 'psychology', label: 'Psychology & Mind', tags: 'psychology philosophy sociology mind brain behavior cognitive' },
+  { id: 'groups', label: 'Sociology & Leadership', tags: 'sociology leadership student council club community teamwork' },
+  { id: 'campaign', label: 'Speech & Communications', tags: 'speech public speaking communications debate rhetoric broadcast' },
+  { id: 'newspaper', label: 'Journalism & Press', tags: 'journalism newspaper press yearbook media reporting writing' },
+  { id: 'translate', label: 'World Languages', tags: 'spanish french german latin chinese japanese korean italian arabic esl ell language foreign' },
+  { id: 'sign_language', label: 'Sign Language (ASL)', tags: 'asl sign language deaf communication interpreter' },
+  { id: 'church', label: 'Religion & Theology', tags: 'religion theology world religions faith ethics humanities' },
+  { id: 'castle', label: 'Medieval & Ancient History', tags: 'ancient medieval history mythology archaeology classics' },
+  // STEM, Math & Sciences
+  { id: 'calculate', label: 'Mathematics', tags: 'math algebra calculus geometry trigonometry precalc numbers' },
+  { id: 'functions', label: 'Calculus & Algebra', tags: 'calculus algebra functions equations math stem' },
+  { id: 'bar_chart', label: 'Statistics & Data', tags: 'statistics data analytics probability graphs math research' },
+  { id: 'science', label: 'Chemistry & Lab', tags: 'chemistry science lab beaker experiment chemical stem' },
+  { id: 'biotech', label: 'Biology & Microscope', tags: 'biology anatomy microscope genetics microbiology life science' },
+  { id: 'bolt', label: 'Physics & Energy', tags: 'physics energy electricity magnetism mechanics quantum stem' },
+  { id: 'rocket_launch', label: 'Astronomy & Space', tags: 'astronomy space astrophysics aerospace rocket planet stars cosmos' },
+  { id: 'eco', label: 'Environmental Science', tags: 'environment ecology botany plant nature sustainability earth green' },
+  { id: 'terrain', label: 'Geology & Earth Science', tags: 'geology earth science mountains rocks volcano geography' },
+  { id: 'water_drop', label: 'Oceanography & Marine', tags: 'ocean marine biology water hydrology climate sea' },
+  { id: 'cloud', label: 'Meteorology & Weather', tags: 'weather meteorology climate atmosphere clouds earth' },
+  { id: 'pets', label: 'Zoology & Vet Science', tags: 'animal zoology veterinary wildlife biology pets agriculture' },
+  { id: 'agriculture', label: 'Agriculture & FFA', tags: 'agriculture farming ffa horticulture tractor crops gardening' },
+  { id: 'yard', label: 'Botany & Gardening', tags: 'garden botany plants flowers horticulture biology nature' },
+  { id: 'code', label: 'Computer Science', tags: 'coding programming computer software web python java javascript cs tech' },
+  { id: 'terminal', label: 'Systems & Scripting', tags: 'terminal linux command coding computer science cybersecurity' },
+  { id: 'security', label: 'Cybersecurity', tags: 'cybersecurity security networking privacy defense tech computer' },
+  { id: 'smart_toy', label: 'Robotics & AI', tags: 'robotics robot ai machine learning automation engineering stem' },
+  { id: 'memory', label: 'Electronics & Hardware', tags: 'electronics circuits hardware microchip computer engineering' },
+  { id: 'precision_manufacturing', label: 'Mechanical Engineering', tags: 'engineering mechanical manufacturing cad robotics stem' },
+  { id: 'architecture', label: 'Architecture & Drafting', tags: 'architecture drafting cad design blueprint geometry building' },
+  { id: 'flight', label: 'Aviation & Aerospace', tags: 'aviation flight pilot aerospace plane drones engineering' },
+  // Arts, Music & Media
+  { id: 'palette', label: 'Visual Art & Painting', tags: 'art painting drawing studio illustration fine arts color' },
+  { id: 'brush', label: 'Drawing & Design', tags: 'drawing sketching graphic design art calligraphy crafts' },
+  { id: 'music_note', label: 'Music & Choir', tags: 'music band choir orchestra singing theory concert' },
+  { id: 'piano', label: 'Piano & Keyboard', tags: 'piano keyboard music composition theory instrument' },
+  { id: 'headphones', label: 'Audio & Production', tags: 'audio podcast music production sound engineering dj radio' },
+  { id: 'mic', label: 'Podcasting & Vocals', tags: 'podcast choir singing microphone broadcast speech radio' },
+  { id: 'theater_comedy', label: 'Drama & Theater', tags: 'drama theater acting stage play improv comedy musical' },
+  { id: 'movie', label: 'Film & Cinema', tags: 'film cinema video directing editing media production' },
+  { id: 'photo_camera', label: 'Photography & Yearbook', tags: 'photography camera photo yearbook visual media journalism' },
+  { id: 'checkroom', label: 'Fashion & Textiles', tags: 'fashion sewing textiles design clothing apparel home ec' },
+  // Business, Career, Trades & Health
+  { id: 'trending_up', label: 'Economics & Finance', tags: 'economics finance investing stocks accounting wealth business' },
+  { id: 'account_balance_wallet', label: 'Personal Finance', tags: 'personal finance budgeting money banking literacy economics' },
+  { id: 'storefront', label: 'Business & Marketing', tags: 'business marketing entrepreneurship commerce retail deca fbla' },
+  { id: 'medical_services', label: 'Health & Medicine', tags: 'health medicine nursing first aid anatomy wellness hosa' },
+  { id: 'favorite', label: 'Wellness & Counseling', tags: 'wellness mental health counseling care life skills' },
+  { id: 'restaurant', label: 'Culinary & Cooking', tags: 'culinary cooking food baking chef nutrition hospitality home ec' },
+  { id: 'bakery_dining', label: 'Baking & Pastry', tags: 'baking pastry culinary cooking food' },
+  { id: 'construction', label: 'Woodshop & Trades', tags: 'woodshop shop carpentry construction trades tools welding' },
+  { id: 'directions_car', label: 'Automotive & Driver Ed', tags: 'auto automotive mechanic car driver ed driving engine' },
+  { id: 'child_care', label: 'Early Childhood Ed', tags: 'childcare child development teaching education parenting family' },
+  // Athletics, Sports, Games & Clubs
+  { id: 'fitness_center', label: 'PE & Weightlifting', tags: 'pe gym fitness weightlifting strength athletics workout' },
+  { id: 'sports_soccer', label: 'Soccer', tags: 'soccer football sports athletics pe club' },
+  { id: 'sports_basketball', label: 'Basketball', tags: 'basketball sports athletics pe gym' },
+  { id: 'sports_football', label: 'Football', tags: 'football sports athletics pe' },
+  { id: 'sports_baseball', label: 'Baseball & Softball', tags: 'baseball softball sports athletics pe' },
+  { id: 'sports_tennis', label: 'Tennis & Racket Sports', tags: 'tennis badminton pickleball sports athletics' },
+  { id: 'sports_volleyball', label: 'Volleyball', tags: 'volleyball sports athletics pe' },
+  { id: 'pool', label: 'Swimming & Aquatics', tags: 'swimming swim pool water polo diving sports' },
+  { id: 'directions_run', label: 'Track & Cross Country', tags: 'track running cross country marathon sports pe' },
+  { id: 'self_improvement', label: 'Yoga & Mindfulness', tags: 'yoga mindfulness meditation stretching wellness health' },
+  { id: 'sports_esports', label: 'Esports & Game Design', tags: 'esports gaming video games game design club coding' },
+  { id: 'extension', label: 'Chess, Logic & Puzzles', tags: 'chess logic puzzle board games strategy critical thinking' },
+  { id: 'hiking', label: 'Outdoors & Hiking', tags: 'hiking outdoors camping scouts nature adventure' },
+  { id: 'volunteer_activism', label: 'Service & Volunteering', tags: 'volunteer service key club nhs charity community leadership' },
+  { id: 'emoji_events', label: 'Honors & Competitions', tags: 'honors quiz bowl academic decathlon olympiad awards nhs' },
+  { id: 'school', label: 'General Classroom', tags: 'school class homeroom advisory seminar study' },
+  { id: 'menu_book', label: 'Study Hall & Course', tags: 'study hall textbook reading course seminar' }
 ]
 
 function searchClassIcons(query = '', limit = 6) {
   const q = String(query || '').trim().toLowerCase()
   if (!q) return CLASS_ICON_CATALOG.slice(0, limit)
-  const toks = q.split(/\s+/).filter(Boolean)
+  const toks = q.split(/[\s,/&-]+/).filter(Boolean)
   const scored = CLASS_ICON_CATALOG.map((item, idx) => {
+    const tagWords = item.tags.split(/\s+/)
     const hay = `${item.id.replace(/_/g, ' ')} ${item.label.toLowerCase()} ${item.tags}`
     let score = 0
-    if (hay.includes(q)) score += 30
+    if (item.label.toLowerCase() === q || tagWords.includes(q)) score += 50
+    else if (hay.includes(q)) score += 32
     for (const t of toks) {
-      if (item.tags.split(/\s+/).includes(t)) score += 20
-      else if (hay.includes(t)) score += 10
-      else if (t.length >= 3 && item.tags.split(/\s+/).some(w => w.startsWith(t.slice(0, 3)))) score += 4
+      if (tagWords.includes(t)) score += 24
+      else if (tagWords.some(w => w.startsWith(t))) score += 16
+      else if (hay.includes(t)) score += 12
+      else if (t.length >= 3 && tagWords.some(w => w.startsWith(t.slice(0, 3)) || t.startsWith(w.slice(0, 3)))) score += 5
     }
     return { item, score, idx }
   })
