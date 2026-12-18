@@ -1340,7 +1340,7 @@ function render() {
                 ${[openCls.teacherName || getDisplayName(), openCls.period, openCls.room, openCls.subject].filter(Boolean).length ? `<div style="font-size:13.5px;color:rgba(255,255,255,.88)">${escapeHtml([openCls.teacherName || getDisplayName(), openCls.period, openCls.room, openCls.subject].filter(Boolean).join(' · '))}</div>` : ''}
               </div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                <button class="dk-gc-code-pill" data-dk-fscode="${openCls.id}" title="Display fullscreen on smartboard">
+                <button class="dk-gc-code-pill ${openCls.joinLocked ? 'locked' : ''}" ${openCls.joinLocked ? 'disabled tabindex="-1" aria-disabled="true"' : `data-dk-fscode="${openCls.id}"`} title="${openCls.joinLocked ? 'Join is locked' : 'Display fullscreen on smartboard'}">
                   <span style="font-size:11px;opacity:.8;text-transform:uppercase;letter-spacing:.06em">Class Code</span>
                   <span style="font:700 20px 'Geist',sans-serif;letter-spacing:.08em;font-variant-numeric:tabular-nums">${escapeHtml(openCls.joinCode || '')}</span>
                   ${ms('fullscreen', 'ms-sm')}
@@ -1745,11 +1745,13 @@ function render() {
                       </div>
                       <div class="dk-gc-card-body">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                          <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
-                            <span>${escapeHtml(c.joinCode || '')}</span>
-                            ${ms('fullscreen', 'ms-xs')}
-                          </button>
-                          <button class="app-btn p" data-dk-opencls="${c.id}" style="flex:none;padding:7px 14px;font-size:13px">Open Class →</button>
+                          ${c.joinLocked ? '' : `
+                            <button class="dk-code-chip" data-dk-fscode="${c.id}" title="Display fullscreen join code">
+                              <span>${escapeHtml(c.joinCode || '')}</span>
+                              ${ms('fullscreen', 'ms-xs')}
+                            </button>
+                          `}
+                          <button class="app-btn p" data-dk-opencls="${c.id}" style="flex:none;padding:7px 14px;font-size:13px;margin-left:auto">Open Class →</button>
                         </div>
                       </div>
                     </div>
@@ -3230,7 +3232,7 @@ function render() {
     btn.onclick = e => {
       e.stopPropagation()
       const cls = getTeacherClasses().find(c => c.id === btn.dataset.dkFscode)
-      if (cls) { dFullscreenCode = { id: cls.id, name: cls.name, code: cls.joinCode || '' }; render() }
+      if (cls && !cls.joinLocked) { dFullscreenCode = { id: cls.id, name: cls.name, code: cls.joinCode || '' }; render() }
     }
   })
   shell.querySelectorAll('[data-dk-copyinv]').forEach(btn => {

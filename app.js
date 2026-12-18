@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.19'
-const APP_BUILD = 'vocabulum-pwa-v159'
+const APP_VERSION = '1.2.20'
+const APP_BUILD = 'vocabulum-pwa-v160'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -6424,7 +6424,7 @@ function renderTeacherShell() {
           <div class="app-head">
             <button class="detail-back" id="tBackClassesBtn" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>All Classes</button>
             <div style="display:flex;align-items:center;gap:8px">
-              <span class="app-pill mono" style="font-size:11.5px">${escapeHtml(openTCls.joinCode || '')}</span>
+              <span class="app-pill mono" style="font-size:11.5px;${openTCls.joinLocked ? 'filter:blur(4px);opacity:.65;pointer-events:none;user-select:none' : ''}">${escapeHtml(openTCls.joinCode || '')}</span>
               <div class="cls-dots-wrap">
                 <button class="cls-dots-btn" data-tcls-menu-btn="${escapeHtml(openTCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                 <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(openTCls.id)}">
@@ -6589,7 +6589,7 @@ function renderTeacherShell() {
                   </div>
                   <div class="dk-gc-card-body" style="padding:12px 14px">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                      <div class="app-pos">${cSets} set${cSets === 1 ? '' : 's'} · ${cBooks} book${cBooks === 1 ? '' : 's'} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b></div>
+                      <div class="app-pos">${cSets} set${cSets === 1 ? '' : 's'} · ${cBooks} book${cBooks === 1 ? '' : 's'}${c.joinLocked ? '' : ` · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b>`}</div>
                       ${state.districtPlan && peers > 0 ? `<span class="chip-btn on" style="font-size:11px;padding:3px 8px">Synced (${peers})</span>` : ''}
                     </div>
                   </div>

@@ -3823,6 +3823,13 @@ body.desktop-mode .topic-strip {
   transition: transform .12s ease, background .16s ease;
 }
 .dk-gc-code-pill:hover { background: rgba(0, 0, 0, .3); transform: scale(1.02); }
+.dk-gc-code-pill.locked {
+  filter: blur(4px);
+  opacity: .68;
+  pointer-events: none;
+  cursor: not-allowed;
+  user-select: none;
+}
 .dk-gc-tabs {
   display: flex;
   gap: 6px;
@@ -4543,23 +4550,33 @@ body.desktop-mode textarea:focus-visible {
   width: 22px;
   height: 22px;
   border-radius: 7px;
-  border: 0;
-  background: transparent;
+  border: 1px solid var(--line);
+  background: var(--inset);
   color: inherit;
-  opacity: .75;
+  opacity: .88;
 }
 .cls-dots-btn.unit-dots-btn .material-symbols-rounded {
   font-size: 15px;
 }
 .cls-dots-btn.unit-dots-btn:hover {
   opacity: 1;
-  background: rgba(0, 0, 0, .09);
+  border-color: var(--ink);
+}
+.unit-chip-wrap.on .cls-dots-btn.unit-dots-btn {
+  border-color: rgba(255, 255, 255, .38);
+  background: rgba(255, 255, 255, .14);
 }
 .unit-chip-wrap.on .cls-dots-btn.unit-dots-btn:hover {
-  background: rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .24);
+  border-color: rgba(255, 255, 255, .65);
+}
+:root[data-theme="mesa"] .unit-chip-wrap.on .cls-dots-btn.unit-dots-btn {
+  border-color: rgba(122, 38, 24, .32);
+  background: rgba(122, 38, 24, .08);
 }
 :root[data-theme="mesa"] .unit-chip-wrap.on .cls-dots-btn.unit-dots-btn:hover {
-  background: rgba(122, 38, 24, .14);
+  background: rgba(122, 38, 24, .18);
+  border-color: rgba(122, 38, 24, .55);
 }
 .cls-dots-menu {
   position: absolute;
