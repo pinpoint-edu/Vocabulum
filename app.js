@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.33'
-const APP_BUILD = 'vocabulum-pwa-v173'
+const APP_VERSION = '1.2.34'
+const APP_BUILD = 'vocabulum-pwa-v174'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1914,7 +1914,10 @@ function openEditWordModal(wordId) {
       <textarea class="app-textarea" id="ewDefInp" style="min-height:92px" placeholder="Enter definition...">${escapeHtml(w.def || '')}</textarea>
     </div>
     <div>
-      <div class="app-pos" style="margin-bottom:5px">QUOTE / EXAMPLE (OPTIONAL)</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+        <span class="app-pos">QUOTE / EXAMPLE (OPTIONAL)</span>
+        <button type="button" class="chip-btn" id="ewGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+      </div>
       <textarea class="app-textarea" id="ewQuoteInp" style="min-height:68px" placeholder="Optional quote or example sentence...">${escapeHtml(w.quote || '')}</textarea>
     </div>
     <div>
@@ -1938,6 +1941,27 @@ function openEditWordModal(wordId) {
       ewPosOtherWrap.style.display = ewPosSel.value === 'other' ? '' : 'none'
       if (ewPosSel.value === 'other') content.querySelector('#ewPosInp')?.focus()
     }
+  }
+  let ewExIdx = 0
+  const ewGenExBtn = content.querySelector('#ewGenExBtn')
+  if (ewGenExBtn) ewGenExBtn.onclick = async () => {
+    const wTxt = (content.querySelector('#ewWordInp')?.value || '').trim()
+    const dTxt = (content.querySelector('#ewDefInp')?.value || '').trim()
+    const pSel = content.querySelector('#ewPosSel')?.value || ''
+    const pTxt = pSel === 'other' ? (content.querySelector('#ewPosInp')?.value || '').trim() : pSel
+    if (!wTxt || !dTxt) return showToast('Enter a word and definition first')
+    ewGenExBtn.disabled = true
+    ewGenExBtn.textContent = 'Generating...'
+    const res = await DB.generateWordExamples([{ word: wTxt, def: dTxt, pos: pTxt }])
+    ewGenExBtn.disabled = false
+    ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+    if (!res.ok) return showToast(res.error || 'Could not generate example')
+    const list = res.results[DB.makeExampleKey(wTxt, dTxt)] || []
+    if (!list.length) return showToast('No example returned')
+    const picked = list[ewExIdx % list.length]
+    ewExIdx++
+    const qInp = content.querySelector('#ewQuoteInp')
+    if (qInp) qInp.value = picked
   }
   content.querySelector('#ewSaveBtn').onclick = () => {
     const nextWord = (content.querySelector('#ewWordInp')?.value || '').trim()
@@ -2038,7 +2062,7 @@ function renderOverlay() {
         ${m.pron ? `<div class="app-pos" style="margin-top:2px">/${escapeHtml(m.pron)}/</div>` : ''}
         <div class="app-def">${escapeHtml(item.def || '')}</div>
         ${(() => {
-          const exTxt = item.quote || item.example || (QUIZ?.getExampleSentence ? QUIZ.getExampleSentence(item, false) : '')
+          const exTxt = String(item.quote || item.example || '').trim()
           return exTxt ? `<div class="quote-box"><i>"${highlightQuoteWord(exTxt, item)}"</i></div>` : ''
         })()}
         ${Array.isArray(item.synonyms) && item.synonyms.length ? `<div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>` : ''}

@@ -632,7 +632,7 @@ function render() {
             ${wm.pron ? `<div class="app-pos">/${escapeHtml(wm.pron)}/</div>` : ''}
             <div class="app-def" style="font-size:17px;line-height:1.55">${escapeHtml(mainW.def)}</div>
             ${(() => {
-              const exTxt = mainW.quote || mainW.example || (deps.getExampleSentence ? deps.getExampleSentence(mainW, false) : '')
+              const exTxt = String(mainW.quote || mainW.example || '').trim()
               return exTxt ? `<div class="quote-box"><i>"${deps.highlightQuoteWord ? deps.highlightQuoteWord(exTxt, mainW) : escapeHtml(exTxt)}"</i></div>` : ''
             })()}
             <div class="dk-syn-block">
@@ -1697,7 +1697,10 @@ function render() {
                   <textarea class="app-textarea" id="dkClsWDef" style="min-height:70px" placeholder="Definition (auto-fills if blank)..."></textarea>
                 </div>
                 <div>
-                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+                    <span class="app-pos" style="font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</span>
+                    <button type="button" class="chip-btn" id="dkClsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+                  </div>
                   <textarea class="app-textarea" id="dkClsWQuote" style="min-height:64px" placeholder="Example sentence or quote from reading..."></textarea>
                 </div>
                 <button class="app-btn p" id="dkClsAddWordBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add Word</button>
@@ -2148,7 +2151,10 @@ function render() {
                   <input class="app-input" id="dkCsDefInp" placeholder="Optional custom definition..." value="${escapeHtml(dCreateSet.defInp)}">
                 </div>
                 <div>
-                  <div class="app-pos" style="margin-bottom:5px">EXAMPLE / QUOTE (OPTIONAL)</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+                    <span class="app-pos">EXAMPLE / QUOTE (OPTIONAL)</span>
+                    <button type="button" class="chip-btn" id="dkCsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+                  </div>
                   <input class="app-input" id="dkCsQuoteInp" placeholder="Optional example sentence..." value="${escapeHtml(dCreateSet.quoteInp)}">
                 </div>
                 <button type="button" class="app-btn p" id="dkCsAddWordBtn" style="align-self:flex-start;padding:9px 16px" ${dCreateSet.busy ? 'disabled' : ''}>
@@ -2172,7 +2178,10 @@ function render() {
           </div>
 
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow">Words in Set (${dCreateSet.words.length})</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="app-eyebrow">Words in Set (${dCreateSet.words.length})</div>
+              ${dCreateSet.words.some(w => w.def && !w.quote) ? `<button type="button" class="chip-btn" id="dkCsBatchExBtn" style="padding:4px 10px;font-size:11.5px" ${dCreateSet.busy ? 'disabled' : ''}>${ms('format_quote', 'ms-xs')} ${dCreateSet.busy ? 'Generating...' : 'Fill Missing Examples'}</button>` : ''}
+            </div>
             ${dCreateSet.words.length ? `
               <div class="app-list" style="max-height:480px;overflow-y:auto">
                 ${dCreateSet.words.map((w, idx) => `
@@ -3684,6 +3693,42 @@ function render() {
   if (dkCsDInp) dkCsDInp.oninput = e => { dCreateSet.defInp = e.target.value }
   const dkCsQInp = shell.querySelector('#dkCsQuoteInp')
   if (dkCsQInp) dkCsQInp.oninput = e => { dCreateSet.quoteInp = e.target.value }
+  let csExIdx = 0
+  const dkCsGenExBtn = shell.querySelector('#dkCsGenExBtn')
+  if (dkCsGenExBtn) dkCsGenExBtn.onclick = async () => {
+    const wTxt = dCreateSet.wordInp.trim()
+    const dTxt = dCreateSet.defInp.trim()
+    const pTxt = dCreateSet.posSel === 'other' ? (dCreateSet.posOther || '').trim() : (dCreateSet.posSel || '').trim()
+    if (!wTxt || !dTxt) return showToast('Enter a word and definition first')
+    dkCsGenExBtn.disabled = true
+    dkCsGenExBtn.textContent = 'Generating...'
+    const res = await deps.DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pTxt }])
+    dkCsGenExBtn.disabled = false
+    dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+    if (!res?.ok) return showToast(res?.error || 'Could not generate example')
+    const list = res.results[deps.DB.makeExampleKey(wTxt, dTxt)] || []
+    if (!list.length) return showToast('No example returned')
+    dCreateSet.quoteInp = list[csExIdx % list.length]
+    csExIdx++
+    const qi = shell.querySelector('#dkCsQuoteInp')
+    if (qi) qi.value = dCreateSet.quoteInp
+  }
+  const dkCsBatchExBtn = shell.querySelector('#dkCsBatchExBtn')
+  if (dkCsBatchExBtn) dkCsBatchExBtn.onclick = async () => {
+    const need = dCreateSet.words.filter(w => String(w.def || '').trim() && !String(w.quote || '').trim())
+    if (!need.length) return showToast('All words with definitions already have examples')
+    dCreateSet.busy = true; render()
+    const res = await deps.DB?.generateWordExamples?.(need.map(w => ({ word: w.word, def: w.def, pos: w.pos || '' })))
+    dCreateSet.busy = false
+    if (!res?.ok) { render(); return showToast(res?.error || 'Could not generate examples') }
+    let filled = 0
+    for (const w of need) {
+      const arr = res.results[deps.DB.makeExampleKey(w.word, w.def)] || []
+      if (arr.length) { w.quote = arr[0]; filled++ }
+    }
+    render()
+    showToast(`Added examples for ${filled} word${filled === 1 ? '' : 's'}`)
+  }
   const dkCsPInp = shell.querySelector('#dkCsPasteInp')
   if (dkCsPInp) dkCsPInp.oninput = e => { dCreateSet.pasteInp = e.target.value }
   const runAddSetWord = async () => {
@@ -3881,6 +3926,27 @@ function render() {
     dClsWPosSel = e.target.value
     if (dkClsWPosOtherWrap) dkClsWPosOtherWrap.style.display = dClsWPosSel === 'other' ? '' : 'none'
     if (dClsWPosSel === 'other') shell.querySelector('#dkClsWPosOther')?.focus()
+  }
+  let clsExIdx = 0
+  const dkClsGenExBtn = shell.querySelector('#dkClsGenExBtn')
+  if (dkClsGenExBtn) dkClsGenExBtn.onclick = async () => {
+    const wTxt = (shell.querySelector('#dkClsWWord')?.value || '').trim()
+    const dTxt = (shell.querySelector('#dkClsWDef')?.value || '').trim()
+    const pSel = shell.querySelector('#dkClsWPosSel')?.value || ''
+    const pTxt = pSel === 'other' ? (shell.querySelector('#dkClsWPosOther')?.value || '').trim() : pSel
+    if (!wTxt || !dTxt) return showToast('Enter a word and definition first')
+    dkClsGenExBtn.disabled = true
+    dkClsGenExBtn.textContent = 'Generating...'
+    const res = await deps.DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pTxt }])
+    dkClsGenExBtn.disabled = false
+    dkClsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+    if (!res?.ok) return showToast(res?.error || 'Could not generate example')
+    const list = res.results[deps.DB.makeExampleKey(wTxt, dTxt)] || []
+    if (!list.length) return showToast('No example returned')
+    const picked = list[clsExIdx % list.length]
+    clsExIdx++
+    const qEl = shell.querySelector('#dkClsWQuote')
+    if (qEl) qEl.value = picked
   }
   const dkClsAddW = shell.querySelector('#dkClsAddWordBtn')
   if (dkClsAddW) dkClsAddW.onclick = async () => {

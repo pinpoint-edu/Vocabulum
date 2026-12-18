@@ -1417,6 +1417,61 @@ async function getAdminStatus(force = false) {
   return res
 }
 
+const _exampleMemCache = new Map()
+function makeExampleKey(word, def) {
+  const w = String(word || '').trim().toLowerCase()
+  const d = String(def || '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 120)
+  return `${w}::${d}`
+}
+
+async function generateWordExamples(items) {
+  const clean = (Array.isArray(items) ? items : [])
+    .map(x => ({
+      word: String(x?.word || '').trim(),
+      def: String(x?.def || '').trim(),
+      pos: String(x?.pos || '').trim()
+    }))
+    .filter(x => x.word && x.def)
+  if (!clean.length) return { ok: false, error: 'Enter a word and definition first', results: {} }
+
+  const results = {}
+  const missing = []
+  for (const it of clean) {
+    const k = makeExampleKey(it.word, it.def)
+    if (_exampleMemCache.has(k)) results[k] = _exampleMemCache.get(k)
+    else missing.push(it)
+  }
+
+  for (let i = 0; i < missing.length; i += 40) {
+    const chunk = missing.slice(i, i + 40)
+    try {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/generate-examples`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': SUPABASE_ANON_KEY
+        },
+        body: JSON.stringify({ items: chunk })
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        return { ok: false, error: data?.error || `Request failed (${res.status})`, results }
+      }
+      if (data?.results && typeof data.results === 'object') {
+        for (const [k, arr] of Object.entries(data.results)) {
+          if (Array.isArray(arr) && arr.length) {
+            _exampleMemCache.set(k, arr)
+            results[k] = arr
+          }
+        }
+      }
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err), results }
+    }
+  }
+  return { ok: true, results, makeKey: makeExampleKey }
+}
+
 window.VOCABULUM_DB = {
   SUPABASE_URL,
   VAPID_PUBLIC_KEY,
@@ -1491,6 +1546,8 @@ window.VOCABULUM_DB = {
   schedulePushSync,
   sendTestBackgroundPush,
   isPushSubscribed: () => pushSubscribed,
-  getLastSyncAt: () => lastSyncAt
+  getLastSyncAt: () => lastSyncAt,
+  generateWordExamples,
+  makeExampleKey
 }
 })()
