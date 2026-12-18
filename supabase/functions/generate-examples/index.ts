@@ -89,7 +89,7 @@ Deno.serve(async req => {
 
       const payloadList = missing.map(it => ({
         key: it.key,
-        word: it.word,
+        word: it.word.toLowerCase(),
         pos: it.pos || undefined,
         definition: it.def
       }))
@@ -97,7 +97,7 @@ Deno.serve(async req => {
       const sysPrompt =
         'You write natural, student-friendly example sentences for vocabulary words. ' +
         'For every item in the input JSON array, write 3 distinct, vivid, everyday or literary example sentences (10 to 22 words each) that accurately use the word in context matching its given definition. ' +
-        'Include the exact vocabulary word (or a clean inflected form) in each sentence. ' +
+        'Include the vocabulary word (or a clean inflected form) in each sentence using normal English sentence capitalization (keep the word lowercase in the middle of a sentence unless it is a proper noun or begins the sentence). ' +
         'Never use em-dashes. ' +
         'Return ONLY a valid JSON object matching this exact structure: { "items": { "<key>": ["sentence 1", "sentence 2", "sentence 3"] } }.'
 

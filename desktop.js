@@ -858,6 +858,7 @@ function render() {
         mainHtml = `
           <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:20px">
           <div class="dk-gc-banner ${escapeHtml(themeKey)}">
+            <div class="dk-banner-wm-clip"><img class="dk-banner-wm" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="" aria-hidden="true"></div>
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
               <div style="display:flex;flex-direction:column;gap:6px">
                 <button class="dk-gc-back" id="dkStuBackClasses">${ms('arrow_back', 'ms-xs')} All Classes</button>
@@ -1162,6 +1163,7 @@ function render() {
                 return `
                   <div class="dk-gc-card" data-dk-openscls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
                     <div class="dk-gc-card-head ${escapeHtml(c.color || gcThemes[idx % gcThemes.length])}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                      <div class="dk-banner-wm-clip"><img class="dk-banner-wm" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="" aria-hidden="true"></div>
                       <div style="min-width:0">
                         <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Class')}</div>
                         <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
@@ -1407,6 +1409,7 @@ function render() {
         mainHtml = `
           <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:20px">
           <div class="dk-gc-banner ${escapeHtml(themeKey)}">
+            <div class="dk-banner-wm-clip"><img class="dk-banner-wm" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="" aria-hidden="true"></div>
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
               <div style="display:flex;flex-direction:column;gap:6px">
                 <button class="dk-gc-back" id="dkBackClasses">${ms('arrow_back', 'ms-xs')} All Classes</button>
@@ -1858,6 +1861,7 @@ function render() {
                   return `
                     <div class="dk-gc-card" style="overflow:visible">
                       <div class="dk-gc-card-head ${theme}" data-dk-opencls="${c.id}" style="border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                        <div class="dk-banner-wm-clip"><img class="dk-banner-wm" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="" aria-hidden="true"></div>
                         <div style="min-width:0">
                           <div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.05em">${escapeHtml([c.period, c.room, `${cBooks.length} book${cBooks.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '))}</div>
                           <div class="serif" style="font-size:22px;line-height:1.15;color:#fff;margin-top:3px">${escapeHtml(c.name)}</div>
