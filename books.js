@@ -427,44 +427,54 @@ function parsePageSelection(raw, maxPage) {
 }
 
 function detectPdfChapters(pages) {
-  const chRe = /^(?:chapter|ch\.|part|section|book|act)\s+(?:\d+|[ivxlcdm]+)(?:\s*[:.\-]\s*[^\n]{1,60})?$|^(?:prologue|epilogue|introduction|preface|foreword)$/i
-  const starts = []
-  for (const pg of pages) {
-    const lines = String(pg.text || '').split(/\n+/).map(l => l.trim()).filter(Boolean).slice(0, 6)
-    let matched = ''
-    for (const line of lines) {
-      if (line.length <= 72 && chRe.test(line)) {
-        matched = line
-        break
+  const numWords = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[\\s-]+(?:one|two|three|four|five|six|seven|eight|nine))?'
+  const chMainRe = new RegExp(`^(?:chapter|ch\\.)\\s+(?:\\d+|[ivxlcdm]+|${numWords})(?:\\s*[:.\\-\\u2013\\u2014]\\s*[^\\n]{0,60}|[.:])?$`, 'i')
+  const partRe = new RegExp(`^(?:part|section|book|act)\\s+(?:\\d+|[ivxlcdm]+|${numWords})(?:\\s*[:.\\-\\u2013\\u2014]\\s*[^\\n]{0,60}|[.:])?$`, 'i')
+  const specialRe = /^(?:prologue|epilogue|introduction|preface|foreword|afterword)[.:]?$/i
+
+  const isTocPage = lines => {
+    if (lines.slice(0, 4).some(l => /^(?:table\s+of\s+)?contents$/i.test(l))) return true
+    const hits = lines.filter(l => chMainRe.test(l) || partRe.test(l)).length
+    return hits >= 3
+  }
+
+  const scanPages = maxHeadLines => {
+    const chStarts = []
+    const partStarts = []
+    for (const pg of pages) {
+      const lines = String(pg.text || '').split(/\n+/).map(l => l.trim()).filter(Boolean)
+      if (isTocPage(lines)) continue
+      const pool = maxHeadLines ? lines.slice(0, maxHeadLines) : lines
+      const chLine = pool.find(l => l.length <= 76 && (chMainRe.test(l) || specialRe.test(l)))
+      if (chLine) {
+        chStarts.push({ page: pg.page, label: chLine.replace(/\s+/g, ' ').replace(/[.:]+$/, '').trim() })
+        continue
+      }
+      const pLine = pool.find(l => l.length <= 76 && partRe.test(l))
+      if (pLine) {
+        partStarts.push({ page: pg.page, label: pLine.replace(/\s+/g, ' ').replace(/[.:]+$/, '').trim() })
       }
     }
-    if (matched) {
-      starts.push({ page: pg.page, label: matched })
+    if (chStarts.length >= 2) return chStarts
+    if (chStarts.length + partStarts.length >= 2) {
+      return [...chStarts, ...partStarts].sort((a, b) => a.page - b.page)
     }
+    return []
   }
+
+  let starts = scanPages(8)
+  if (starts.length < 2) starts = scanPages(0)
 
   if (starts.length >= 2) {
     const chapters = []
-    if (starts[0].page > 1) {
-      const prePages = pages.filter(p => p.page < starts[0].page)
-      const preText = prePages.map(p => p.text).join('\n\n').trim()
-      if (preText.length > 120) {
-        chapters.push({
-          label: `Opening (pp. 1-${starts[0].page - 1})`,
-          startPage: 1,
-          endPage: starts[0].page - 1,
-          text: preText
-        })
-      }
-    }
     for (let i = 0; i < starts.length; i++) {
       const s = starts[i]
       const endPage = i + 1 < starts.length ? starts[i + 1].page - 1 : pages.length
-      const slice = pages.filter(p => p.page >= s.page && p.page <= endPage)
+      const slice = pages.filter(p => p.page >= s.page && p.page <= Math.max(s.page, endPage))
       chapters.push({
         label: `${s.label} (pp. ${s.page}${endPage > s.page ? `-${endPage}` : ''})`,
         startPage: s.page,
-        endPage,
+        endPage: Math.max(s.page, endPage),
         text: slice.map(p => p.text).join('\n\n')
       })
     }
