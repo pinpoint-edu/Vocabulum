@@ -577,6 +577,91 @@ async function analyzePdfBook(file, onProgress) {
   return { numPages: total, pages, chapters }
 }
 
+const _genericCoverCache = new Map()
+const TEXTBOOK_PALETTES = [
+  { bg: '#273B4F', spine: '#1C2B3A', rule: 'rgba(244,241,234,0.34)' },
+  { bg: '#2A463B', spine: '#1E332B', rule: 'rgba(244,241,234,0.34)' },
+  { bg: '#5D2D31', spine: '#452023', rule: 'rgba(244,241,234,0.34)' },
+  { bg: '#393E44', spine: '#282C30', rule: 'rgba(244,241,234,0.34)' },
+  { bg: '#5C432B', spine: '#44311E', rule: 'rgba(244,241,234,0.34)' },
+  { bg: '#49344E', spine: '#352539', rule: 'rgba(244,241,234,0.34)' },
+  { bg: '#2F4C5E', spine: '#213745', rule: 'rgba(244,241,234,0.34)' },
+  { bg: '#404A34', spine: '#2E3625', rule: 'rgba(244,241,234,0.34)' }
+]
+
+function escSvgText(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function wrapCoverLines(text, maxChars, maxLines) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return []
+  const lines = []
+  let cur = ''
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w
+    if (next.length <= maxChars) {
+      cur = next
+    } else {
+      if (cur) lines.push(cur)
+      cur = w.length > maxChars ? w.slice(0, maxChars - 1) + '.' : w
+      if (lines.length >= maxLines) break
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur)
+  return lines.slice(0, maxLines)
+}
+
+function generateGenericBookCover(title, author) {
+  const cleanTitle = String(title || '').trim() || 'Untitled Book'
+  const cleanAuthor = String(author || '').trim()
+  const cacheKey = `${cleanTitle}|${cleanAuthor}`
+  if (_genericCoverCache.has(cacheKey)) return _genericCoverCache.get(cacheKey)
+
+  let hash = 0
+  for (let i = 0; i < cleanTitle.length; i++) hash = ((hash << 5) - hash + cleanTitle.charCodeAt(i)) | 0
+  const pal = TEXTBOOK_PALETTES[Math.abs(hash) % TEXTBOOK_PALETTES.length]
+
+  const isLong = cleanTitle.length > 28
+  const titleSize = isLong ? 19 : 23
+  const titleLead = isLong ? 25 : 29
+  const titleLines = wrapCoverLines(cleanTitle, isLong ? 16 : 13, 4)
+  const titleSvg = titleLines.map((ln, idx) =>
+    `<text x="38" y="${62 + idx * titleLead}" fill="#F4F1EA" font-family="Georgia, 'Times New Roman', serif" font-size="${titleSize}" font-weight="600">${escSvgText(ln)}</text>`
+  ).join('')
+  const ruleY = 62 + Math.max(1, titleLines.length) * titleLead + 6
+
+  const authorLines = cleanAuthor ? wrapCoverLines(cleanAuthor, 22, 2) : []
+  const authorStartY = authorLines.length > 1 ? 314 : 326
+  const authorSvg = authorLines.map((ln, idx) =>
+    `<text x="38" y="${authorStartY + idx * 17}" fill="rgba(244,241,234,0.84)" font-family="system-ui, -apple-system, 'Helvetica Neue', sans-serif" font-size="13" font-weight="500" letter-spacing="0.3">${escSvgText(ln)}</text>`
+  ).join('')
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 360" width="240" height="360">
+<rect width="240" height="360" fill="${pal.bg}"/>
+<rect x="0" y="0" width="20" height="360" fill="${pal.spine}"/>
+<line x1="20" y1="0" x2="20" y2="360" stroke="rgba(0,0,0,0.28)" stroke-width="1"/>
+<line x1="21.5" y1="0" x2="21.5" y2="360" stroke="rgba(255,255,255,0.14)" stroke-width="1"/>
+${titleSvg}
+<line x1="38" y1="${ruleY}" x2="206" y2="${ruleY}" stroke="${pal.rule}" stroke-width="1.2"/>
+${authorSvg}
+</svg>`
+  const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+  _genericCoverCache.set(cacheKey, uri)
+  return uri
+}
+
+function getBookCover(book) {
+  if (!book) return generateGenericBookCover('Untitled Book', '')
+  if (book.cover) return book.cover
+  return generateGenericBookCover(book.title || 'Untitled Book', book.author || '')
+}
+
 window.VOCABULUM_BOOKS = {
   PUBLIC_DOMAIN_PACK,
   searchBooks,
@@ -591,6 +676,8 @@ window.VOCABULUM_BOOKS = {
   enrichPickedWords,
   generateVocabFromText,
   analyzePdfBook,
-  parsePageSelection
+  parsePageSelection,
+  generateGenericBookCover,
+  getBookCover
 }
 })()

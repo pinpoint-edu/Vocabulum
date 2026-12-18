@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.49'
-const APP_BUILD = 'vocabulum-pwa-v189'
+const APP_VERSION = '1.2.50'
+const APP_BUILD = 'vocabulum-pwa-v190'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -1273,7 +1273,7 @@ function buildBookQuoteAttributionHtml(w) {
   if (w.loc && w.loc.toLowerCase() !== title.toLowerCase()) locBits.push(w.loc)
   else if (w.chapter && w.chapter !== 'Custom' && w.chapter !== 'Set') locBits.push(w.chapter)
   if (w.pageNum && !locBits.join(' ').includes(`p. ${w.pageNum}`)) locBits.push(`p. ${w.pageNum}`)
-  const coverSrc = cover || assignedBk?.cover || ''
+  const coverSrc = cover || assignedBk?.cover || BOOKS.generateGenericBookCover(title, assignedBk?.author || '')
   return `
     <div class="quote-book-attr">
       ${coverSrc ? `<img src="${escapeHtml(coverSrc)}" alt="">` : ''}
@@ -4813,9 +4813,7 @@ function renderCurriculumPane() {
                 ${visBooks.map(b => `
                   <div class="app-card cls-hbook-card">
                     <div class="curr-book-top">
-                      ${b.cover
-                        ? `<img class="curr-cover" src="${b.cover}" alt="">`
-                        : `<div class="book-placeholder"><div class="serif" style="font-size:13px;line-height:1.15">${escapeHtml(b.title)}</div></div>`}
+                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b))}" alt="">
                       <div style="min-width:0;flex:1">
                         <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
                         <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
@@ -6964,7 +6962,7 @@ function renderTeacherShell() {
                 ${clsBooks.map(b => `
                   <div class="app-card cls-hbook-card">
                     <div class="curr-book-top">
-                      ${b.cover ? `<img class="curr-cover" src="${b.cover}" alt="">` : `<div class="book-placeholder"><div class="serif" style="font-size:13px">${escapeHtml(b.title)}</div></div>`}
+                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b))}" alt="">
                       <div style="min-width:0;flex:1">
                         <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
                         <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
@@ -7137,7 +7135,7 @@ function renderTeacherShell() {
             <div class="swipe-del-wrap" data-swipe-id="${b.id}">
               <div class="swipe-del-bg" data-del-btn="${b.id}">Delete</div>
               <div class="book-pick-row swipe-del-fg" style="cursor:default">
-                ${b.cover ? `<img src="${b.cover}" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
+                <img src="${escapeHtml(BOOKS.getBookCover(b))}" alt="">
                 <div style="flex:1;min-width:0">
                   <div class="app-eyebrow">${escapeHtml(b.subjects.join(', '))} · ${(b.words || []).length} words${b.syncKey ? ' · SYNCED' : ''}</div>
                   <div class="w" style="font-size:16px;font-weight:600;margin-top:1px">${escapeHtml(b.title)}</div>
@@ -7167,7 +7165,7 @@ function renderTeacherShell() {
         <button class="detail-back" id="tBackSearchBtn"><span class="ic">${ICONS.chevLeft}</span>All Books</button>
         <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
           <div style="display:flex;gap:12px;align-items:center">
-            ${tSelectedBook.cover ? `<img src="${tSelectedBook.cover}" style="width:48px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
+            <img src="${escapeHtml(BOOKS.getBookCover(tSelectedBook))}" style="width:48px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="">
             <div style="min-width:0">
               <div class="app-eyebrow">${tSelectedBook.hasFullText ? 'FULL-TEXT CLASSIC' : escapeHtml(tSelectedBook.sourceType || 'BOOK')}</div>
               <div class="serif" style="font-size:19px;line-height:1.2">${escapeHtml(tSelectedBook.title)}</div>
@@ -7258,7 +7256,7 @@ function renderTeacherShell() {
         <div class="app-list">
           ${displayResults.length ? displayResults.map((b, i) => `
             <button class="book-pick-row" data-bpick="${i}">
-              ${b.cover ? `<img src="${b.cover}" alt="">` : `<div class="book-pick-ph">${ms('menu_book')}</div>`}
+              <img src="${escapeHtml(BOOKS.getBookCover(b))}" alt="">
               <div style="flex:1;min-width:0">
                 <div class="app-eyebrow">${escapeHtml(b.subject)} · FULL TEXT</div>
                 <div class="w" style="font-size:16px;font-weight:600;margin-top:1px">${escapeHtml(b.title)}</div>
