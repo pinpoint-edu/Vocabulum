@@ -6,6 +6,7 @@ const PIPER_VOICE_ID = 'en_US-lessac-medium'
 let audioCtx = null
 let audioUnlocked = false
 let activeSourceNode = null
+let activeHtmlAudio = null
 let activeSpeakBtn = null
 let audioBufferCache = new Map()
 let cachedPiperSlugs = new Set()
@@ -99,9 +100,67 @@ function stopCurrentSource() {
     try { activeSourceNode.onended = null; activeSourceNode.stop(); activeSourceNode.disconnect() } catch {}
     activeSourceNode = null
   }
+  if (activeHtmlAudio) {
+    try { activeHtmlAudio.pause(); activeHtmlAudio.currentTime = 0 } catch {}
+    activeHtmlAudio = null
+  }
   if (activeSpeakBtn) {
     activeSpeakBtn.classList.remove('speaking')
     activeSpeakBtn = null
+  }
+}
+
+function bufferToWavBlob(buffer) {
+  const numCh = buffer.numberOfChannels || 1
+  const rate = buffer.sampleRate || 22050
+  const len = buffer.length
+  const dataLen = len * numCh * 2
+  const ab = new ArrayBuffer(44 + dataLen)
+  const v = new DataView(ab)
+  const wr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)) }
+  wr(0, 'RIFF'); v.setUint32(4, 36 + dataLen, true); wr(8, 'WAVE'); wr(12, 'fmt ')
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, numCh, true)
+  v.setUint32(24, rate, true); v.setUint32(28, rate * numCh * 2, true)
+  v.setUint16(32, numCh * 2, true); v.setUint16(34, 16, true)
+  wr(36, 'data'); v.setUint32(40, dataLen, true)
+  const chs = Array.from({ length: numCh }, (_, c) => buffer.getChannelData(c))
+  let pos = 44
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < numCh; c++) {
+      const s = Math.max(-1, Math.min(1, chs[c][i]))
+      v.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7fff, true)
+      pos += 2
+    }
+  }
+  return new Blob([ab], { type: 'audio/wav' })
+}
+
+async function playSlowPitchPreserved(buffer, btn) {
+  try {
+    const url = URL.createObjectURL(bufferToWavBlob(buffer))
+    const a = new Audio(url)
+    a.playbackRate = 0.75
+    a.defaultPlaybackRate = 0.75
+    a.preservesPitch = true
+    a.webkitPreservesPitch = true
+    a.mozPreservesPitch = true
+    activeHtmlAudio = a
+    activeSpeakBtn = btn || null
+    if (btn) btn.classList.add('speaking')
+    return await new Promise(resolve => {
+      const finish = ok => {
+        URL.revokeObjectURL(url)
+        if (activeHtmlAudio === a) activeHtmlAudio = null
+        if (btn) btn.classList.remove('speaking')
+        if (activeSpeakBtn === btn) activeSpeakBtn = null
+        resolve(ok)
+      }
+      a.onended = () => finish(true)
+      a.onerror = () => finish(false)
+      a.play().catch(() => finish(false))
+    })
+  } catch {
+    return false
   }
 }
 
@@ -131,6 +190,10 @@ async function playAudioBuffer(buffer, btn) {
   if (!ctx || !buffer) return false
   // Stop any previous sound WITHOUT suspending audioCtx (suspending blocks playback on iOS Safari!)
   stopCurrentSource()
+  if (slowMode) {
+    const ok = await playSlowPitchPreserved(buffer, btn)
+    if (ok) return true
+  }
   if (ctx.state === 'suspended') {
     try { await ctx.resume() } catch {}
   }
@@ -138,6 +201,7 @@ async function playAudioBuffer(buffer, btn) {
   return new Promise(resolve => {
     const src = ctx.createBufferSource()
     src.buffer = buffer
+    if (slowMode) src.playbackRate.value = 0.75
     src.connect(ctx.destination)
     activeSourceNode = src
     activeSpeakBtn = btn || null
