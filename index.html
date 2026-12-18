@@ -23,20 +23,29 @@
 try{var s=JSON.parse(localStorage.getItem('vocabulum_pwa_v2')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.setAttribute('data-theme',s.theme);}catch(e){}
 </script>
 <style>
-#appBootSplash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#efe5cf;transition:opacity .22s ease,visibility .22s ease}
-html[data-theme="dark"] #appBootSplash{background:#161310}
-html[data-theme="mesa"] #appBootSplash{background:#8a3122}
-@media(prefers-color-scheme:dark){html:not([data-theme="light"]):not([data-theme="mesa"]) #appBootSplash{background:#161310}}
+#appBootSplash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#efe5cf;color:#6f6350;font-family:-apple-system,BlinkMacSystemFont,'Geist',sans-serif;transition:opacity .22s ease,visibility .22s ease}
+html[data-theme="dark"] #appBootSplash{background:#161310;color:#b8ad9c}
+html[data-theme="mesa"] #appBootSplash{background:#8a3122;color:#eed5c7}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]):not([data-theme="mesa"]) #appBootSplash{background:#161310;color:#b8ad9c}}
 #appBootSplash.hide{opacity:0;visibility:hidden;pointer-events:none}
-#appBootSplash .boot-seal{width:64px;height:64px;animation:bootPulse 1.3s ease-in-out infinite}
-@keyframes bootPulse{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.06);opacity:1}}
+#appBootSplash .boot-wm{height:56px;width:auto;animation:bootPulse 1.4s ease-in-out infinite}
+#appBootSplash .boot-wm-dark{display:none}
+html[data-theme="dark"] #appBootSplash .boot-wm-light,html[data-theme="mesa"] #appBootSplash .boot-wm-light{display:none}
+html[data-theme="dark"] #appBootSplash .boot-wm-dark,html[data-theme="mesa"] #appBootSplash .boot-wm-dark{display:block}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]):not([data-theme="mesa"]) #appBootSplash .boot-wm-light{display:none}html:not([data-theme="light"]):not([data-theme="mesa"]) #appBootSplash .boot-wm-dark{display:block}}
+#appBootSplash .boot-loading{font-size:13.5px;font-weight:600;letter-spacing:.03em;opacity:.88}
+#appBootSplash .boot-loading::after{content:'.';display:inline-block;min-width:1.2em;text-align:left;animation:bootDots 1.1s steps(1,end) infinite}
+@keyframes bootPulse{0%,100%{transform:scale(1);opacity:.92}50%{transform:scale(1.03);opacity:1}}
+@keyframes bootDots{0%,32%{content:'.'}33%,65%{content:'..'}66%,100%{content:'...'}}
 </style>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
 <div id="appBootSplash" aria-hidden="true">
-  <img class="boot-seal" src="/assets/logos/seal/mesa/vocabulum-mesa.svg" alt="">
+  <img class="boot-wm boot-wm-light" src="/assets/logos/wordmark/mesa/vocabulum-wordmark-mesa-light.svg" alt="Vocabulum">
+  <img class="boot-wm boot-wm-dark" src="/assets/logos/wordmark/mesa/vocabulum-wordmark-mesa-dark.svg" alt="Vocabulum">
+  <div class="boot-loading">Loading</div>
 </div>
 
 <div class="app-shell" id="appShell">
