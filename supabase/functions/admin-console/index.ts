@@ -297,6 +297,156 @@ Deno.serve(async req => {
     return json({ ok: true })
   }
 
+  if (action === 'clean-data-tables') {
+    const dryRun = Boolean(body.dryRun)
+    const report: Record<string, number> = {
+      orphanClasses: 0,
+      orphanMemberships: 0,
+      orphanWordProgress: 0,
+      orphanProfiles: 0,
+      staleProfileItems: 0,
+      expiredChallenges: 0,
+      orphanPasskeys: 0,
+      orphanPushSubs: 0,
+      emptyCacheRows: 0
+    }
+
+    // 1. Live auth users
+    const liveUserIds = new Set<string>()
+    let page = 1
+    while (page <= 20) {
+      const { data: uPage, error: uErr } = await admin.auth.admin.listUsers({ page, perPage: 500 })
+      if (uErr || !uPage?.users?.length) break
+      for (const u of uPage.users) liveUserIds.add(u.id)
+      if (uPage.users.length < 500) break
+      page++
+    }
+
+    // 2. Orphaned classes (teacher no longer exists)
+    const { data: allClasses } = await admin.from('classes').select('id, teacher_id')
+    const liveClassIds = new Set<string>()
+    const deadClassIds: string[] = []
+    for (const c of (allClasses || [])) {
+      const dead = liveUserIds.size > 0 && (!c.teacher_id || !liveUserIds.has(c.teacher_id))
+      if (dead) deadClassIds.push(c.id)
+      else liveClassIds.add(c.id)
+    }
+    report.orphanClasses = deadClassIds.length
+    if (!dryRun && deadClassIds.length) {
+      await admin.from('classes').delete().in('id', deadClassIds)
+    }
+
+    // 3. Orphaned class_memberships
+    const { data: allMem } = await admin.from('class_memberships').select('class_id, student_id')
+    const deadMem = (allMem || []).filter(m =>
+      !liveClassIds.has(m.class_id) || (liveUserIds.size > 0 && !liveUserIds.has(m.student_id))
+    )
+    report.orphanMemberships = deadMem.length
+    if (!dryRun && deadMem.length) {
+      for (const m of deadMem) {
+        await admin.from('class_memberships').delete().eq('class_id', m.class_id).eq('student_id', m.student_id)
+      }
+    }
+
+    // 4. Orphaned word_progress (dead user or deleted class_id)
+    const { data: allProg } = await admin.from('word_progress').select('user_id, word_id, class_id')
+    const deadProg = (allProg || []).filter(p =>
+      (liveUserIds.size > 0 && !liveUserIds.has(p.user_id)) ||
+      (p.class_id && String(p.class_id).trim() !== '' && !liveClassIds.has(String(p.class_id).trim()))
+    )
+    report.orphanWordProgress = deadProg.length
+    if (!dryRun && deadProg.length) {
+      for (const p of deadProg) {
+        await admin.from('word_progress').delete().eq('user_id', p.user_id).eq('word_id', p.word_id)
+      }
+    }
+
+    // 5. Orphaned user_profiles + stale class-linked items inside state_json
+    const { data: allProfs } = await admin.from('user_profiles').select('user_id, state_json')
+    for (const prof of (allProfs || [])) {
+      if (liveUserIds.size > 0 && !liveUserIds.has(prof.user_id)) {
+        report.orphanProfiles++
+        if (!dryRun) await admin.from('user_profiles').delete().eq('user_id', prof.user_id)
+        continue
+      }
+      const sj = prof.state_json && typeof prof.state_json === 'object' ? structuredClone(prof.state_json) : null
+      if (!sj) continue
+      let changed = false
+
+      // Prune studentClasses pointing to deleted remote classes
+      if (Array.isArray(sj.studentClasses)) {
+        const before = sj.studentClasses.length
+        sj.studentClasses = sj.studentClasses.filter((c: any) => !c?.remoteId || liveClassIds.has(c.remoteId))
+        if (sj.studentClasses.length !== before) {
+          report.staleProfileItems += (before - sj.studentClasses.length)
+          changed = true
+        }
+      }
+
+      const validLocalIds = new Set<string>(liveClassIds)
+      for (const c of (Array.isArray(sj.teacherClasses) ? sj.teacherClasses : [])) {
+        if (c?.id) validLocalIds.add(c.id)
+        if (c?.remoteId) validLocalIds.add(c.remoteId)
+      }
+      for (const c of (Array.isArray(sj.studentClasses) ? sj.studentClasses : [])) {
+        if (c?.id) validLocalIds.add(c.id)
+        if (c?.remoteId) validLocalIds.add(c.remoteId)
+      }
+
+      for (const arrKey of ['assignedBooks', 'customWords', 'customSets']) {
+        if (Array.isArray(sj[arrKey])) {
+          const before = sj[arrKey].length
+          sj[arrKey] = sj[arrKey].filter((item: any) => !item?.classId || validLocalIds.has(item.classId))
+          if (sj[arrKey].length !== before) {
+            report.staleProfileItems += (before - sj[arrKey].length)
+            changed = true
+          }
+        }
+      }
+
+      if (changed && !dryRun) {
+        await admin.from('user_profiles').update({ state_json: sj, updated_at: new Date().toISOString() }).eq('user_id', prof.user_id)
+      }
+    }
+
+    // 6. Expired webauthn_challenges (older than 1 hour)
+    const cutoffIso = new Date(Date.now() - 3600 * 1000).toISOString()
+    const { data: oldChal } = await admin.from('webauthn_challenges').select('id').lt('created_at', cutoffIso)
+    report.expiredChallenges = (oldChal || []).length
+    if (!dryRun && report.expiredChallenges) {
+      await admin.from('webauthn_challenges').delete().lt('created_at', cutoffIso)
+    }
+
+    // 7. Orphaned user_passkeys & push_subscriptions
+    if (liveUserIds.size > 0) {
+      const { data: allPk } = await admin.from('user_passkeys').select('id, user_id')
+      const deadPk = (allPk || []).filter(k => !liveUserIds.has(k.user_id)).map(k => k.id)
+      report.orphanPasskeys = deadPk.length
+      if (!dryRun && deadPk.length) await admin.from('user_passkeys').delete().in('id', deadPk)
+
+      const { data: allPush } = await admin.from('push_subscriptions').select('user_id, endpoint')
+      const deadPush = (allPush || []).filter(s => !liveUserIds.has(s.user_id) || !String(s.endpoint || '').trim())
+      report.orphanPushSubs = deadPush.length
+      if (!dryRun && deadPush.length) {
+        for (const s of deadPush) {
+          await admin.from('push_subscriptions').delete().eq('user_id', s.user_id).eq('endpoint', s.endpoint)
+        }
+      }
+    }
+
+    // 8. Empty/broken cache rows
+    const { data: badDefs } = await admin.from('word_definitions_cache').select('word_key, def')
+    const emptyDefKeys = (badDefs || []).filter(r => !String(r.def || '').trim()).map(r => r.word_key)
+    const { data: badEx } = await admin.from('word_examples_cache').select('word_key, examples')
+    const emptyExKeys = (badEx || []).filter(r => !Array.isArray(r.examples) || r.examples.length === 0).map(r => r.word_key)
+    report.emptyCacheRows = emptyDefKeys.length + emptyExKeys.length
+    if (!dryRun && emptyDefKeys.length) await admin.from('word_definitions_cache').delete().in('word_key', emptyDefKeys)
+    if (!dryRun && emptyExKeys.length) await admin.from('word_examples_cache').delete().in('word_key', emptyExKeys)
+
+    const total = Object.values(report).reduce((a, b) => a + b, 0)
+    return json({ ok: true, dryRun, total, report })
+  }
+
   if (action === 'revoke-district-admin') {
     const id = String(body.id || '')
     if (!id) return json({ error: 'Missing id' }, 400)

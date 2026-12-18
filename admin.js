@@ -25,6 +25,8 @@ function resolveLockedFrom(msg) {
 let districtAdmins = []
 let platformAdmins = []
 let exampleReports = []
+let cleanDbResult = null
+let cleanDbBusy = false
 let schoolOverview = null
 let schoolLookup = ''
 
@@ -521,6 +523,37 @@ function renderDevTab() {
       </div>
 
       <div class="app-card set-card">
+        <div class="app-eyebrow set-label">${ms('database', 'ms-xs')} Clean Data Tables</div>
+        <div class="app-pos" style="line-height:1.45">Removes orphaned or dead database records: deleted-class word progress, dead class memberships, stale class books/words/sets in user profiles, expired passkey challenges, orphaned passkeys/push subscriptions, and empty cache rows.</div>
+        <div class="app-btns">
+          <button type="button" class="app-btn" id="admScanDbBtn" ${cleanDbBusy ? 'disabled' : ''}>${ms('search', 'ms-sm')} ${cleanDbBusy ? 'Working...' : 'Scan Tables'}</button>
+          <button type="button" class="app-btn p" id="admCleanDbBtn" ${cleanDbBusy ? 'disabled' : ''}>${ms('delete_sweep', 'ms-sm')} ${cleanDbBusy ? 'Cleaning...' : 'Clean Data Tables'}</button>
+        </div>
+        ${cleanDbResult ? (() => {
+          const r = cleanDbResult.report || {}
+          const rows = [
+            ['Orphaned classes', r.orphanClasses || 0],
+            ['Orphaned memberships', r.orphanMemberships || 0],
+            ['Dead word progress rows', r.orphanWordProgress || 0],
+            ['Orphaned user profiles', r.orphanProfiles || 0],
+            ['Stale profile items (books/words/sets)', r.staleProfileItems || 0],
+            ['Expired passkey challenges', r.expiredChallenges || 0],
+            ['Orphaned passkeys', r.orphanPasskeys || 0],
+            ['Orphaned push subscriptions', r.orphanPushSubs || 0],
+            ['Empty cache rows', r.emptyCacheRows || 0]
+          ]
+          return `
+            <div style="margin-top:6px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--inset);display:flex;flex-direction:column;gap:6px">
+              <div style="font-weight:600;font-size:13px">${cleanDbResult.dryRun ? `Scan complete: ${cleanDbResult.total} dead record${cleanDbResult.total === 1 ? '' : 's'} found` : `Cleaned ${cleanDbResult.total} dead record${cleanDbResult.total === 1 ? '' : 's'}`}</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 16px;font-size:12px;color:var(--mute)">
+                ${rows.map(([lbl, cnt]) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${lbl}</span><b style="color:${cnt > 0 ? 'var(--red)' : 'var(--ink)'}">${cnt}</b></div>`).join('')}
+              </div>
+            </div>
+          `
+        })() : ''}
+      </div>
+
+      <div class="app-card set-card">
         <div class="app-eyebrow set-label">${ms('cleaning_services', 'ms-xs')} Cache &amp; Service Worker</div>
         <div class="app-pos" style="line-height:1.45">Clear browser caches on this device and force-reload the latest production build.</div>
         <button type="button" class="app-btn" id="admClearCacheBtn" style="align-self:flex-start;padding:9px 16px">${ms('refresh', 'ms-sm')} Purge Cache &amp; Reload</button>
@@ -922,6 +955,23 @@ function bindEvents(root) {
     render()
     showToast(`District Plan: ${state.districtPlan ? 'ON' : 'OFF'}`)
   }
+  const runDbClean = async dryRun => {
+    if (cleanDbBusy) return
+    cleanDbBusy = true
+    render()
+    const res = await DB.callAdminConsole({ action: 'clean-data-tables', dryRun })
+    cleanDbBusy = false
+    if (res?.error) { render(); return showToast(res.error) }
+    cleanDbResult = res
+    render()
+    showToast(dryRun
+      ? `Found ${res.total || 0} dead record${res.total === 1 ? '' : 's'}`
+      : `Cleaned ${res.total || 0} dead record${res.total === 1 ? '' : 's'}`)
+  }
+  const scanDbBtn = root.querySelector('#admScanDbBtn')
+  if (scanDbBtn) scanDbBtn.onclick = () => runDbClean(true)
+  const cleanDbBtn = root.querySelector('#admCleanDbBtn')
+  if (cleanDbBtn) cleanDbBtn.onclick = () => runDbClean(false)
   const clrCache = root.querySelector('#admClearCacheBtn')
   if (clrCache) clrCache.onclick = async () => {
     if ('caches' in window) {
