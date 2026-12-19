@@ -4969,7 +4969,7 @@ function render() {
       for (const s of (state.customSets || [])) {
         if (Array.isArray(s.words)) s.words = s.words.filter(w => w && w.id !== wid)
       }
-      if (dDetailWordId === wid) dDetailWordId = null
+      if (activeDetailId === wid) activeDetailId = null
       saveState()
       deps.syncPublishedTeacherClasses?.(getTeacherClasses())
       renderAll()

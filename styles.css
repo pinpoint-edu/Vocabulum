@@ -3622,12 +3622,12 @@ body.desktop-mode .topic-strip {
   border-radius: 13px;
 }
 .dk-sidebar.collapsed .dk-side-cls-ic {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
 }
 .dk-sidebar.collapsed .dk-side-cls-ic .material-symbols-rounded {
-  font-size: 21px;
+  font-size: 26px;
 }
 .dk-float-tip {
   position: fixed;
@@ -4573,13 +4573,13 @@ body.desktop-mode textarea:focus-visible {
   max-height: 320px;
 }
 .dk-side-cls-btn {
-  padding: 7px 9px !important;
+  padding: 6px 9px !important;
   gap: 9px !important;
 }
 .dk-side-cls-ic {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -4588,7 +4588,7 @@ body.desktop-mode textarea:focus-visible {
   box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
 }
 .dk-side-cls-ic .material-symbols-rounded {
-  font-size: 20px;
+  font-size: 26px;
 }
 .dk-side-cls-btn.on .dk-side-cls-ic {
   box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--red);
