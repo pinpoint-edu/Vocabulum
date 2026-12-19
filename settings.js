@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.58'
-const APP_BUILD = 'vocabulum-pwa-v198'
+const APP_VERSION = '1.2.59'
+const APP_BUILD = 'vocabulum-pwa-v199'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -431,7 +431,7 @@ function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
               <button type="button" class="icon-opt ${activeIcon === ic.id ? 'on' : ''}" data-set-icon="${ic.id}">
-                <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}.svg?v=153" alt="${ic.label}">
+                <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
                 <span>${ic.label}</span>
               </button>
             `).join('')}

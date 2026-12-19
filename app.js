@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.58'
-const APP_BUILD = 'vocabulum-pwa-v198'
+const APP_VERSION = '1.2.59'
+const APP_BUILD = 'vocabulum-pwa-v199'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -3209,7 +3209,7 @@ function openSettingsSheet() {
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
               <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
-                <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}.svg?v=153" alt="${ic.label}">
+                <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
                 <span>${ic.label}</span>
               </button>
             `).join('')}
@@ -3324,7 +3324,7 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
         <div class="icon-picker-grid">
           ${APP_ICONS.map(ic => `
             <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
-              <img src="assets/icon-${ic.id}-192.png" alt="${ic.label}">
+              <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
               <span>${ic.label}</span>
             </button>
           `).join('')}
@@ -6962,6 +6962,11 @@ function renderTeacherShell() {
               <div class="cls-dots-wrap">
                 <button class="cls-dots-btn" data-tcls-menu-btn="${escapeHtml(openTCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                 <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(openTCls.id)}">
+                  ${clsWords.length ? `<button type="button" id="tMobSmartboardBtn">${ms('cast', 'ms-xs')} Smartboard</button>` : ''}
+                  <button type="button" id="tMobToggleLockBtn">${ms(openTCls.joinLocked ? 'lock_open' : 'lock', 'ms-xs')} ${openTCls.joinLocked ? 'Unlock Joining' : 'Lock Joining'}</button>
+                  ${state.districtPlan ? `<button type="button" data-open-sync="${openTCls.id}">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>` : ''}
+                  ${openTCls.gcCourseId ? `<button type="button" id="tMobileGcResync">${ms('group_add', 'ms-xs')} Sync Roster</button><button type="button" id="tMobileGcPassback">${ms('publish', 'ms-xs')} Passback Grades</button>` : ''}
+                  <div class="cls-menu-sep"></div>
                   <button type="button" data-t-copyinv="${escapeHtml(openTCls.id)}">${ms('link', 'ms-xs')} Invite Link</button>
                   <button type="button" data-t-regencode="${escapeHtml(openTCls.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
                   <button type="button" data-t-editcls="${escapeHtml(openTCls.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
@@ -6975,21 +6980,6 @@ function renderTeacherShell() {
             <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${openTCls.gcCourseId ? `GOOGLE CLASSROOM · ${activeRoster.length} STUDENTS` : escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASSROOM')} · ${clsSets.length} SET${clsSets.length === 1 ? '' : 'S'} · ${clsBooks.length} BOOK${clsBooks.length === 1 ? '' : 'S'}</div>
             <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openTCls.name)}</div>
             ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
-            <div class="app-btns" style="margin-top:12px">
-              ${clsWords.length ? `<button class="app-btn" id="tMobSmartboardBtn" style="background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.45);color:#fff;font-size:13px;font-weight:700">${ms('cast', 'ms-xs')} Smartboard</button>` : ''}
-              <button class="app-btn" id="tMobToggleLockBtn" style="${openTCls.joinLocked ? 'background:#fff;color:#8a3122;border-color:#fff' : 'background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.32);color:#fff'};font-size:13px;font-weight:700">${ms(openTCls.joinLocked ? 'lock' : 'lock_open', 'ms-xs')} ${openTCls.joinLocked ? 'Join Locked' : 'Lock Join'}</button>
-            </div>
-            ${state.districtPlan ? `
-              <div class="app-btns" style="margin-top:12px">
-                <button class="app-btn" data-open-sync="${openTCls.id}" style="background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.32);color:#fff;font-size:13px">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>
-              </div>
-            ` : ''}
-            ${openTCls.gcCourseId ? `
-              <div class="app-btns" style="margin-top:8px">
-                <button class="app-btn" id="tMobileGcResync" style="background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff;font-size:12.5px">${ms('group_add', 'ms-xs')} Sync Roster</button>
-                <button class="app-btn" id="tMobileGcPassback" style="background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff;font-size:12.5px">${ms('publish', 'ms-xs')} Passback Grades</button>
-              </div>
-            ` : ''}
             <div class="dk-gc-tabs" style="margin-top:12px">
               <button class="${mobTeacherClsTab === 'sets' ? 'on' : ''}" data-tcls-tab="sets">${ms('library_books', 'ms-xs')} Sets &amp; Books</button>
               <button class="${mobTeacherClsTab === 'words' ? 'on' : ''}" data-tcls-tab="words">${ms('spellcheck', 'ms-xs')} Words (${clsWords.length})</button>
@@ -7508,6 +7498,7 @@ function renderTeacherShell() {
       deleteTeacherClassById(id)
     }
   })
+  shell.querySelectorAll('.cls-dots-menu button').forEach(b => b.addEventListener('click', () => shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))))
   const tBackCls = shell.querySelector('#tBackClassesBtn')
   if (tBackCls) tBackCls.onclick = () => { openTeacherClassId = null; renderTeacherShell() }
   const tCopyInv = shell.querySelector('#tCopyInviteBtn')

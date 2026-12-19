@@ -2035,9 +2035,13 @@ button, input, select, textarea { font-family: inherit; }
 }
 .icon-opt:active { transform: scale(.94); }
 .icon-opt img {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  image-rendering: auto;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 14px;
   border: 1px solid var(--line);
   box-shadow: 0 2px 6px rgba(42, 32, 24, .14);
 }
@@ -6261,3 +6265,5 @@ body.desktop-mode .sheet.pq-fullscreen {
   width: 48px !important;
   height: 48px !important;
 }
+
+.cls-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }

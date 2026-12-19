@@ -22,6 +22,7 @@ let composeDraft = {
   ...(_savedAdminDraft.composeDraft && typeof _savedAdminDraft.composeDraft === 'object' ? _savedAdminDraft.composeDraft : {})
 }
 let inlineReplyOpen = false
+let mobAdminOpen = false
 function saveAdminDrafts() {
   try {
     localStorage.setItem(ADMIN_DRAFTS_KEY, JSON.stringify({
@@ -706,27 +707,59 @@ function render() {
       </div>
     `
   } else {
-    root.innerHTML = `
-      <div class="mob-set-shell">
-        <div class="mob-set-head">
-          <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
-          <div class="app-brand" style="font-size:20px">${status.isPlatformAdmin ? 'Admin' : 'District'}</div>
-          <a class="gear-btn" href="/settings" style="width:34px;height:34px;text-decoration:none" aria-label="Settings">${ms('settings', 'ms-sm')}</a>
+    const subs = {
+      mail: 'Inbox, sent, compose & reply',
+      reports: 'Review flagged example sentences',
+      districts: 'Approve & revoke district admins',
+      school: status.isPlatformAdmin ? 'Inspect schools & lock class joining' : 'Classes, teachers & students',
+      admins: 'Platform admin approvals',
+      dev: 'Preview roles, clean tables, purge cache'
+    }
+    const showList = !mobAdminOpen && tabs.length > 1
+    const tabLabel = tabs.find(t => t.id === activeTab)?.label || 'Console'
+    if (showList) {
+      root.innerHTML = `
+        <div class="mob-set-shell">
+          <div class="mob-set-head">
+            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
+            <div class="app-brand" style="font-size:21px">${status.isPlatformAdmin ? 'Admin Console' : 'District Console'}</div>
+            <a class="gear-btn" href="/settings" style="width:34px;height:34px;text-decoration:none" aria-label="Settings">${ms('settings', 'ms-sm')}</a>
+          </div>
+          <div class="mob-set-group">
+            ${tabs.map(t => `
+              <button type="button" class="mob-set-row" data-atab="${t.id}">
+                <span class="mob-set-ic">${ms(t.icon, 'ms-sm')}</span>
+                <span class="mob-set-txt"><b>${t.label}</b><small>${escapeHtml(subs[t.id] || '')}</small></span>
+                <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+              </button>
+            `).join('')}
+          </div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${tabs.map(t => `<button type="button" class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-atab="${t.id}">${ms(t.icon, 'ms-xs')} ${t.label}</button>`).join('')}
+      `
+    } else {
+      root.innerHTML = `
+        <div class="mob-set-shell">
+          <div class="mob-set-head">
+            ${tabs.length > 1
+              ? `<button type="button" class="detail-back" id="admMobBack" style="margin:0">${ms('arrow_back', 'ms-sm')} Admin</button>`
+              : `<a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>`}
+            <div class="app-brand" style="font-size:19px">${escapeHtml(tabLabel)}</div>
+            <span style="width:62px"></span>
+          </div>
+          <div class="mob-set-body">${bodyHtml}</div>
         </div>
-        <div class="mob-set-body">${bodyHtml}</div>
-      </div>
-    `
+      `
+    }
   }
 
   bindEvents(root)
 }
 
 function bindEvents(root) {
+  const mobBackBtn = root.querySelector('#admMobBack')
+  if (mobBackBtn) mobBackBtn.onclick = () => { mobAdminOpen = false; openMsg = null; composeOpen = false; render() }
   root.querySelectorAll('[data-atab]').forEach(btn => {
-    btn.onclick = () => { activeTab = btn.dataset.atab; render(); loadTabData() }
+    btn.onclick = () => { activeTab = btn.dataset.atab; mobAdminOpen = true; render(); loadTabData() }
   })
   root.querySelectorAll('[data-gm-folder]').forEach(btn => {
     btn.onclick = () => {
