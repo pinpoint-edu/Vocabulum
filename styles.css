@@ -6240,3 +6240,23 @@ body.desktop-mode .sheet.pq-fullscreen {
   font-size: 12px;
   color: var(--mute);
 }
+
+/* Sidebar class icons: large, forced sizes so subject glyphs are clearly readable */
+.dk-sidebar .dk-side-cls-btn .dk-side-cls-ic {
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
+  border-radius: 12px !important;
+  flex: none !important;
+}
+.dk-sidebar .dk-side-cls-btn .dk-side-cls-ic .material-symbols-rounded {
+  font-size: 30px !important;
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 40;
+}
+.dk-sidebar.collapsed .dk-side-cls-btn {
+  width: 48px !important;
+  height: 48px !important;
+}
