@@ -1,14 +1,19 @@
 ;(() => {
 const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v2'
 const PIPER_MODEL_CACHE = 'vocabulum-piper-model-v1'
-const PIPER_VOICE_ID = 'en_US-lessac-medium'
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+const PIPER_VOICE_ID = IS_IOS ? 'en_US-lessac-low' : 'en_US-lessac-medium'
+const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'
 
 let audioCtx = null
 let audioUnlocked = false
+let htmlAudioEl = null
+let htmlAudioUnlocked = false
 let activeSourceNode = null
 let activeHtmlAudio = null
 let activeSpeakBtn = null
 let audioBufferCache = new Map()
+let audioBlobCache = new Map()
 let cachedPiperSlugs = new Set()
 let piperSession = null
 let piperLoading = null
@@ -62,9 +67,70 @@ function setAudioSessionType(type) {
   } catch {}
 }
 
+function unlockHtmlAudio() {
+  try {
+    if (!htmlAudioEl) {
+      htmlAudioEl = document.createElement('audio')
+      htmlAudioEl.setAttribute('playsinline', '')
+      htmlAudioEl.preload = 'auto'
+    }
+    if (!htmlAudioUnlocked) {
+      htmlAudioEl.src = SILENT_WAV_URI
+      htmlAudioEl.muted = true
+      const p = htmlAudioEl.play()
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          htmlAudioEl.pause()
+          htmlAudioEl.muted = false
+          htmlAudioUnlocked = true
+        }).catch(() => { htmlAudioEl.muted = false })
+      } else {
+        htmlAudioEl.muted = false
+        htmlAudioUnlocked = true
+      }
+    }
+  } catch {}
+  return htmlAudioEl
+}
+
+function playBlobViaHtmlAudio(blob, btn) {
+  return new Promise(resolve => {
+    try {
+      const el = unlockHtmlAudio()
+      if (!el || !blob) return resolve(false)
+      stopCurrentSource()
+      const url = URL.createObjectURL(blob)
+      el.src = url
+      el.muted = false
+      el.preservesPitch = true
+      el.webkitPreservesPitch = true
+      el.playbackRate = slowMode ? 0.75 : 1.0
+      activeHtmlAudio = el
+      activeSpeakBtn = btn || null
+      if (btn) btn.classList.add('speaking')
+      const done = ok => {
+        el.onended = null
+        el.onerror = null
+        if (activeHtmlAudio === el) activeHtmlAudio = null
+        if (btn) btn.classList.remove('speaking')
+        if (activeSpeakBtn === btn) activeSpeakBtn = null
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        resolve(ok)
+      }
+      el.onended = () => done(true)
+      el.onerror = () => done(false)
+      const p = el.play()
+      if (p && typeof p.catch === 'function') p.catch(() => done(false))
+    } catch {
+      resolve(false)
+    }
+  })
+}
+
 function getAudioCtx() {
   // 'playback' ensures pronunciation is audible even when iPhone is on Silent/Vibrate
   setAudioSessionType('playback')
+  unlockHtmlAudio()
   if (!audioCtx) {
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (Ctx) audioCtx = new Ctx()
@@ -187,17 +253,19 @@ window.addEventListener('pagehide', stopAllAudio)
 
 async function playAudioBuffer(buffer, btn) {
   const ctx = getAudioCtx()
-  if (!ctx || !buffer) return false
+  if (!buffer) return false
   // Stop any previous sound WITHOUT suspending audioCtx (suspending blocks playback on iOS Safari!)
   stopCurrentSource()
   if (slowMode) {
     const ok = await playSlowPitchPreserved(buffer, btn)
     if (ok) return true
   }
-  if (ctx.state === 'suspended') {
+  if (ctx && ctx.state === 'suspended') {
     try { await ctx.resume() } catch {}
   }
-  if (ctx.state !== 'running') return false
+  if (!ctx || ctx.state !== 'running') {
+    return playBlobViaHtmlAudio(bufferToWavBlob(buffer), btn)
+  }
   return new Promise(resolve => {
     const src = ctx.createBufferSource()
     src.buffer = buffer
@@ -306,6 +374,7 @@ async function loadCachedPiperIndex() {
 
 async function savePiperAudio(slug, wavBlob) {
   if (!wavBlob) return null
+  audioBlobCache.set(slug, wavBlob)
   if ('caches' in window) {
     try {
       const cache = await caches.open(CUSTOM_AUDIO_CACHE)
@@ -415,6 +484,9 @@ function speakWord(word, btn) {
         const buf = await savePiperAudio(slug, wavBlob)
         if (buf) {
           const ok = await playAudioBuffer(buf, btn)
+          if (ok) return
+        } else if (wavBlob) {
+          const ok = await playBlobViaHtmlAudio(wavBlob, btn)
           if (ok) return
         }
       } catch {}
