@@ -158,9 +158,14 @@ let dPdfScope = 'chapters' // 'chapters' | 'pages'
 let dPdfPagesInp = ''
 let dPdfSelectedChIdxs = new Set([0])
 let dWordCount = 10
+let dMobDrawerOpen = false
+
+function isPhoneViewport() {
+  return window.innerWidth < 860 || window.navigator.standalone === true
+}
 
 function isDesktopViewport() {
-  return window.innerWidth >= 860 && !(window.navigator.standalone === true)
+  return true
 }
 
 function isDesktopAuthed() {

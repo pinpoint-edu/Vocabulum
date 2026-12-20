@@ -1313,3 +1313,206 @@
 @media (max-width: 1020px) {
   .create-hub-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Unified Responsive Phone Mode (< 860px / Standalone PWA) ---------- */
+.mob-top-bar, .mob-bot-bar, .mob-drawer-bd { display: none; }
+
+body.phone-mode .desktop-shell.active {
+  display: block;
+  min-height: 100dvh;
+}
+body.phone-mode .mob-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+body.phone-mode .mob-top-wm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+}
+body.phone-mode .mob-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+}
+body.phone-mode .mob-drawer-bd {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(20, 15, 10, .46);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+body.phone-mode .mob-drawer-bd.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+body.phone-mode .dk-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(290px, 84vw);
+  z-index: 70;
+  transform: translateX(-105%);
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .28);
+  padding-top: calc(16px + env(safe-area-inset-top));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+body.phone-mode .dk-sidebar.mob-open {
+  transform: translateX(0);
+}
+body.phone-mode .dk-main {
+  margin-left: 0 !important;
+  width: 100%;
+  padding: 14px 14px calc(86px + env(safe-area-inset-bottom)) !important;
+  overflow-x: hidden;
+}
+body.phone-mode .dk-inner {
+  max-width: 100%;
+  gap: 14px;
+}
+body.phone-mode .dk-top {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+body.phone-mode .dk-top .app-input {
+  width: 100% !important;
+}
+body.phone-mode .dk-h1 {
+  font-size: 24px;
+}
+body.phone-mode .dk-home-grid,
+body.phone-mode .dk-simple-picker,
+body.phone-mode .dk-word-grid,
+body.phone-mode .dk-gc-grid,
+body.phone-mode .create-hub-grid,
+body.phone-mode .dk-modal-2col,
+body.phone-mode .name-row,
+body.phone-mode .cb-grid {
+  grid-template-columns: 1fr !important;
+}
+body.phone-mode .dk-gc-banner {
+  padding: 18px 16px;
+  border-radius: 18px;
+}
+body.phone-mode .dk-gc-banner h1.serif {
+  font-size: 26px !important;
+}
+body.phone-mode .dk-gc-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+body.phone-mode .dk-gc-tabs button {
+  justify-content: center;
+  padding: 8px 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.phone-mode .cls-hbook-card,
+body.phone-mode .cls-hword-card {
+  min-width: 256px;
+  max-width: 280px;
+}
+body.phone-mode .cls-words-big-card {
+  padding: 14px;
+}
+body.phone-mode .cls-words-big-head .app-input {
+  width: 100% !important;
+  flex: 1;
+}
+/* Hide desktop-only Smartboard controls on phone */
+body.phone-mode #dkClsSmartboardBtn,
+body.phone-mode #dkProjectTroubleBtn {
+  display: none !important;
+}
+/* Native bottom tab bar */
+body.phone-mode .mob-bot-bar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 20px rgba(20, 15, 10, .06);
+}
+body.phone-mode .mob-bot-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--mute);
+  font: 600 11px 'Geist', sans-serif;
+  cursor: pointer;
+}
+body.phone-mode .mob-bot-btn.on {
+  color: var(--red);
+  background: rgba(184, 74, 54, .1);
+}
+:root[data-theme="mesa"] body.phone-mode .mob-bot-btn.on {
+  color: #fbf4e4;
+  background: rgba(251, 244, 228, .18);
+}
+/* Native bottom sheet & full-screen detail overlay on phone */
+body.phone-mode .sheet-backdrop {
+  align-items: flex-end;
+  padding: 0;
+}
+body.phone-mode .sheet {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 22px 22px 0 0;
+  max-height: 92dvh;
+}
+body.phone-mode .overlay-view {
+  width: 100% !important;
+  max-width: 100% !important;
+  left: 0 !important;
+  right: 0 !important;
+  border-left: none !important;
+}
+/* Entry / Login screen mobile layout */
+body.phone-mode .dk-entry-wrap {
+  padding: 18px 16px 40px;
+}
+body.phone-mode .dk-ent-hero,
+body.phone-mode .dk-ent-grid,
+body.phone-mode .dk-ent-plans {
+  grid-template-columns: 1fr !important;
+}

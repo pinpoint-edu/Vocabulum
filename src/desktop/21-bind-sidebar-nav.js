@@ -1,3 +1,15 @@
+  // Mobile top bar + drawer bindings
+  const mobMenuBtn = shell.querySelector('#dkMobMenuBtn')
+  if (mobMenuBtn) mobMenuBtn.onclick = () => { dMobDrawerOpen = true; render() }
+  const mobBotMenu = shell.querySelector('#dkMobBotClasses')
+  if (mobBotMenu) mobBotMenu.onclick = () => { dMobDrawerOpen = true; render() }
+  const mobDrawerBd = shell.querySelector('#dkMobDrawerBd')
+  if (mobDrawerBd) mobDrawerBd.onclick = () => { dMobDrawerOpen = false; render() }
+  const mobDrawerClose = shell.querySelector('#dkMobDrawerClose')
+  if (mobDrawerClose) mobDrawerClose.onclick = () => { dMobDrawerOpen = false; render() }
+  const mobSetBtn = shell.querySelector('#dkMobSettingsBtn')
+  if (mobSetBtn) mobSetBtn.onclick = openSettingsSheet
+
   // Sidebar collapse toggle + nav bindings
   const sbToggle = shell.querySelector('#dkSidebarToggle')
   if (sbToggle) sbToggle.onclick = () => {
@@ -7,6 +19,7 @@
   }
   shell.querySelectorAll('[data-dk-nav]').forEach(btn => {
     btn.onclick = () => {
+      dMobDrawerOpen = false
       if (isTeacher) {
         state._deskTeacherTab = btn.dataset.dkNav
         if (btn.dataset.dkNav === 'classes') dOpenClassId = null
@@ -22,6 +35,7 @@
   })
   shell.querySelectorAll('[data-dk-sidecls]').forEach(btn => {
     btn.onclick = () => {
+      dMobDrawerOpen = false
       state._deskTeacherTab = 'classes'
       dOpenClassId = btn.dataset.dkSidecls
       dClassSubTab = 'books'

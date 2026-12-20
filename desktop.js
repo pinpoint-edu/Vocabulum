@@ -159,9 +159,14 @@ let dPdfScope = 'chapters' // 'chapters' | 'pages'
 let dPdfPagesInp = ''
 let dPdfSelectedChIdxs = new Set([0])
 let dWordCount = 10
+let dMobDrawerOpen = false
+
+function isPhoneViewport() {
+  return window.innerWidth < 860 || window.navigator.standalone === true
+}
 
 function isDesktopViewport() {
-  return window.innerWidth >= 860 && !(window.navigator.standalone === true)
+  return true
 }
 
 function isDesktopAuthed() {
@@ -377,9 +382,9 @@ function syncModeVisibility() {
   const desk = document.getElementById('desktopShell')
   const mob = document.getElementById('appShell')
   if (!desk || !mob) return
-  const onDesktop = isDesktopViewport()
-  document.body.classList.toggle('desktop-mode', onDesktop)
-  desk.classList.toggle('active', onDesktop)
+  document.body.classList.add('desktop-mode')
+  document.body.classList.toggle('phone-mode', isPhoneViewport())
+  desk.classList.add('active')
 }
 
 function render() {
@@ -2666,7 +2671,8 @@ function render() {
     }
   }
 
-  const collapsed = !inSettings && Boolean(state.sidebarCollapsed)
+  const isPhone = isPhoneViewport()
+  const collapsed = !isPhone && !inSettings && Boolean(state.sidebarCollapsed)
   const themeLabel = (state.theme || 'system')[0].toUpperCase() + (state.theme || 'system').slice(1)
   const settingsNavItems = [
     { id: 'account', icon: 'person', label: 'Account' },
@@ -2677,17 +2683,28 @@ function render() {
   ]
 
   shell.innerHTML = `
-    <aside class="dk-sidebar ${collapsed ? 'collapsed' : ''}">
+    ${isPhone ? `
+      <header class="mob-top-bar">
+        <button type="button" class="mob-icon-btn" id="dkMobMenuBtn" aria-label="Open menu">${ms('menu', 'ms-sm')}</button>
+        <div class="mob-top-wm">${getWordmarkHtml(28)}</div>
+        <button type="button" class="mob-icon-btn" id="dkMobSettingsBtn" aria-label="Quick Settings">${ms('settings', 'ms-sm')}</button>
+      </header>
+      <div class="mob-drawer-bd ${dMobDrawerOpen ? 'open' : ''}" id="dkMobDrawerBd"></div>
+    ` : ''}
+    <aside class="dk-sidebar ${collapsed ? 'collapsed' : ''} ${isPhone && dMobDrawerOpen ? 'mob-open' : ''}">
       <div class="dk-brand">
         ${collapsed ? `
           <button class="dk-logo-btn" id="dkSidebarToggle" data-tip="Expand Sidebar" aria-label="Expand Sidebar">
             <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
             <span class="dk-logo-overlay">${ms('left_panel_open', 'ms-sm')}</span>
           </button>
-        ` : (inSettings ? `
-          <div style="display:flex;flex-direction:column;gap:3px;min-width:0;align-items:flex-start">
-            ${getWordmarkHtml(36)}
-            <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
+        ` : (inSettings || isPhone ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px">
+            <div style="display:flex;flex-direction:column;gap:3px;min-width:0;align-items:flex-start">
+              ${getWordmarkHtml(34)}
+              <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${isTeacher ? 'Teacher Studio' : (isPhone ? 'Vocabulary' : 'for Desktop')}</div>
+            </div>
+            ${isPhone ? `<button type="button" class="mob-icon-btn" id="dkMobDrawerClose" aria-label="Close menu">${ms('close', 'ms-sm')}</button>` : ''}
           </div>
         ` : `
           <div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;align-items:flex-start">
@@ -2779,6 +2796,31 @@ function render() {
     <main class="dk-main">
       <div class="dk-inner">${mainHtml}</div>
     </main>
+    ${isPhone ? `
+      <nav class="mob-bot-bar" aria-label="Mobile navigation">
+        ${(() => {
+          const tClasses = isTeacher ? getTeacherClasses() : []
+          const hasOpenTeacherClass = isTeacher && activeTab === 'classes' && Boolean(dOpenClassId && tClasses.some(c => c.id === dOpenClassId))
+          return navItems.map(n => {
+            const isNavOn = (isTeacher && n.id === 'classes')
+              ? (activeTab === 'classes' && !hasOpenTeacherClass)
+              : (activeTab === n.id)
+            return `
+              <button type="button" class="mob-bot-btn ${isNavOn ? 'on' : ''}" data-dk-nav="${n.id}">
+                ${ms(n.icon, 'ms-sm')}
+                <span>${n.label}</span>
+              </button>
+            `
+          }).join('')
+        })()}
+        ${isTeacher ? `
+          <button type="button" class="mob-bot-btn" id="dkMobBotClasses">
+            ${ms('menu', 'ms-sm')}
+            <span>Menu</span>
+          </button>
+        ` : ''}
+      </nav>
+    ` : ''}
     ${dFullscreenCode ? `
       <div class="dk-code-fs" id="dkCodeFsOverlay">
         <div class="dk-code-fs-top">
@@ -2804,6 +2846,18 @@ function render() {
     ` : ''}
   `
 
+  // Mobile top bar + drawer bindings
+  const mobMenuBtn = shell.querySelector('#dkMobMenuBtn')
+  if (mobMenuBtn) mobMenuBtn.onclick = () => { dMobDrawerOpen = true; render() }
+  const mobBotMenu = shell.querySelector('#dkMobBotClasses')
+  if (mobBotMenu) mobBotMenu.onclick = () => { dMobDrawerOpen = true; render() }
+  const mobDrawerBd = shell.querySelector('#dkMobDrawerBd')
+  if (mobDrawerBd) mobDrawerBd.onclick = () => { dMobDrawerOpen = false; render() }
+  const mobDrawerClose = shell.querySelector('#dkMobDrawerClose')
+  if (mobDrawerClose) mobDrawerClose.onclick = () => { dMobDrawerOpen = false; render() }
+  const mobSetBtn = shell.querySelector('#dkMobSettingsBtn')
+  if (mobSetBtn) mobSetBtn.onclick = openSettingsSheet
+
   // Sidebar collapse toggle + nav bindings
   const sbToggle = shell.querySelector('#dkSidebarToggle')
   if (sbToggle) sbToggle.onclick = () => {
@@ -2813,6 +2867,7 @@ function render() {
   }
   shell.querySelectorAll('[data-dk-nav]').forEach(btn => {
     btn.onclick = () => {
+      dMobDrawerOpen = false
       if (isTeacher) {
         state._deskTeacherTab = btn.dataset.dkNav
         if (btn.dataset.dkNav === 'classes') dOpenClassId = null
@@ -2828,6 +2883,7 @@ function render() {
   })
   shell.querySelectorAll('[data-dk-sidecls]').forEach(btn => {
     btn.onclick = () => {
+      dMobDrawerOpen = false
       state._deskTeacherTab = 'classes'
       dOpenClassId = btn.dataset.dkSidecls
       dClassSubTab = 'books'
