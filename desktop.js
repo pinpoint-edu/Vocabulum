@@ -424,7 +424,7 @@ function render() {
   // Sidebar nav items
   const navItems = isTeacher ? [
     { id: 'classes', icon: 'groups', label: 'All Classes' },
-    { id: 'add', icon: 'add_circle', label: 'Assign' }
+    { id: 'add', icon: 'add_circle', label: 'Create' }
   ] : [
     { id: 'home', icon: 'home', label: 'Home' },
     { id: 'saved', icon: 'bookmark', label: 'Saved', badge: validSavedCount || '' },
@@ -1156,10 +1156,12 @@ function render() {
                               <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
                             </div>
                             <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
-                            <div class="cls-hword-src">
-                              ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
-                              <span>${escapeHtml(w.source || openStuCls.name)}</span>
-                            </div>
+                            ${wCover ? `
+                              <div class="cls-hword-src">
+                                <img src="${wCover}" alt="">
+                                <span>${escapeHtml(w.bookTitle || w.source || openStuCls.name)}</span>
+                              </div>
+                            ` : ''}
                           </div>
                         `
                       }).join('')}
@@ -1626,15 +1628,21 @@ function render() {
                 ${visSets.length ? `
                   <div class="cls-hscroll-row" id="dkTClsSetsRow">
                     ${visSets.map(s => `
-                      <div class="app-card cls-hbook-card" style="display:flex;flex-direction:column;gap:10px">
-                        <div>
-                          <div class="app-eyebrow">SHARED SET · ${(s.words || []).length} WORD${(s.words || []).length === 1 ? '' : 'S'}</div>
-                          <div class="serif" style="font-size:18px;margin:2px 0;line-height:1.2">${escapeHtml(s.name)}</div>
-                          ${s.description ? `<div class="app-pos">${escapeHtml(s.description)}</div>` : ''}
+                      <div class="app-card cls-hbook-card shared-set-card">
+                        <div class="shared-set-head">
+                          <div style="min-width:0;flex:1">
+                            <div class="shared-set-title serif">${escapeHtml(s.name)}</div>
+                            <div class="shared-set-meta">
+                              <span class="shared-set-pill">${(s.words || []).length} word${(s.words || []).length === 1 ? '' : 's'}</span>
+                              ${s.dueDate ? `<span class="shared-set-due">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(s.dueDate) : s.dueDate)}</span>` : ''}
+                            </div>
+                          </div>
                         </div>
+                        ${s.description ? `<div class="app-pos" style="font-size:12.5px;line-height:1.4">${escapeHtml(s.description)}</div>` : ''}
                         ${(s.words || []).length ? `
-                          <div class="dk-syn-chips">
+                          <div class="shared-set-chips">
                             ${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                            ${s.words.length > 5 ? `<span class="saved-word-pill" style="opacity:.7">+${s.words.length - 5}</span>` : ''}
                           </div>
                         ` : ''}
                         ${clsUnits.length ? `
@@ -1643,11 +1651,15 @@ function render() {
                             ${clsUnits.map(u => `<option value="${escapeHtml(u.id)}" ${s.unitId === u.id ? 'selected' : ''}>Group: ${escapeHtml(u.name)}</option>`).join('')}
                           </select>
                         ` : ''}
-                        <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:auto;flex-wrap:wrap">
-                          <button class="chip-btn" data-dk-exportset="${escapeHtml(s.id)}" title="Export CSV to share">${ms('download', 'ms-xs')} CSV</button>
-                          <button class="chip-btn" data-dk-printset="${escapeHtml(s.id)}">${ms('print', 'ms-xs')} Print</button>
-                          <button class="chip-btn" data-dk-editset="${escapeHtml(s.id)}">${ms('edit', 'ms-xs')} Edit</button>
-                          <button class="sq-del-btn" data-dk-delset="${escapeHtml(s.id)}" aria-label="Delete set">${ms('delete', 'ms-xs')} Delete</button>
+                        <div class="shared-set-foot">
+                          <div style="display:flex;gap:5px">
+                            <button type="button" class="chip-btn" data-dk-exportset="${escapeHtml(s.id)}" title="Export CSV to share">${ms('download', 'ms-xs')} CSV</button>
+                            <button type="button" class="chip-btn" data-dk-printset="${escapeHtml(s.id)}">${ms('print', 'ms-xs')} Print</button>
+                          </div>
+                          <div style="display:flex;gap:5px">
+                            <button type="button" class="speak-btn" data-dk-editset="${escapeHtml(s.id)}" style="width:30px;height:30px" title="Edit set" aria-label="Edit set">${ms('edit', 'ms-xs')}</button>
+                            <button type="button" class="sq-del-btn icon-only" data-dk-delset="${escapeHtml(s.id)}" title="Delete set" aria-label="Delete set">${ms('delete', 'ms-xs')}</button>
+                          </div>
                         </div>
                       </div>
                     `).join('')}
@@ -1746,10 +1758,12 @@ function render() {
                         <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
                       </div>
                       <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
-                      <div class="cls-hword-src">
-                        ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
-                        <span>${escapeHtml(w.source || openCls.name)}</span>
-                      </div>
+                      ${wCover ? `
+                        <div class="cls-hword-src">
+                          <img src="${wCover}" alt="">
+                          <span>${escapeHtml(w.bookTitle || w.source || openCls.name)}</span>
+                        </div>
+                      ` : ''}
                     </div>
                   `
                 }).join('')}
@@ -1765,73 +1779,36 @@ function render() {
                 )
               : clsWords
             return `
-            <div class="dk-simple-picker">
-              <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-                <div>
-                  <div class="app-eyebrow set-label">${ms('add_circle', 'ms-xs')} Add Word to ${escapeHtml(openCls.name)}</div>
-                  <div class="app-pos" style="font-size:12px;margin-top:2px">Leave definition or part of speech blank to auto-fill from the dictionary.</div>
-                </div>
-                <div class="name-row">
-                  <div>
-                    <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">WORD</div>
-                    <input class="app-input" id="dkClsWWord" placeholder="e.g. Pragmatic">
-                  </div>
-                  <div>
-                    <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">PART OF SPEECH</div>
-                    <select class="app-select" id="dkClsWPosSel">
-                      <option value="" ${!dClsWPosSel ? 'selected' : ''}>Auto-detect</option>
-                      <option value="n." ${dClsWPosSel === 'n.' ? 'selected' : ''}>Noun (n.)</option>
-                      <option value="v." ${dClsWPosSel === 'v.' ? 'selected' : ''}>Verb (v.)</option>
-                      <option value="adj." ${dClsWPosSel === 'adj.' ? 'selected' : ''}>Adjective (adj.)</option>
-                      <option value="adv." ${dClsWPosSel === 'adv.' ? 'selected' : ''}>Adverb (adv.)</option>
-                      <option value="prep." ${dClsWPosSel === 'prep.' ? 'selected' : ''}>Preposition (prep.)</option>
-                      <option value="conj." ${dClsWPosSel === 'conj.' ? 'selected' : ''}>Conjunction (conj.)</option>
-                      <option value="interj." ${dClsWPosSel === 'interj.' ? 'selected' : ''}>Interjection (interj.)</option>
-                      <option value="phrase" ${dClsWPosSel === 'phrase' ? 'selected' : ''}>Phrase / Idiom</option>
-                      <option value="other" ${dClsWPosSel === 'other' ? 'selected' : ''}>Other...</option>
-                    </select>
-                  </div>
-                </div>
-                <div id="dkClsWPosOtherWrap" style="${dClsWPosSel === 'other' ? '' : 'display:none'}">
-                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">CUSTOM PART OF SPEECH</div>
-                  <input class="app-input" id="dkClsWPosOther" placeholder="e.g. pron., aux. v., prefix">
-                </div>
-                <div>
-                  <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">DEFINITION</div>
-                  <textarea class="app-textarea" id="dkClsWDef" style="min-height:70px" placeholder="Definition (auto-fills if blank)..."></textarea>
-                </div>
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-                    <span class="app-pos" style="font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</span>
-                    <button type="button" class="chip-btn" id="dkClsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
-                  </div>
-                  <textarea class="app-textarea" id="dkClsWQuote" style="min-height:64px" placeholder="Example sentence or quote from reading..."></textarea>
-                </div>
-                <button class="app-btn p" id="dkClsAddWordBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add Word</button>
-              </div>
-
-              <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <div class="app-card cls-words-big-card">
+              <div class="cls-words-big-head">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0">
                   <div class="app-eyebrow set-label">${ms('spellcheck', 'ms-xs')} Class Words (${filteredClsWords.length}${q ? ` / ${clsWords.length}` : ''})</div>
-                  <input class="app-input" id="dkClsWordSearchInp" value="${escapeHtml(dClsWordSearch)}" placeholder="Filter words..." style="width:180px;padding:6px 10px;font-size:12.5px">
                 </div>
-                ${filteredClsWords.length ? `
-                  <div class="app-list" style="max-height:460px;overflow-y:auto;padding-right:4px">
-                    ${filteredClsWords.map(w => `
-                      <div class="app-item" data-dk-open="${escapeHtml(w.id)}" style="cursor:pointer">
-                        <div style="min-width:0;flex:1">
-                          <div class="w" style="font-size:15.5px">${escapeHtml(w.word)} ${w.pos ? `<span class="app-pos" style="font-weight:400">${escapeHtml(w.pos)}</span>` : ''}</div>
-                          <div class="s" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapeHtml(w.def || (w.synonyms || []).slice(0, 3).join(', '))}</div>
-                        </div>
-                        <div style="display:flex;gap:5px;flex:none;align-items:center">
-                          <button type="button" class="speak-btn" data-dk-editword="${escapeHtml(w.id)}" style="width:30px;height:30px" title="Edit word" aria-label="Edit word">${ms('edit', 'ms-xs')}</button>
-                          <button type="button" class="sq-del-btn icon-only" data-dk-delclsword="${escapeHtml(w.id)}" title="Delete word" aria-label="Delete word">${ms('delete', 'ms-xs')}</button>
-                        </div>
-                      </div>
-                    `).join('')}
-                  </div>
-                ` : `<div class="app-pos" style="padding:24px 0;text-align:center">${q ? 'No matching words.' : 'No vocabulary words in this class yet.'}</div>`}
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <input class="app-input" id="dkClsWordSearchInp" value="${escapeHtml(dClsWordSearch)}" placeholder="Filter words..." style="width:210px;padding:7px 11px;font-size:13px">
+                  <button type="button" class="app-btn p" id="dkOpenAddClsWordModal" style="flex:none;padding:7px 13px;font-size:13px" title="Add Word">${ms('add', 'ms-sm')} Add Word</button>
+                </div>
               </div>
+              ${filteredClsWords.length ? `
+                <div class="cls-words-big-list">
+                  ${filteredClsWords.map(w => `
+                    <div class="app-item cls-word-big-row" data-dk-open="${escapeHtml(w.id)}" style="cursor:pointer;text-align:left">
+                      <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">
+                        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+                          <span class="serif" style="font-size:18px;font-weight:600;color:var(--ink)">${escapeHtml(w.word)}</span>
+                          ${w.pos ? `<span class="app-pos" style="font-size:12px">${escapeHtml(w.pos)}</span>` : ''}
+                        </div>
+                        <div style="font-size:13px;line-height:1.45;color:var(--ink)">${escapeHtml(w.def || (w.synonyms || []).slice(0, 3).join(', '))}</div>
+                        ${w.quote ? `<div class="app-pos" style="font-size:12px;font-style:italic;margin-top:2px">"${escapeHtml(w.quote)}"</div>` : ''}
+                      </div>
+                      <div style="display:flex;gap:6px;flex:none;align-items:center">
+                        <button type="button" class="speak-btn" data-dk-editword="${escapeHtml(w.id)}" style="width:32px;height:32px" title="Edit word" aria-label="Edit word">${ms('edit', 'ms-xs')}</button>
+                        <button type="button" class="sq-del-btn icon-only" data-dk-delclsword="${escapeHtml(w.id)}" title="Delete word" aria-label="Delete word">${ms('delete', 'ms-xs')}</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="app-pos" style="padding:36px 0;text-align:center">${q ? 'No matching words.' : 'No vocabulary words in this class yet. Click <b>+ Add Word</b> to add one.'}</div>`}
             </div>
           `
           })() : dClassSubTab === 'students' ? `
@@ -2612,15 +2589,35 @@ function render() {
       ` : `
         <div class="dk-top">
           <div>
-            <div class="app-eyebrow">LIBRARY &amp; CUSTOM BOOKS</div>
-            <h1 class="dk-h1">Add Book</h1>
+            <div class="app-eyebrow">TEACHER STUDIO</div>
+            <h1 class="dk-h1">Create</h1>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <input class="app-input" id="dkBookSearch" placeholder="Search books or authors..." value="${escapeHtml(desktopBookQuery)}" style="width:260px">
-            <button type="button" class="app-btn" id="dkOpenCreateSet" style="flex:none;padding:9px 15px">${ms('style', 'ms-sm')} Create Set</button>
-            <button type="button" class="app-btn p" id="dkOpenCreateBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Create Book</button>
-          </div>
+          <input class="app-input" id="dkBookSearch" placeholder="Search books or authors..." value="${escapeHtml(desktopBookQuery)}" style="width:280px">
         </div>
+        <div class="create-hub-grid">
+          <button type="button" class="app-card create-hub-card" id="dkHubCreateWord">
+            <span class="create-hub-ic">${ms('spellcheck', 'ms-md')}</span>
+            <div style="text-align:left">
+              <div class="serif" style="font-size:18px;font-weight:600">Create Word</div>
+              <div class="app-pos" style="font-size:12px;margin-top:2px">Add a single word with auto-definition and example to a class.</div>
+            </div>
+          </button>
+          <button type="button" class="app-card create-hub-card" id="dkOpenCreateSet">
+            <span class="create-hub-ic">${ms('style', 'ms-md')}</span>
+            <div style="text-align:left">
+              <div class="serif" style="font-size:18px;font-weight:600">Create Set</div>
+              <div class="app-pos" style="font-size:12px;margin-top:2px">Build a study set from a list, manual entries, CSV, book, or existing words.</div>
+            </div>
+          </button>
+          <button type="button" class="app-card create-hub-card" id="dkOpenCreateBook">
+            <span class="create-hub-ic">${ms('menu_book', 'ms-md')}</span>
+            <div style="text-align:left">
+              <div class="serif" style="font-size:18px;font-weight:600">Create Book Set</div>
+              <div class="app-pos" style="font-size:12px;margin-top:2px">Upload a PDF or custom book cover and pull chapter vocabulary.</div>
+            </div>
+          </button>
+        </div>
+        <div class="app-eyebrow" style="color:var(--mute);margin-top:6px">OR PICK FROM BOOK LIBRARY</div>
         ${dExtBusy ? `<div class="app-pos" style="font-size:12.5px"><span class="search-dots">Searching</span></div>` : ''}
         <div class="dk-word-grid">
           ${results.map((b, i) => `
@@ -4419,80 +4416,166 @@ function render() {
     const n = document.getElementById('dkClsWordSearchInp')
     if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
   }
-  const dkClsWPosSelEl = shell.querySelector('#dkClsWPosSel')
-  const dkClsWPosOtherWrap = shell.querySelector('#dkClsWPosOtherWrap')
-  if (dkClsWPosSelEl) dkClsWPosSelEl.onchange = e => {
-    dClsWPosSel = e.target.value
-    if (dkClsWPosOtherWrap) dkClsWPosOtherWrap.style.display = dClsWPosSel === 'other' ? '' : 'none'
-    if (dClsWPosSel === 'other') shell.querySelector('#dkClsWPosOther')?.focus()
-  }
-  const dkClsGenExBtn = shell.querySelector('#dkClsGenExBtn')
-  if (dkClsGenExBtn) {
-    const syncClsGenLbl = async () => {
-      const wTxt = (shell.querySelector('#dkClsWWord')?.value || '').trim()
-      const dTxt = (shell.querySelector('#dkClsWDef')?.value || '').trim()
-      if (!wTxt || !dTxt) return
-      const hit = await deps.DB?.peekCachedExample?.(wTxt, dTxt)
-      dkClsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${hit ? 'Use Example' : 'Generate Example'}`
+  const openAddClassWordModal = (defaultClsId = '') => {
+    const tList = getTeacherClasses()
+    if (!tList.length) return showToast('Create a class first')
+    const initClsId = defaultClsId || dOpenClassId || dTargetClassId || tList[0].id
+    const sheet = document.getElementById('sheet')
+    const bd = document.getElementById('sheetBackdrop')
+    const content = document.getElementById('sheetContent')
+    if (!sheet || !bd || !content) return
+    sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+    bd.classList.remove('fullscreen-mode')
+
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div class="app-eyebrow">ADD CLASS WORD</div>
+          <div class="serif" style="font-size:23px;line-height:1.15">Add Word</div>
+        </div>
+        <button type="button" class="sheet-icon-btn" id="dkClsWModalClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      <div class="app-pos" style="font-size:12px">Leave definition or part of speech blank to auto-fill from the dictionary.</div>
+      ${!defaultClsId ? `
+        <div>
+          <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">CLASS</div>
+          <select class="app-select" id="dkClsWModalClsSel">
+            ${tList.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === initClsId ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
+          </select>
+        </div>
+      ` : ''}
+      <div class="name-row">
+        <div>
+          <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">WORD</div>
+          <input class="app-input" id="dkClsWWord" placeholder="e.g. Pragmatic">
+        </div>
+        <div>
+          <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">PART OF SPEECH</div>
+          <select class="app-select" id="dkClsWPosSel">
+            <option value="">Auto-detect</option>
+            <option value="n.">Noun (n.)</option>
+            <option value="v.">Verb (v.)</option>
+            <option value="adj.">Adjective (adj.)</option>
+            <option value="adv.">Adverb (adv.)</option>
+            <option value="prep.">Preposition (prep.)</option>
+            <option value="conj.">Conjunction (conj.)</option>
+            <option value="interj.">Interjection (interj.)</option>
+            <option value="phrase">Phrase / Idiom</option>
+            <option value="other">Other...</option>
+          </select>
+        </div>
+      </div>
+      <div id="dkClsWPosOtherWrap" style="display:none">
+        <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">CUSTOM PART OF SPEECH</div>
+        <input class="app-input" id="dkClsWPosOther" placeholder="e.g. pron., aux. v., prefix">
+      </div>
+      <div>
+        <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">DEFINITION</div>
+        <textarea class="app-textarea" id="dkClsWDef" style="min-height:68px" placeholder="Definition (auto-fills if blank)..."></textarea>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+          <span class="app-pos" style="font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</span>
+          <button type="button" class="chip-btn" id="dkClsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+        </div>
+        <textarea class="app-textarea" id="dkClsWQuote" style="min-height:60px" placeholder="Example sentence or quote from reading..."></textarea>
+      </div>
+      <div class="app-btns" style="margin-top:4px">
+        <button type="button" class="app-btn" id="dkClsWModalCancel">Cancel</button>
+        <button type="button" class="app-btn p" id="dkClsAddWordBtn">${ms('add_circle', 'ms-sm')} Add Word</button>
+      </div>
+    `
+
+    sheet.style.transform = ''
+    bd.classList.add('open')
+    bindAndRestoreFormDrafts(content)
+    const closeM = () => { bd.classList.remove('open'); sheet.style.transform = '' }
+    content.querySelector('#dkClsWModalClose').onclick = closeM
+    content.querySelector('#dkClsWModalCancel').onclick = closeM
+
+    const posSel = content.querySelector('#dkClsWPosSel')
+    const posOtherWrap = content.querySelector('#dkClsWPosOtherWrap')
+    if (posSel) posSel.onchange = e => {
+      dClsWPosSel = e.target.value
+      if (posOtherWrap) posOtherWrap.style.display = dClsWPosSel === 'other' ? '' : 'none'
+      if (dClsWPosSel === 'other') content.querySelector('#dkClsWPosOther')?.focus()
     }
-    shell.querySelector('#dkClsWWord')?.addEventListener('blur', syncClsGenLbl)
-    shell.querySelector('#dkClsWDef')?.addEventListener('blur', syncClsGenLbl)
-    dkClsGenExBtn.onclick = async () => {
-      const wTxt = (shell.querySelector('#dkClsWWord')?.value || '').trim()
-      const dTxt = (shell.querySelector('#dkClsWDef')?.value || '').trim()
-      const pSel = shell.querySelector('#dkClsWPosSel')?.value || ''
-      const pTxt = pSel === 'other' ? (shell.querySelector('#dkClsWPosOther')?.value || '').trim() : pSel
-      if (!wTxt || !dTxt) return showToast('Enter a word and definition first')
-      dkClsGenExBtn.disabled = true
-      dkClsGenExBtn.textContent = 'Loading...'
-      const res = await deps.DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pTxt }])
-      dkClsGenExBtn.disabled = false
-      if (!res?.ok) {
-        dkClsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
-        return showToast(res?.error || 'Could not generate example')
+    const genBtn = content.querySelector('#dkClsGenExBtn')
+    if (genBtn) {
+      const syncLbl = async () => {
+        const wTxt = (content.querySelector('#dkClsWWord')?.value || '').trim()
+        const dTxt = (content.querySelector('#dkClsWDef')?.value || '').trim()
+        if (!wTxt || !dTxt) return
+        const hit = await deps.DB?.peekCachedExample?.(wTxt, dTxt)
+        genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${hit ? 'Use Example' : 'Generate Example'}`
       }
-      const list = res.results[deps.DB.makeExampleKey(wTxt, dTxt)] || []
-      if (!list.length) {
-        dkClsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
-        return showToast('No example returned')
+      content.querySelector('#dkClsWWord')?.addEventListener('blur', syncLbl)
+      content.querySelector('#dkClsWDef')?.addEventListener('blur', syncLbl)
+      genBtn.onclick = async () => {
+        const wTxt = (content.querySelector('#dkClsWWord')?.value || '').trim()
+        const dTxt = (content.querySelector('#dkClsWDef')?.value || '').trim()
+        const pSel = content.querySelector('#dkClsWPosSel')?.value || ''
+        const pTxt = pSel === 'other' ? (content.querySelector('#dkClsWPosOther')?.value || '').trim() : pSel
+        if (!wTxt || !dTxt) return showToast('Enter a word and definition first')
+        genBtn.disabled = true
+        genBtn.textContent = 'Loading...'
+        const res = await deps.DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pTxt }])
+        genBtn.disabled = false
+        if (!res?.ok) {
+          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+          return showToast(res?.error || 'Could not generate example')
+        }
+        const list = res.results[deps.DB.makeExampleKey(wTxt, dTxt)] || []
+        if (!list.length) {
+          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+          return showToast('No example returned')
+        }
+        genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Use Example`
+        const qEl = content.querySelector('#dkClsWQuote')
+        if (qEl) qEl.value = list[0]
+        dFormDrafts.dkClsWQuote = list[0]
+        saveDesktopDrafts()
       }
-      dkClsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Use Example`
-      const qEl = shell.querySelector('#dkClsWQuote')
-      if (qEl) qEl.value = list[0]
-      dFormDrafts.dkClsWQuote = list[0]
-      saveDesktopDrafts()
     }
-  }
-  const dkClsAddW = shell.querySelector('#dkClsAddWordBtn')
-  if (dkClsAddW) dkClsAddW.onclick = async () => {
-    const openCls = getTeacherClasses().find(c => c.id === dOpenClassId)
-    const word = (shell.querySelector('#dkClsWWord')?.value || '').trim()
-    const selPos = shell.querySelector('#dkClsWPosSel')?.value || ''
-    let pos = selPos === 'other' ? (shell.querySelector('#dkClsWPosOther')?.value || '').trim() : selPos.trim()
-    let def = (shell.querySelector('#dkClsWDef')?.value || '').trim()
-    const quote = (shell.querySelector('#dkClsWQuote')?.value || '').trim()
-    if (!openCls || !word) return showToast('Enter a word first')
-    let synonyms = []
-    if (!def || !pos) {
-      const info = await BOOKS.lookupWordDetails(word)
-      if (!def) def = info.def
-      synonyms = info.synonyms
-      if (!pos) pos = info.pos || 'word'
+    const addBtn = content.querySelector('#dkClsAddWordBtn')
+    if (addBtn) addBtn.onclick = async () => {
+      const chosenId = defaultClsId || content.querySelector('#dkClsWModalClsSel')?.value || initClsId
+      const openCls = getTeacherClasses().find(c => c.id === chosenId)
+      const word = (content.querySelector('#dkClsWWord')?.value || '').trim()
+      const selPos = content.querySelector('#dkClsWPosSel')?.value || ''
+      let pos = selPos === 'other' ? (content.querySelector('#dkClsWPosOther')?.value || '').trim() : selPos.trim()
+      let def = (content.querySelector('#dkClsWDef')?.value || '').trim()
+      const quote = (content.querySelector('#dkClsWQuote')?.value || '').trim()
+      if (!openCls || !word) return showToast('Enter a word first')
+      addBtn.disabled = true
+      let synonyms = []
+      if (!def || !pos) {
+        const info = await BOOKS.lookupWordDetails(word)
+        if (!def) def = info.def
+        synonyms = info.synonyms
+        if (!pos) pos = info.pos || 'word'
+      }
+      dClsWPosSel = ''
+      clearFormDrafts(['dkClsWWord', 'dkClsWPosSel', 'dkClsWPosOther', 'dkClsWDef', 'dkClsWQuote'])
+      const targets = getSyncedClasses(openCls.id)
+      const syncKey = targets.length > 1 ? ('wsync-' + Date.now()) : ''
+      const added = targets.map((cls, idx) => ({
+        id: `custom-${Date.now()}-${idx}`, classId: cls.id, syncKey,
+        word: word[0].toUpperCase() + word.slice(1), pos, def, synonyms,
+        source: cls.name, loc: 'Class Word', chapter: 'Custom', quote, schedule: 'NOW', track: 'ela'
+      }))
+      state.customWords = [...added, ...state.customWords]
+      state.schoolConnected = true
+      closeM()
+      saveState(); deps.syncPublishedTeacherClasses?.(targets); renderAll(); generateWordAudio(word)
+      showToast(`Added ${word} to ${openCls.name}`)
     }
-    dClsWPosSel = ''
-    clearFormDrafts(['dkClsWWord', 'dkClsWPosSel', 'dkClsWPosOther', 'dkClsWDef', 'dkClsWQuote'])
-    const targets = getSyncedClasses(openCls.id)
-    const syncKey = targets.length > 1 ? ('wsync-' + Date.now()) : ''
-    const added = targets.map((cls, idx) => ({
-      id: `custom-${Date.now()}-${idx}`, classId: cls.id, syncKey,
-      word: word[0].toUpperCase() + word.slice(1), pos, def, synonyms,
-      source: cls.name, loc: 'Class Word', chapter: 'Custom', quote, schedule: 'NOW', track: 'ela'
-    }))
-    state.customWords = [...added, ...state.customWords]
-    state.schoolConnected = true
-    saveState(); deps.syncPublishedTeacherClasses?.(targets); renderAll(); generateWordAudio(word)
-    showToast(`Added ${word} to ${openCls.name}`)
+    setTimeout(() => content.querySelector('#dkClsWWord')?.focus(), 50)
   }
+  const dkOpenAddClsW = shell.querySelector('#dkOpenAddClsWordModal')
+  if (dkOpenAddClsW) dkOpenAddClsW.onclick = () => openAddClassWordModal(dOpenClassId || '')
+  const dkHubCreateW = shell.querySelector('#dkHubCreateWord')
+  if (dkHubCreateW) dkHubCreateW.onclick = () => openAddClassWordModal('')
   const dkBF = shell.querySelector('#dkBookFilterSel')
   if (dkBF) dkBF.onchange = e => { dFilterClassId = e.target.value; render() }
   const dkGoAdd = shell.querySelector('#dkGoAddBook')

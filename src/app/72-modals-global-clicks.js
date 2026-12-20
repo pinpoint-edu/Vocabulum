@@ -301,10 +301,12 @@ function openSmartboardWordModal(words, startIdx = 0) {
             </div>
           ` : ''}
         </div>
-        <div style="display:flex;gap:12px;margin-top:26px">
-          <button type="button" class="app-btn" id="sbPrevBtn" style="flex:none;padding:10px 18px">← Prev</button>
-          <button type="button" class="app-btn" id="sbNextBtn" style="flex:none;padding:10px 18px">Next →</button>
-        </div>
+        ${list.length > 1 ? `
+          <div style="display:flex;gap:12px;margin-top:26px">
+            ${idx > 0 ? `<button type="button" class="app-btn" id="sbPrevBtn" style="flex:none;padding:10px 18px">← Prev</button>` : ''}
+            ${idx < list.length - 1 ? `<button type="button" class="app-btn" id="sbNextBtn" style="flex:none;padding:10px 18px">Next →</button>` : ''}
+          </div>
+        ` : ''}
       </div>
     `
     overlay.querySelector('#sbCloseBtn').onclick = cleanup
@@ -325,15 +327,17 @@ function openSmartboardWordModal(words, startIdx = 0) {
     overlay.querySelector('#sbOptSlow').onclick = () => { toggleSlowAudio(); renderSlide() }
     const spBtn = overlay.querySelector('#sbSpeakBtn')
     if (spBtn) spBtn.onclick = e => speakWord(w.word, e.currentTarget)
-    overlay.querySelector('#sbPrevBtn').onclick = () => { idx = (idx - 1 + list.length) % list.length; renderSlide() }
-    overlay.querySelector('#sbNextBtn').onclick = () => { idx = (idx + 1) % list.length; renderSlide() }
+    const sbPrev = overlay.querySelector('#sbPrevBtn')
+    if (sbPrev) sbPrev.onclick = () => { if (idx > 0) { idx--; renderSlide() } }
+    const sbNext = overlay.querySelector('#sbNextBtn')
+    if (sbNext) sbNext.onclick = () => { if (idx < list.length - 1) { idx++; renderSlide() } }
   }
 
   const onKey = e => {
     if (e.key === 'Escape') { e.preventDefault(); cleanup() }
     else if (e.key === ' ') { e.preventDefault(); const cur = list[idx]; if (cur) speakWord(cur.word, overlay.querySelector('#sbSpeakBtn')) }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); idx = (idx + 1) % list.length; renderSlide() }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); idx = (idx - 1 + list.length) % list.length; renderSlide() }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); if (idx < list.length - 1) { idx++; renderSlide() } }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (idx > 0) { idx--; renderSlide() } }
   }
   const cleanup = () => {
     window.removeEventListener('keydown', onKey)

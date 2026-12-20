@@ -278,8 +278,11 @@ function renderOverlay() {
       ? activeOverlay.listIds
       : getFeedWords().map(x => x.id)
     const idx = listIds.indexOf(w.id)
-    const prevId = listIds[(idx - 1 + listIds.length) % listIds.length] || w.id
-    const nextId = listIds[(idx + 1 + listIds.length) % listIds.length] || w.id
+    const hasMulti = listIds.length > 1
+    const canPrev = hasMulti && idx > 0
+    const canNext = hasMulti && idx >= 0 && idx < listIds.length - 1
+    const prevId = canPrev ? listIds[idx - 1] : w.id
+    const nextId = canNext ? listIds[idx + 1] : w.id
     const prevW = getWordById(prevId)
     const nextW = getWordById(nextId)
     const saved = isSaved(w.id)
@@ -367,13 +370,20 @@ function renderOverlay() {
         <span class="saved-status-ic ${state.recalledIds.includes(w.id) ? 'done' : ''}"><span class="ic">${state.recalledIds.includes(w.id) ? ICONS.check : ICONS.saved}</span></span>
       </div>
       <div class="app-btns" style="margin-top:2px">
+        ${canPrev ? `<button class="app-btn" id="detailPrevBtn">Prev Word</button>` : ''}
         <button class="app-btn p" data-action="quiz" data-id="${w.id}">Test Recall</button>
-        <button class="app-btn" id="detailNextBtn">Next Word</button>
+        ${canNext ? `<button class="app-btn" id="detailNextBtn">Next Word</button>` : ''}
       </div>
     `
     const noteInp = el.querySelector('#detailWordNoteInp')
     if (noteInp) noteInp.oninput = e => setWordNote(w.id, e.target.value)
-    el.querySelector('#detailNextBtn').onclick = () => {
+    const dPrevBtn = el.querySelector('#detailPrevBtn')
+    if (dPrevBtn) dPrevBtn.onclick = () => {
+      activeOverlay = { type: 'detail', wordId: prevW.id, listIds }
+      renderOverlay()
+    }
+    const dNextBtn = el.querySelector('#detailNextBtn')
+    if (dNextBtn) dNextBtn.onclick = () => {
       activeOverlay = { type: 'detail', wordId: nextW.id, listIds }
       renderOverlay()
     }
@@ -384,7 +394,9 @@ function renderOverlay() {
         renderOverlay()
       }
     })
-    attachDetailDeckSwipe(el.querySelector('#detailSwipeDeck'), listIds.length > 1, dir => {
+    attachDetailDeckSwipe(el.querySelector('#detailSwipeDeck'), hasMulti, dir => {
+      if (dir > 0 && !canNext) return
+      if (dir < 0 && !canPrev) return
       activeOverlay = { type: 'detail', wordId: dir > 0 ? nextW.id : prevW.id, listIds }
       renderOverlay()
     })

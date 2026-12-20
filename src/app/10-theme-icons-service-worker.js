@@ -40,7 +40,7 @@ function getAppIconSvgUrl() {
 }
 function getSealLogoUrl() {
   const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
-  return `assets/logos/seal/${id}/vocabulum-${id}.svg?v=153`
+  return `assets/logos/seal/${id}/vocabulum-${id}-512.png?v=153`
 }
 function getWordmarkHtml(height = 36) {
   const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'

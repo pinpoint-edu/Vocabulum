@@ -64,7 +64,6 @@ function renderTeacherShell() {
               <div class="cls-dots-wrap">
                 <button class="cls-dots-btn" data-tcls-menu-btn="${escapeHtml(openTCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                 <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(openTCls.id)}">
-                  ${clsWords.length ? `<button type="button" id="tMobSmartboardBtn">${ms('cast', 'ms-xs')} Smartboard</button>` : ''}
                   <button type="button" id="tMobToggleLockBtn">${ms(openTCls.joinLocked ? 'lock_open' : 'lock', 'ms-xs')} ${openTCls.joinLocked ? 'Unlock Joining' : 'Lock Joining'}</button>
                   ${state.districtPlan ? `<button type="button" data-open-sync="${openTCls.id}">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>` : ''}
                   ${openTCls.gcCourseId ? `<button type="button" id="tMobileGcResync">${ms('group_add', 'ms-xs')} Sync Roster</button><button type="button" id="tMobileGcPassback">${ms('publish', 'ms-xs')} Passback Grades</button>` : ''}
@@ -95,20 +94,29 @@ function renderTeacherShell() {
               <button class="chip-btn on" id="tOpenClsCreateSet">+ Share Set</button>
             </div>
             ${clsSets.length ? `
-              <div style="display:flex;flex-direction:column;gap:9px">
+              <div style="display:flex;flex-direction:column;gap:10px">
                 ${clsSets.map(s => `
-                  <div class="app-card" style="display:flex;flex-direction:column;gap:8px;padding:13px">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-                      <div style="min-width:0">
-                        <div class="app-eyebrow">SHARED SET · ${(s.words || []).length} WORDS</div>
-                        <div class="serif" style="font-size:18px;margin-top:2px">${escapeHtml(s.name)}</div>
+                  <div class="app-card shared-set-card">
+                    <div class="shared-set-head">
+                      <div style="min-width:0;flex:1">
+                        <div class="shared-set-title serif">${escapeHtml(s.name)}</div>
+                        <div class="shared-set-meta">
+                          <span class="shared-set-pill">${(s.words || []).length} word${(s.words || []).length === 1 ? '' : 's'}</span>
+                          ${s.dueDate ? `<span class="shared-set-due">Due ${escapeHtml(formatDueDate(s.dueDate))}</span>` : ''}
+                        </div>
                       </div>
-                      <div style="display:flex;gap:5px;flex:none">
-                        <button class="chip-btn" data-mob-editset="${escapeHtml(s.id)}">Edit</button>
-                        <button class="chip-btn" data-mob-delset="${escapeHtml(s.id)}" style="color:var(--red)">Delete</button>
+                      <div class="shared-set-acts">
+                        <button type="button" class="speak-btn" data-mob-editset="${escapeHtml(s.id)}" style="width:30px;height:30px" title="Edit set" aria-label="Edit set">${ms('edit', 'ms-xs')}</button>
+                        <button type="button" class="sq-del-btn icon-only" data-mob-delset="${escapeHtml(s.id)}" title="Delete set" aria-label="Delete set">${ms('delete', 'ms-xs')}</button>
                       </div>
                     </div>
-                    ${(s.words || []).length ? `<div class="dk-syn-chips">${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}</div>` : ''}
+                    ${s.description ? `<div class="app-pos" style="font-size:12px;line-height:1.4">${escapeHtml(s.description)}</div>` : ''}
+                    ${(s.words || []).length ? `
+                      <div class="shared-set-chips">
+                        ${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                        ${s.words.length > 5 ? `<span class="saved-word-pill" style="opacity:.7">+${s.words.length - 5}</span>` : ''}
+                      </div>
+                    ` : ''}
                   </div>
                 `).join('')}
               </div>
@@ -123,7 +131,7 @@ function renderTeacherShell() {
                 ${clsBooks.map(b => `
                   <div class="app-card cls-hbook-card">
                     <div class="curr-book-top">
-                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openCls?.color))}" alt="">
+                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openTCls?.color))}" alt="">
                       <div style="min-width:0;flex:1">
                         <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
                         <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
@@ -618,19 +626,6 @@ function renderTeacherShell() {
   if (tMobResync) tMobResync.onclick = () => resyncGoogleClassroomRoster(openTeacherClassId)
   const tMobLock = shell.querySelector('#tMobToggleLockBtn')
   if (tMobLock && openTeacherClassId) tMobLock.onclick = () => toggleClassJoinLock(openTeacherClassId)
-  const tMobSb = shell.querySelector('#tMobSmartboardBtn')
-  if (tMobSb && openTeacherClassId) tMobSb.onclick = () => {
-    const cls = getTeacherClasses().find(c => c.id === openTeacherClassId)
-    if (!cls) return
-    const bks = getAssignedBooks().filter(b => b.classId === cls.id || b.subject === cls.name)
-    const sts = (state.customSets || []).filter(s => s.shared && s.classId === cls.id)
-    const words = [
-      ...sts.flatMap(s => s.words || []),
-      ...state.customWords.filter(w => w.classId === cls.id || w.source === cls.name),
-      ...bks.flatMap(b => b.words || [])
-    ]
-    openSmartboardWordModal(words, 0)
-  }
   const tMobPass = shell.querySelector('#tMobileGcPassback')
   if (tMobPass) tMobPass.onclick = () => passbackClassGradesToGoogleClassroom(openTeacherClassId)
   const tMobAddStu = shell.querySelector('#tMobAddStuBtn')

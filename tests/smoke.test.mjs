@@ -174,11 +174,16 @@ test('core smoke flow: login -> create class -> add word -> delete word -> delet
     wordsTabBtn.click()
     await tick(30)
 
+    const openAddWordBtn = document.querySelector('#dkOpenAddClsWordModal')
+    assert.ok(openAddWordBtn, '+ Add Word button should render in Class Words header')
+    openAddWordBtn.click()
+    await tick(30)
+
     const wInp = document.querySelector('#dkClsWWord')
     const dInp = document.querySelector('#dkClsWDef')
     const qInp = document.querySelector('#dkClsWQuote')
     const addWordBtn = document.querySelector('#dkClsAddWordBtn')
-    assert.ok(wInp && dInp && addWordBtn, 'Add Word form should render')
+    assert.ok(wInp && dInp && addWordBtn, 'Add Word modal form should render')
 
     wInp.value = 'Pragmatic'
     dInp.value = 'Dealing with things sensibly and realistically.'
@@ -203,6 +208,8 @@ test('core smoke flow: login -> create class -> add word -> delete word -> delet
     assert.equal(savedAfterDelWord.customWords.length, 0, 'deleted word should be removed from state')
 
     // Add another word so we verify cascading delete on class deletion
+    document.querySelector('#dkOpenAddClsWordModal').click()
+    await tick(20)
     document.querySelector('#dkClsWWord').value = 'Ephemeral'
     document.querySelector('#dkClsWDef').value = 'Lasting for a very short time.'
     document.querySelector('#dkClsAddWordBtn').click()

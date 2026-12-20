@@ -6311,3 +6311,132 @@ body.desktop-mode .sheet.pq-fullscreen {
 }
 
 .cls-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+
+/* Redesigned Shared Set Cards */
+.shared-set-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+.shared-set-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.shared-set-title {
+  font-size: 19px;
+  line-height: 1.2;
+  color: var(--ink);
+  word-break: break-word;
+}
+.shared-set-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+.shared-set-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  font: 600 11px 'Geist', sans-serif;
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.shared-set-due {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--red);
+}
+.shared-set-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.shared-set-acts {
+  display: flex;
+  gap: 5px;
+  flex: none;
+  align-items: center;
+}
+.shared-set-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+}
+
+/* Redesigned Class Add Words full-width container */
+.cls-words-big-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+}
+.cls-words-big-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.cls-words-big-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 540px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.cls-word-big-row {
+  align-items: flex-start !important;
+  gap: 14px;
+  padding: 13px 15px !important;
+}
+
+/* Unified Teacher Create Hub */
+.create-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.create-hub-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  cursor: pointer;
+  border: 1.5px solid var(--line);
+  transition: border-color .16s ease, transform .14s ease, box-shadow .16s ease;
+}
+.create-hub-card:hover {
+  border-color: var(--red);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(42, 32, 24, .09);
+}
+.create-hub-ic {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--inset);
+  color: var(--red);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+@media (max-width: 1020px) {
+  .create-hub-grid { grid-template-columns: 1fr; }
+}

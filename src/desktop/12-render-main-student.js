@@ -515,10 +515,12 @@
                               <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
                             </div>
                             <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
-                            <div class="cls-hword-src">
-                              ${wCover ? `<img src="${wCover}" alt="">` : `<span class="cls-hword-src-ic">${ms('menu_book', 'ms-xs')}</span>`}
-                              <span>${escapeHtml(w.source || openStuCls.name)}</span>
-                            </div>
+                            ${wCover ? `
+                              <div class="cls-hword-src">
+                                <img src="${wCover}" alt="">
+                                <span>${escapeHtml(w.bookTitle || w.source || openStuCls.name)}</span>
+                              </div>
+                            ` : ''}
                           </div>
                         `
                       }).join('')}

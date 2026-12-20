@@ -49,7 +49,7 @@ function render() {
   // Sidebar nav items
   const navItems = isTeacher ? [
     { id: 'classes', icon: 'groups', label: 'All Classes' },
-    { id: 'add', icon: 'add_circle', label: 'Assign' }
+    { id: 'add', icon: 'add_circle', label: 'Create' }
   ] : [
     { id: 'home', icon: 'home', label: 'Home' },
     { id: 'saved', icon: 'bookmark', label: 'Saved', badge: validSavedCount || '' },

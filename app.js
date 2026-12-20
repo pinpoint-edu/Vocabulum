@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.62'
-const APP_BUILD = 'vocabulum-pwa-v202'
+const APP_VERSION = '1.2.63'
+const APP_BUILD = 'vocabulum-pwa-v203'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -249,7 +249,7 @@ function getAppIconSvgUrl() {
 }
 function getSealLogoUrl() {
   const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
-  return `assets/logos/seal/${id}/vocabulum-${id}.svg?v=153`
+  return `assets/logos/seal/${id}/vocabulum-${id}-512.png?v=153`
 }
 function getWordmarkHtml(height = 36) {
   const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
@@ -2147,8 +2147,11 @@ function renderOverlay() {
       ? activeOverlay.listIds
       : getFeedWords().map(x => x.id)
     const idx = listIds.indexOf(w.id)
-    const prevId = listIds[(idx - 1 + listIds.length) % listIds.length] || w.id
-    const nextId = listIds[(idx + 1 + listIds.length) % listIds.length] || w.id
+    const hasMulti = listIds.length > 1
+    const canPrev = hasMulti && idx > 0
+    const canNext = hasMulti && idx >= 0 && idx < listIds.length - 1
+    const prevId = canPrev ? listIds[idx - 1] : w.id
+    const nextId = canNext ? listIds[idx + 1] : w.id
     const prevW = getWordById(prevId)
     const nextW = getWordById(nextId)
     const saved = isSaved(w.id)
@@ -2236,13 +2239,20 @@ function renderOverlay() {
         <span class="saved-status-ic ${state.recalledIds.includes(w.id) ? 'done' : ''}"><span class="ic">${state.recalledIds.includes(w.id) ? ICONS.check : ICONS.saved}</span></span>
       </div>
       <div class="app-btns" style="margin-top:2px">
+        ${canPrev ? `<button class="app-btn" id="detailPrevBtn">Prev Word</button>` : ''}
         <button class="app-btn p" data-action="quiz" data-id="${w.id}">Test Recall</button>
-        <button class="app-btn" id="detailNextBtn">Next Word</button>
+        ${canNext ? `<button class="app-btn" id="detailNextBtn">Next Word</button>` : ''}
       </div>
     `
     const noteInp = el.querySelector('#detailWordNoteInp')
     if (noteInp) noteInp.oninput = e => setWordNote(w.id, e.target.value)
-    el.querySelector('#detailNextBtn').onclick = () => {
+    const dPrevBtn = el.querySelector('#detailPrevBtn')
+    if (dPrevBtn) dPrevBtn.onclick = () => {
+      activeOverlay = { type: 'detail', wordId: prevW.id, listIds }
+      renderOverlay()
+    }
+    const dNextBtn = el.querySelector('#detailNextBtn')
+    if (dNextBtn) dNextBtn.onclick = () => {
       activeOverlay = { type: 'detail', wordId: nextW.id, listIds }
       renderOverlay()
     }
@@ -2253,7 +2263,9 @@ function renderOverlay() {
         renderOverlay()
       }
     })
-    attachDetailDeckSwipe(el.querySelector('#detailSwipeDeck'), listIds.length > 1, dir => {
+    attachDetailDeckSwipe(el.querySelector('#detailSwipeDeck'), hasMulti, dir => {
+      if (dir > 0 && !canNext) return
+      if (dir < 0 && !canPrev) return
       activeOverlay = { type: 'detail', wordId: dir > 0 ? nextW.id : prevW.id, listIds }
       renderOverlay()
     })
@@ -6972,7 +6984,6 @@ function renderTeacherShell() {
               <div class="cls-dots-wrap">
                 <button class="cls-dots-btn" data-tcls-menu-btn="${escapeHtml(openTCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
                 <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(openTCls.id)}">
-                  ${clsWords.length ? `<button type="button" id="tMobSmartboardBtn">${ms('cast', 'ms-xs')} Smartboard</button>` : ''}
                   <button type="button" id="tMobToggleLockBtn">${ms(openTCls.joinLocked ? 'lock_open' : 'lock', 'ms-xs')} ${openTCls.joinLocked ? 'Unlock Joining' : 'Lock Joining'}</button>
                   ${state.districtPlan ? `<button type="button" data-open-sync="${openTCls.id}">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>` : ''}
                   ${openTCls.gcCourseId ? `<button type="button" id="tMobileGcResync">${ms('group_add', 'ms-xs')} Sync Roster</button><button type="button" id="tMobileGcPassback">${ms('publish', 'ms-xs')} Passback Grades</button>` : ''}
@@ -7003,20 +7014,29 @@ function renderTeacherShell() {
               <button class="chip-btn on" id="tOpenClsCreateSet">+ Share Set</button>
             </div>
             ${clsSets.length ? `
-              <div style="display:flex;flex-direction:column;gap:9px">
+              <div style="display:flex;flex-direction:column;gap:10px">
                 ${clsSets.map(s => `
-                  <div class="app-card" style="display:flex;flex-direction:column;gap:8px;padding:13px">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-                      <div style="min-width:0">
-                        <div class="app-eyebrow">SHARED SET · ${(s.words || []).length} WORDS</div>
-                        <div class="serif" style="font-size:18px;margin-top:2px">${escapeHtml(s.name)}</div>
+                  <div class="app-card shared-set-card">
+                    <div class="shared-set-head">
+                      <div style="min-width:0;flex:1">
+                        <div class="shared-set-title serif">${escapeHtml(s.name)}</div>
+                        <div class="shared-set-meta">
+                          <span class="shared-set-pill">${(s.words || []).length} word${(s.words || []).length === 1 ? '' : 's'}</span>
+                          ${s.dueDate ? `<span class="shared-set-due">Due ${escapeHtml(formatDueDate(s.dueDate))}</span>` : ''}
+                        </div>
                       </div>
-                      <div style="display:flex;gap:5px;flex:none">
-                        <button class="chip-btn" data-mob-editset="${escapeHtml(s.id)}">Edit</button>
-                        <button class="chip-btn" data-mob-delset="${escapeHtml(s.id)}" style="color:var(--red)">Delete</button>
+                      <div class="shared-set-acts">
+                        <button type="button" class="speak-btn" data-mob-editset="${escapeHtml(s.id)}" style="width:30px;height:30px" title="Edit set" aria-label="Edit set">${ms('edit', 'ms-xs')}</button>
+                        <button type="button" class="sq-del-btn icon-only" data-mob-delset="${escapeHtml(s.id)}" title="Delete set" aria-label="Delete set">${ms('delete', 'ms-xs')}</button>
                       </div>
                     </div>
-                    ${(s.words || []).length ? `<div class="dk-syn-chips">${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}</div>` : ''}
+                    ${s.description ? `<div class="app-pos" style="font-size:12px;line-height:1.4">${escapeHtml(s.description)}</div>` : ''}
+                    ${(s.words || []).length ? `
+                      <div class="shared-set-chips">
+                        ${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                        ${s.words.length > 5 ? `<span class="saved-word-pill" style="opacity:.7">+${s.words.length - 5}</span>` : ''}
+                      </div>
+                    ` : ''}
                   </div>
                 `).join('')}
               </div>
@@ -7031,7 +7051,7 @@ function renderTeacherShell() {
                 ${clsBooks.map(b => `
                   <div class="app-card cls-hbook-card">
                     <div class="curr-book-top">
-                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openCls?.color))}" alt="">
+                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openTCls?.color))}" alt="">
                       <div style="min-width:0;flex:1">
                         <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
                         <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
@@ -7526,19 +7546,6 @@ function renderTeacherShell() {
   if (tMobResync) tMobResync.onclick = () => resyncGoogleClassroomRoster(openTeacherClassId)
   const tMobLock = shell.querySelector('#tMobToggleLockBtn')
   if (tMobLock && openTeacherClassId) tMobLock.onclick = () => toggleClassJoinLock(openTeacherClassId)
-  const tMobSb = shell.querySelector('#tMobSmartboardBtn')
-  if (tMobSb && openTeacherClassId) tMobSb.onclick = () => {
-    const cls = getTeacherClasses().find(c => c.id === openTeacherClassId)
-    if (!cls) return
-    const bks = getAssignedBooks().filter(b => b.classId === cls.id || b.subject === cls.name)
-    const sts = (state.customSets || []).filter(s => s.shared && s.classId === cls.id)
-    const words = [
-      ...sts.flatMap(s => s.words || []),
-      ...state.customWords.filter(w => w.classId === cls.id || w.source === cls.name),
-      ...bks.flatMap(b => b.words || [])
-    ]
-    openSmartboardWordModal(words, 0)
-  }
   const tMobPass = shell.querySelector('#tMobileGcPassback')
   if (tMobPass) tMobPass.onclick = () => passbackClassGradesToGoogleClassroom(openTeacherClassId)
   const tMobAddStu = shell.querySelector('#tMobAddStuBtn')
@@ -8783,10 +8790,12 @@ function openSmartboardWordModal(words, startIdx = 0) {
             </div>
           ` : ''}
         </div>
-        <div style="display:flex;gap:12px;margin-top:26px">
-          <button type="button" class="app-btn" id="sbPrevBtn" style="flex:none;padding:10px 18px">← Prev</button>
-          <button type="button" class="app-btn" id="sbNextBtn" style="flex:none;padding:10px 18px">Next →</button>
-        </div>
+        ${list.length > 1 ? `
+          <div style="display:flex;gap:12px;margin-top:26px">
+            ${idx > 0 ? `<button type="button" class="app-btn" id="sbPrevBtn" style="flex:none;padding:10px 18px">← Prev</button>` : ''}
+            ${idx < list.length - 1 ? `<button type="button" class="app-btn" id="sbNextBtn" style="flex:none;padding:10px 18px">Next →</button>` : ''}
+          </div>
+        ` : ''}
       </div>
     `
     overlay.querySelector('#sbCloseBtn').onclick = cleanup
@@ -8807,15 +8816,17 @@ function openSmartboardWordModal(words, startIdx = 0) {
     overlay.querySelector('#sbOptSlow').onclick = () => { toggleSlowAudio(); renderSlide() }
     const spBtn = overlay.querySelector('#sbSpeakBtn')
     if (spBtn) spBtn.onclick = e => speakWord(w.word, e.currentTarget)
-    overlay.querySelector('#sbPrevBtn').onclick = () => { idx = (idx - 1 + list.length) % list.length; renderSlide() }
-    overlay.querySelector('#sbNextBtn').onclick = () => { idx = (idx + 1) % list.length; renderSlide() }
+    const sbPrev = overlay.querySelector('#sbPrevBtn')
+    if (sbPrev) sbPrev.onclick = () => { if (idx > 0) { idx--; renderSlide() } }
+    const sbNext = overlay.querySelector('#sbNextBtn')
+    if (sbNext) sbNext.onclick = () => { if (idx < list.length - 1) { idx++; renderSlide() } }
   }
 
   const onKey = e => {
     if (e.key === 'Escape') { e.preventDefault(); cleanup() }
     else if (e.key === ' ') { e.preventDefault(); const cur = list[idx]; if (cur) speakWord(cur.word, overlay.querySelector('#sbSpeakBtn')) }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); idx = (idx + 1) % list.length; renderSlide() }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); idx = (idx - 1 + list.length) % list.length; renderSlide() }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); if (idx < list.length - 1) { idx++; renderSlide() } }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); if (idx > 0) { idx--; renderSlide() } }
   }
   const cleanup = () => {
     window.removeEventListener('keydown', onKey)
