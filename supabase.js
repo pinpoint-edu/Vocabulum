@@ -23,6 +23,55 @@ const VAULT_TTL_MS = 7 * 86400000 // 7 days of inactivity decay
 let realtimeChannel = null
 let teacherRosterChannel = null
 
+const PROD_ORIGIN = 'https://v.demopendium.org'
+const GOOGLE_CLIENT_ID = '792371496715-pdj60ps8gogvag2lr8aeg14ngaeb6ilr.apps.googleusercontent.com'
+const GOOGLE_ID_AUTH_KEY = 'vocabulum_google_id_auth_v1'
+
+function randomHex(byteLen = 24) {
+  const arr = new Uint8Array(byteLen)
+  crypto.getRandomValues(arr)
+  return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function sha256Hex(str) {
+  const bytes = new TextEncoder().encode(str)
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function consumeGoogleIdTokenHash(sb) {
+  try {
+    const hash = String(window.location.hash || '')
+    if (!hash || !hash.includes('id_token=')) return
+    const params = new URLSearchParams(hash.replace(/^#/, ''))
+    const idToken = params.get('id_token') || ''
+    const retState = params.get('state') || ''
+    if (!idToken) return
+
+    let saved = null
+    try { saved = JSON.parse(sessionStorage.getItem(GOOGLE_ID_AUTH_KEY) || 'null') } catch {}
+    if (!saved) {
+      try { saved = JSON.parse(localStorage.getItem(GOOGLE_ID_AUTH_KEY) || 'null') } catch {}
+    }
+    try { sessionStorage.removeItem(GOOGLE_ID_AUTH_KEY) } catch {}
+    try { localStorage.removeItem(GOOGLE_ID_AUTH_KEY) } catch {}
+
+    const cleanPath = (saved?.returnPath && saved.returnPath !== '/login' && saved.returnPath !== '/setup') ? saved.returnPath : '/'
+    try { window.history.replaceState(null, '', cleanPath) } catch {}
+
+    if (saved?.state && retState && saved.state !== retState) {
+      console.warn('Google ID token state mismatch')
+      return
+    }
+    const payload = { provider: 'google', token: idToken }
+    if (saved?.rawNonce) payload.nonce = saved.rawNonce
+    const { error } = await sb.auth.signInWithIdToken(payload)
+    if (error) console.warn('Google signInWithIdToken failed:', error.message)
+  } catch (err) {
+    console.warn('consumeGoogleIdTokenHash error:', err)
+  }
+}
+
 async function getClient() {
   if (client) return client
   if (clientPromise) return clientPromise
@@ -36,6 +85,7 @@ async function getClient() {
           detectSessionInUrl: true
         }
       })
+      await consumeGoogleIdTokenHash(client)
       const { data } = await client.auth.getSession()
       currentUser = data?.session?.user || null
       if (data?.session?.provider_token) {
@@ -105,11 +155,41 @@ async function initAuth(cb) {
   return currentUser
 }
 
-const PROD_ORIGIN = 'https://v.demopendium.org'
-
 async function signInWithGoogle() {
   const sb = await getClient()
   if (!sb) return { error: 'Offline (cannot reach Supabase).' }
+
+  // On production origin, use direct Google OpenID id_token flow + Supabase signInWithIdToken
+  // so Google's consent screen shows v.demopendium.org instead of supabase.co.
+  if (window.location.origin === PROD_ORIGIN && window.crypto?.subtle) {
+    try {
+      const rawNonce = randomHex(24)
+      const hashedNonce = await sha256Hex(rawNonce)
+      const stateVal = randomHex(16)
+      const meta = JSON.stringify({
+        rawNonce,
+        state: stateVal,
+        returnPath: window.location.pathname || '/',
+        exp: Date.now() + 600000
+      })
+      try { sessionStorage.setItem(GOOGLE_ID_AUTH_KEY, meta) } catch {}
+      try { localStorage.setItem(GOOGLE_ID_AUTH_KEY, meta) } catch {}
+      const params = new URLSearchParams({
+        client_id: GOOGLE_CLIENT_ID,
+        redirect_uri: `${PROD_ORIGIN}/`,
+        response_type: 'id_token',
+        scope: 'openid email profile',
+        nonce: hashedNonce,
+        state: stateVal,
+        prompt: 'select_account'
+      })
+      window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`)
+      return { ok: true }
+    } catch (e) {
+      console.warn('Direct Google ID token redirect failed, falling back to Supabase OAuth:', e)
+    }
+  }
+
   const isVercelPreview = /^getvocabulum-.*\.vercel\.app$/i.test(window.location.hostname)
   const redirectTo = isVercelPreview ? `${PROD_ORIGIN}/` : (window.location.origin + window.location.pathname)
   const { error } = await sb.auth.signInWithOAuth({
