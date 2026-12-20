@@ -3,5 +3,5 @@ main = "index.js"
 compatibility_date = "2026-01-01"
 
 routes = [
-  { pattern = "auth.v.demopendium.org", custom_domain = true }
+  { pattern = "vocabulum-auth.demopendium.org", custom_domain = true }
 ]

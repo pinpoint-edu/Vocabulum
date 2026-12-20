@@ -1,4 +1,4 @@
-// Cloudflare Worker: Vocabulum Supabase Proxy (auth.v.demopendium.org -> yfgrhoshcsmelzbhmxhp.supabase.co)
+// Cloudflare Worker: Vocabulum Supabase Proxy (vocabulum-auth.demopendium.org -> yfgrhoshcsmelzbhmxhp.supabase.co)
 const UPSTREAM_HOST = 'yfgrhoshcsmelzbhmxhp.supabase.co'
 
 export default {
