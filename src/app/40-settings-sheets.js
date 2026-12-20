@@ -8,7 +8,7 @@ async function checkForAppUpdate() {
     let remoteVer = ''
     let remoteBuild = ''
     try {
-      const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
+      const resp = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
       if (resp.ok) {
         const data = await resp.json()
         remoteVer = data?.version || ''

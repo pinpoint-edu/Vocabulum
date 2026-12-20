@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.61'
-const APP_BUILD = 'vocabulum-pwa-v201'
+const APP_VERSION = '1.2.62'
+const APP_BUILD = 'vocabulum-pwa-v202'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -1212,7 +1212,7 @@ function bindEvents(root) {
       let remoteVer = ''
       let remoteBuild = ''
       try {
-        const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
+        const resp = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
         if (resp.ok) {
           const data = await resp.json()
           remoteVer = data?.version || ''

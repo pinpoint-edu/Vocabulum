@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.61'
-const APP_BUILD = 'vocabulum-pwa-v201'
+const APP_VERSION = '1.2.62'
+const APP_BUILD = 'vocabulum-pwa-v202'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -2979,7 +2979,7 @@ async function checkForAppUpdate() {
     let remoteVer = ''
     let remoteBuild = ''
     try {
-      const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })
+      const resp = await fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
       if (resp.ok) {
         const data = await resp.json()
         remoteVer = data?.version || ''
