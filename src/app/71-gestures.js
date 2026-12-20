@@ -190,66 +190,144 @@ function initGestures() {
   dock.addEventListener('pointerup', finishDock)
   dock.addEventListener('pointercancel', finishDock)
 
-  // 3. Overlay View 1:1 Swipe-Right Back Gesture (ignore swipe-delete rows & detail card)
+  // 3. Overlay View (Word Detail & sub-overlays) 1:1 Interactive Swipe-Right Back Gesture
   const overlay = document.getElementById('overlayView')
-  let oStartX = 0, oStartY = 0, oDx = 0, oLocked = null, oActive = false
-  overlay.addEventListener('pointerdown', e => {
-    if (e.target.closest('input, select, textarea, button, #detailSwipeDeck, .swipe-del-wrap')) return
-    oStartX = e.clientX; oStartY = e.clientY; oDx = 0; oLocked = null; oActive = true
-  })
-  overlay.addEventListener('pointermove', e => {
+  let oStartX = 0, oStartY = 0, oStartT = 0, oDx = 0, oLocked = null, oActive = false
+  const startOverlaySwipe = (x, y, target) => {
+    if (!overlay.classList.contains('open')) return
+    const isLeftEdge = x <= 38
+    if (!isLeftEdge && target.closest('input, select, textarea, button, .swipe-del-wrap')) return
+    if (!isLeftEdge && target.closest('#detailSwipeDeck') && (activeOverlay?.listIds?.length || 0) > 1) {
+      const idx = activeOverlay.listIds.indexOf(activeOverlay.wordId)
+      if (idx > 0) return // let card deck swipe to previous word when not at first word
+    }
+    oStartX = x; oStartY = y; oStartT = Date.now(); oDx = 0; oLocked = null; oActive = true
+  }
+  const moveOverlaySwipe = (x, y) => {
     if (!oActive) return
-    const curDx = e.clientX - oStartX
-    const curDy = e.clientY - oStartY
-    if (oLocked === null && (Math.abs(curDx) > 10 || Math.abs(curDy) > 10)) {
-      oLocked = (curDx > 0 && Math.abs(curDx) > Math.abs(curDy) * 1.2) ? 'h' : 'v'
+    const curDx = x - oStartX
+    const curDy = y - oStartY
+    if (oLocked === null && (Math.abs(curDx) > 8 || Math.abs(curDy) > 8)) {
+      oLocked = (curDx > 0 && Math.abs(curDx) > Math.abs(curDy) * 1.1) ? 'h' : 'v'
       if (oLocked === 'h') overlay.classList.add('dragging')
     }
     if (oLocked === 'h') {
       oDx = Math.max(0, curDx)
       overlay.style.transform = `translateX(${oDx}px)`
     }
-  })
+  }
   const finishOverlay = () => {
     if (!oActive) return
     oActive = false
     overlay.classList.remove('dragging')
-    if (oLocked === 'h' && oDx > 80) {
+    const vx = oDx / Math.max(16, Date.now() - oStartT)
+    if (oLocked === 'h' && (oDx > 72 || vx > 0.48)) {
       closeOverlay()
     } else if (oLocked === 'h') {
       overlay.style.transform = ''
     }
     oLocked = null
   }
-  overlay.addEventListener('pointerup', finishOverlay)
-  overlay.addEventListener('pointercancel', finishOverlay)
+  overlay.addEventListener('touchstart', e => { if (e.touches.length === 1) startOverlaySwipe(e.touches[0].clientX, e.touches[0].clientY, e.target) }, { passive: true })
+  overlay.addEventListener('touchmove', e => { if (e.touches.length === 1) moveOverlaySwipe(e.touches[0].clientX, e.touches[0].clientY) }, { passive: true })
+  overlay.addEventListener('touchend', finishOverlay, { passive: true })
+  overlay.addEventListener('touchcancel', finishOverlay, { passive: true })
+  overlay.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') startOverlaySwipe(e.clientX, e.clientY, e.target) })
+  overlay.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') moveOverlaySwipe(e.clientX, e.clientY) })
+  overlay.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') finishOverlay() })
+  overlay.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') finishOverlay() })
 
-  // 4. Recall Bottom Sheet swipe-down to dismiss
+  // 4. Bottom Sheet 1:1 Interactive Swipe-Down to Dismiss (touch + pointer)
   const sheet = document.getElementById('sheet')
   const grabber = document.getElementById('sheetGrabber')
-  let sStartY = 0, sDy = 0, sActive = false
-  sheet.addEventListener('pointerdown', e => {
+  let sStartX = 0, sStartY = 0, sStartT = 0, sDy = 0, sLocked = null, sActive = false
+  const startSheetSwipe = (x, y, target) => {
     if (remWheelOpen || sheet.classList.contains('fullscreen')) return
-    if (e.target.closest('#remListScroll') && (document.getElementById('remListScroll')?.scrollTop || 0) > 0) return
-    if (e.target !== grabber && !grabber.contains(e.target) && sheet.scrollTop > 0) return
-    if (e.target.closest('button, input, label, .rem-swipe-wrap')) return
-    sStartY = e.clientY; sDy = 0; sActive = true
-    sheet.classList.add('dragging')
-  })
-  sheet.addEventListener('pointermove', e => {
+    const sc = sheet.querySelector('.sheet-content')
+    if (target.closest('#remListScroll') && (document.getElementById('remListScroll')?.scrollTop || 0) > 0) return
+    const onGrab = target === grabber || grabber.contains(target)
+    if (!onGrab && ((sheet.scrollTop || 0) > 2 || (sc && sc.scrollTop > 2))) return
+    if (!onGrab && target.closest('button, input, textarea, select, label, .rem-swipe-wrap')) return
+    sStartX = x; sStartY = y; sStartT = Date.now(); sDy = 0; sLocked = null; sActive = true
+  }
+  const moveSheetSwipe = (x, y) => {
     if (!sActive) return
-    sDy = Math.max(0, e.clientY - sStartY)
-    if (sDy > 0) sheet.style.transform = `translateY(${sDy}px)`
-  })
+    const dx = x - sStartX
+    const dy = y - sStartY
+    if (sLocked === null && (Math.abs(dx) > 7 || Math.abs(dy) > 7)) {
+      sLocked = (dy > 0 && Math.abs(dy) > Math.abs(dx)) ? 'v' : 'x'
+      if (sLocked === 'v') sheet.classList.add('dragging')
+    }
+    if (sLocked === 'v') {
+      sDy = Math.max(0, dy)
+      sheet.style.transform = `translateY(${sDy}px)`
+    }
+  }
   const finishSheet = () => {
     if (!sActive) return
     sActive = false
     sheet.classList.remove('dragging')
-    if (sDy > 65) closeSheet()
+    const vy = sDy / Math.max(16, Date.now() - sStartT)
+    if (sLocked === 'v' && (sDy > 65 || vy > 0.5)) closeSheet()
     else sheet.style.transform = ''
+    sLocked = null
   }
-  sheet.addEventListener('pointerup', finishSheet)
-  sheet.addEventListener('pointercancel', finishSheet)
+  sheet.addEventListener('touchstart', e => { if (e.touches.length === 1) startSheetSwipe(e.touches[0].clientX, e.touches[0].clientY, e.target) }, { passive: true })
+  sheet.addEventListener('touchmove', e => { if (e.touches.length === 1) moveSheetSwipe(e.touches[0].clientX, e.touches[0].clientY) }, { passive: true })
+  sheet.addEventListener('touchend', finishSheet, { passive: true })
+  sheet.addEventListener('touchcancel', finishSheet, { passive: true })
+  sheet.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') startSheetSwipe(e.clientX, e.clientY, e.target) })
+  sheet.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') moveSheetSwipe(e.clientX, e.clientY) })
+  sheet.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') finishSheet() })
+  sheet.addEventListener('pointercancel', e => { if (e.pointerType !== 'touch') finishSheet() })
+
+  // 4b. Left-edge Swipe-Right Back Gesture for Phone Class & Admin Sub-Views
+  let subSx = 0, subSy = 0, subSt = 0, subDx = 0, subActive = false, subEl = null, subAction = null
+  document.addEventListener('touchstart', e => {
+    if (window.innerWidth >= 860 && !(window.navigator.standalone === true)) return
+    if (e.touches.length !== 1) return
+    const x = e.touches[0].clientX
+    if (x > 34) return
+    if (overlay.classList.contains('open') || document.getElementById('sheetBackdrop')?.classList.contains('open')) return
+    subEl = null; subAction = null
+    if (state.role === 'teacher') {
+      if (teacherTab === 'classes' && openTeacherClassId) {
+        subEl = document.getElementById('teacherBody')
+        subAction = () => { openTeacherClassId = null; renderTeacherShell() }
+      } else if (teacherTab === 'admin' && typeof mobAdm !== 'undefined' && mobAdm.sec && adminStatus.isPlatformAdmin) {
+        subEl = document.getElementById('teacherBody')
+        subAction = () => { mobAdm.sec = ''; renderTeacherShell() }
+      }
+    } else if (state.tab === 'curriculum' && openStudentClassId) {
+      subEl = document.getElementById('pane-curriculum')
+      subAction = () => { openStudentClassId = null; renderCurriculumPane() }
+    }
+    if (!subEl || !subAction) return
+    subSx = x; subSy = e.touches[0].clientY; subSt = Date.now(); subDx = 0; subActive = true
+  }, { passive: true })
+  document.addEventListener('touchmove', e => {
+    if (!subActive || !subEl || e.touches.length !== 1) return
+    const dx = e.touches[0].clientX - subSx
+    const dy = e.touches[0].clientY - subSy
+    if (dx > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      subDx = dx
+      subEl.style.transition = 'none'
+      subEl.style.transform = `translateX(${Math.min(180, dx * 0.65).toFixed(1)}px)`
+    }
+  }, { passive: true })
+  const finishSubSwipe = () => {
+    if (!subActive) return
+    subActive = false
+    if (subEl) {
+      subEl.style.transition = ''
+      subEl.style.transform = ''
+    }
+    const vx = subDx / Math.max(16, Date.now() - subSt)
+    if (subDx > 72 || vx > 0.5) subAction?.()
+    subEl = null; subAction = null; subDx = 0
+  }
+  document.addEventListener('touchend', finishSubSwipe, { passive: true })
+  document.addEventListener('touchcancel', finishSubSwipe, { passive: true })
 
   // 5. Universal Pull-to-Refresh on ALL Student Phone Panes
   const pullCloudAndRender = async (paneFn, label) => {
