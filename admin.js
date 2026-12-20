@@ -83,20 +83,36 @@ function saveState() {
   if (DB?.getUser?.()) DB.pushUserState(state)
 }
 
-function applyTheme() {
+function getResolvedTheme() {
   const pref = state.theme || 'system'
-  const resolved = pref === 'mesa'
-    ? 'mesa'
-    : (pref === 'dark' || (pref === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) ? 'dark' : 'light')
+  if (pref === 'mesa') return 'mesa'
+  if (pref === 'dark' || (pref === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches)) return 'dark'
+  return 'light'
+}
+
+function getActiveIconId() {
+  const resolved = getResolvedTheme()
+  if (resolved === 'dark') return 'dark'
+  if (resolved === 'mesa') return 'terracotta'
+  return state.appIcon === 'mesa' ? 'mesa' : 'classic'
+}
+
+function applyTheme() {
+  const resolved = getResolvedTheme()
+  const iconId = getActiveIconId()
   document.documentElement.setAttribute('data-theme', resolved)
-  document.documentElement.setAttribute('data-accent', state.appIcon === 'mesa' ? 'mesa' : 'ink')
+  document.documentElement.setAttribute('data-accent', (resolved === 'light' && state.appIcon === 'mesa') ? 'mesa' : 'ink')
   const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex
+  const favSvg = document.querySelector('link[rel="icon"][type="image/svg+xml"]')
+  if (favSvg) favSvg.href = `assets/logos/icon/${iconId}/vocabulum-${iconId}.svg?v=153`
+  const favPng = document.querySelector('link[rel="icon"][type="image/png"]')
+  if (favPng) favPng.href = `assets/icon-${iconId}-192.png?v=153`
 }
 
 function getWordmarkHtml(height = 36) {
-  const id = state.appIcon || 'classic'
+  const id = getActiveIconId()
   if (window.VOCABULUM_WORDMARK?.renderWordmark) return window.VOCABULUM_WORDMARK.renderWordmark(id, height)
   return `<span class="serif">Vocabulum</span>`
 }

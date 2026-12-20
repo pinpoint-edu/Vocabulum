@@ -96,9 +96,6 @@
 
       <div class="dk-side-foot">
         <div class="dk-side-foot-row">
-          <button class="dk-foot-sq" id="dkThemeCycleBtn" title="Theme: ${themeLabel}" data-tip="Theme: ${themeLabel}" aria-label="Switch theme">
-            ${ms(state.theme === 'mesa' ? 'landscape' : (state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast')), 'ms-sm')}
-          </button>
           <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
             ${ms('settings', 'ms-sm')}
           </button>

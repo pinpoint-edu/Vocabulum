@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.79'
-const APP_BUILD = 'vocabulum-pwa-v219'
+const APP_VERSION = '1.2.80'
+const APP_BUILD = 'vocabulum-pwa-v220'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -104,23 +104,37 @@ function saveOfflinePacks() {
   try { localStorage.setItem(OFFLINE_PACKS_KEY, JSON.stringify(offlinePacks)) } catch {}
 }
 
+function getResolvedTheme() {
+  const pref = state.theme || 'system'
+  if (pref === 'mesa') return 'mesa'
+  if (pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) return 'dark'
+  return 'light'
+}
+
+function getActiveIconId() {
+  const resolved = getResolvedTheme()
+  if (resolved === 'dark') return 'dark'
+  if (resolved === 'mesa') return 'terracotta'
+  return state.appIcon === 'mesa' ? 'mesa' : 'classic'
+}
+
 function getAppIconUrl(size = 192) {
-  const id = state.appIcon || 'classic'
+  const id = getActiveIconId()
   return `assets/icon-${id}-${size}.png?v=153`
 }
 
 function getAppIconSvgUrl() {
-  const id = state.appIcon || 'classic'
+  const id = getActiveIconId()
   return `assets/logos/icon/${id}/vocabulum-${id}.svg?v=153`
 }
 
 function getSealLogoUrl() {
-  const id = state.appIcon || 'classic'
+  const id = getActiveIconId()
   return `assets/logos/seal/${id}/vocabulum-${id}.svg?v=153`
 }
 
 function getWordmarkHtml(height = 36) {
-  const id = state.appIcon || 'classic'
+  const id = getActiveIconId()
   if (window.VOCABULUM_WORDMARK?.renderWordmark) return window.VOCABULUM_WORDMARK.renderWordmark(id, height)
   return `<span class="serif">Vocabulum</span>`
 }
@@ -134,12 +148,9 @@ function applyAccessibility() {
 }
 
 function applyTheme() {
-  const pref = state.theme || 'system'
-  const resolved = pref === 'mesa'
-    ? 'mesa'
-    : (pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light')
+  const resolved = getResolvedTheme()
   document.documentElement.setAttribute('data-theme', resolved)
-  document.documentElement.setAttribute('data-accent', state.appIcon === 'mesa' ? 'mesa' : 'ink')
+  document.documentElement.setAttribute('data-accent', (resolved === 'light' && state.appIcon === 'mesa') ? 'mesa' : 'ink')
   const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex
@@ -409,7 +420,7 @@ function renderAuthTab(user) {
 }
 
 function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
-  const activeIcon = state.appIcon || 'classic'
+  const activeIcon = getActiveIconId()
   const stageList = isTeacher ? TEACHER_STAGES : STAGES
   const curStage = state.profile.ageGroup || (isTeacher ? 'High School' : 'Intermediate')
 
@@ -1067,9 +1078,6 @@ function bindEvents(root) {
   })
 
   // Personalization tab
-  root.querySelectorAll('[data-set-theme]').forEach(btn => {
-    btn.onclick = () => { state.theme = btn.dataset.setTheme; saveState(); render() }
-  })
   root.querySelectorAll('[data-set-icon]').forEach(btn => {
     btn.onclick = () => {
       const id = btn.dataset.setIcon

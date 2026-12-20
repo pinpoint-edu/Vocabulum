@@ -2769,9 +2769,6 @@ function render() {
 
       <div class="dk-side-foot">
         <div class="dk-side-foot-row">
-          <button class="dk-foot-sq" id="dkThemeCycleBtn" title="Theme: ${themeLabel}" data-tip="Theme: ${themeLabel}" aria-label="Switch theme">
-            ${ms(state.theme === 'mesa' ? 'landscape' : (state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast')), 'ms-sm')}
-          </button>
           <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
             ${ms('settings', 'ms-sm')}
           </button>
@@ -2858,17 +2855,6 @@ function render() {
   })
   const dkLogin = shell.querySelector('#dkOpenLoginBtn')
   if (dkLogin) dkLogin.onclick = () => { dEntryMode = 'login'; dForceEntry = true; pushDesktopUrl('/login'); render() }
-  shell.querySelector('#dkThemeCycleBtn').onclick = () => {
-    const order = ['light', 'dark', 'mesa']
-    const cur = state.theme === 'system'
-      ? (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light')
-      : (state.theme || 'light')
-    const next = order[(order.indexOf(cur) + 1) % order.length]
-    state.theme = next
-    saveState()
-    applyTheme()
-    render()
-  }
   shell.querySelector('#dkSettingsBtn').onclick = openSettingsSheet
   shell.querySelectorAll('[data-dk-settab]').forEach(btn => {
     btn.onclick = () => { dSettingsTab = btn.dataset.dkSettab; render() }
@@ -2944,9 +2930,6 @@ function render() {
     dkDelAcct.disabled = true; dkDelAcct.textContent = 'Deleting account...'
     await deps.deleteMyAccountFlow?.()
   }
-  shell.querySelectorAll('[data-dk-settheme]').forEach(btn => {
-    btn.onclick = () => { state.theme = btn.dataset.dkSettheme; saveState(); deps.applyTheme(); render() }
-  })
   shell.querySelectorAll('[data-dk-seticon]').forEach(btn => {
     btn.onclick = () => {
       if (deps.selectAppIcon) deps.selectAppIcon(btn.dataset.dkSeticon)
@@ -5493,7 +5476,6 @@ function renderDesktopEntry(shell) {
           ${getWordmarkHtml(40)}
         </a>
         <div style="display:flex;align-items:center;gap:10px">
-          <button class="app-btn" id="dkLandTheme" style="flex:none;padding:8px 12px">${ms(state.theme === 'mesa' ? 'landscape' : (state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast')), 'ms-sm')}</button>
           <a href="/" class="app-btn ${dEntryMode === 'home' ? 'p' : ''}" id="dkLandHomeTab" style="flex:none;padding:8px 15px;text-decoration:none">Home</a>
           <a href="/login" class="app-btn ${dEntryMode === 'login' ? 'p' : ''}" id="dkLandLoginTab" style="flex:none;padding:8px 15px;text-decoration:none">Sign In</a>
         </div>
@@ -5515,18 +5497,6 @@ function renderDesktopEntry(shell) {
     dForceEntry = mode !== 'home' || state.onboarded
     if (mode === 'setup') dSetupStep = 0
     pushDesktopUrl(url)
-    render()
-  }
-  shell.querySelector('#dkLandTheme').onclick = () => {
-    const order = ['classic', 'mesa', 'terracotta', 'dark']
-    const cur = state.appIcon || 'classic'
-    const next = order[(order.indexOf(cur) + 1) % order.length]
-    if (deps.selectAppIcon) deps.selectAppIcon(next)
-    else {
-      state.appIcon = next
-      state.theme = next === 'terracotta' ? 'mesa' : (next === 'dark' ? 'dark' : 'light')
-      saveState(); applyTheme()
-    }
     render()
   }
   shell.querySelector('#dkLandHomeLogo').onclick = goEntry('home', '/')

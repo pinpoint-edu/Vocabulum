@@ -229,7 +229,7 @@ function openSettingsSheet() {
           <div class="app-pos set-label" style="margin-bottom:8px">${ms('palette', 'ms-xs')} THEME</div>
           <div class="icon-picker-grid qs-icon-grid">
             ${APP_ICONS.map(ic => `
-              <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
+              <button class="icon-opt ${getActiveIconId() === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
                 <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
                 <span>${ic.label}</span>
               </button>
@@ -264,9 +264,6 @@ function openSettingsSheet() {
   bd.classList.add('open')
 
   content.querySelector('#qsCloseBtn').onclick = closeSheet
-  content.querySelectorAll('[data-qs-theme]').forEach(btn => {
-    btn.onclick = () => { state.theme = btn.dataset.qsTheme; saveState(); applyTheme(); openSettingsSheet() }
-  })
   content.querySelectorAll('[data-qs-icon]').forEach(btn => {
     btn.onclick = () => { selectAppIcon(btn.dataset.qsIcon); renderAll(); openSettingsSheet() }
   })
@@ -342,7 +339,7 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
         <div class="app-pos set-label" style="margin-bottom:6px">${ms('palette', 'ms-xs')} THEME</div>
         <div class="icon-picker-grid">
           ${APP_ICONS.map(ic => `
-            <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
+            <button class="icon-opt ${getActiveIconId() === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
               <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
               <span>${ic.label}</span>
             </button>
@@ -444,14 +441,6 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
   }
   const refClsBtn = content.querySelector('#setRefreshClsBtn')
   if (refClsBtn) refClsBtn.onclick = () => refreshClassesFromRemote()
-  content.querySelectorAll('[data-theme-opt]').forEach(btn => {
-    btn.onclick = () => {
-      state.theme = btn.dataset.themeOpt
-      saveState()
-      applyTheme()
-      openFullSettingsSheet('personalization')
-    }
-  })
   content.querySelectorAll('[data-icon-opt]').forEach(btn => {
     btn.onclick = () => {
       selectAppIcon(btn.dataset.iconOpt)

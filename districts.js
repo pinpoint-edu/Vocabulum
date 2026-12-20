@@ -33,12 +33,15 @@ function applyTheme() {
   const resolved = pref === 'mesa'
     ? 'mesa'
     : (pref === 'dark' || (pref === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) ? 'dark' : 'light')
+  const activeIcon = resolved === 'dark' ? 'dark' : (resolved === 'mesa' ? 'terracotta' : (icon === 'mesa' ? 'mesa' : 'classic'))
   document.documentElement.setAttribute('data-theme', resolved)
-  document.documentElement.setAttribute('data-accent', icon === 'mesa' ? 'mesa' : 'ink')
+  document.documentElement.setAttribute('data-accent', (resolved === 'light' && icon === 'mesa') ? 'mesa' : 'ink')
   const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex
-  return icon
+  const favSvg = document.querySelector('link[rel="icon"][type="image/svg+xml"]')
+  if (favSvg) favSvg.href = `assets/logos/icon/${activeIcon}/vocabulum-${activeIcon}.svg?v=153`
+  return activeIcon
 }
 
 function render() {

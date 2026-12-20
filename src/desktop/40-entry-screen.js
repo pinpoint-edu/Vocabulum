@@ -290,7 +290,6 @@ function renderDesktopEntry(shell) {
           ${getWordmarkHtml(40)}
         </a>
         <div style="display:flex;align-items:center;gap:10px">
-          <button class="app-btn" id="dkLandTheme" style="flex:none;padding:8px 12px">${ms(state.theme === 'mesa' ? 'landscape' : (state.theme === 'dark' ? 'dark_mode' : (state.theme === 'light' ? 'light_mode' : 'contrast')), 'ms-sm')}</button>
           <a href="/" class="app-btn ${dEntryMode === 'home' ? 'p' : ''}" id="dkLandHomeTab" style="flex:none;padding:8px 15px;text-decoration:none">Home</a>
           <a href="/login" class="app-btn ${dEntryMode === 'login' ? 'p' : ''}" id="dkLandLoginTab" style="flex:none;padding:8px 15px;text-decoration:none">Sign In</a>
         </div>
@@ -312,18 +311,6 @@ function renderDesktopEntry(shell) {
     dForceEntry = mode !== 'home' || state.onboarded
     if (mode === 'setup') dSetupStep = 0
     pushDesktopUrl(url)
-    render()
-  }
-  shell.querySelector('#dkLandTheme').onclick = () => {
-    const order = ['classic', 'mesa', 'terracotta', 'dark']
-    const cur = state.appIcon || 'classic'
-    const next = order[(order.indexOf(cur) + 1) % order.length]
-    if (deps.selectAppIcon) deps.selectAppIcon(next)
-    else {
-      state.appIcon = next
-      state.theme = next === 'terracotta' ? 'mesa' : (next === 'dark' ? 'dark' : 'light')
-      saveState(); applyTheme()
-    }
     render()
   }
   shell.querySelector('#dkLandHomeLogo').onclick = goEntry('home', '/')

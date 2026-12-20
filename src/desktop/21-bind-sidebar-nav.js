@@ -47,17 +47,6 @@
   })
   const dkLogin = shell.querySelector('#dkOpenLoginBtn')
   if (dkLogin) dkLogin.onclick = () => { dEntryMode = 'login'; dForceEntry = true; pushDesktopUrl('/login'); render() }
-  shell.querySelector('#dkThemeCycleBtn').onclick = () => {
-    const order = ['light', 'dark', 'mesa']
-    const cur = state.theme === 'system'
-      ? (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light')
-      : (state.theme || 'light')
-    const next = order[(order.indexOf(cur) + 1) % order.length]
-    state.theme = next
-    saveState()
-    applyTheme()
-    render()
-  }
   shell.querySelector('#dkSettingsBtn').onclick = openSettingsSheet
   shell.querySelectorAll('[data-dk-settab]').forEach(btn => {
     btn.onclick = () => { dSettingsTab = btn.dataset.dkSettab; render() }
@@ -133,9 +122,6 @@
     dkDelAcct.disabled = true; dkDelAcct.textContent = 'Deleting account...'
     await deps.deleteMyAccountFlow?.()
   }
-  shell.querySelectorAll('[data-dk-settheme]').forEach(btn => {
-    btn.onclick = () => { state.theme = btn.dataset.dkSettheme; saveState(); deps.applyTheme(); render() }
-  })
   shell.querySelectorAll('[data-dk-seticon]').forEach(btn => {
     btn.onclick = () => {
       if (deps.selectAppIcon) deps.selectAppIcon(btn.dataset.dkSeticon)

@@ -13,23 +13,35 @@ function updateStatusBarColor(hex) {
     })
   })
 }
-function applyTheme() {
+function getResolvedTheme() {
   const pref = state.theme || 'system'
-  const resolved = pref === 'system' ? (darkMediaQuery.matches ? 'dark' : 'light') : pref
+  return pref === 'system' ? (darkMediaQuery.matches ? 'dark' : 'light') : pref
+}
+function getActiveIconId() {
+  const resolved = getResolvedTheme()
+  if (resolved === 'dark') return 'dark'
+  if (resolved === 'mesa') return 'terracotta'
+  return state.appIcon === 'mesa' ? 'mesa' : 'classic'
+}
+function applyTheme() {
+  const resolved = getResolvedTheme()
   const doc = document.documentElement
   doc.dataset.theme = resolved
-  doc.dataset.accent = state.appIcon === 'mesa' ? 'mesa' : 'ink'
+  doc.dataset.accent = (resolved === 'light' && state.appIcon === 'mesa') ? 'mesa' : 'ink'
   doc.dataset.dyslexia = state.dyslexiaMode ? '1' : '0'
   doc.dataset.fontScale = String(state.fontScale || 100)
   doc.dataset.highContrast = state.highContrast ? '1' : '0'
   doc.dataset.reducedMotion = state.reducedMotion ? '1' : '0'
   window.VOCABULUM_AUDIO?.setSlowMode?.(Boolean(state.slowAudio))
   updateStatusBarColor(resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf'))
+  applyAppIcon()
 }
 darkMediaQuery.addEventListener?.('change', () => {
-  if ((state.theme || 'system') === 'system') applyTheme()
+  if ((state.theme || 'system') === 'system') {
+    applyTheme()
+    if (typeof renderAll === 'function') renderAll()
+  }
 })
-applyTheme()
 
 function themeForAppIcon(id) {
   if (id === 'terracotta') return 'mesa'
@@ -42,23 +54,22 @@ function selectAppIcon(id) {
   state.theme = themeForAppIcon(valid)
   saveState()
   applyTheme()
-  applyAppIcon()
 }
 
 function getAppIconUrl(size = 192) {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
+  const id = getActiveIconId()
   return `assets/icon-${id}-${size}.png?v=153`
 }
 function getAppIconSvgUrl() {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
+  const id = getActiveIconId()
   return `assets/logos/icon/${id}/vocabulum-${id}.svg?v=153`
 }
 function getSealLogoUrl() {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
+  const id = getActiveIconId()
   return `assets/logos/seal/${id}/vocabulum-${id}-512.png?v=153`
 }
 function getWordmarkHtml(height = 36) {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
+  const id = getActiveIconId()
   if (window.VOCABULUM_WORDMARK?.renderWordmark) return window.VOCABULUM_WORDMARK.renderWordmark(id, height)
   return `<span class="serif">Vocabulum</span>`
 }
@@ -70,7 +81,7 @@ function applyAppIcon() {
   const favPng = document.querySelector('link[rel="icon"][type="image/png"]')
   if (favPng) favPng.href = getAppIconUrl(192)
 }
-applyAppIcon()
+applyTheme()
 
 /* ---------- Icons ---------- */
 function ms(name, cls = '') {
