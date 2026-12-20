@@ -458,31 +458,37 @@ function openEditClassModal(classId) {
     const hlTog = content.querySelector('#ecHlToggle')
     if (hlTog) hlTog.onclick = () => { draft.highlightWordsInQuotes = !draft.highlightWordsInQuotes; renderEdit() }
     content.querySelector('#ecSaveBtn').onclick = () => {
-      if (!draft.name.trim()) { showToast('Class name cannot be empty'); return }
-      const oldName = cls.name
-      cls.name = draft.name.trim()
-      cls.period = draft.period.trim()
-      cls.room = draft.room.trim()
-      cls.subject = draft.isOther ? (draft.customSubject.trim() || 'Other') : draft.subject
-      cls.icon = draft.isOther ? (draft.icon || '') : ''
-      cls.color = draft.color || 'terracotta'
-      cls.highlightWordsInQuotes = draft.highlightWordsInQuotes
+      const liveName = (content.querySelector('#ecNameInp')?.value ?? draft.name).trim()
+      const livePeriod = (content.querySelector('#ecPerInp')?.value ?? draft.period).trim()
+      const liveRoom = (content.querySelector('#ecRoomInp')?.value ?? draft.room).trim()
+      const liveCustomSubj = (content.querySelector('#ecCustomSubj')?.value ?? draft.customSubject).trim()
+      if (!liveName) { showToast('Class name cannot be empty'); return }
+      const liveCls = getTeacherClasses().find(c => c.id === classId) || cls
+      const oldName = liveCls.name
+      liveCls.name = liveName
+      liveCls.period = livePeriod
+      liveCls.room = liveRoom
+      liveCls.subject = draft.isOther ? (liveCustomSubj || 'Other') : draft.subject
+      liveCls.icon = draft.isOther ? (draft.icon || '') : ''
+      liveCls.color = draft.color || 'terracotta'
+      liveCls.highlightWordsInQuotes = draft.highlightWordsInQuotes
       for (const b of getAssignedBooks()) {
-        if (b.classId === cls.id) {
-          b.highlightWordsInQuotes = cls.highlightWordsInQuotes
-          b.classIcon = cls.icon || ''
+        if (b.classId === liveCls.id) {
+          b.highlightWordsInQuotes = liveCls.highlightWordsInQuotes
+          b.classIcon = liveCls.icon || ''
         }
       }
-      if (oldName !== cls.name) {
+      if (oldName !== liveCls.name) {
         for (const b of getAssignedBooks()) {
-          if (b.classId === cls.id) b.subject = cls.name
+          if (b.classId === liveCls.id) b.subject = liveCls.name
         }
       }
       saveState()
-      syncPublishedTeacherClasses([cls])
+      if (DB?.getUser?.()) DB.pushUserState?.(state)
+      syncPublishedTeacherClasses([liveCls])
       closeSheet()
       renderAll()
-      showToast(`Saved ${cls.name}`)
+      showToast(`Saved ${liveCls.name}`)
     }
   }
 
