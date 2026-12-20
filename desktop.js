@@ -633,7 +633,7 @@ function render() {
           ` : `
             <div class="app-card" style="display:flex;flex-direction:column;gap:8px;justify-content:center">
               <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Free for Students &amp; Teachers</div>
-              <div class="app-pos" style="line-height:1.5">Vocabulum is built with zero ads, zero clutter, and full U.S. student privacy compliance (FERPA / COPPA).</div>
+              <div class="app-pos" style="line-height:1.5">Free for teachers and students, with zero ads.</div>
             </div>
           `}
         </div>

@@ -6464,8 +6464,26 @@ body.desktop-mode .sheet.pq-fullscreen {
   .app-seg,
   .dk-gc-tabs,
   .shared-set-foot,
-  .shared-set-acts {
+  .shared-set-acts,
+  .set-profile-actions,
+  .set-about-legal-row {
     flex-wrap: nowrap !important;
+  }
+  .set-profile-actions {
+    width: 100%;
+    gap: 6px !important;
+  }
+  .set-profile-actions > .app-btn,
+  .set-profile-actions > a,
+  .set-about-legal-row > .app-btn {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    padding: 9px 7px !important;
+    font-size: 12.5px !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .app-seg > button {
     min-width: 0;

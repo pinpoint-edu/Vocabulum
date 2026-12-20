@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.69'
-const APP_BUILD = 'vocabulum-pwa-v209'
+const APP_VERSION = '1.2.70'
+const APP_BUILD = 'vocabulum-pwa-v210'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -214,9 +214,9 @@ function renderAccountTab(user) {
         </div>
         <div class="set-profile-actions">
           ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
-            <a class="app-btn p" href="/admin" style="text-decoration:none">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Admin Console' : 'District Console'}</a>
+            <a class="app-btn p" href="/admin" style="text-decoration:none">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Admin' : 'District'}</a>
           ` : ''}
-          <button type="button" class="app-btn" id="setSyncNowBtn">${ms('sync', 'ms-sm')} Sync Now</button>
+          <button type="button" class="app-btn" id="setSyncNowBtn">${ms('sync', 'ms-sm')} Sync</button>
           <button type="button" class="app-btn" id="setSignOutBtn" style="color:var(--red)">${ms('logout', 'ms-sm')} Sign Out</button>
         </div>
       </div>
@@ -254,8 +254,7 @@ function renderAccountTab(user) {
           </div>
 
           <div class="app-card set-card">
-            <div class="app-eyebrow set-label">${ms('download', 'ms-xs')} Your Data (FERPA / COPPA)</div>
-            <div class="app-pos" style="line-height:1.45">Download a complete copy of your profile, saved words, study progress, sets, and joined classes as JSON.</div>
+            <div class="app-eyebrow set-label">${ms('download', 'ms-xs')} Your Data</div>
             <button type="button" class="app-btn" id="setExportDataBtn" style="align-self:flex-start;padding:9px 16px">${ms('file_download', 'ms-sm')} Download My Data</button>
           </div>
         </div>
@@ -592,15 +591,15 @@ function renderAboutTab() {
           <div class="about-row"><span>${ms('build', 'ms-sm ms-mute')} Build</span><span class="mono">${APP_BUILD.replace('vocabulum-pwa-', '')}</span></div>
           <div class="about-row"><span>${ms('cloud', 'ms-sm ms-mute')} Cloud</span><span>${escapeHtml(DB ? DB.getStatusLabel() : 'Local Only')}</span></div>
           ${updateStatus ? `<div class="app-pos" style="color:${updateAvailable ? 'var(--red)' : 'var(--mute)'}">${escapeHtml(updateStatus)}</div>` : ''}
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
-            <button type="button" class="app-btn" id="setChkUpdBtn" style="flex:1">${ms('refresh', 'ms-sm')} Check for Updates</button>
-            ${updateAvailable ? `<button type="button" class="app-btn p" id="setAppUpdBtn" style="flex:1">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
+          <div class="app-btns" style="margin-top:4px">
+            <button type="button" class="app-btn" id="setChkUpdBtn">${ms('refresh', 'ms-sm')} Check Updates</button>
+            ${updateAvailable ? `<button type="button" class="app-btn p" id="setAppUpdBtn">${ms('system_update', 'ms-sm')} Update Now</button>` : ''}
           </div>
         </div>
 
         <div class="app-card set-card" style="justify-content:center">
-          <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Zero-Bloat Learning</div>
-          <div class="app-pos" style="line-height:1.5">Vocabulum is free for teachers and students, with zero ads and U.S. student privacy compliance (FERPA / COPPA).</div>
+          <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Vocabulum</div>
+          <div class="app-pos" style="line-height:1.5">Free for teachers and students, with zero ads.</div>
         </div>
       </div>
 
