@@ -238,7 +238,7 @@ function openSettingsSheet() {
           <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} ${isDesk ? 'WEBSITE ICON' : 'APP ICON'}</div>
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
-              <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
+              <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
                 <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
                 <span>${ic.label}</span>
               </button>
@@ -277,7 +277,7 @@ function openSettingsSheet() {
     btn.onclick = () => { state.theme = btn.dataset.qsTheme; saveState(); applyTheme(); openSettingsSheet() }
   })
   content.querySelectorAll('[data-qs-icon]').forEach(btn => {
-    btn.onclick = () => { state.appIcon = btn.dataset.qsIcon; saveState(); applyAppIcon(); renderAll(); openSettingsSheet() }
+    btn.onclick = () => { selectAppIcon(btn.dataset.qsIcon); renderAll(); openSettingsSheet() }
   })
   content.querySelector('#qsIntBtn').onclick = () => { returnToSettings = false; openInterestsSheet() }
   content.querySelector('#qsRemBtn').onclick = () => { returnToSettings = false; openRemindersModal() }
@@ -360,7 +360,7 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
         <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} APP ICON</div>
         <div class="icon-picker-grid">
           ${APP_ICONS.map(ic => `
-            <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
+            <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
               <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
               <span>${ic.label}</span>
             </button>
@@ -472,11 +472,10 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
   })
   content.querySelectorAll('[data-icon-opt]').forEach(btn => {
     btn.onclick = () => {
-      state.appIcon = btn.dataset.iconOpt
-      saveState()
-      applyAppIcon()
+      selectAppIcon(btn.dataset.iconOpt)
+      renderAll()
       openFullSettingsSheet('personalization')
-      showToast(`${APP_ICONS.find(i => i.id === state.appIcon)?.label || 'App'} ${isDesk ? 'website ' : ''}icon selected`)
+      showToast(`${APP_ICONS.find(i => i.id === state.appIcon)?.label || 'App'} theme & icon selected`)
     }
   })
   const intBtn = content.querySelector('#setInterestsBtn')

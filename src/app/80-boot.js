@@ -71,6 +71,7 @@ async function init() {
     generateWordAudio,
     switchRoleWithReload,
     applyTheme,
+    selectAppIcon,
     cleanUsername,
     generateUsername,
     toggleInterest,

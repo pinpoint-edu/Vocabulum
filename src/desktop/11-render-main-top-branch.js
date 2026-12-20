@@ -99,7 +99,7 @@
               <div class="app-eyebrow set-label">${ms('apps', 'ms-xs')} Website Icon</div>
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
-                  <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
+                  <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
                     <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
                     <span>${ic.label}</span>
                   </button>

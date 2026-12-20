@@ -89,13 +89,14 @@ function applyTheme() {
     ? 'mesa'
     : (pref === 'dark' || (pref === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) ? 'dark' : 'light')
   document.documentElement.setAttribute('data-theme', resolved)
+  document.documentElement.setAttribute('data-accent', state.appIcon === 'mesa' ? 'mesa' : 'ink')
   const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex
 }
 
 function getWordmarkHtml(height = 36) {
-  const id = state.appIcon || 'mesa'
+  const id = state.appIcon || 'classic'
   if (window.VOCABULUM_WORDMARK?.renderWordmark) return window.VOCABULUM_WORDMARK.renderWordmark(id, height)
   return `<span class="serif">Vocabulum</span>`
 }

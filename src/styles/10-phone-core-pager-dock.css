@@ -94,8 +94,8 @@
   white-space: nowrap;
 }
 .app-pill.red {
-  background: rgba(140, 47, 32, .12);
-  border-color: rgba(140, 47, 32, .32);
+  background: rgba(var(--accent-rgb), .12);
+  border-color: rgba(var(--accent-rgb), .32);
   color: var(--red);
 }
 

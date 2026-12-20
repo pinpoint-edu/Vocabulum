@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.76'
-const APP_BUILD = 'vocabulum-pwa-v216'
+const APP_VERSION = '1.2.77'
+const APP_BUILD = 'vocabulum-pwa-v217'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -21,10 +21,10 @@ try {
   if (_ip) sessionStorage.setItem('vocabulum_pending_invite', _ip.trim())
 } catch {}
 const APP_ICONS = [
-  { id: 'mesa', label: 'Mesa' },
-  { id: 'dark', label: 'Dark' },
   { id: 'classic', label: 'Ink' },
-  { id: 'terracotta', label: 'Terracotta' }
+  { id: 'mesa', label: 'Mesa' },
+  { id: 'terracotta', label: 'Terracotta' },
+  { id: 'dark', label: 'Dark' }
 ]
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
@@ -227,6 +227,7 @@ function applyTheme() {
   const resolved = pref === 'system' ? (darkMediaQuery.matches ? 'dark' : 'light') : pref
   const doc = document.documentElement
   doc.dataset.theme = resolved
+  doc.dataset.accent = state.appIcon === 'mesa' ? 'mesa' : 'ink'
   doc.dataset.dyslexia = state.dyslexiaMode ? '1' : '0'
   doc.dataset.fontScale = String(state.fontScale || 100)
   doc.dataset.highContrast = state.highContrast ? '1' : '0'
@@ -239,20 +240,34 @@ darkMediaQuery.addEventListener?.('change', () => {
 })
 applyTheme()
 
+function themeForAppIcon(id) {
+  if (id === 'terracotta') return 'mesa'
+  if (id === 'dark') return 'dark'
+  return 'light'
+}
+function selectAppIcon(id) {
+  const valid = APP_ICONS.some(i => i.id === id) ? id : 'classic'
+  state.appIcon = valid
+  state.theme = themeForAppIcon(valid)
+  saveState()
+  applyTheme()
+  applyAppIcon()
+}
+
 function getAppIconUrl(size = 192) {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
+  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
   return `assets/icon-${id}-${size}.png?v=153`
 }
 function getAppIconSvgUrl() {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
+  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
   return `assets/logos/icon/${id}/vocabulum-${id}.svg?v=153`
 }
 function getSealLogoUrl() {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
+  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
   return `assets/logos/seal/${id}/vocabulum-${id}-512.png?v=153`
 }
 function getWordmarkHtml(height = 36) {
-  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
+  const id = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
   if (window.VOCABULUM_WORDMARK?.renderWordmark) return window.VOCABULUM_WORDMARK.renderWordmark(id, height)
   return `<span class="serif">Vocabulum</span>`
 }
@@ -3239,7 +3254,7 @@ function openSettingsSheet() {
           <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} ${isDesk ? 'WEBSITE ICON' : 'APP ICON'}</div>
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
-              <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
+              <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
                 <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
                 <span>${ic.label}</span>
               </button>
@@ -3278,7 +3293,7 @@ function openSettingsSheet() {
     btn.onclick = () => { state.theme = btn.dataset.qsTheme; saveState(); applyTheme(); openSettingsSheet() }
   })
   content.querySelectorAll('[data-qs-icon]').forEach(btn => {
-    btn.onclick = () => { state.appIcon = btn.dataset.qsIcon; saveState(); applyAppIcon(); renderAll(); openSettingsSheet() }
+    btn.onclick = () => { selectAppIcon(btn.dataset.qsIcon); renderAll(); openSettingsSheet() }
   })
   content.querySelector('#qsIntBtn').onclick = () => { returnToSettings = false; openInterestsSheet() }
   content.querySelector('#qsRemBtn').onclick = () => { returnToSettings = false; openRemindersModal() }
@@ -3361,7 +3376,7 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
         <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} APP ICON</div>
         <div class="icon-picker-grid">
           ${APP_ICONS.map(ic => `
-            <button class="icon-opt ${(state.appIcon || 'terracotta') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
+            <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">
               <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
               <span>${ic.label}</span>
             </button>
@@ -3473,11 +3488,10 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
   })
   content.querySelectorAll('[data-icon-opt]').forEach(btn => {
     btn.onclick = () => {
-      state.appIcon = btn.dataset.iconOpt
-      saveState()
-      applyAppIcon()
+      selectAppIcon(btn.dataset.iconOpt)
+      renderAll()
       openFullSettingsSheet('personalization')
-      showToast(`${APP_ICONS.find(i => i.id === state.appIcon)?.label || 'App'} ${isDesk ? 'website ' : ''}icon selected`)
+      showToast(`${APP_ICONS.find(i => i.id === state.appIcon)?.label || 'App'} theme & icon selected`)
     }
   })
   const intBtn = content.querySelector('#setInterestsBtn')
@@ -6908,7 +6922,7 @@ function switchRoleWithReload(nextRole) {
   closeOverlay()
   const overlay = document.getElementById('roleReloadOverlay')
   const label = nextRole === 'teacher' ? 'Switching to Teacher UI...' : 'Switching to Student UI...'
-  const iconId = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
+  const iconId = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
   overlay.innerHTML = `
     <img src="assets/logos/icon/${iconId}/vocabulum-${iconId}-512.png?v=153" alt="Vocabulum">
     <svg class="rr-spin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -9435,6 +9449,7 @@ async function init() {
     generateWordAudio,
     switchRoleWithReload,
     applyTheme,
+    selectAppIcon,
     cleanUsername,
     generateUsername,
     toggleInterest,

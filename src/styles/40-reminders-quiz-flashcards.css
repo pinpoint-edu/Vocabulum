@@ -295,7 +295,7 @@
   animation: tilePop .28s cubic-bezier(.22, 1, .36, 1);
 }
 .quiz-tile.wrong {
-  background: rgba(140, 47, 32, .16);
+  background: rgba(var(--accent-rgb), .16);
   border-color: var(--red);
   color: var(--red);
   animation: tileShake .3s ease;
@@ -337,7 +337,7 @@
 }
 .fc-stamp.still {
   left: 14px;
-  background: rgba(140, 47, 32, .14);
+  background: rgba(var(--accent-rgb), .14);
   border: 1.5px solid var(--red);
   color: var(--red);
 }
@@ -480,12 +480,12 @@
 }
 .icon-opt.on {
   border-color: var(--red);
-  background: rgba(140, 47, 32, .1);
+  background: rgba(var(--accent-rgb), .1);
   color: var(--red);
 }
 :root[data-theme="dark"] .icon-opt.on {
   border-color: #d96b57;
-  background: rgba(184, 74, 54, .22);
+  background: rgba(var(--accent-rgb), .22);
   color: #f7f0de;
 }
 

@@ -127,10 +127,16 @@
   --ink: #f2ead9;
   --mute: #a89c87;
   --line: #3c3329;
-  --red: #d96b57;
+  --red: #78a3cb;
+  --accent-rgb: 120, 163, 203;
+  --danger: #d96b57;
   --blue: #6e9bc2;
   --green: #69a979;
   color-scheme: dark;
+}
+:root[data-theme="dark"][data-accent="mesa"] {
+  --red: #d96b57;
+  --accent-rgb: 217, 107, 87;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="mesa"]) {
@@ -140,10 +146,16 @@
     --ink: #f2ead9;
     --mute: #a89c87;
     --line: #3c3329;
-    --red: #d96b57;
+    --red: #78a3cb;
+    --accent-rgb: 120, 163, 203;
+    --danger: #d96b57;
     --blue: #6e9bc2;
     --green: #69a979;
     color-scheme: dark;
+  }
+  :root[data-accent="mesa"]:not([data-theme="light"]):not([data-theme="mesa"]) {
+    --red: #d96b57;
+    --accent-rgb: 217, 107, 87;
   }
 }
 :root[data-theme="dark"] body { background: #100e0b; }
@@ -174,13 +186,23 @@
 :root[data-theme="dark"] .stage-opt.on,
 :root[data-theme="dark"] .interest-box.on,
 :root[data-theme="dark"] .sheet-icon-btn.confirm {
+  background: #27445d;
+  color: #f7f0de;
+  border-color: #78a3cb;
+}
+:root[data-theme="dark"][data-accent="mesa"] .app-btn.p,
+:root[data-theme="dark"][data-accent="mesa"] .app-seg button.on,
+:root[data-theme="dark"][data-accent="mesa"] .chip-btn.on,
+:root[data-theme="dark"][data-accent="mesa"] .stage-opt.on,
+:root[data-theme="dark"][data-accent="mesa"] .interest-box.on,
+:root[data-theme="dark"][data-accent="mesa"] .sheet-icon-btn.confirm {
   background: #b84a36;
   color: #f7f0de;
   border-color: #d96b57;
 }
 :root[data-theme="dark"] .school-row.on {
-  background: rgba(184, 74, 54, .22);
-  border-color: #d96b57;
+  background: rgba(var(--accent-rgb), .22);
+  border-color: var(--red);
 }
 :root[data-theme="dark"] .app-btn.saved { background: rgba(105, 169, 121, .18); border-color: rgba(105, 169, 121, .45); color: var(--green); }
 :root[data-theme="dark"] .rem-wheel-wrap::before,
@@ -197,6 +219,7 @@
   --mute: #eed5c7;
   --line: #be5f4c;
   --red: #fbe8c8;
+  --accent-rgb: 251, 232, 200;
   --red-soft: rgba(251, 232, 200, .16);
   --blue: #d2e9f7;
   --green: #c2f0cc;
@@ -320,8 +343,8 @@
 }
 .example-btn:active { transform: scale(.95); }
 .example-btn.on {
-  background: rgba(140, 47, 32, .1);
-  border-color: rgba(140, 47, 32, .35);
+  background: rgba(var(--accent-rgb), .1);
+  border-color: rgba(var(--accent-rgb), .35);
   color: var(--red);
 }
 .example-box {
@@ -350,8 +373,8 @@
   min-height: 32px;
   padding: 6px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(184, 74, 54, .35);
-  background: rgba(184, 74, 54, .09);
+  border: 1px solid rgba(var(--accent-rgb), .35);
+  background: rgba(var(--accent-rgb), .09);
   color: var(--red);
   font: 600 12.5px 'Geist', sans-serif;
   cursor: pointer;
@@ -366,7 +389,7 @@
   border-radius: 10px;
 }
 .sq-del-btn:hover {
-  background: rgba(184, 74, 54, .18);
+  background: rgba(var(--accent-rgb), .18);
   border-color: var(--red);
 }
 .sq-del-btn:active { transform: scale(.96); }

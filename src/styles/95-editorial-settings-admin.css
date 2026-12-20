@@ -629,7 +629,7 @@
   font-weight: 600;
 }
 .set-sum-pill.on {
-  border-color: rgba(184, 74, 54, .32);
+  border-color: rgba(var(--accent-rgb), .32);
   background: var(--red-soft);
   color: var(--ink);
 }

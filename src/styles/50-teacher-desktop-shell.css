@@ -219,8 +219,8 @@
   transition: background .14s ease, color .14s ease;
 }
 .rw-tok.rw-rec {
-  background: rgba(140, 47, 32, .16);
-  border-bottom: 1.5px solid rgba(140, 47, 32, .55);
+  background: rgba(var(--accent-rgb), .16);
+  border-bottom: 1.5px solid rgba(var(--accent-rgb), .55);
   padding: 1px 3px;
 }
 :root[data-theme="dark"] .rw-tok.rw-rec {
@@ -318,11 +318,11 @@ body.desktop-mode .desktop-shell.active {
   color: var(--ink);
 }
 .dk-nav-btn.on {
-  background: rgba(140, 47, 32, .12);
+  background: rgba(var(--accent-rgb), .12);
   color: var(--red);
 }
 :root[data-theme="dark"] .dk-nav-btn.on {
-  background: rgba(184, 74, 54, .24);
+  background: rgba(var(--accent-rgb), .24);
   color: #f7f0de;
 }
 .dk-badge {
@@ -462,8 +462,8 @@ body.desktop-mode .desktop-shell.active {
   transition: transform .14s ease;
 }
 .dk-hm-cell:hover { transform: scale(1.12); }
-.dk-hm-cell.lv1 { background: rgba(184, 74, 54, .28); border-color: rgba(184, 74, 54, .35); }
-.dk-hm-cell.lv2 { background: rgba(184, 74, 54, .58); border-color: rgba(184, 74, 54, .65); }
+.dk-hm-cell.lv1 { background: rgba(var(--accent-rgb), .28); border-color: rgba(var(--accent-rgb), .35); }
+.dk-hm-cell.lv2 { background: rgba(var(--accent-rgb), .58); border-color: rgba(var(--accent-rgb), .65); }
 .dk-hm-cell.lv3 { background: var(--red); border-color: var(--red); }
 .dk-mastered-strip {
   display: flex;

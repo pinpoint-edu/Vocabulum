@@ -26,7 +26,7 @@
   gap: 10px;
 }
 .dk-plan-card.district {
-  border-color: rgba(184, 74, 54, .38);
+  border-color: rgba(var(--accent-rgb), .38);
 }
 .dk-plan-list {
   list-style: none;
@@ -106,7 +106,7 @@
   width: 34px;
   height: 34px;
   border-radius: 11px;
-  background: rgba(184, 74, 54, .12);
+  background: rgba(var(--accent-rgb), .12);
   color: var(--red);
   display: flex;
   align-items: center;
@@ -400,7 +400,7 @@
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  background: rgba(184, 74, 54, .11);
+  background: rgba(var(--accent-rgb), .11);
   color: var(--red);
   display: flex;
   align-items: center;
@@ -452,14 +452,14 @@
   gap: 10px;
   padding: 11px 15px;
   border-radius: 15px;
-  border: 1px solid rgba(184, 74, 54, .34);
-  background: rgba(184, 74, 54, .09);
+  border: 1px solid rgba(var(--accent-rgb), .34);
+  background: rgba(var(--accent-rgb), .09);
   color: var(--ink);
   font: 500 13.5px 'Geist', sans-serif;
   cursor: pointer;
   transition: transform .12s ease, background .16s ease;
 }
-.due-review-bar:hover { background: rgba(184, 74, 54, .14); }
+.due-review-bar:hover { background: rgba(var(--accent-rgb), .14); }
 .due-review-bar:active { transform: scale(.99); }
 .due-review-bar > span:first-child {
   display: inline-flex;

@@ -137,7 +137,16 @@
     btn.onclick = () => { state.theme = btn.dataset.dkSettheme; saveState(); deps.applyTheme(); render() }
   })
   shell.querySelectorAll('[data-dk-seticon]').forEach(btn => {
-    btn.onclick = () => { state.appIcon = btn.dataset.dkSeticon; saveState(); deps.applyAppIcon?.(); render() }
+    btn.onclick = () => {
+      if (deps.selectAppIcon) deps.selectAppIcon(btn.dataset.dkSeticon)
+      else {
+        const id = btn.dataset.dkSeticon
+        state.appIcon = id
+        state.theme = id === 'terracotta' ? 'mesa' : (id === 'dark' ? 'dark' : 'light')
+        saveState(); deps.applyTheme?.(); deps.applyAppIcon?.()
+      }
+      render()
+    }
   })
   const dkSetCalib = shell.querySelector('#dkSetCalibBtn')
   if (dkSetCalib) dkSetCalib.onclick = () => deps.openLevelCalibrationModal?.()

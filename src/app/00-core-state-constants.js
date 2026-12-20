@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.76'
-const APP_BUILD = 'vocabulum-pwa-v216'
+const APP_VERSION = '1.2.77'
+const APP_BUILD = 'vocabulum-pwa-v217'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -20,10 +20,10 @@ try {
   if (_ip) sessionStorage.setItem('vocabulum_pending_invite', _ip.trim())
 } catch {}
 const APP_ICONS = [
-  { id: 'mesa', label: 'Mesa' },
-  { id: 'dark', label: 'Dark' },
   { id: 'classic', label: 'Ink' },
-  { id: 'terracotta', label: 'Terracotta' }
+  { id: 'mesa', label: 'Mesa' },
+  { id: 'terracotta', label: 'Terracotta' },
+  { id: 'dark', label: 'Dark' }
 ]
 const TABS = ['home', 'saved', 'curriculum', 'profile']
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
