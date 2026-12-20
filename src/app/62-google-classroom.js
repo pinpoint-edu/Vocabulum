@@ -169,32 +169,18 @@ async function resyncGoogleClassroomRoster(classId) {
   const teacherName = cls.teacherName || getDisplayName() || 'Teacher'
   let added = 0
   for (const s of incoming) {
-    const email = String(s.email || '').trim().toLowerCase()
     const uid = String(s.userId || '')
-    const exists = cls.roster.some(r =>
-      (email && String(r.email || '').trim().toLowerCase() === email) ||
-      (uid && String(r.userId || '') === uid)
-    )
+    const exists = cls.roster.some(r => uid && String(r.userId || '') === uid)
     if (!exists) {
       cls.roster.push({
         ...s,
-        email,
         source: 'google_classroom',
-        status: 'invited',
+        status: 'synced',
         teacherName,
         invitedAt: Date.now(),
         removed: false
       })
       added++
-      if (email) {
-        DB?.sendClassInvitePush?.({
-          email,
-          classId: DB.getRemoteClassId ? DB.getRemoteClassId(cls.id) : cls.id,
-          className: cls.name,
-          teacherName,
-          joinCode: cls.joinCode || ''
-        })
-      }
     }
   }
   cls.gcSyncedAt = Date.now()

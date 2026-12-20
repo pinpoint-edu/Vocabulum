@@ -61,7 +61,6 @@ async function fetchCourseRoster(token, courseId) {
       students.push({
         userId: s.userId,
         name: s.profile?.name?.fullName || 'Student',
-        email: (s.profile?.emailAddress || '').toLowerCase(),
         photoUrl: s.profile?.photoUrl || ''
       })
     }
