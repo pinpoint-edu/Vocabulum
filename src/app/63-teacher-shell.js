@@ -705,7 +705,7 @@ function renderTeacherShell() {
       <div class="dock-pill" id="teacherDockPill" aria-hidden="true" style="transform:translateX(${tDockIdx * 100}%)"></div>
       <button class="t-dock-btn ${teacherTab === 'classes' ? 'on' : ''}" data-ttab="classes" data-tidx="0">${ms('groups', 'ms-sm')}<span>Classes</span></button>
       <button class="t-dock-btn ${teacherTab === 'add' ? 'on' : ''}" data-ttab="add" data-tidx="1">${ms('add_circle', 'ms-sm')}<span>Create</span></button>
-      <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books" data-tidx="2">${ms('menu_book', 'ms-sm')}<span>Books</span></button>
+      <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books" data-tidx="2">${ms('menu_book', 'ms-sm')}<span>Library</span></button>
       ${hasAdminTab
         ? `<button class="t-dock-btn ${teacherTab === 'admin' ? 'on' : ''}" data-ttab="admin" data-tidx="3">${ms('admin_panel_settings', 'ms-sm')}<span>Admin</span></button>`
         : `<button class="t-dock-btn ${teacherTab === 'words' ? 'on' : ''}" data-ttab="words" data-tidx="3">${ms('spellcheck', 'ms-sm')}<span>Words</span></button>`}
@@ -771,6 +771,16 @@ function renderTeacherShell() {
     }
     tDock.addEventListener('pointerup', finishTeacherDock)
     tDock.addEventListener('pointercancel', finishTeacherDock)
+    tDock.querySelectorAll('[data-ttab]').forEach(btn => {
+      btn.onclick = () => {
+        const nextTab = btn.dataset.ttab
+        if (nextTab && nextTab !== teacherTab) {
+          teacherTab = nextTab
+          if (nextTab === 'admin') mobAdm.sec = ''
+          renderTeacherShell()
+        }
+      }
+    })
   }
   shell.querySelectorAll('[data-mob-admsec]').forEach(btn => {
     btn.onclick = () => loadMobAdminSection(btn.dataset.mobAdmsec)

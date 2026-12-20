@@ -375,8 +375,28 @@ async function init() {
       startRealtimeClassSync()
     }
     if (user.email) {
+      try {
+        const rawInv = sessionStorage.getItem('vocabulum_pending_school_invite')
+        if (rawInv) {
+          sessionStorage.removeItem('vocabulum_pending_school_invite')
+          const inv = JSON.parse(rawInv)
+          if (inv?.school) {
+            state.profile.school = inv.school
+            if (inv.role === 'teacher') state.role = 'teacher'
+            saveState()
+            showToast(`Connected to ${inv.school}`)
+          }
+        }
+      } catch {}
       DB.getAdminStatus?.().then(st => {
-        if (st) { adminStatus = st; renderAll() }
+        if (st) {
+          adminStatus = st
+          if (st.isDistrictAdmin && !st.isPlatformAdmin && !sessionStorage.getItem('vocabulum_stay_in_app')) {
+            window.location.replace('/school-admin')
+            return
+          }
+          renderAll()
+        }
       }).catch(() => {})
       DB.rememberKnownAccount?.({
         email: user.email,

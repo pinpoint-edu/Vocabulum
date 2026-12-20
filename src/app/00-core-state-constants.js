@@ -8,16 +8,23 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.82'
-const APP_BUILD = 'vocabulum-pwa-v222'
+const APP_VERSION = '1.2.83'
+const APP_BUILD = 'vocabulum-pwa-v223'
 
-// Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
+// Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
   const _sp = new URLSearchParams(window.location.search)
   const _jp = _sp.get('join')
   if (_jp) sessionStorage.setItem('vocabulum_pending_join', _jp.trim().toUpperCase())
   const _ip = _sp.get('invite')
   if (_ip) sessionStorage.setItem('vocabulum_pending_invite', _ip.trim())
+  const _sch = _sp.get('school')
+  if (_sch) {
+    sessionStorage.setItem('vocabulum_pending_school_invite', JSON.stringify({
+      school: _sch.trim(),
+      role: _sp.get('role') === 'teacher' ? 'teacher' : ''
+    }))
+  }
 } catch {}
 const APP_ICONS = [
   { id: 'classic', label: 'Ink' },

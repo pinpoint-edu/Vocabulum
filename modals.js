@@ -109,6 +109,7 @@ function printVocabQuiz(defaultTitle, words) {
     shuffle: false,
     wordBank: true,
     answerKey: false, // Defaulted OFF; teachers can toggle or print Answer Key individually
+    scaffolded: false, // IEP/504 modified version: 3 MC choices, word bank on, larger font
     types: { matching: true, mc: false, blank: false, shortDef: false }
   }
 
@@ -257,7 +258,7 @@ function printVocabQuiz(defaultTitle, words) {
         `)
         keyItemsHtml.push(`<div class="pq-item"><b>${num}. ${escapeHtml(w.word)}</b> (Fill in the blank)</div>`)
       } else if (qType === 'mc') {
-        const distractors = allPool.filter(x => x && x.id !== w.id && x.def).slice(0, 3)
+        const distractors = allPool.filter(x => x && x.id !== w.id && x.def).slice(0, opts.scaffolded ? 2 : 3)
         const choices = [w, ...distractors]
         const rot = idx % choices.length
         const ordered = [...choices.slice(rot), ...choices.slice(0, rot)]
@@ -464,6 +465,7 @@ function printVocabQuiz(defaultTitle, words) {
                   <button type="button" class="chip-btn ${opts.wordBank ? 'on' : ''}" id="pqBankTog">${ms('list_alt', 'ms-xs')} Word Bank</button>
                   <button type="button" class="chip-btn ${opts.shuffle ? 'on' : ''}" id="pqShufTog">${ms('shuffle', 'ms-xs')} Shuffle</button>
                   <button type="button" class="chip-btn ${opts.answerKey ? 'on' : ''}" id="pqKeyTog">${ms('key', 'ms-xs')} Include Answer Key</button>
+                  <button type="button" class="chip-btn ${opts.scaffolded ? 'on' : ''}" id="pqScafTog" title="IEP/504 accommodation: 3 choices, word bank on, larger text">${ms('accessibility_new', 'ms-xs')} Modified (IEP/504)</button>
                 </div>
                 <div class="app-pos" style="font-size:11.5px;line-height:1.45">Answer key is off by default for student copies. Use <b>Print Answer Key</b> above anytime to print the key by itself.</div>
               </div>
@@ -516,6 +518,18 @@ function printVocabQuiz(defaultTitle, words) {
       e.currentTarget.classList.toggle('on', opts.answerKey)
       const pBtn = content.querySelector('#pqPrintNowBtn')
       if (pBtn && opts.format === 'quiz') pBtn.innerHTML = `${ms('print', 'ms-sm')} Print ${opts.answerKey ? 'Paper + Key' : 'Paper'}`
+      updatePreview()
+    }
+    const scafTog = content.querySelector('#pqScafTog')
+    if (scafTog) scafTog.onclick = e => {
+      opts.scaffolded = !opts.scaffolded
+      if (opts.scaffolded) {
+        opts.wordBank = true
+        if (bankTog) bankTog.classList.add('on')
+      }
+      e.currentTarget.classList.toggle('on', opts.scaffolded)
+      const mount = content.querySelector('#pqPreviewMount')
+      if (mount) mount.classList.toggle('pq-scaffolded', opts.scaffolded)
       updatePreview()
     }
     const shufTog = content.querySelector('#pqShufTog')

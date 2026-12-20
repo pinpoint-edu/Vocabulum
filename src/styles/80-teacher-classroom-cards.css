@@ -759,3 +759,6 @@ body.desktop-mode textarea:focus-visible {
   background: linear-gradient(180deg, rgba(var(--accent-rgb), .08) 0%, var(--card) 100%);
 }
 
+
+.pq-scaffolded .pq-item { font-size: 15.5px; line-height: 1.72; }
+.pq-scaffolded .pq-mc-opts { font-size: 14.5px; line-height: 1.65; }

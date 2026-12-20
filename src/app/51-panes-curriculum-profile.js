@@ -470,11 +470,17 @@ function renderProfilePane() {
     .map(id => (INTEREST_OPTIONS.find(o => o.id === id) || {}).label)
     .filter(Boolean)
   const classBooks = state.schoolConnected ? getAssignedBooks() : []
+  const offlineCount = (() => {
+    try { return Object.keys(JSON.parse(localStorage.getItem('vocabulum_offline_packs_v1') || '{}') || {}).length } catch { return 0 }
+  })()
 
   pane.innerHTML = `
     ${ptrMarkup()}
     <div class="app-head">
-      <div class="app-brand">Profile</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="app-brand">Profile</div>
+        ${offlineCount ? `<span class="app-pill" style="font-size:10.5px;padding:3px 8px">${ms('offline_pin', 'ms-xs')} Offline Ready</span>` : ''}
+      </div>
       <div style="display:flex;align-items:center;gap:8px">
         <button class="gear-btn" id="editProfileBtn" aria-label="Edit Profile">${ms('edit', 'ms-sm')}</button>
         <button class="gear-btn" id="openSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>

@@ -50,6 +50,14 @@ let schoolSubTab = 'overview' // 'overview' | 'teachers' | 'classes' | 'students
 let schoolFilterQuery = ''
 let schoolTeacherFilter = ''
 let confirmDeleteClassId = ''
+let schoolAuditLog = (() => {
+  try { return JSON.parse(localStorage.getItem('vocabulum_school_audit_v1') || '[]') || [] } catch { return [] }
+})()
+function pushSchoolAudit(actionText) {
+  const entry = { at: new Date().toISOString(), text: actionText }
+  schoolAuditLog = [entry, ...schoolAuditLog].slice(0, 25)
+  try { localStorage.setItem('vocabulum_school_audit_v1', JSON.stringify(schoolAuditLog)) } catch {}
+}
 
 function ms(name, cls = '') {
   return `<span class="material-symbols-rounded ${cls}" aria-hidden="true">${name}</span>`
@@ -660,8 +668,11 @@ function renderSchoolView(section) {
         <div class="app-card set-card">
           <div class="app-eyebrow set-label">${ms('tune', 'ms-xs')} School-Wide Controls</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="app-btn p" id="admCopyTeacherInviteBtn" style="flex:none;padding:9px 14px">
+              ${ms('person_add', 'ms-sm')} Copy Teacher Invite Link
+            </button>
             ${classes.length ? `
-              <button type="button" class="app-btn ${allLocked ? '' : 'p'}" id="admLockAllBtn" data-lock-all="${allLocked ? '0' : '1'}" style="flex:none;padding:9px 14px">
+              <button type="button" class="app-btn" id="admLockAllBtn" data-lock-all="${allLocked ? '0' : '1'}" style="flex:none;padding:9px 14px">
                 ${ms(allLocked ? 'lock_open' : 'lock', 'ms-sm')} ${allLocked ? 'Unlock All Joining' : 'Lock All Joining'}
               </button>
               <button type="button" class="app-btn" id="admExportCsvBtn" style="flex:none;padding:9px 14px">
@@ -674,8 +685,22 @@ function renderSchoolView(section) {
               </button>
             ` : ''}
           </div>
-          <div class="app-pos" style="font-size:12px">${lockedCnt} of ${classes.length} classrooms currently have joining locked.</div>
+          <div class="app-pos" style="font-size:12px">${lockedCnt} of ${classes.length} classrooms currently have joining locked. Teacher invite links automatically attach new teachers to <b>${escapeHtml(schoolName)}</b>.</div>
         </div>
+
+        ${schoolAuditLog.length ? `
+          <div class="app-card set-card">
+            <div class="app-eyebrow set-label">${ms('receipt_long', 'ms-xs')} Recent Admin Activity</div>
+            <div class="set-pk-list">
+              ${schoolAuditLog.slice(0, 8).map(ev => `
+                <div class="about-row" style="font-size:12.5px">
+                  <span>${escapeHtml(ev.text)}</span>
+                  <span class="mono" style="font-size:11px;color:var(--mute);flex:none">${new Date(ev.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
 
         <div class="app-card set-card">
           <div class="set-card-head">
@@ -1452,6 +1477,20 @@ function bindEvents(root) {
     if (inp) { inp.focus(); inp.setSelectionRange(pos, pos) }
   }
 
+  root.querySelectorAll('a[href="/app"], a[href="/teacher"]').forEach(a => {
+    a.addEventListener('click', () => { try { sessionStorage.setItem('vocabulum_stay_in_app', '1') } catch {} })
+  })
+  const copyTInvBtn = root.querySelector('#admCopyTeacherInviteBtn')
+  if (copyTInvBtn) copyTInvBtn.onclick = async () => {
+    const sch = schoolOverview?.school || schoolLookup || status.districtSchool || ''
+    if (!sch) return showToast('Select a school first')
+    const url = `${window.location.origin}/login?school=${encodeURIComponent(sch)}&role=teacher`
+    try { await navigator.clipboard.writeText(url) } catch {}
+    pushSchoolAudit(`Copied teacher invite link for ${sch}`)
+    showToast('Teacher invite link copied!')
+    render()
+  }
+
   const lockAllBtn = root.querySelector('#admLockAllBtn')
   if (lockAllBtn) lockAllBtn.onclick = async () => {
     const locked = lockAllBtn.dataset.lockAll === '1'
@@ -1462,6 +1501,7 @@ function bindEvents(root) {
       locked
     })
     if (res?.error) { lockAllBtn.disabled = false; return showToast(res.error) }
+    pushSchoolAudit(locked ? 'Locked joining for all school classes' : 'Unlocked joining for all school classes')
     showToast(locked ? 'Locked joining for all school classes' : 'Unlocked joining for all school classes')
     loadTabData()
   }
@@ -1475,6 +1515,7 @@ function bindEvents(root) {
         locked: btn.dataset.lockNext === '1'
       })
       if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      pushSchoolAudit(res.join_locked ? 'Locked class joining' : 'Unlocked class joining')
       showToast(res.join_locked ? 'Class joining locked' : 'Class joining unlocked')
       loadTabData()
     }
@@ -1484,6 +1525,7 @@ function bindEvents(root) {
       btn.disabled = true
       const res = await DB.callAdminConsole({ action: 'district-regen-code', classId: btn.dataset.regenCls })
       if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      pushSchoolAudit(`Regenerated join code -> ${res.join_code}`)
       showToast(`New join code: ${res.join_code}`)
       loadTabData()
     }
@@ -1502,6 +1544,7 @@ function bindEvents(root) {
       const res = await DB.callAdminConsole({ action: 'district-delete-class', classId: btn.dataset.delClsConfirm })
       confirmDeleteClassId = ''
       if (res?.error) { render(); return showToast(res.error) }
+      pushSchoolAudit('Deleted a classroom and its enrollments')
       showToast('Class deleted')
       loadTabData()
     }
@@ -1515,6 +1558,7 @@ function bindEvents(root) {
         studentId: btn.dataset.rmStuId
       })
       if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      pushSchoolAudit('Removed student enrollment from class')
       showToast('Student removed from class')
       loadTabData()
     }

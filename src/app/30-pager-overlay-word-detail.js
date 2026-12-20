@@ -336,28 +336,12 @@ function renderOverlay() {
           const exTxt = String(item.quote || item.example || '').trim()
           return exTxt ? `<div class="quote-box"><i>"${highlightQuoteWord(exTxt, item)}"</i>${buildBookQuoteAttributionHtml(item)}</div>` : ''
         })()}
-        ${Array.isArray(item.synonyms) && item.synonyms.length ? `<div class="app-syn"><b>Synonyms:</b> ${escapeHtml(item.synonyms.join(', '))}</div>` : ''}
-        ${m.root ? `<div class="root-note"><b>Origin</b>${escapeHtml(m.root)}</div>` : ''}
-        ${(() => {
-          const roots = getWordRoots(item)
-          const related = getRelatedWordsByRoot(item, 4)
-          if (!roots.length) return ''
-          return `
-            <div style="margin-top:8px;display:flex;flex-direction:column;gap:7px">
-              <div class="root-chip-row">
-                ${roots.map(r => `<span class="root-chip"><b>${escapeHtml(r.label)}</b> ${escapeHtml(r.meaning)}</span>`).join('')}
-              </div>
-              ${related.length ? `
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                  <span class="app-pos" style="font-size:11.5px">Same root:</span>
-                  ${related.map(rw => `<button class="chip-btn" data-root-jump="${escapeHtml(rw.id)}" style="font-size:11.5px;padding:3px 9px">${escapeHtml(rw.word)}</button>`).join('')}
-                </div>
-              ` : ''}
-            </div>
-          `
-        })()}
       `
     }
+
+    const wMeta = getWordMeta(w.id)
+    const wRoots = getWordRoots(w)
+    const wRelated = getRelatedWordsByRoot(w, 4)
 
     el.innerHTML = `
       <div class="app-head">
@@ -369,28 +353,32 @@ function renderOverlay() {
         <div class="app-card swipe-ghost" id="detailGhostNext">${buildDetailCard(nextW)}</div>
         <div class="app-card swipe-card" id="detailWordCard">${buildDetailCard(w)}</div>
       </div>
-      <div class="app-card" style="padding:10px 14px;display:flex;align-items:center;gap:10px">
-        ${ms('edit_note', 'ms-sm ms-mute')}
+
+      <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:13px 15px">
+        <div class="app-eyebrow set-label">${ms('edit_note', 'ms-xs')} Study Notes &amp; Roots</div>
         <input class="note-inline-inp" id="detailWordNoteInp" maxlength="140" placeholder="Add a personal memory note (shows on flashcards)..." value="${escapeHtml(state.wordNotes?.[w.id] || '')}">
+        ${Array.isArray(w.synonyms) && w.synonyms.length ? `<div class="app-syn" style="margin:0;padding-top:6px;border-top:1px solid var(--line)"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>` : ''}
+        ${wMeta.root ? `<div class="root-note" style="margin:0;padding-top:6px"><b>Origin</b>${escapeHtml(wMeta.root)}</div>` : ''}
+        ${wRoots.length ? `
+          <div style="display:flex;flex-direction:column;gap:6px;padding-top:4px">
+            <div class="root-chip-row">
+              ${wRoots.map(r => `<span class="root-chip"><b>${escapeHtml(r.label)}</b> ${escapeHtml(r.meaning)}</span>`).join('')}
+            </div>
+            ${wRelated.length ? `
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="app-pos" style="font-size:11.5px">Same root:</span>
+                ${wRelated.map(rw => `<button class="chip-btn" data-root-jump="${escapeHtml(rw.id)}" style="font-size:11.5px;padding:3px 9px">${escapeHtml(rw.word)}</button>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
       </div>
-      <div class="app-item" data-action="open-reminders">
-        <div>
-          <div class="w" style="font-size:16px">Reminders</div>
-          <div class="s">${enabledCount} active</div>
-        </div>
-        <span class="tag">EDIT</span>
-      </div>
-      <div class="app-item" data-action="toggle-save" data-id="${w.id}">
-        <div>
-          <div class="w" style="font-size:16px">${saved ? 'Saved' : 'Save Word'}</div>
-          <div class="s">${state.recalledIds.includes(w.id) ? 'Recalled' : escapeHtml(w.source)}</div>
-        </div>
-        <span class="saved-status-ic ${state.recalledIds.includes(w.id) ? 'done' : ''}"><span class="ic">${state.recalledIds.includes(w.id) ? ICONS.check : ICONS.saved}</span></span>
-      </div>
+
       <div class="app-btns" style="margin-top:2px">
-        ${canPrev ? `<button class="app-btn" id="detailPrevBtn">Prev Word</button>` : ''}
+        ${canPrev ? `<button class="app-btn" id="detailPrevBtn">Prev</button>` : ''}
+        <button class="app-btn ${saved ? 'saved' : ''}" data-action="toggle-save" data-id="${w.id}">${saved ? 'Saved ✓' : 'Save'}</button>
         <button class="app-btn p" data-action="quiz" data-id="${w.id}">Test Recall</button>
-        ${canNext ? `<button class="app-btn" id="detailNextBtn">Next Word</button>` : ''}
+        ${canNext ? `<button class="app-btn" id="detailNextBtn">Next</button>` : ''}
       </div>
     `
     const noteInp = el.querySelector('#detailWordNoteInp')

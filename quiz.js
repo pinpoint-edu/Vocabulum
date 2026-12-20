@@ -146,33 +146,62 @@ function openPracticeMenu(wordIds, title = 'Saved Words') {
   sheet.classList.remove('tall', 'fullscreen')
   document.getElementById('sheetBackdrop').classList.remove('fullscreen-mode')
 
-  content.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div>
-        <div class="app-eyebrow">${escapeHtml(title)} · ${words.length}</div>
-        <div class="sheet-title" style="margin:2px 0 0">Practice</div>
+  let quizMode = 'defs' // 'defs' | 'context'
+  const renderMenu = () => {
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="app-eyebrow">${escapeHtml(title)} · ${words.length} ${words.length === 1 ? 'WORD' : 'WORDS'}</div>
+          <div class="sheet-title" style="margin:2px 0 0">Practice</div>
+        </div>
+        <button class="sheet-icon-btn" id="pracCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
       </div>
-      <button class="sheet-icon-btn" id="pracCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
-    </div>
-    <div class="mode-grid">
-      <button class="mode-card" id="pickFlashcards">
-        <div class="app-eyebrow set-label">${ms('style', 'ms-xs')} FLIP CARDS</div>
-        <div class="mc-title">Flashcards</div>
-        <div class="mc-sub">Flip with Space or tap · Left/Right arrows to grade</div>
-      </button>
-      <button class="mode-card" id="pickQuiz">
-        <div class="app-eyebrow set-label">${ms('quiz', 'ms-xs')} CUSTOM QUIZ</div>
-        <div class="mc-title">Quiz</div>
-        <div class="mc-sub">Multiple choice, typed fill-in-the-blank, true/false &amp; reverse match</div>
-      </button>
-    </div>
-  `
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button class="mode-card" id="pickFlashcards" style="text-align:left">
+          <div class="app-eyebrow set-label">${ms('style', 'ms-xs')} FLIP CARDS</div>
+          <div class="mc-title">Flashcards</div>
+          <div class="mc-sub">Flip cards with your personal memory notes · Space / arrows</div>
+        </button>
+        <div class="mode-card" style="cursor:default;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div>
+              <div class="app-eyebrow set-label">${ms('quiz', 'ms-xs')} RECALL QUIZ</div>
+              <div class="mc-title">Recall Quiz</div>
+            </div>
+            <div class="app-seg" style="width:auto;min-width:190px">
+              <button type="button" class="${quizMode === 'defs' ? 'on' : ''}" data-pm-qmode="defs">Definitions</button>
+              <button type="button" class="${quizMode === 'context' ? 'on' : ''}" data-pm-qmode="context">Fill-in-Blank</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button type="button" class="app-btn p" id="pickQuickQuiz" style="flex:1;padding:9px 14px">${ms('play_arrow', 'ms-sm')} Start Quiz</button>
+            <button type="button" class="app-btn" id="pickCustomQuiz" style="flex:none;padding:9px 12px" title="More quiz options">${ms('tune', 'ms-sm')}</button>
+          </div>
+        </div>
+        <button class="mode-card" id="pickSpell" style="text-align:left">
+          <div class="app-eyebrow set-label">${ms('hearing', 'ms-xs')} AUDIO DICTATION</div>
+          <div class="mc-title">Listen &amp; Spell</div>
+          <div class="mc-sub">Hear each word with neural voice (1x or 0.75x) and type its spelling</div>
+        </button>
+      </div>
+    `
+    content.querySelector('#pracCloseBtn').onclick = closeWithCleanup
+    content.querySelector('#pickFlashcards').onclick = () => openFlashcards(words.map(w => w.id), title, 0, 0)
+    content.querySelectorAll('[data-pm-qmode]').forEach(b => {
+      b.onclick = () => { quizMode = b.dataset.pmQmode; renderMenu() }
+    })
+    content.querySelector('#pickQuickQuiz').onclick = () => {
+      const runIds = [...words.map(w => w.id)].sort(() => Math.random() - 0.5)
+      const types = quizMode === 'context' ? ['ctx', 'blank'] : ['mc', 'rev']
+      openMixedQuiz(runIds, title, 0, 0, { types, shuffle: true })
+    }
+    content.querySelector('#pickCustomQuiz').onclick = () => openQuizSetup(words.map(w => w.id), title)
+    content.querySelector('#pickSpell').onclick = () => openAudioSpelling(words.map(w => w.id), title, 0, 0, [])
+  }
+
+  renderMenu()
   sheet.style.transform = ''
   document.getElementById('sheetBackdrop').classList.add('open')
-
-  content.querySelector('#pracCloseBtn').onclick = closeWithCleanup
-  content.querySelector('#pickFlashcards').onclick = () => openFlashcards(words.map(w => w.id), title, 0, 0)
-  content.querySelector('#pickQuiz').onclick = () => openQuizSetup(words.map(w => w.id), title)
 }
 
 function openQuizSetup(wordIds, title = 'Saved') {
@@ -320,7 +349,10 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
                   <div class="app-eyebrow">${escapeHtml(w.word)} · ${escapeHtml(w.pos)}</div>
                   <div class="app-def" style="margin:6px 0 8px;font-size:15px">${escapeHtml(w.def)}</div>
                   ${w.quote ? `<div class="quote-box" style="margin:6px 0;font-size:13px"><i>"${escapeHtml(w.quote)}"</i></div>` : ''}
-                  ${state.wordNotes?.[w.id] ? `<div class="root-note" style="margin-top:6px;padding-top:6px;font-size:12.5px;color:var(--red)"><b>My Note</b>${escapeHtml(state.wordNotes[w.id])}</div>` : ''}
+                  <div class="root-note" style="margin-top:6px;padding-top:6px;font-size:12.5px">
+                    <b style="color:var(--red)">Memory Anchor</b>
+                    <input type="text" class="note-inline-inp" id="fcWordNoteInp" maxlength="140" placeholder="Add a quick memory cue for this word..." value="${escapeHtml(state.wordNotes?.[w.id] || '')}" style="margin-top:3px;width:100%;font-size:12.5px">
+                  </div>
                   ${wm.root ? `<div class="root-note" style="margin-top:6px;padding-top:6px;font-size:12px"><b>Origin</b>${escapeHtml(wm.root)}</div>` : ''}
                 </div>
                 <div class="app-syn" style="padding-top:8px"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>
@@ -350,6 +382,17 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
   content.querySelector('#fcExitBtn').onclick = () => { cleanupWin(); closeWithCleanup() }
   const sp = content.querySelector('#fcSpeakBtn')
   sp.onclick = e => { e.stopPropagation(); speakWord(w.word, sp) }
+  const fcNoteInp = content.querySelector('#fcWordNoteInp')
+  if (fcNoteInp) {
+    ;['click', 'mousedown', 'touchstart', 'pointerdown'].forEach(ev => fcNoteInp.addEventListener(ev, e => e.stopPropagation()))
+    fcNoteInp.addEventListener('input', e => {
+      if (!state.wordNotes || typeof state.wordNotes !== 'object') state.wordNotes = {}
+      const val = e.target.value.trim()
+      if (val) state.wordNotes[w.id] = val
+      else delete state.wordNotes[w.id]
+      saveState()
+    })
+  }
 
   let advancing = false
   const advance = gotIt => {
@@ -371,7 +414,7 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
 
   let sx = 0, sy = 0, dx = 0, active = false, moved = false, lastTouchTs = 0
   const onStart = (x, y, target) => {
-    if (target?.closest('button')) return
+    if (target?.closest('button, input, textarea')) return
     sx = x; sy = y; dx = 0; active = true; moved = false
     dragShell.classList.add('dragging')
   }
@@ -779,5 +822,136 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
   })
 }
 
-window.VOCABULUM_QUIZ = { init, getExampleSentence, openRecallQuiz, openPracticeMenu, openQuizSetup, openFlashcards, openMixedQuiz }
+function openAudioSpelling(wordIds, title = 'Saved', idx = 0, score = 0, missedIds = []) {
+  clearKeyHandler()
+  const { getAllWords, getState, saveState, renderSavedPane, speakWord, ICONS, ms, escapeHtml } = deps
+  const state = getState()
+  const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
+  if (!words.length) return
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'lock-scroll', 'fixed-scroll')
+  sheet.classList.add('fullscreen')
+  bd.classList.add('fullscreen-mode', 'open')
+  sheet.style.transform = ''
+
+  if (idx >= words.length) {
+    const uniqMissed = [...new Set(missedIds)]
+    content.innerHTML = `
+      <div class="prac-stage" style="display:flex;flex-direction:column;gap:12px">
+        <div class="prac-bar"><i style="width:100%"></i></div>
+        <div class="app-eyebrow">${escapeHtml(title)} · Listen &amp; Spell Done</div>
+        <div class="sheet-title" style="font-size:32px;margin:2px 0">${score} / ${words.length} spelled right</div>
+        <div class="app-btns" style="margin-top:4px;flex-wrap:wrap">
+          ${uniqMissed.length ? `<button class="app-btn" id="spMissedBtn">${ms('replay', 'ms-xs')} Review Missed (${uniqMissed.length})</button>` : ''}
+          <button class="app-btn" id="spAgainBtn">Again</button>
+          <button class="app-btn p" id="spDoneBtn">Done</button>
+        </div>
+      </div>
+    `
+    const mb = content.querySelector('#spMissedBtn')
+    if (mb) mb.onclick = () => openAudioSpelling(uniqMissed, `${title} · Missed`, 0, 0, [])
+    content.querySelector('#spAgainBtn').onclick = () => openAudioSpelling(wordIds, title, 0, 0, [])
+    content.querySelector('#spDoneBtn').onclick = closeWithCleanup
+    setKeyHandler(e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWithCleanup() }
+    })
+    return
+  }
+
+  const w = words[idx]
+  const pct = Math.round((idx / words.length) * 100)
+  const hintDef = String(w.def || '').trim()
+
+  content.innerHTML = `
+    <div class="prac-bar"><i style="width:${pct}%"></i></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div class="app-eyebrow">${escapeHtml(title)} · Listen &amp; Spell · ${idx + 1} / ${words.length}</div>
+      <button class="sheet-icon-btn" id="spExitBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
+    </div>
+    <div class="prac-stage" style="display:flex;flex-direction:column;gap:12px;max-width:460px;width:100%;margin:auto">
+      <div style="display:flex;justify-content:center;gap:10px;align-items:center">
+        <button type="button" class="app-btn p" id="spPlayBtn" style="flex:none;padding:12px 22px;font-size:15px">
+          <span class="ic">${ICONS.speaker}</span> Listen
+        </button>
+        <button type="button" class="app-btn" id="spSlowBtn" style="flex:none;padding:12px 16px;font-size:14px">
+          0.75x Slow
+        </button>
+      </div>
+      <div style="text-align:center">
+        <div class="app-pos">${escapeHtml(w.pos || 'vocabulary')} · ${w.word.length} letters</div>
+        <button type="button" class="dk-inline-link" id="spHintTog" style="margin-top:4px;font-size:12.5px">Show definition hint</button>
+        <div id="spHintBox" class="app-pos" style="display:none;margin-top:6px;font-size:13px;line-height:1.45;color:var(--ink)">${escapeHtml(hintDef)}</div>
+      </div>
+      <input class="app-input" id="spInp" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type the word you heard..." style="font-size:18px;text-align:center;padding:13px 14px">
+      <div id="spFeedback" style="min-height:24px;text-align:center;font-size:14px;line-height:1.4"></div>
+      <div class="app-btns" style="margin-top:2px">
+        <button type="button" class="app-btn" id="spSkipBtn">Skip</button>
+        <button type="button" class="app-btn p" id="spCheckBtn">${ms('check', 'ms-sm')} Check Spelling</button>
+      </div>
+    </div>
+  `
+
+  content.querySelector('#spExitBtn').onclick = closeWithCleanup
+  const playBtn = content.querySelector('#spPlayBtn')
+  const slowBtn = content.querySelector('#spSlowBtn')
+  const inp = content.querySelector('#spInp')
+  const fb = content.querySelector('#spFeedback')
+  const checkBtn = content.querySelector('#spCheckBtn')
+  const skipBtn = content.querySelector('#spSkipBtn')
+  const hintTog = content.querySelector('#spHintTog')
+  const hintBox = content.querySelector('#spHintBox')
+
+  const speakAt = (slow) => {
+    const prevSlow = Boolean(state.slowAudio)
+    window.VOCABULUM_AUDIO?.setSlowMode?.(slow)
+    speakWord(w.word, slow ? slowBtn : playBtn)
+    setTimeout(() => window.VOCABULUM_AUDIO?.setSlowMode?.(prevSlow), 350)
+  }
+  playBtn.onclick = () => speakAt(false)
+  slowBtn.onclick = () => speakAt(true)
+  setTimeout(() => speakAt(false), 180)
+
+  if (hintTog && hintBox) {
+    hintTog.onclick = () => {
+      const open = hintBox.style.display !== 'none'
+      hintBox.style.display = open ? 'none' : 'block'
+      hintTog.textContent = open ? 'Show definition hint' : 'Hide definition hint'
+    }
+  }
+
+  let done = false
+  const finish = ok => {
+    if (done) return
+    done = true
+    deps.onWordAttempt?.(w, ok)
+    const nextMissed = ok ? missedIds : [...missedIds, w.id]
+    if (ok) {
+      if (!state.recalledIds.includes(w.id)) {
+        state.recalledIds.push(w.id)
+        saveState()
+        renderSavedPane()
+      }
+      fb.innerHTML = `<b style="color:var(--green)">Correct!</b> ${escapeHtml(w.word)}`
+    } else {
+      fb.innerHTML = `<b style="color:var(--danger,var(--red))">Correct spelling:</b> <b>${escapeHtml(w.word)}</b>`
+    }
+    setTimeout(() => openAudioSpelling(wordIds, title, idx + 1, score + (ok ? 1 : 0), nextMissed), ok ? 650 : 1200)
+  }
+
+  const submit = () => {
+    const guess = (inp.value || '').trim().toLowerCase()
+    if (!guess) return
+    finish(guess === String(w.word || '').trim().toLowerCase())
+  }
+  checkBtn.onclick = submit
+  skipBtn.onclick = () => finish(false)
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); submit() }
+  })
+  setTimeout(() => inp.focus(), 60)
+}
+
+window.VOCABULUM_QUIZ = { init, getExampleSentence, openRecallQuiz, openPracticeMenu, openQuizSetup, openFlashcards, openMixedQuiz, openAudioSpelling }
 })()

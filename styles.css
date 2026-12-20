@@ -4544,6 +4544,9 @@ body.desktop-mode textarea:focus-visible {
   background: linear-gradient(180deg, rgba(var(--accent-rgb), .08) 0%, var(--card) 100%);
 }
 
+
+.pq-scaffolded .pq-item { font-size: 15.5px; line-height: 1.72; }
+.pq-scaffolded .pq-mc-opts { font-size: 14.5px; line-height: 1.65; }
 /* ---------- 5 Rich Dark Class Color Themes + Active Button Tinting ---------- */
 .dk-gc-banner.terracotta, .dk-gc-card-head.terracotta, .stu-cls-hero.terracotta, .dk-side-cls-ic.terracotta {
   background: linear-gradient(135deg, #983928 0%, #b84a36 100%);

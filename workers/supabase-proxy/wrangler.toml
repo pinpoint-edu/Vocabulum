@@ -1,7 +1,0 @@
-name = "vocabulum-supabase-proxy"
-main = "index.js"
-compatibility_date = "2026-01-01"
-
-routes = [
-  { pattern = "vocabulum-auth.demopendium.org", custom_domain = true }
-]

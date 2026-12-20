@@ -240,18 +240,23 @@ test('phone role switch: teacher -> student updates state, hides teacher shell, 
     document.querySelector('#dkEntSignIn').click()
     await tick(60)
 
-    // Switch viewport to phone size and open Quick Settings
+    // Switch viewport to phone size and switch role via Admin -> Dev Controls
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
     window.dispatchEvent(new window.Event('resize'))
     await tick(30)
 
-    const tSetBtn = document.querySelector('#tOpenSettingsBtn')
-    assert.ok(tSetBtn, 'teacher phone Quick Settings button should render')
-    tSetBtn.click()
+    const admTab = document.querySelector('[data-ttab="admin"]')
+    assert.ok(admTab, 'teacher phone Admin tab should render for platform admins')
+    admTab.click()
     await tick(30)
 
-    const swBtn = document.querySelector('#qsSwitchRoleBtn')
-    assert.ok(swBtn, 'Quick Settings should offer Switch to Student UI for platform admins')
+    const devSec = document.querySelector('[data-mob-admsec="dev"]')
+    assert.ok(devSec, 'Admin Dev Controls section should render on phone')
+    devSec.click()
+    await tick(30)
+
+    const swBtn = document.querySelector('#mobAdmRoleBtn')
+    assert.ok(swBtn, 'Phone Admin Dev Controls should offer Student UI switch')
     swBtn.click()
     await tick(650)
 
@@ -259,6 +264,36 @@ test('phone role switch: teacher -> student updates state, hides teacher shell, 
     assert.equal(saved.role, 'student', 'role should switch to student')
     assert.equal(document.querySelector('#teacherShell').classList.contains('active'), false, 'teacher shell should hide on phone')
     assert.ok(mockDb._calls.pushedStates.includes('student'), 'role switch should push student role to DB immediately')
+  } finally {
+    dom.window.close()
+  }
+})
+
+test('one-tap practice sheet: exposes flashcards, recall quiz modes, and listen & spell', async () => {
+  const { dom, window, document } = await bootApp('/login')
+  try {
+    document.querySelector('#dkEntEmail').value = 'teacher@example.edu'
+    document.querySelector('#dkEntPass').value = 'supersecret123'
+    document.querySelector('#dkEntSignIn').click()
+    await tick(60)
+
+    const QUIZ = window.VOCABULUM_QUIZ
+    assert.equal(typeof QUIZ.openAudioSpelling, 'function', 'openAudioSpelling should be exported')
+    const sampleWord = Object.values(window.VOCABULUM_DATA.LEVEL_WORDS)[0][0]
+    QUIZ.openPracticeMenu([sampleWord.id], 'Test Deck')
+    await tick(20)
+
+    assert.ok(document.querySelector('#pickFlashcards'), 'Flashcards option should render')
+    assert.ok(document.querySelector('#pickQuickQuiz'), 'Recall Quiz option should render')
+    assert.ok(document.querySelector('[data-pm-qmode="context"]'), 'Fill-in-Blank pill toggle should render')
+    assert.ok(document.querySelector('#pickSpell'), 'Listen & Spell option should render')
+
+    // Launch Listen & Spell and verify spelling input renders
+    document.querySelector('#pickSpell').click()
+    await tick(30)
+    assert.ok(document.querySelector('#spInp'), 'Listen & Spell input should render')
+    assert.ok(document.querySelector('#spSlowBtn'), '0.75x Slow button should render in Listen & Spell')
+    await tick(220)
   } finally {
     dom.window.close()
   }
