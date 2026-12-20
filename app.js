@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.68'
-const APP_BUILD = 'vocabulum-pwa-v208'
+const APP_VERSION = '1.2.69'
+const APP_BUILD = 'vocabulum-pwa-v209'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -6918,6 +6918,36 @@ function switchRoleWithReload(nextRole) {
   }, 560)
 }
 
+let mobAdm = { sec: '', busy: false, mail: null, mailFolder: 'inbox', openMail: null, reports: [], districts: [], admins: [], school: null, schoolQ: '', cleanRes: null }
+
+async function loadMobAdminSection(sec) {
+  mobAdm.sec = sec
+  mobAdm.openMail = null
+  if (sec === 'dev') { renderTeacherShell(); return }
+  mobAdm.busy = true
+  renderTeacherShell()
+  try {
+    if (sec === 'mail') {
+      const r = await DB?.callAdminConsole?.({ action: 'list-mail' })
+      if (r && !r.error) mobAdm.mail = r
+    } else if (sec === 'reports') {
+      const r = await DB?.callAdminConsole?.({ action: 'list-example-reports' })
+      if (r && !r.error) mobAdm.reports = r.reports || []
+    } else if (sec === 'districts') {
+      const r = await DB?.callAdminConsole?.({ action: 'list-district-admins' })
+      if (r && !r.error) mobAdm.districts = r.districtAdmins || []
+    } else if (sec === 'admins') {
+      const r = await DB?.callAdminConsole?.({ action: 'list-admins' })
+      if (r && !r.error) mobAdm.admins = r.admins || []
+    } else if (sec === 'school') {
+      const r = await DB?.callAdminConsole?.({ action: 'district-overview', school: mobAdm.schoolQ || state.profile?.school || '' })
+      if (r && !r.error) mobAdm.school = r
+    }
+  } catch {}
+  mobAdm.busy = false
+  renderTeacherShell()
+}
+
 function renderTeacherShell() {
   const shell = document.getElementById('teacherShell')
   if (!shell) return
@@ -7369,6 +7399,180 @@ function renderTeacherShell() {
         </div>
       `}
     `
+  } else if (teacherTab === 'admin') {
+    const isPlat = Boolean(adminStatus.isPlatformAdmin)
+    const admSecs = isPlat ? [
+      { id: 'mail', icon: 'mail', label: 'Mail Center', sub: 'Inbox, sent & quick compose' },
+      { id: 'reports', icon: 'flag', label: 'Reports', sub: 'Review flagged example sentences' },
+      { id: 'districts', icon: 'domain', label: 'District Admins', sub: 'Approve & revoke school admins' },
+      { id: 'school', icon: 'account_balance', label: 'School Control', sub: 'Inspect schools & lock joining' },
+      { id: 'admins', icon: 'admin_panel_settings', label: 'Approved Admins', sub: 'Platform admin emails' },
+      { id: 'dev', icon: 'terminal', label: 'Dev Controls', sub: 'Switch UI, clean tables, purge cache' }
+    ] : [
+      { id: 'school', icon: 'account_balance', label: 'District Control', sub: adminStatus.districtSchool || 'School overview' }
+    ]
+    const curSec = (!isPlat && !mobAdm.sec) ? 'school' : mobAdm.sec
+    const curMeta = admSecs.find(x => x.id === curSec)
+
+    if (!curSec) {
+      bodyHtml = `
+        <div class="app-head">
+          <div style="display:flex;align-items:center;gap:10px">
+            <img src="${getSealLogoUrl(192)}" alt="" class="app-brand-seal" style="width:32px;height:32px">
+            <div>
+              <div class="app-eyebrow">${isPlat ? 'PLATFORM OWNER' : 'DISTRICT ADMIN'}</div>
+              <div class="app-brand" style="font-size:25px;line-height:1.1">Admin Console</div>
+            </div>
+          </div>
+          <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+        </div>
+        <div class="mob-set-group">
+          ${admSecs.map(s => `
+            <button type="button" class="mob-set-row" data-mob-admsec="${s.id}">
+              <span class="mob-set-ic">${ms(s.icon, 'ms-sm')}</span>
+              <span class="mob-set-txt"><b>${s.label}</b><small>${escapeHtml(s.sub)}</small></span>
+              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
+            </button>
+          `).join('')}
+        </div>
+      `
+    } else {
+      let secHtml = ''
+      if (mobAdm.busy) {
+        secHtml = `<div class="app-card"><div class="app-pos" style="padding:18px 0;text-align:center"><span class="search-dots">Loading</span></div></div>`
+      } else if (curSec === 'dev') {
+        const cr = mobAdm.cleanRes
+        const r = cr?.report || {}
+        secHtml = `
+          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Role &amp; Plan Preview</div>
+            <div class="app-btns" style="margin-top:0">
+              <button type="button" class="app-btn p" id="mobAdmRoleBtn">${ms('school', 'ms-xs')} Student UI</button>
+              <button type="button" class="app-btn ${state.districtPlan ? 'saved' : ''}" id="mobAdmDistBtn">District: ${state.districtPlan ? 'ON' : 'OFF'}</button>
+            </div>
+          </div>
+          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
+            <div class="app-eyebrow set-label">${ms('database', 'ms-xs')} Clean Data Tables</div>
+            <div class="app-pos" style="font-size:12px;line-height:1.4">Purges orphaned classes, dead progress, stale profile items, expired challenges, and empty cache rows.</div>
+            <div class="app-btns" style="margin-top:0">
+              <button type="button" class="app-btn" id="mobAdmScanDbBtn">${ms('search', 'ms-xs')} Scan</button>
+              <button type="button" class="app-btn p" id="mobAdmCleanDbBtn">${ms('delete_sweep', 'ms-xs')} Clean</button>
+            </div>
+            ${cr ? `
+              <div style="padding:10px 12px;border-radius:11px;background:var(--inset);border:1px solid var(--line);font-size:12px">
+                <b>${cr.dryRun ? `Found ${cr.total || 0} dead` : `Cleaned ${cr.total || 0} dead`}</b> · Classes ${r.orphanClasses || 0}, Progress ${r.orphanWordProgress || 0}, Profiles ${r.staleProfileItems || 0}, Challenges ${r.expiredChallenges || 0}
+              </div>
+            ` : ''}
+          </div>
+          <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+            <div class="app-eyebrow set-label">${ms('cleaning_services', 'ms-xs')} Cache &amp; Reload</div>
+            <button type="button" class="app-btn" id="mobAdmPurgeBtn">${ms('refresh', 'ms-xs')} Purge Cache &amp; Reload</button>
+          </div>
+        `
+      } else if (curSec === 'mail') {
+        const md = mobAdm.mail || { received: [], logs: [], resendRecent: [] }
+        const list = mobAdm.mailFolder === 'inbox'
+          ? (md.received || []).map(m => ({ id: m.id, who: m.from || 'Unknown', subj: m.subject || '(No subject)' }))
+          : (md.logs || []).map(m => ({ id: m.id, who: m.to_email || '', subj: m.subject || '(No subject)' }))
+        secHtml = `
+          <div class="app-btns" style="margin-top:0">
+            <button type="button" class="app-btn ${mobAdm.mailFolder === 'inbox' ? 'p' : ''}" data-mob-mfold="inbox">Inbox (${(md.received || []).length})</button>
+            <button type="button" class="app-btn ${mobAdm.mailFolder === 'sent' ? 'p' : ''}" data-mob-mfold="sent">Sent (${(md.logs || []).length})</button>
+            <a class="app-btn" href="/admin" style="text-decoration:none">${ms('open_in_new', 'ms-xs')} Full</a>
+          </div>
+          ${list.length ? `
+            <div class="app-list">
+              ${list.slice(0, 20).map(m => `
+                <div class="app-item" style="cursor:default;flex-direction:column;align-items:flex-start;gap:3px">
+                  <div class="w" style="font-size:14.5px">${escapeHtml(m.subj)}</div>
+                  <div class="s" style="font-size:12px">${escapeHtml(m.who)}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="app-card"><div class="app-pos">No messages in ${mobAdm.mailFolder}.</div></div>`}
+        `
+      } else if (curSec === 'reports') {
+        const reps = mobAdm.reports || []
+        secHtml = reps.length ? `
+          <div class="app-list">
+            ${reps.map(r => `
+              <div class="app-card" style="display:flex;flex-direction:column;gap:8px;padding:13px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                  <div class="serif" style="font-size:17px">${escapeHtml(r.word)}</div>
+                  <span class="app-pill" style="font-size:10.5px">${escapeHtml(r.status || 'open')}</span>
+                </div>
+                <div class="app-pos" style="font-style:italic">"${escapeHtml(r.example_text || '')}"</div>
+                ${r.status === 'open' ? `
+                  <div class="app-btns" style="margin-top:0">
+                    <button type="button" class="app-btn" data-mob-repact="dismissed" data-mob-repid="${escapeHtml(r.id)}">Dismiss</button>
+                    <button type="button" class="app-btn p" data-mob-repact="clear_cache" data-mob-repid="${escapeHtml(r.id)}">Remove</button>
+                  </div>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div class="app-card"><div class="app-pos">No reported examples right now.</div></div>`
+      } else if (curSec === 'districts') {
+        const dList = mobAdm.districts || []
+        secHtml = `
+          <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+            <div class="app-eyebrow">Approved District Admins (${dList.length})</div>
+            ${dList.length ? dList.map(d => `
+              <div class="about-row">
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(d.school_name || d.email)}</b><br><small>${escapeHtml(d.email)}</small></span>
+                ${d.active ? `<button type="button" class="chip-btn" data-mob-revda="${escapeHtml(d.id)}" style="color:var(--red)">Revoke</button>` : `<span class="app-pos">Revoked</span>`}
+              </div>
+            `).join('') : `<div class="app-pos">No district admins yet.</div>`}
+            <a class="app-btn" href="/admin" style="text-decoration:none;margin-top:4px">${ms('open_in_new', 'ms-xs')} Provision in Full Admin</a>
+          </div>
+        `
+      } else if (curSec === 'admins') {
+        const aList = mobAdm.admins || []
+        secHtml = `
+          <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+            <div class="app-eyebrow">Approved Platform Admins (${aList.length})</div>
+            <div style="display:flex;gap:8px">
+              <input class="app-input" id="mobAdmNewEmail" placeholder="admin@email.com">
+              <button type="button" class="app-btn p" id="mobAdmAddBtn" style="flex:none;padding:0 14px">Add</button>
+            </div>
+            ${aList.map(a => `
+              <div class="about-row">
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${escapeHtml(a.email)}</span>
+                <button type="button" class="chip-btn" data-mob-rmadm="${escapeHtml(a.email)}" style="color:var(--red)">Remove</button>
+              </div>
+            `).join('')}
+          </div>
+        `
+      } else if (curSec === 'school') {
+        const ov = mobAdm.school
+        secHtml = `
+          ${isPlat ? `
+            <div style="display:flex;gap:8px">
+              <input class="app-input" id="mobAdmSchInp" placeholder="School name..." value="${escapeHtml(mobAdm.schoolQ || ov?.school || '')}">
+              <button type="button" class="app-btn p" id="mobAdmSchLoad" style="flex:none;padding:0 14px">Load</button>
+            </div>
+          ` : ''}
+          <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+            <div class="app-eyebrow">${escapeHtml(ov?.school || 'School Overview')}</div>
+            <div class="app-pos">${ov?.classes?.length || 0} Classes · ${ov?.teachersCount || 0} Teachers · ${ov?.studentsCount || 0} Students · ${ov?.totalWords || 0} Words</div>
+            ${(ov?.classes || []).map(c => `
+              <div class="about-row">
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(c.name)}</b> <small class="mono">${escapeHtml(c.join_code || '')}</small></span>
+                <button type="button" class="chip-btn" data-mob-admlock="${escapeHtml(c.id)}" data-mob-admnext="${c.join_locked ? '0' : '1'}">${c.join_locked ? 'Unlock' : 'Lock'}</button>
+              </div>
+            `).join('')}
+          </div>
+        `
+      }
+      bodyHtml = `
+        <div class="app-head">
+          ${isPlat ? `<button type="button" class="detail-back" id="mobAdmBackBtn" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>Admin</button>` : `<span style="width:40px"></span>`}
+          <div class="app-brand" style="font-size:20px">${escapeHtml(curMeta?.label || 'Admin')}</div>
+          <button type="button" class="gear-btn" id="mobAdmRefBtn" aria-label="Refresh">${ms('refresh', 'ms-sm')}</button>
+        </div>
+        ${secHtml}
+      `
+    }
   } else {
     bodyHtml = `
       <div class="app-head">
@@ -7419,7 +7623,7 @@ function renderTeacherShell() {
       <button class="t-dock-btn ${teacherTab === 'add' ? 'on' : ''}" data-ttab="add" data-tidx="1">${ms('add_circle', 'ms-sm')}<span>Create</span></button>
       <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books" data-tidx="2">${ms('menu_book', 'ms-sm')}<span>Books</span></button>
       ${hasAdminTab
-        ? `<button class="t-dock-btn" data-ttab="admin" data-tidx="3">${ms('admin_panel_settings', 'ms-sm')}<span>Admin</span></button>`
+        ? `<button class="t-dock-btn ${teacherTab === 'admin' ? 'on' : ''}" data-ttab="admin" data-tidx="3">${ms('admin_panel_settings', 'ms-sm')}<span>Admin</span></button>`
         : `<button class="t-dock-btn ${teacherTab === 'words' ? 'on' : ''}" data-ttab="words" data-tidx="3">${ms('spellcheck', 'ms-sm')}<span>Words</span></button>`}
     </nav>
   `
@@ -7475,18 +7679,99 @@ function renderTeacherShell() {
       tPill.classList.remove('dragging')
       tPill.style.transform = `translateX(${tdTargetIdx * 100}%)`
       const nextTab = T_TABS[tdTargetIdx] || 'classes'
-      if (nextTab === 'admin') {
-        window.location.href = '/admin'
-        return
-      }
       if (nextTab !== teacherTab) {
         teacherTab = nextTab
+        if (nextTab === 'admin') mobAdm.sec = ''
         renderTeacherShell()
       }
     }
     tDock.addEventListener('pointerup', finishTeacherDock)
     tDock.addEventListener('pointercancel', finishTeacherDock)
   }
+  shell.querySelectorAll('[data-mob-admsec]').forEach(btn => {
+    btn.onclick = () => loadMobAdminSection(btn.dataset.mobAdmsec)
+  })
+  const mobAdmBack = shell.querySelector('#mobAdmBackBtn')
+  if (mobAdmBack) mobAdmBack.onclick = () => { mobAdm.sec = ''; renderTeacherShell() }
+  const mobAdmRef = shell.querySelector('#mobAdmRefBtn')
+  if (mobAdmRef) mobAdmRef.onclick = () => loadMobAdminSection(mobAdm.sec || 'school')
+  const mobAdmRole = shell.querySelector('#mobAdmRoleBtn')
+  if (mobAdmRole) mobAdmRole.onclick = () => switchRoleWithReload('student')
+  const mobAdmDist = shell.querySelector('#mobAdmDistBtn')
+  if (mobAdmDist) mobAdmDist.onclick = () => {
+    state.districtPlan = !state.districtPlan
+    saveState()
+    if (DB?.getUser?.()) DB.pushUserState(state).catch(() => {})
+    renderTeacherShell()
+    showToast(`District Plan: ${state.districtPlan ? 'ON' : 'OFF'}`)
+  }
+  const runMobDbClean = async dryRun => {
+    const res = await DB?.callAdminConsole?.({ action: 'clean-data-tables', dryRun })
+    if (res?.error) return showToast(res.error)
+    mobAdm.cleanRes = res
+    renderTeacherShell()
+    showToast(dryRun ? `Found ${res.total || 0} dead records` : `Cleaned ${res.total || 0} dead records`)
+  }
+  const mobScanDb = shell.querySelector('#mobAdmScanDbBtn')
+  if (mobScanDb) mobScanDb.onclick = () => runMobDbClean(true)
+  const mobCleanDb = shell.querySelector('#mobAdmCleanDbBtn')
+  if (mobCleanDb) mobCleanDb.onclick = () => runMobDbClean(false)
+  const mobPurge = shell.querySelector('#mobAdmPurgeBtn')
+  if (mobPurge) mobPurge.onclick = async () => {
+    if ('caches' in window) {
+      const ks = await caches.keys()
+      await Promise.all(ks.map(k => caches.delete(k)))
+    }
+    window.location.replace(`/?v=${Date.now()}`)
+  }
+  shell.querySelectorAll('[data-mob-mfold]').forEach(btn => {
+    btn.onclick = () => { mobAdm.mailFolder = btn.dataset.mobMfold; renderTeacherShell() }
+  })
+  shell.querySelectorAll('[data-mob-repact]').forEach(btn => {
+    btn.onclick = async () => {
+      const res = await DB?.callAdminConsole?.({ action: 'resolve-example-report', id: btn.dataset.mobRepid, resolution: btn.dataset.mobRepact })
+      if (res?.error) return showToast(res.error)
+      showToast('Updated report')
+      loadMobAdminSection('reports')
+    }
+  })
+  shell.querySelectorAll('[data-mob-revda]').forEach(btn => {
+    btn.onclick = async () => {
+      const res = await DB?.callAdminConsole?.({ action: 'revoke-district-admin', id: btn.dataset.mobRevda })
+      if (res?.error) return showToast(res.error)
+      showToast('Revoked')
+      loadMobAdminSection('districts')
+    }
+  })
+  const mobAdmAdd = shell.querySelector('#mobAdmAddBtn')
+  if (mobAdmAdd) mobAdmAdd.onclick = async () => {
+    const em = (shell.querySelector('#mobAdmNewEmail')?.value || '').trim()
+    if (!em) return
+    const res = await DB?.callAdminConsole?.({ action: 'add-admin', email: em })
+    if (res?.error) return showToast(res.error)
+    showToast('Added admin')
+    loadMobAdminSection('admins')
+  }
+  shell.querySelectorAll('[data-mob-rmadm]').forEach(btn => {
+    btn.onclick = async () => {
+      const res = await DB?.callAdminConsole?.({ action: 'remove-admin', email: btn.dataset.mobRmadm })
+      if (res?.error) return showToast(res.error)
+      showToast('Removed admin')
+      loadMobAdminSection('admins')
+    }
+  })
+  const mobSchLoad = shell.querySelector('#mobAdmSchLoad')
+  if (mobSchLoad) mobSchLoad.onclick = () => {
+    mobAdm.schoolQ = (shell.querySelector('#mobAdmSchInp')?.value || '').trim()
+    loadMobAdminSection('school')
+  }
+  shell.querySelectorAll('[data-mob-admlock]').forEach(btn => {
+    btn.onclick = async () => {
+      const res = await DB?.callAdminConsole?.({ action: 'district-toggle-lock', classId: btn.dataset.mobAdmlock, locked: btn.dataset.mobAdmnext === '1' })
+      if (res?.error) return showToast(res.error)
+      loadMobAdminSection('school')
+    }
+  })
   const tCreateHubWord = shell.querySelector('#tCreateHubWord')
   if (tCreateHubWord) tCreateHubWord.onclick = () => { teacherTab = 'words'; renderTeacherShell() }
   const tCreateHubSet = shell.querySelector('#tCreateHubSet')
