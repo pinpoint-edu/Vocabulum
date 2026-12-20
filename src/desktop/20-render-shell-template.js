@@ -123,31 +123,38 @@
     <main class="dk-main">
       <div class="dk-inner">${mainHtml}</div>
     </main>
-    ${isPhone ? `
-      <nav class="mob-bot-bar" aria-label="Mobile navigation">
-        ${(() => {
-          const tClasses = isTeacher ? getTeacherClasses() : []
-          const hasOpenTeacherClass = isTeacher && activeTab === 'classes' && Boolean(dOpenClassId && tClasses.some(c => c.id === dOpenClassId))
-          return navItems.map(n => {
-            const isNavOn = (isTeacher && n.id === 'classes')
-              ? (activeTab === 'classes' && !hasOpenTeacherClass)
-              : (activeTab === n.id)
-            return `
-              <button type="button" class="mob-bot-btn ${isNavOn ? 'on' : ''}" data-dk-nav="${n.id}">
-                ${ms(n.icon, 'ms-sm')}
-                <span>${n.label}</span>
-              </button>
-            `
-          }).join('')
-        })()}
-        ${isTeacher ? `
-          <button type="button" class="mob-bot-btn" id="dkMobBotClasses">
-            ${ms('menu', 'ms-sm')}
-            <span>Menu</span>
-          </button>
-        ` : ''}
-      </nav>
-    ` : ''}
+    ${isPhone ? (() => {
+      const adm = deps.getAdminStatus ? deps.getAdminStatus() : null
+      const hasAdmin = Boolean(adm && (adm.isPlatformAdmin || adm.isDistrictAdmin))
+      const tClasses = isTeacher ? getTeacherClasses() : []
+      const hasOpenTeacherClass = isTeacher && activeTab === 'classes' && Boolean(dOpenClassId && tClasses.some(c => c.id === dOpenClassId))
+      const dockItems = isTeacher
+        ? [
+            { kind: 'nav', id: 'classes', icon: 'groups', label: 'Classes', on: activeTab === 'classes' && !hasOpenTeacherClass },
+            { kind: 'nav', id: 'add', icon: 'add_circle', label: 'Create', on: activeTab === 'add' },
+            hasAdmin
+              ? { kind: 'href', href: '/admin', icon: 'admin_panel_settings', label: 'Admin', on: false }
+              : { kind: 'settings', icon: 'settings', label: 'Settings', on: inSettings }
+          ]
+        : [
+            { kind: 'nav', id: 'home', icon: 'home', label: 'Home', on: activeTab === 'home' },
+            { kind: 'nav', id: 'saved', icon: 'bookmark', label: 'Saved', on: activeTab === 'saved' },
+            { kind: 'nav', id: 'curriculum', icon: 'groups', label: 'Classes', on: activeTab === 'curriculum' },
+            { kind: 'nav', id: 'profile', icon: 'person', label: 'Profile', on: activeTab === 'profile', avatar: state.profile.avatar || '' }
+          ]
+      const onIdx = Math.max(0, dockItems.findIndex(x => x.on))
+      return `
+        <nav class="mob-dock" id="dkMobDock" data-count="${dockItems.length}" style="--dock-n:${dockItems.length}" aria-label="Navigation">
+          <div class="mob-dock-pill" id="dkMobDockPill" style="transform:translateX(${onIdx * 100}%)"></div>
+          ${dockItems.map((it, i) => `
+            <button type="button" class="mob-dock-btn ${it.on ? 'on' : ''}" data-mob-dock-idx="${i}" ${it.kind === 'nav' ? `data-dk-nav="${it.id}"` : (it.kind === 'href' ? `data-mob-href="${it.href}"` : 'data-mob-open-set="1"')} aria-label="${escapeHtml(it.label)}">
+              ${it.avatar ? `<span class="mob-dock-av"><img src="${escapeHtml(it.avatar)}" alt=""></span>` : ms(it.icon, 'ms-sm')}
+              <span>${escapeHtml(it.label)}</span>
+            </button>
+          `).join('')}
+        </nav>
+      `
+    })() : ''}
     ${dFullscreenCode ? `
       <div class="dk-code-fs" id="dkCodeFsOverlay">
         <div class="dk-code-fs-top">
