@@ -1548,8 +1548,8 @@ async function generateWordExamples(items) {
     else missing.push(it)
   }
 
-  for (let i = 0; i < missing.length; i += 40) {
-    const chunk = missing.slice(i, i + 40)
+  for (let i = 0; i < missing.length; i += 10) {
+    const chunk = missing.slice(i, i + 10)
     try {
       const res = await fetch(`${SUPABASE_URL}/functions/v1/generate-examples`, {
         method: 'POST',

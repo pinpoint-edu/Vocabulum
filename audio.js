@@ -237,22 +237,10 @@ async function getPiperSession(showProgress = false) {
   if (piperLoading) return piperLoading
   piperStatus = 'Loading…'
   piperLoading = (async () => {
+    const origHCDesc = !self.crossOriginIsolated ? Object.getOwnPropertyDescriptor(Navigator.prototype, 'hardwareConcurrency') : null
     try {
       if (!self.crossOriginIsolated) {
-        try {
-          const ort = await import('https://esm.sh/onnxruntime-web@1.19.2')
-          if (ort?.env?.wasm) {
-            ort.env.wasm.numThreads = 1
-            ort.env.wasm.proxy = false
-            try {
-              Object.defineProperty(ort.env.wasm, 'numThreads', {
-                get: () => 1,
-                set: () => {},
-                configurable: true
-              })
-            } catch {}
-          }
-        } catch {}
+        try { Object.defineProperty(navigator, 'hardwareConcurrency', { value: 1, configurable: true }) } catch {}
       }
       const tts = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.5?deps=onnxruntime-web@1.19.2')
       const session = await tts.TtsSession.create({
@@ -276,6 +264,13 @@ async function getPiperSession(showProgress = false) {
       piperStatus = 'iOS Native'
       console.warn('Piper unavailable:', err)
       return null
+    } finally {
+      if (!self.crossOriginIsolated) {
+        try {
+          if (origHCDesc) Object.defineProperty(navigator, 'hardwareConcurrency', origHCDesc)
+          else delete navigator.hardwareConcurrency
+        } catch {}
+      }
     }
   })()
   return piperLoading

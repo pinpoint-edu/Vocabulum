@@ -33,39 +33,44 @@ async function callGroqJson(groqKey: string, messages: Array<{ role: string; con
   let lastStatus = 502
   let lastErr = 'No response from upstream model.'
   for (const model of GROQ_MODELS) {
-    try {
-      const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${groqKey}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
+    for (const useJsonMode of [true, false]) {
+      try {
+        const reqBody: Record<string, unknown> = {
           model,
           temperature,
-          response_format: { type: 'json_object' },
+          max_tokens: 4096,
           messages
-        })
-      })
-      if (!resp.ok) {
-        lastStatus = resp.status
-        lastErr = (await resp.text().catch(() => '')).slice(0, 180)
-        continue
-      }
-      const data = await resp.json().catch(() => null)
-      const content = String(data?.choices?.[0]?.message?.content || '').trim()
-      if (!content) continue
-      try {
-        return { ok: true, parsed: JSON.parse(content) as Record<string, unknown>, model }
-      } catch {
-        const m = content.match(/\{[\s\S]*\}/)
-        if (m) {
-          try { return { ok: true, parsed: JSON.parse(m[0]) as Record<string, unknown>, model } } catch {}
         }
-        lastErr = 'Invalid JSON from model.'
+        if (useJsonMode) reqBody.response_format = { type: 'json_object' }
+        const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${groqKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(reqBody)
+        })
+        if (!resp.ok) {
+          lastStatus = resp.status
+          lastErr = (await resp.text().catch(() => '')).slice(0, 180)
+          if (resp.status === 400 && useJsonMode) continue
+          break
+        }
+        const data = await resp.json().catch(() => null)
+        const content = String(data?.choices?.[0]?.message?.content || '').trim()
+        if (!content) continue
+        try {
+          return { ok: true, parsed: JSON.parse(content) as Record<string, unknown>, model }
+        } catch {
+          const m = content.match(/\{[\s\S]*\}/)
+          if (m) {
+            try { return { ok: true, parsed: JSON.parse(m[0]) as Record<string, unknown>, model } } catch {}
+          }
+          lastErr = 'Invalid JSON from model.'
+        }
+      } catch (e) {
+        lastErr = String((e as Error)?.message || e)
       }
-    } catch (e) {
-      lastErr = String((e as Error)?.message || e)
     }
   }
   return { ok: false, status: lastStatus, error: lastErr }
