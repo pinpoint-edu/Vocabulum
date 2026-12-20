@@ -366,7 +366,7 @@
   grid-template-columns: repeat(2, 1fr) !important;
 }
 .mob-set-body .icon-picker-grid {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 .mob-set-prof-row {
   display: flex;

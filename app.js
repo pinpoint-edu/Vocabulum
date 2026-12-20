@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.77'
-const APP_BUILD = 'vocabulum-pwa-v217'
+const APP_VERSION = '1.2.78'
+const APP_BUILD = 'vocabulum-pwa-v218'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -3242,17 +3242,8 @@ function openSettingsSheet() {
     <div class="dk-modal-2col">
       <div class="dk-modal-col">
         <div>
-          <div class="app-pos set-label" style="margin-bottom:6px">${ms('palette', 'ms-xs')} APPEARANCE</div>
-          <div class="app-seg">
-            <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-qs-theme="system">${ms('contrast', 'ms-xs')}System</button>
-            <button class="${state.theme === 'light' ? 'on' : ''}" data-qs-theme="light">${ms('light_mode', 'ms-xs')}Light</button>
-            <button class="${state.theme === 'dark' ? 'on' : ''}" data-qs-theme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
-            <button class="${state.theme === 'mesa' ? 'on' : ''}" data-qs-theme="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
-          </div>
-        </div>
-        <div>
-          <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} ${isDesk ? 'WEBSITE ICON' : 'APP ICON'}</div>
-          <div class="icon-picker-grid">
+          <div class="app-pos set-label" style="margin-bottom:8px">${ms('palette', 'ms-xs')} THEME</div>
+          <div class="icon-picker-grid qs-icon-grid">
             ${APP_ICONS.map(ic => `
               <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-qs-icon="${ic.id}">
                 <img src="assets/logos/icon/${ic.id}/vocabulum-${ic.id}-512.png?v=153" alt="${ic.label}" width="64" height="64" decoding="async">
@@ -3364,16 +3355,7 @@ function openFullSettingsSheet(tab = mobFullSetTab) {
       ` : ''}
     ` : mobFullSetTab === 'personalization' ? `
       <div>
-        <div class="app-pos set-label" style="margin-bottom:6px">${ms('palette', 'ms-xs')} APPEARANCE</div>
-        <div class="app-seg">
-          <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-theme-opt="system">${ms('contrast', 'ms-xs')}System</button>
-          <button class="${state.theme === 'light' ? 'on' : ''}" data-theme-opt="light">${ms('light_mode', 'ms-xs')}Light</button>
-          <button class="${state.theme === 'dark' ? 'on' : ''}" data-theme-opt="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
-          <button class="${state.theme === 'mesa' ? 'on' : ''}" data-theme-opt="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
-        </div>
-      </div>
-      <div>
-        <div class="app-pos set-label" style="margin-bottom:6px">${ms('apps', 'ms-xs')} APP ICON</div>
+        <div class="app-pos set-label" style="margin-bottom:6px">${ms('palette', 'ms-xs')} THEME</div>
         <div class="icon-picker-grid">
           ${APP_ICONS.map(ic => `
             <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-icon-opt="${ic.id}">

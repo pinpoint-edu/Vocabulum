@@ -452,6 +452,19 @@
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
+body.desktop-mode .qs-icon-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+body.desktop-mode .qs-icon-grid .icon-opt {
+  padding: 14px 10px;
+  gap: 8px;
+  font-size: 12.5px;
+}
+body.desktop-mode .qs-icon-grid .icon-opt img {
+  width: 58px;
+  height: 58px;
+}
 .icon-opt {
   display: flex;
   flex-direction: column;

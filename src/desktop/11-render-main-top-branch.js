@@ -87,16 +87,7 @@
         <div class="dk-home-grid">
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Appearance</div>
-              <div class="app-seg">
-                <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-dk-settheme="system">${ms('contrast', 'ms-xs')}System</button>
-                <button class="${state.theme === 'light' ? 'on' : ''}" data-dk-settheme="light">${ms('light_mode', 'ms-xs')}Light</button>
-                <button class="${state.theme === 'dark' ? 'on' : ''}" data-dk-settheme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
-                <button class="${state.theme === 'mesa' ? 'on' : ''}" data-dk-settheme="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
-              </div>
-            </div>
-            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('apps', 'ms-xs')} Website Icon</div>
+              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme &amp; Icon</div>
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
                   <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
@@ -105,7 +96,7 @@
                   </button>
                 `).join('')}
               </div>
-              <div class="app-pos" style="font-size:12px">Updates the browser tab favicon and sidebar logo immediately.</div>
+              <div class="app-pos" style="font-size:12px">Updates the color theme, favicon, and sidebar logo together.</div>
             </div>
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} Vocabulary Level</div>

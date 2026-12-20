@@ -521,16 +521,7 @@ function render() {
         <div class="dk-home-grid">
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Appearance</div>
-              <div class="app-seg">
-                <button class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-dk-settheme="system">${ms('contrast', 'ms-xs')}System</button>
-                <button class="${state.theme === 'light' ? 'on' : ''}" data-dk-settheme="light">${ms('light_mode', 'ms-xs')}Light</button>
-                <button class="${state.theme === 'dark' ? 'on' : ''}" data-dk-settheme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
-                <button class="${state.theme === 'mesa' ? 'on' : ''}" data-dk-settheme="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
-              </div>
-            </div>
-            <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('apps', 'ms-xs')} Website Icon</div>
+              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme &amp; Icon</div>
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
                   <button class="icon-opt ${(state.appIcon || 'classic') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
@@ -539,7 +530,7 @@ function render() {
                   </button>
                 `).join('')}
               </div>
-              <div class="app-pos" style="font-size:12px">Updates the browser tab favicon and sidebar logo immediately.</div>
+              <div class="app-pos" style="font-size:12px">Updates the color theme, favicon, and sidebar logo together.</div>
             </div>
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} Vocabulary Level</div>
@@ -6018,7 +6009,7 @@ function openCommandPalette() {
       { id: 'act-tadd', group: 'Navigate', icon: 'add_circle', label: 'Assign Words', sub: 'Pick a book chapter or add words', run: () => { state._deskTeacherTab = 'add'; saveState(); render() } },
       { id: 'act-tnew', group: 'Actions', icon: 'add', label: 'Add New Class', sub: 'Create manually or import from Google Classroom', run: () => deps.openAddClassWizard?.() }
     ]),
-    { id: 'act-theme', group: 'Actions', icon: 'contrast', label: 'Cycle Theme (System / Light / Dark / Mesa)', sub: `Current: ${state.theme || 'system'}`, run: () => { const ord = ['system', 'light', 'dark', 'mesa']; state.theme = ord[(ord.indexOf(state.theme || 'system') + 1) % ord.length]; saveState(); applyTheme(); render() } },
+    { id: 'act-theme', group: 'Actions', icon: 'palette', label: 'Cycle Theme (Ink / Mesa / Terracotta / Dark)', sub: `Current: ${state.appIcon || 'classic'}`, run: () => { const ord = ['classic', 'mesa', 'terracotta', 'dark']; const next = ord[(ord.indexOf(state.appIcon || 'classic') + 1) % ord.length]; if (deps.selectAppIcon) deps.selectAppIcon(next); else { state.appIcon = next; state.theme = next === 'terracotta' ? 'mesa' : (next === 'dark' ? 'dark' : 'light'); saveState(); applyTheme() } render() } },
     { id: 'act-settings', group: 'Navigate', icon: 'settings', label: 'Open Full Settings', sub: 'Account, appearance & sync', run: () => openFullSettings('account') }
   ]
 

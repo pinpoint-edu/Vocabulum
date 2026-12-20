@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.77'
-const APP_BUILD = 'vocabulum-pwa-v217'
+const APP_VERSION = '1.2.78'
+const APP_BUILD = 'vocabulum-pwa-v218'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -417,17 +417,7 @@ function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
     <div class="set-grid-2">
       <div class="set-stack">
         <div class="app-card set-card">
-          <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Appearance</div>
-          <div class="app-seg">
-            <button type="button" class="${(state.theme || 'system') === 'system' ? 'on' : ''}" data-set-theme="system">${ms('contrast', 'ms-xs')}System</button>
-            <button type="button" class="${state.theme === 'light' ? 'on' : ''}" data-set-theme="light">${ms('light_mode', 'ms-xs')}Light</button>
-            <button type="button" class="${state.theme === 'dark' ? 'on' : ''}" data-set-theme="dark">${ms('dark_mode', 'ms-xs')}Dark</button>
-            <button type="button" class="${state.theme === 'mesa' ? 'on' : ''}" data-set-theme="mesa">${ms('landscape', 'ms-xs')}Mesa</button>
-          </div>
-        </div>
-
-        <div class="app-card set-card">
-          <div class="app-eyebrow set-label">${ms('apps', 'ms-xs')} ${isDesk ? 'Website Icon' : 'App Icon'}</div>
+          <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme &amp; ${isDesk ? 'Website Icon' : 'App Icon'}</div>
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
               <button type="button" class="icon-opt ${activeIcon === ic.id ? 'on' : ''}" data-set-icon="${ic.id}">

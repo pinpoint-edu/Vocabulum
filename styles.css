@@ -2026,6 +2026,19 @@ button, input, select, textarea { font-family: inherit; }
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
 }
+body.desktop-mode .qs-icon-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+body.desktop-mode .qs-icon-grid .icon-opt {
+  padding: 14px 10px;
+  gap: 8px;
+  font-size: 12.5px;
+}
+body.desktop-mode .qs-icon-grid .icon-opt img {
+  width: 58px;
+  height: 58px;
+}
 .icon-opt {
   display: flex;
   flex-direction: column;
@@ -3013,7 +3026,7 @@ body.desktop-mode .topic-strip {
   text-transform: uppercase;
 }
 
-/* ---------- Warm Dark Mode (System Default / Manual Override) ---------- */
+/* ---------- Warm Dark Mode (Red Accents matching Dark Wax Seal) ---------- */
 :root[data-theme="dark"] {
   --paper: #161310;
   --card: #211c17;
@@ -3021,16 +3034,12 @@ body.desktop-mode .topic-strip {
   --ink: #f2ead9;
   --mute: #a89c87;
   --line: #3c3329;
-  --red: #78a3cb;
-  --accent-rgb: 120, 163, 203;
+  --red: #d96b57;
+  --accent-rgb: 217, 107, 87;
   --danger: #d96b57;
   --blue: #6e9bc2;
   --green: #69a979;
   color-scheme: dark;
-}
-:root[data-theme="dark"][data-accent="mesa"] {
-  --red: #d96b57;
-  --accent-rgb: 217, 107, 87;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="mesa"]) {
@@ -3040,16 +3049,12 @@ body.desktop-mode .topic-strip {
     --ink: #f2ead9;
     --mute: #a89c87;
     --line: #3c3329;
-    --red: #78a3cb;
-    --accent-rgb: 120, 163, 203;
+    --red: #d96b57;
+    --accent-rgb: 217, 107, 87;
     --danger: #d96b57;
     --blue: #6e9bc2;
     --green: #69a979;
     color-scheme: dark;
-  }
-  :root[data-accent="mesa"]:not([data-theme="light"]):not([data-theme="mesa"]) {
-    --red: #d96b57;
-    --accent-rgb: 217, 107, 87;
   }
 }
 :root[data-theme="dark"] body { background: #100e0b; }
@@ -3080,16 +3085,6 @@ body.desktop-mode .topic-strip {
 :root[data-theme="dark"] .stage-opt.on,
 :root[data-theme="dark"] .interest-box.on,
 :root[data-theme="dark"] .sheet-icon-btn.confirm {
-  background: #27445d;
-  color: #f7f0de;
-  border-color: #78a3cb;
-}
-:root[data-theme="dark"][data-accent="mesa"] .app-btn.p,
-:root[data-theme="dark"][data-accent="mesa"] .app-seg button.on,
-:root[data-theme="dark"][data-accent="mesa"] .chip-btn.on,
-:root[data-theme="dark"][data-accent="mesa"] .stage-opt.on,
-:root[data-theme="dark"][data-accent="mesa"] .interest-box.on,
-:root[data-theme="dark"][data-accent="mesa"] .sheet-icon-btn.confirm {
   background: #b84a36;
   color: #f7f0de;
   border-color: #d96b57;
@@ -5522,7 +5517,7 @@ body.desktop-mode .sheet.pq-fullscreen {
   grid-template-columns: repeat(2, 1fr) !important;
 }
 .mob-set-body .icon-picker-grid {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 .mob-set-prof-row {
   display: flex;
