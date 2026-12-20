@@ -3627,12 +3627,12 @@ body.desktop-mode .topic-strip {
   border-radius: 13px;
 }
 .dk-sidebar.collapsed .dk-side-cls-ic {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
 }
 .dk-sidebar.collapsed .dk-side-cls-ic .ms {
-  font-size: 26px;
+  font-size: 22px;
 }
 .dk-float-tip {
   position: fixed;
@@ -4573,18 +4573,20 @@ body.desktop-mode textarea:focus-visible {
 .dk-side-cls-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+  overflow-x: hidden;
   overflow-y: auto;
   max-height: 320px;
+  padding: 4px;
 }
 .dk-side-cls-btn {
-  padding: 6px 9px !important;
+  padding: 6px 8px !important;
   gap: 9px !important;
 }
 .dk-side-cls-ic {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -4593,13 +4595,13 @@ body.desktop-mode textarea:focus-visible {
   box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
 }
 .dk-side-cls-ic .ms {
-  font-size: 26px;
+  font-size: 22px;
 }
 .dk-side-cls-btn.on .dk-side-cls-ic {
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--red);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--red);
 }
 :root[data-theme="mesa"] .dk-side-cls-btn.on .dk-side-cls-ic {
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #fbf4e4;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px #fbf4e4;
 }
 
 [data-cls-theme="terracotta"] { --red: #b84a36; }
@@ -6246,25 +6248,66 @@ body.desktop-mode .sheet.pq-fullscreen {
   color: var(--mute);
 }
 
-/* Sidebar class icons: large, forced sizes so subject glyphs are clearly readable */
+/* Sidebar class icons: balanced size with room for active ring and no horizontal scroll */
 .dk-sidebar .dk-side-cls-btn .dk-side-cls-ic {
-  width: 42px !important;
-  height: 42px !important;
-  min-width: 42px !important;
-  border-radius: 12px !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  border-radius: 10px !important;
   flex: none !important;
 }
 .dk-sidebar .dk-side-cls-btn .dk-side-cls-ic .ms,
 .dk-sidebar .dk-side-cls-btn .dk-side-cls-ic .material-symbols-rounded {
-  font-size: 30px !important;
-  width: 30px;
-  height: 30px;
-  line-height: 30px;
-  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 40;
+  font-size: 22px !important;
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
 }
 .dk-sidebar.collapsed .dk-side-cls-btn {
-  width: 48px !important;
-  height: 48px !important;
+  width: 44px !important;
+  height: 44px !important;
+}
+.dk-sidebar.collapsed .dk-side-cls-list {
+  align-items: center;
+  overflow-x: hidden;
+  padding: 4px 0;
+}
+
+/* Phone class hero banner: clean single-row segmented tabs & evenly sized buttons */
+.stu-cls-hero .app-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.stu-cls-hero .app-btns .app-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 9px 10px;
+  font-size: 13px;
+  border-radius: 11px;
+}
+.stu-cls-hero .dk-gc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.stu-cls-hero .dk-gc-tabs button {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  padding: 8px 6px;
+  gap: 4px;
+  font-size: 11.5px;
+  border-radius: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stu-cls-hero .dk-gc-tabs button .ms {
+  font-size: 14px;
+  flex: none;
 }
 
 .cls-menu-sep { height: 1px; margin: 4px 6px; background: var(--line); }

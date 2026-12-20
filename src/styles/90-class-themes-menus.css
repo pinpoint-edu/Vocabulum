@@ -51,18 +51,20 @@
 .dk-side-cls-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+  overflow-x: hidden;
   overflow-y: auto;
   max-height: 320px;
+  padding: 4px;
 }
 .dk-side-cls-btn {
-  padding: 6px 9px !important;
+  padding: 6px 8px !important;
   gap: 9px !important;
 }
 .dk-side-cls-ic {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -71,13 +73,13 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
 }
 .dk-side-cls-ic .ms {
-  font-size: 26px;
+  font-size: 22px;
 }
 .dk-side-cls-btn.on .dk-side-cls-ic {
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--red);
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--red);
 }
 :root[data-theme="mesa"] .dk-side-cls-btn.on .dk-side-cls-ic {
-  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px #fbf4e4;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px #fbf4e4;
 }
 
 [data-cls-theme="terracotta"] { --red: #b84a36; }

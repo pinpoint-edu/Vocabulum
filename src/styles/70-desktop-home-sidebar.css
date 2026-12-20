@@ -352,12 +352,12 @@
   border-radius: 13px;
 }
 .dk-sidebar.collapsed .dk-side-cls-ic {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
 }
 .dk-sidebar.collapsed .dk-side-cls-ic .ms {
-  font-size: 26px;
+  font-size: 22px;
 }
 .dk-float-tip {
   position: fixed;
