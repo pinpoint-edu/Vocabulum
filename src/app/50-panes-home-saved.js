@@ -159,6 +159,10 @@ function renderHomePane() {
             <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
           </select>
         </div>
+        <button class="cls-dots-btn" id="phoneNotifBtn" aria-label="Notifications &amp; Reminders" title="Notifications &amp; Reminders" style="position:relative">
+          <span class="ic">${ICONS.bell}</span>
+          ${activeRems > 0 ? `<span style="position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--red)"></span>` : ''}
+        </button>
         <div class="cls-dots-wrap">
           <button class="cls-dots-btn" id="phoneCreateBtn" aria-label="Create word or set">${ms('add', 'ms-sm')}</button>
           <div class="cls-dots-menu" id="phoneCreateMenu">
@@ -215,6 +219,8 @@ function renderHomePane() {
     </div>
   `
 
+  const pNotifBtn = pane.querySelector('#phoneNotifBtn')
+  if (pNotifBtn) pNotifBtn.onclick = () => openRemindersModal()
   const pCreateBtn = pane.querySelector('#phoneCreateBtn')
   const pCreateMenu = pane.querySelector('#phoneCreateMenu')
   if (pCreateBtn && pCreateMenu) {

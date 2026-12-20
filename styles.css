@@ -5152,6 +5152,44 @@ body.desktop-mode .sheet.pq-fullscreen {
 .cls-dots-menu button:hover { background: var(--inset); }
 .cls-dots-menu button.danger { color: var(--red); }
 
+@media (max-width: 859px) {
+  .cls-dots-menu,
+  .cls-dots-menu.unit-dots-menu {
+    right: 0;
+    left: auto;
+    min-width: 152px;
+    max-width: calc(100vw - 24px);
+  }
+  .cls-dots-menu button {
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .sheet,
+  .sheet.fullscreen {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  .sheet-content {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .dk-modal-2col {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+  }
+  .dk-modal-col {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+.phone-only { display: none !important; }
+@media (max-width: 859px) {
+  .phone-only { display: flex !important; }
+  .desktop-only { display: none !important; }
+}
+
 /* ---------- v1.1.0 Editorial De-Clutter & Flat Layout System ---------- */
 .dk-inline-stats {
   display: flex;

@@ -541,16 +541,22 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
 
       <div class="dk-modal-2col" style="flex:1;min-height:0;align-items:start">
         <div class="dk-modal-col" style="gap:12px">
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <input class="app-input" id="csNameInp" placeholder="Set title (e.g. Unit 3 Vocabulary)" value="${escapeHtml(draftName)}">
-            <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
-            ${isTeacher && tClasses.length ? `
-              <select class="app-select" id="csClassSel">
-                <option value="" ${!draftClassId ? 'selected' : ''}>Private Set (Only Me)</option>
-                ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${draftClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
-              </select>
-            ` : ''}
-          </div>
+          <details class="cs-details-fold" ${window.innerWidth >= 860 ? 'open' : ''} style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--inset)">
+            <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:space-between;list-style:none">
+              <span>${ms('tune', 'ms-xs')} Set Details: ${escapeHtml(draftName || 'Untitled Set')}</span>
+              <span class="app-pos" style="font-size:11px">${window.innerWidth >= 860 ? '' : 'Tap to edit'}</span>
+            </summary>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+              <input class="app-input" id="csNameInp" placeholder="Set title (e.g. Unit 3 Vocabulary)" value="${escapeHtml(draftName)}">
+              <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
+              ${isTeacher && tClasses.length ? `
+                <select class="app-select" id="csClassSel">
+                  <option value="" ${!draftClassId ? 'selected' : ''}>Private Set (Only Me)</option>
+                  ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${draftClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
+                </select>
+              ` : ''}
+            </div>
+          </details>
 
           <div class="app-seg" style="flex-wrap:wrap">
             ${[

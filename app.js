@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.89'
-const APP_BUILD = 'vocabulum-pwa-v229'
+const APP_VERSION = '1.2.90'
+const APP_BUILD = 'vocabulum-pwa-v230'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -4151,6 +4151,10 @@ function renderHomePane() {
             <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
           </select>
         </div>
+        <button class="cls-dots-btn" id="phoneNotifBtn" aria-label="Notifications &amp; Reminders" title="Notifications &amp; Reminders" style="position:relative">
+          <span class="ic">${ICONS.bell}</span>
+          ${activeRems > 0 ? `<span style="position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--red)"></span>` : ''}
+        </button>
         <div class="cls-dots-wrap">
           <button class="cls-dots-btn" id="phoneCreateBtn" aria-label="Create word or set">${ms('add', 'ms-sm')}</button>
           <div class="cls-dots-menu" id="phoneCreateMenu">
@@ -4207,6 +4211,8 @@ function renderHomePane() {
     </div>
   `
 
+  const pNotifBtn = pane.querySelector('#phoneNotifBtn')
+  if (pNotifBtn) pNotifBtn.onclick = () => openRemindersModal()
   const pCreateBtn = pane.querySelector('#phoneCreateBtn')
   const pCreateMenu = pane.querySelector('#phoneCreateMenu')
   if (pCreateBtn && pCreateMenu) {
@@ -5632,16 +5638,22 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
 
       <div class="dk-modal-2col" style="flex:1;min-height:0;align-items:start">
         <div class="dk-modal-col" style="gap:12px">
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <input class="app-input" id="csNameInp" placeholder="Set title (e.g. Unit 3 Vocabulary)" value="${escapeHtml(draftName)}">
-            <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
-            ${isTeacher && tClasses.length ? `
-              <select class="app-select" id="csClassSel">
-                <option value="" ${!draftClassId ? 'selected' : ''}>Private Set (Only Me)</option>
-                ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${draftClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
-              </select>
-            ` : ''}
-          </div>
+          <details class="cs-details-fold" ${window.innerWidth >= 860 ? 'open' : ''} style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--inset)">
+            <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:space-between;list-style:none">
+              <span>${ms('tune', 'ms-xs')} Set Details: ${escapeHtml(draftName || 'Untitled Set')}</span>
+              <span class="app-pos" style="font-size:11px">${window.innerWidth >= 860 ? '' : 'Tap to edit'}</span>
+            </summary>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+              <input class="app-input" id="csNameInp" placeholder="Set title (e.g. Unit 3 Vocabulary)" value="${escapeHtml(draftName)}">
+              <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
+              ${isTeacher && tClasses.length ? `
+                <select class="app-select" id="csClassSel">
+                  <option value="" ${!draftClassId ? 'selected' : ''}>Private Set (Only Me)</option>
+                  ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${draftClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
+                </select>
+              ` : ''}
+            </div>
+          </details>
 
           <div class="app-seg" style="flex-wrap:wrap">
             ${[
@@ -7115,7 +7127,10 @@ function renderTeacherShell() {
               <div class="app-brand" style="font-size:25px;line-height:1.1">Classes</div>
             </div>
           </div>
-          <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button class="gear-btn" id="tOpenNotifBtn" aria-label="Notifications &amp; Reminders"><span class="ic">${ICONS.bell}</span></button>
+            <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+          </div>
         </div>
         <div class="app-btns" style="margin-top:0">
           <button class="app-btn p" id="tOpenAddClassWiz">${ms('add_circle', 'ms-sm')} Add Class</button>
@@ -7393,7 +7408,10 @@ function renderTeacherShell() {
               <div class="app-brand" style="font-size:25px;line-height:1.1">Admin Console</div>
             </div>
           </div>
-          <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+          <div style="display:flex;align-items:center;gap:8px">
+            <button class="gear-btn" id="tOpenNotifBtn" aria-label="Notifications &amp; Reminders"><span class="ic">${ICONS.bell}</span></button>
+            <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+          </div>
         </div>
         <div class="mob-set-group">
           ${admSecs.map(s => `
@@ -7601,6 +7619,8 @@ function renderTeacherShell() {
     </nav>
   `
 
+  const tNotifBtn = shell.querySelector('#tOpenNotifBtn')
+  if (tNotifBtn) tNotifBtn.onclick = () => openRemindersModal()
   const tSetBtn = shell.querySelector('#tOpenSettingsBtn')
   if (tSetBtn) tSetBtn.onclick = openSettingsSheet
 
