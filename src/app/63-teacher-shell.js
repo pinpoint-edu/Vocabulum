@@ -1,0 +1,975 @@
+function renderTeacherShell() {
+  const shell = document.getElementById('teacherShell')
+  if (!shell) return
+  const isTeacher = state.role === 'teacher'
+  shell.classList.toggle('active', isTeacher)
+  if (!isTeacher) return
+
+  const tClasses = getTeacherClasses()
+  if (!tTargetClassId || !tClasses.some(c => c.id === tTargetClassId)) {
+    tTargetClassId = tClasses[0]?.id || ''
+  }
+  const targetCls = tClasses.find(c => c.id === tTargetClassId) || tClasses[0]
+  const syncedTargets = targetCls ? getSyncedClasses(targetCls.id) : []
+  const syncedPeers = syncedTargets.filter(c => c.id !== targetCls?.id)
+
+  const books = getAssignedBooks()
+  const visibleBooks = tFilterClassId === 'all'
+    ? books
+    : books.filter(b => b.classId === tFilterClassId || b.subject === tClasses.find(c => c.id === tFilterClassId)?.name)
+  const displayResults = [...BOOKS.searchBooks(tBookQuery), ...(tBookQuery.trim().length >= 2 ? tExtBooks : [])]
+  const syncGroups = ['', 'Group 1', 'Group 2', 'Group 3']
+
+  const renderReaderHtml = () => {
+    const paras = tBookParagraphs.slice(0, 18)
+    if (!paras.length) return '<div class="app-pos">No paragraphs in this chapter.</div>'
+    return paras.map(p => {
+      const tokens = p.text.split(/(\b[A-Za-z]{4,}\b)/g)
+      const body = tokens.map(tok => {
+        if (!/^[A-Za-z]{4,}$/.test(tok)) return escapeHtml(tok)
+        const low = tok.toLowerCase()
+        const isPicked = tReaderPicked.has(low)
+        const isRec = tReaderRecSet.has(low)
+        const cls = isPicked ? 'rw-tok rw-picked' : (isRec ? 'rw-tok rw-rec' : 'rw-tok')
+        return `<span class="${cls}" data-rword="${low}">${escapeHtml(tok)}</span>`
+      }).join('')
+      return `<p class="cr-para"><span class="cr-pnum">¶${p.index}</span>${body}</p>`
+    }).join('')
+  }
+
+  let bodyHtml = ''
+  if (teacherTab === 'classes') {
+    const openTCls = openTeacherClassId ? tClasses.find(c => c.id === openTeacherClassId) : null
+    const gcThemes = ['terracotta', 'sage', 'slate', 'ochre']
+
+    if (openTCls) {
+      const clsBooks = books.filter(b => b.classId === openTCls.id || b.subject === openTCls.name)
+      const clsSets = (state.customSets || []).filter(s => s.shared && s.classId === openTCls.id).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      const clsWords = [
+        ...clsSets.flatMap(s => s.words || []),
+        ...state.customWords.filter(w => w.classId === openTCls.id || w.source === openTCls.name),
+        ...clsBooks.flatMap(b => b.words || [])
+      ]
+      const peers = getSyncedClasses(openTCls.id).filter(c => c.id !== openTCls.id)
+      const themeKey = openTCls.color || gcThemes[Math.max(0, tClasses.findIndex(c => c.id === openTCls.id)) % gcThemes.length]
+      const metaBits = [openTCls.teacherName || getDisplayName(), openTCls.period, openTCls.room, openTCls.subject].filter(Boolean).join(' · ')
+      const activeRoster = (openTCls.roster || []).filter(r => !r.removed)
+
+      bodyHtml = `
+        <div data-cls-theme="${escapeHtml(themeKey)}" style="display:flex;flex-direction:column;gap:14px">
+          <div class="app-head">
+            <button class="detail-back" id="tBackClassesBtn" style="margin:0"><span class="ic">${ICONS.chevLeft}</span>All Classes</button>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="app-pill mono" style="font-size:11.5px;display:inline-flex;align-items:center;gap:4px">${escapeHtml(openTCls.joinCode || '')}${openTCls.joinLocked ? ms('lock', 'ms-xs') : ''}</span>
+              <div class="cls-dots-wrap">
+                <button class="cls-dots-btn" data-tcls-menu-btn="${escapeHtml(openTCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(openTCls.id)}">
+                  ${clsWords.length ? `<button type="button" id="tMobSmartboardBtn">${ms('cast', 'ms-xs')} Smartboard</button>` : ''}
+                  <button type="button" id="tMobToggleLockBtn">${ms(openTCls.joinLocked ? 'lock_open' : 'lock', 'ms-xs')} ${openTCls.joinLocked ? 'Unlock Joining' : 'Lock Joining'}</button>
+                  ${state.districtPlan ? `<button type="button" data-open-sync="${openTCls.id}">${ms('sync', 'ms-xs')} ${peers.length ? `Synced (${peers.length})` : 'Sync Books'}</button>` : ''}
+                  ${openTCls.gcCourseId ? `<button type="button" id="tMobileGcResync">${ms('group_add', 'ms-xs')} Sync Roster</button><button type="button" id="tMobileGcPassback">${ms('publish', 'ms-xs')} Passback Grades</button>` : ''}
+                  <div class="cls-menu-sep"></div>
+                  <button type="button" data-t-copyinv="${escapeHtml(openTCls.id)}">${ms('link', 'ms-xs')} Invite Link</button>
+                  <button type="button" data-t-regencode="${escapeHtml(openTCls.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
+                  <button type="button" data-t-editcls="${escapeHtml(openTCls.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
+                  <button type="button" class="danger" data-t-delcls="${escapeHtml(openTCls.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stu-cls-hero ${escapeHtml(themeKey)}">
+            <div class="app-eyebrow" style="color:rgba(255,255,255,.82)">${openTCls.gcCourseId ? `GOOGLE CLASSROOM · ${activeRoster.length} STUDENTS` : escapeHtml(state.profile.school ? schoolAbbrev(state.profile.school) : 'CLASSROOM')} · ${clsSets.length} SET${clsSets.length === 1 ? '' : 'S'} · ${clsBooks.length} BOOK${clsBooks.length === 1 ? '' : 'S'}</div>
+            <div class="serif" style="font-size:26px;line-height:1.15;color:#fff;margin:3px 0 4px">${escapeHtml(openTCls.name)}</div>
+            ${metaBits ? `<div style="font-size:12.5px;color:rgba(255,255,255,.88)">${escapeHtml(metaBits)}</div>` : ''}
+            <div class="dk-gc-tabs" style="margin-top:12px">
+              <button class="${mobTeacherClsTab === 'sets' ? 'on' : ''}" data-tcls-tab="sets">${ms('library_books', 'ms-xs')} Sets &amp; Books</button>
+              <button class="${mobTeacherClsTab === 'words' ? 'on' : ''}" data-tcls-tab="words">${ms('spellcheck', 'ms-xs')} Words (${clsWords.length})</button>
+              <button class="${mobTeacherClsTab === 'students' ? 'on' : ''}" data-tcls-tab="students">${ms('groups', 'ms-xs')} Students (${activeRoster.length})</button>
+            </div>
+          </div>
+
+          ${mobTeacherClsTab === 'sets' ? `
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="app-eyebrow" style="color:var(--mute)">Most Recent Sets (${clsSets.length})</div>
+              <button class="chip-btn on" id="tOpenClsCreateSet">+ Share Set</button>
+            </div>
+            ${clsSets.length ? `
+              <div style="display:flex;flex-direction:column;gap:9px">
+                ${clsSets.map(s => `
+                  <div class="app-card" style="display:flex;flex-direction:column;gap:8px;padding:13px">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                      <div style="min-width:0">
+                        <div class="app-eyebrow">SHARED SET · ${(s.words || []).length} WORDS</div>
+                        <div class="serif" style="font-size:18px;margin-top:2px">${escapeHtml(s.name)}</div>
+                      </div>
+                      <div style="display:flex;gap:5px;flex:none">
+                        <button class="chip-btn" data-mob-editset="${escapeHtml(s.id)}">Edit</button>
+                        <button class="chip-btn" data-mob-delset="${escapeHtml(s.id)}" style="color:var(--red)">Delete</button>
+                      </div>
+                    </div>
+                    ${(s.words || []).length ? `<div class="dk-syn-chips">${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div class="app-card"><div class="app-pos">No study sets shared with ${escapeHtml(openTCls.name)} yet.</div></div>`}
+
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="app-eyebrow" style="color:var(--mute)">Books (${clsBooks.length})</div>
+              <button class="chip-btn on" id="tOpenClsAddBook">+ Assign Book</button>
+            </div>
+            ${clsBooks.length ? `
+              <div class="cls-hscroll-row">
+                ${clsBooks.map(b => `
+                  <div class="app-card cls-hbook-card">
+                    <div class="curr-book-top">
+                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openCls?.color))}" alt="">
+                      <div style="min-width:0;flex:1">
+                        <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
+                        <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
+                        <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                        ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(formatDueDate(b.dueDate))}</div>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div class="app-card"><div class="app-pos">No books assigned to ${escapeHtml(openTCls.name)} yet.</div></div>`}
+          ` : mobTeacherClsTab === 'words' ? `
+            ${clsWords.length ? `
+              <div class="app-list">
+                ${clsWords.map(w => `
+                  <div class="app-item" style="cursor:default">
+                    <div style="min-width:0">
+                      <div class="w" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos" style="font-weight:400">${escapeHtml(w.pos || '')}</span></div>
+                      <div class="s">${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}${w.source ? ' · ' + escapeHtml(w.source) : ''}</div>
+                    </div>
+                    <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<div class="app-card"><div class="app-pos">No words added to ${escapeHtml(openTCls.name)} yet.</div></div>`}
+          ` : `
+            <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+              <div class="app-eyebrow">Invite Student by Email or @Username</div>
+              <div style="display:flex;gap:8px">
+                <input class="app-input" id="tMobAddStuEmail" placeholder="Email or @username">
+                <button class="app-btn p" id="tMobAddStuBtn" style="flex:none;padding:0 14px">Invite</button>
+              </div>
+              ${activeRoster.length ? activeRoster.map(s => `
+                <div class="about-row">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden">
+                    <div class="avatar-btn ${s.avatar ? 'has-photo' : ''}" style="width:30px;height:30px;flex:none;cursor:default">
+                      ${s.avatar ? `<img src="${escapeHtml(s.avatar)}" alt="">` : `<span class="ic" style="height:13px;opacity:.55">${ICONS.prof}</span>`}
+                    </div>
+                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(s.name || s.email)}</b> ${s.username ? `<small style="color:var(--mute)">@${escapeHtml(s.username)}</small>` : ''}</span>
+                  </div>
+                  <button class="chip-btn" data-mob-rmstu="${escapeHtml(s.email || s.userId)}" style="color:var(--red);flex:none">Remove</button>
+                </div>
+              `).join('') : `<div class="app-pos">No students on roster yet. Invite by email or @username, or share the invite link.</div>`}
+            </div>
+          `}
+        </div>
+      `
+    } else {
+      bodyHtml = `
+        <div class="app-head">
+          <div style="display:flex;align-items:center;gap:10px">
+            <img src="${getSealLogoUrl(192)}" alt="" class="app-brand-seal" style="width:32px;height:32px">
+            <div>
+              ${state.profile.school ? `<div class="app-eyebrow">${escapeHtml(state.profile.school)}</div>` : ''}
+              <div class="app-brand" style="font-size:25px;line-height:1.1">Classes</div>
+            </div>
+          </div>
+          <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
+        </div>
+        <div class="app-btns" style="margin-top:0">
+          <button class="app-btn p" id="tOpenAddClassWiz">${ms('add_circle', 'ms-sm')} Add Class</button>
+          ${state.districtPlan ? `<button class="app-btn" id="tGcImportBtn">${ms('download', 'ms-sm')} Google Classroom</button>` : ''}
+        </div>
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms(state.districtPlan ? 'sync' : 'groups', 'ms-xs')} Your Classes (${tClasses.length})</div>
+        ${tClasses.length ? `
+          <div style="display:flex;flex-direction:column;gap:12px" id="tClassesList">
+            ${tClasses.map((c, idx) => {
+              const cBooks = books.filter(b => b.classId === c.id || b.subject === c.name).length
+              const cSets = (state.customSets || []).filter(s => s.shared && s.classId === c.id).length
+              const peers = getSyncedClasses(c.id).length - 1
+              const theme = c.color || gcThemes[idx % gcThemes.length]
+              const metaBits = [c.period, c.room, c.subject].filter(Boolean).join(' · ')
+              return `
+                <div class="dk-gc-card" data-open-tcls="${escapeHtml(c.id)}" style="cursor:pointer;overflow:visible">
+                  <div class="dk-gc-card-head ${escapeHtml(theme)}" style="padding:14px 16px;border-radius:19px 19px 0 0;display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                    <div style="min-width:0">
+                      <div style="font-size:11px;opacity:.88;text-transform:uppercase;letter-spacing:.05em">${escapeHtml(metaBits || 'Classroom')}</div>
+                      <div class="serif" style="font-size:21px;line-height:1.15;color:#fff;margin-top:2px">${escapeHtml(c.name)}</div>
+                    </div>
+                    <div class="cls-dots-wrap">
+                      <button class="cls-dots-btn on-dark" data-tcls-menu-btn="${escapeHtml(c.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                      <div class="cls-dots-menu" data-tcls-menu="${escapeHtml(c.id)}">
+                        <button type="button" data-t-copyinv="${escapeHtml(c.id)}">${ms('link', 'ms-xs')} Invite Link</button>
+                        <button type="button" data-t-regencode="${escapeHtml(c.id)}">${ms('refresh', 'ms-xs')} Regenerate Code</button>
+                        <button type="button" data-t-editcls="${escapeHtml(c.id)}">${ms('edit', 'ms-xs')} Edit Class</button>
+                        <button type="button" class="danger" data-t-delcls="${escapeHtml(c.id)}">${ms('delete', 'ms-xs')} Delete Class</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="dk-gc-card-body" style="padding:12px 14px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                      <div class="app-pos">${cSets} set${cSets === 1 ? '' : 's'} · ${cBooks} book${cBooks === 1 ? '' : 's'} · Code <b class="mono">${escapeHtml(c.joinCode || '')}</b>${c.joinLocked ? ` ${ms('lock', 'ms-xs')}` : ''}</div>
+                      ${state.districtPlan && peers > 0 ? `<span class="chip-btn on" style="font-size:11px;padding:3px 8px">Synced (${peers})</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+              `
+            }).join('')}
+          </div>
+        ` : `<div class="app-card" style="text-align:center;color:var(--mute);padding:24px">No classes yet. Tap <b>Add Class</b> above to create your first classroom.</div>`}
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+          <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('insights', 'ms-xs')} Class Mastery Analytics</div>
+          <div style="display:flex;gap:6px">
+            ${tMasteryRows.length ? `<button class="chip-btn" id="tExportCsvBtn">CSV</button>` : ''}
+            <button class="chip-btn" id="tRefreshMasteryBtn">${tMasteryLoading ? 'Loading…' : 'Refresh'}</button>
+          </div>
+        </div>
+        <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
+          ${!isLoggedIn() ? `<div class="app-pos">Sign in via Settings to view live student mastery across your classes.</div>`
+            : tMasteryRows.length ? tMasteryRows.slice(0, 6).map(r => `
+              <div class="about-row">
+                <span><b>${escapeHtml(r.word)}</b> <small style="color:var(--mute)">(${r.attempts} tries)</small></span>
+                <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered</span>
+              </div>
+            `).join('')
+            : `<div class="app-pos">Signed in &amp; connected. No student quiz attempts recorded yet. Tap Refresh once students practice.</div>`}
+        </div>
+      `
+    }
+  } else if (teacherTab === 'books') {
+    const dedupMap = new Map()
+    for (const b of visibleBooks) {
+      const k = `${String(b.title || '').trim().toLowerCase()}|${String(b.author || '').trim().toLowerCase()}`
+      if (!dedupMap.has(k)) {
+        dedupMap.set(k, { ...b, allIds: [b.id], subjects: [b.subject || 'Class'] })
+      } else {
+        const g = dedupMap.get(k)
+        g.allIds.push(b.id)
+        if (b.subject && !g.subjects.includes(b.subject)) g.subjects.push(b.subject)
+      }
+    }
+    const dedupBooks = [...dedupMap.values()]
+    const sharedSets = (state.customSets || []).filter(s => s.shared && (tFilterClassId === 'all' || s.classId === tFilterClassId))
+    bodyHtml = `
+      <div class="app-head">
+        <div class="app-brand" style="font-size:26px">Books &amp; Sets</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="class-wrap" style="padding:5px 10px 5px 12px;font-size:12.5px">
+            <span>${tFilterClassId === 'all' ? 'All Classes' : escapeHtml(tClasses.find(c => c.id === tFilterClassId)?.name || 'Class')}</span>
+            <span class="ic class-chev">${ICONS.chevDown}</span>
+            <select class="class-select-native" id="tFilterClassSel" aria-label="Filter class">
+              <option value="all" ${tFilterClassId === 'all' ? 'selected' : ''}>All Classes</option>
+              ${tClasses.map(c => `<option value="${c.id}" ${tFilterClassId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+      <button class="app-btn p" id="tMobCreateSetBtn" style="width:100%">${ms('library_books', 'ms-sm')} Create &amp; Share Study Set</button>
+      ${sharedSets.length ? `
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('library_books', 'ms-xs')} Shared Sets (${sharedSets.length})</div>
+        <div class="app-list">
+          ${sharedSets.map(s => `
+            <div class="app-item" style="cursor:default">
+              <div style="min-width:0">
+                <div class="w" style="font-size:16px">${escapeHtml(s.name)}</div>
+                <div class="s">${(s.words || []).length} word${(s.words || []).length === 1 ? '' : 's'}</div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="chip-btn" data-mob-editset="${escapeHtml(s.id)}">Edit</button>
+                <button class="chip-btn" data-mob-delset="${escapeHtml(s.id)}" style="color:var(--red)">Delete</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      ${dedupBooks.length ? `
+        <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('auto_stories', 'ms-xs')} Assigned Books (${dedupBooks.length}) · swipe to delete</div>
+        <div class="app-list" id="tAssignedBooksList">
+          ${dedupBooks.map(b => `
+            <div class="swipe-del-wrap" data-swipe-id="${b.id}">
+              <div class="swipe-del-bg" data-del-btn="${b.id}">Delete</div>
+              <div class="book-pick-row swipe-del-fg" style="cursor:default">
+                <img src="${escapeHtml(BOOKS.getBookCover(b, (tClasses.find(c => c.id === b.classId) || {}).color))}" alt="">
+                <div style="flex:1;min-width:0">
+                  <div class="app-eyebrow">${escapeHtml(b.subjects.join(', '))} · ${(b.words || []).length} words${b.syncKey ? ' · SYNCED' : ''}</div>
+                  <div class="w" style="font-size:16px;font-weight:600;margin-top:1px">${escapeHtml(b.title)}</div>
+                  <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div class="app-card" style="display:flex;flex-direction:column;gap:10px;text-align:center;padding:24px 18px">
+          <div class="serif" style="font-size:22px">No books assigned yet</div>
+          <div class="app-pos" style="line-height:1.45">Pick a book, choose a chapter and paragraph, and auto-generate vocabulary for your classes.</div>
+          <button class="app-btn p" id="tEmptyAddBtn" style="width:100%;margin-top:4px">${ms('add_circle', 'ms-sm')} Add a Book</button>
+        </div>
+      `}
+    `
+  } else if (teacherTab === 'add') {
+    bodyHtml = `
+      <div class="app-head">
+        <div>
+          <div class="app-eyebrow">BOOK &amp; PARAGRAPH PICKER</div>
+          <div class="app-brand" style="font-size:26px">Add Book</div>
+        </div>
+      </div>
+      ${tSelectedBook ? `
+        <button class="detail-back" id="tBackSearchBtn"><span class="ic">${ICONS.chevLeft}</span>All Books</button>
+        <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;gap:12px;align-items:center">
+            <img src="${escapeHtml(BOOKS.getBookCover(tSelectedBook, targetCls?.color))}" style="width:48px;height:68px;object-fit:cover;border-radius:8px;border:1px solid var(--line)" alt="">
+            <div style="min-width:0">
+              <div class="app-eyebrow">${tSelectedBook.hasFullText ? 'FULL-TEXT CLASSIC' : escapeHtml(tSelectedBook.sourceType || 'BOOK')}</div>
+              <div class="serif" style="font-size:19px;line-height:1.2">${escapeHtml(tSelectedBook.title)}</div>
+              <div class="app-pos">${escapeHtml(tSelectedBook.author || '')}</div>
+            </div>
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">ASSIGN TO CLASS</div>
+            <select class="app-select" id="tTargetClassSel">
+              ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
+            </select>
+            ${syncedPeers.length ? `<div class="app-pos set-label" style="margin-top:5px;color:var(--red)">${ms('sync', 'ms-xs')} Also syncs to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
+          </div>
+          ${state.districtPlan ? `
+            <div>
+              <div class="app-pos" style="margin-bottom:5px">CHAPTER (${tBookChapters.length} available)</div>
+              <select class="app-select" id="tChapterSel">
+                ${tBookChapters.map((c, idx) => `<option value="${idx}" ${idx === tSelectedChapterIdx ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="app-seg">
+              <button class="${tBookMode === 'paragraphs' ? 'on' : ''}" data-tbmode="paragraphs">${ms('format_list_numbered', 'ms-xs')}Paragraphs</button>
+              <button class="${tBookMode === 'reader' ? 'on' : ''}" data-tbmode="reader">${ms('auto_stories', 'ms-xs')}Read Chapter</button>
+            </div>
+            ${tBookMode === 'paragraphs' ? `
+              <div>
+                <div class="app-pos" style="margin-bottom:5px">PARAGRAPH (${tBookParagraphs.length} in chapter)</div>
+                <select class="app-select" id="tParaSel">
+                  <option value="-1" ${tSelectedParaIdx === -1 ? 'selected' : ''}>All of ${escapeHtml(tBookChapters[tSelectedChapterIdx]?.label || 'Chapter')}</option>
+                  ${tBookParagraphs.map((p, idx) => `<option value="${idx}" ${idx === tSelectedParaIdx ? 'selected' : ''}>${escapeHtml(p.label)}</option>`).join('')}
+                </select>
+              </div>
+              <button class="app-btn p" id="tGenVocabBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Generating Vocab…' : 'Auto-Generate Vocab'}</button>
+            ` : `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                <div class="app-pos" style="font-size:11.5px">Highlighted = recommended · Tap any word</div>
+                ${tReaderPicked.size ? `<button class="chip-btn" id="tClearPickedBtn">Clear (${tReaderPicked.size})</button>` : ''}
+              </div>
+              <div class="chapter-reader" id="tChapterReader">${renderReaderHtml()}</div>
+              <button class="app-btn p" id="tUseReaderWordsBtn" style="width:100%" ${tGenerating || !tReaderPicked.size ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${tGenerating ? 'Looking Up Words…' : `Use Tapped Words (${tReaderPicked.size})`}</button>
+            `}
+            <details style="border-top:1px solid var(--line);padding-top:10px">
+              <summary class="app-pos" style="cursor:pointer;color:var(--mute)">Paste passage manually ▾</summary>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+                <textarea class="app-textarea" id="tPassageInp" placeholder="Optional: paste a passage to extract words..."></textarea>
+                <button class="app-btn" id="tGenPassageBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} Extract from Passage</button>
+              </div>
+            </details>
+          ` : `
+            <div class="district-lock-pill">${ms('lock', 'ms-xs')} Full-text chapters are on the District Plan. Add words &amp; quotes manually for free:</div>
+            <input class="app-input" id="tFreeWordInp" placeholder="Word (e.g. Supercilious)">
+            <input class="app-input" id="tFreeChInp" placeholder="Chapter / Page (e.g. Ch. 1 · p. 7)">
+            <textarea class="app-textarea" id="tFreeQuoteInp" placeholder="Book quote containing this word (optional)..." style="min-height:66px"></textarea>
+            <button class="app-btn p" id="tFreeAddWordBtn" style="width:100%" ${tGenerating ? 'disabled' : ''}>${ms('add_circle', 'ms-sm')} ${tGenerating ? 'Looking Up…' : 'Add Word & Quote to Book'}</button>
+          `}
+        </div>
+        ${tGeneratedWords.length ? `
+          <div class="app-eyebrow" style="color:var(--mute)">Words Ready (${tSelectedWordIds.size}/${tGeneratedWords.length} selected)</div>
+          <div class="app-list">
+            ${tGeneratedWords.map(w => {
+              const on = tSelectedWordIds.has(w.id)
+              return `
+                <div class="gen-word-row">
+                  <button class="gen-word-chk ${on ? 'on' : ''}" data-gchk="${w.id}" aria-label="Toggle word">${on ? ms('check', 'ms-xs') : ''}</button>
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;align-items:baseline;gap:6px">
+                      <span class="serif" style="font-size:17px">${escapeHtml(w.word)}</span>
+                      <span class="app-pos">${escapeHtml(w.pos)}</span>
+                    </div>
+                    <div style="font-size:12.5px;line-height:1.35;margin-top:2px">${escapeHtml(w.def)}</div>
+                    <div class="app-pos" style="margin-top:3px">Synonyms: ${escapeHtml((w.synonyms || []).join(', '))}</div>
+                    ${w.quote ? `<div class="app-pos" style="margin-top:3px;font-style:italic">"${highlightQuoteWord(w.quote.slice(0, 120), w)}${w.quote.length > 120 ? '…' : ''}"</div>` : ''}
+                  </div>
+                  <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                </div>
+              `
+            }).join('')}
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:4px">DUE DATE (OPTIONAL)</div>
+            <input class="app-input" id="tDueDateInp" type="date">
+          </div>
+          <button class="app-btn saved" id="tAssignBookBtn" style="width:100%">${ms('check_circle', 'ms-sm')} Assign to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')} (${tSelectedWordIds.size})</button>
+        ` : ''}
+      ` : `
+        <input class="app-input" id="tBookSearchInp" placeholder="Search 70,000+ classics & Open Library books..." value="${escapeHtml(tBookQuery)}">
+        <div class="app-eyebrow" style="color:var(--mute)">Public Domain Classics (${displayResults.length})</div>
+        <div class="app-list">
+          ${displayResults.length ? displayResults.map((b, i) => `
+            <button class="book-pick-row" data-bpick="${i}">
+              <img src="${escapeHtml(BOOKS.getBookCover(b))}" alt="">
+              <div style="flex:1;min-width:0">
+                <div class="app-eyebrow">${escapeHtml(b.subject)} · FULL TEXT</div>
+                <div class="w" style="font-size:16px;font-weight:600;margin-top:1px">${escapeHtml(b.title)}</div>
+                <div class="s" style="font-size:12px;color:var(--mute)">${escapeHtml(b.author || '')}${b.year ? ' · ' + (b.year < 0 ? Math.abs(b.year) + ' BC' : b.year) : ''}</div>
+              </div>
+            </button>
+          `).join('') : `<div class="app-pos">No matching classics found.</div>`}
+        </div>
+      `}
+    `
+  } else {
+    bodyHtml = `
+      <div class="app-head">
+        <div>
+          <div class="app-eyebrow">ASSIGNED VOCABULARY</div>
+          <div class="app-brand" style="font-size:26px">Words</div>
+        </div>
+      </div>
+      <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
+        <div class="app-eyebrow set-label">${ms('add_circle', 'ms-xs')} Add Custom Word</div>
+        <select class="app-select" id="tWordClassSel">
+          ${tClasses.map(c => `<option value="${c.id}" ${c.id === targetCls?.id ? 'selected' : ''}>${escapeHtml(c.name)}${state.districtPlan && getSyncedClasses(c.id).length > 1 ? ' (Synced)' : ''}</option>`).join('')}
+        </select>
+        ${syncedPeers.length ? `<div class="app-pos set-label" style="color:var(--red)">${ms('sync', 'ms-xs')} Mirrors to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
+        <input class="app-input" id="tWordInp" placeholder="Word (auto-fills definition if left blank)">
+        <input class="app-input" id="tDefInp" placeholder="Definition (optional)">
+        <input class="app-input" id="tSynInp" placeholder="Simpler synonyms (optional)">
+        <button class="app-btn saved" id="tAddWordBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')}</button>
+      </div>
+      <div class="app-eyebrow" style="color:var(--mute)">Custom Words (${state.customWords.length})</div>
+      ${state.customWords.length ? `
+        <div class="app-list" id="tCustomWordsList">
+          ${state.customWords.map(w => `
+            <div class="swipe-del-wrap" data-swipe-id="${w.id}">
+              <div class="swipe-del-bg" data-del-btn="${w.id}">Delete</div>
+              <div class="app-item swipe-del-fg" style="cursor:default">
+                <div>
+                  <div class="w" style="font-size:16px">${escapeHtml(w.word)}</div>
+                  <div class="s">${escapeHtml(w.source || 'Class')} · ${escapeHtml((w.synonyms || []).slice(0, 2).join(', '))}</div>
+                </div>
+                <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `<div class="app-pos">No custom words added yet.</div>`}
+    `
+  }
+
+  const T_TABS = ['classes', 'books', 'add', 'words']
+  const tDockIdx = Math.max(0, T_TABS.indexOf(teacherTab))
+  shell.innerHTML = `
+    <div class="teacher-body" id="teacherBody">${ptrMarkup()}${bodyHtml}</div>
+    <nav class="teacher-dock" id="teacherDock" aria-label="Teacher Navigation">
+      <div class="dock-pill" id="teacherDockPill" aria-hidden="true" style="transform:translateX(${tDockIdx * 100}%)"></div>
+      <button class="t-dock-btn ${teacherTab === 'classes' ? 'on' : ''}" data-ttab="classes" data-tidx="0">${ms('groups', 'ms-sm')}<span>Classes</span></button>
+      <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books" data-tidx="1">${ms('menu_book', 'ms-sm')}<span>Books</span></button>
+      <button class="t-dock-btn ${teacherTab === 'add' ? 'on' : ''}" data-ttab="add" data-tidx="2">${ms('add_circle', 'ms-sm')}<span>Add Book</span></button>
+      <button class="t-dock-btn ${teacherTab === 'words' ? 'on' : ''}" data-ttab="words" data-tidx="3">${ms('spellcheck', 'ms-sm')}<span>Words</span></button>
+    </nav>
+  `
+
+  const tSetBtn = shell.querySelector('#tOpenSettingsBtn')
+  if (tSetBtn) tSetBtn.onclick = openSettingsSheet
+
+  const tBodyEl = shell.querySelector('#teacherBody')
+  attachPullToRefresh(tBodyEl, async () => {
+    if (DB?.getUser?.()) {
+      const remote = await DB.pullUserState?.()
+      if (remote && remote.profile) {
+        state = { ...state, ...remote, profile: { ...state.profile, ...(remote.profile || {}) } }
+      }
+    }
+    if (openTeacherClassId) await refreshTeacherRosters(openTeacherClassId)
+    else await refreshTeacherRosters()
+    saveState()
+    renderTeacherShell()
+    showToast('Classes refreshed')
+  })
+
+  // Draggable Liquid Glass Pill Slider for Teacher Dock (matches Student Dock!)
+  const tDock = shell.querySelector('#teacherDock')
+  const tPill = shell.querySelector('#teacherDockPill')
+  if (tDock && tPill) {
+    let tdActive = false
+    let tdTargetIdx = tDockIdx
+    const updateTeacherDockDrag = clientX => {
+      const rect = tDock.getBoundingClientRect()
+      const innerW = rect.width - 10
+      const slotW = innerW / 4
+      const relX = Math.max(0, Math.min(innerW - slotW, clientX - rect.left - 5 - slotW / 2))
+      const frac = relX / slotW
+      tPill.style.transform = `translateX(${frac * 100}%) scale(1.12, 1.14)`
+      tdTargetIdx = Math.max(0, Math.min(3, Math.round(frac)))
+      tDock.querySelectorAll('.t-dock-btn').forEach((b, i) => b.classList.toggle('on', i === tdTargetIdx))
+    }
+    tDock.addEventListener('pointerdown', e => {
+      tdActive = true
+      tdTargetIdx = tDockIdx
+      tDock.setPointerCapture?.(e.pointerId)
+      tPill.classList.add('dragging')
+      updateTeacherDockDrag(e.clientX)
+    })
+    tDock.addEventListener('pointermove', e => {
+      if (!tdActive) return
+      updateTeacherDockDrag(e.clientX)
+    })
+    const finishTeacherDock = () => {
+      if (!tdActive) return
+      tdActive = false
+      tPill.classList.remove('dragging')
+      tPill.style.transform = `translateX(${tdTargetIdx * 100}%)`
+      const nextTab = T_TABS[tdTargetIdx] || 'classes'
+      if (nextTab !== teacherTab) {
+        teacherTab = nextTab
+        renderTeacherShell()
+      }
+    }
+    tDock.addEventListener('pointerup', finishTeacherDock)
+    tDock.addEventListener('pointercancel', finishTeacherDock)
+  }
+  const emptyAdd = shell.querySelector('#tEmptyAddBtn')
+  if (emptyAdd) emptyAdd.onclick = () => { teacherTab = 'add'; renderTeacherShell() }
+
+  // Classes tab handlers
+  const addWizBtn = shell.querySelector('#tOpenAddClassWiz')
+  if (addWizBtn) addWizBtn.onclick = openAddClassWizard
+  const tGcBtn = shell.querySelector('#tGcImportBtn')
+  if (tGcBtn) tGcBtn.onclick = openGoogleClassroomImportModal
+  shell.querySelectorAll('[data-open-tcls]').forEach(row => {
+    row.onclick = e => {
+      if (e.target.closest('button') || e.target.closest('.cls-dots-wrap') || Date.now() < suppressClickUntil) return
+      openTeacherClassId = row.dataset.openTcls
+      mobTeacherClsTab = 'sets'
+      renderTeacherShell()
+      refreshTeacherRosters(openTeacherClassId)
+    }
+  })
+  shell.querySelectorAll('[data-tcls-tab]').forEach(btn => {
+    btn.onclick = () => { mobTeacherClsTab = btn.dataset.tclsTab; renderTeacherShell() }
+  })
+  const tOpenClsSet = shell.querySelector('#tOpenClsCreateSet')
+  if (tOpenClsSet) tOpenClsSet.onclick = () => openCreateSetModal(openTeacherClassId || '')
+  shell.querySelectorAll('[data-tcls-menu-btn]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const m = shell.querySelector(`[data-tcls-menu="${btn.dataset.tclsMenuBtn}"]`)
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => { if (x !== m) x.classList.remove('open') })
+      if (m) m.classList.toggle('open')
+    }
+  })
+  shell.querySelectorAll('[data-t-copyinv]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const c = getTeacherClasses().find(x => x.id === btn.dataset.tCopyinv)
+      if (c) copyClassInviteLink(c)
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+    }
+  })
+  shell.querySelectorAll('[data-t-regencode]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      regenerateClassCode(btn.dataset.tRegencode)
+    }
+  })
+  shell.querySelectorAll('[data-t-editcls]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      openEditClassModal(btn.dataset.tEditcls)
+    }
+  })
+  shell.querySelectorAll('[data-t-delcls]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      const id = btn.dataset.tDelcls
+      if (openTeacherClassId === id) openTeacherClassId = null
+      deleteTeacherClassById(id)
+    }
+  })
+  shell.querySelectorAll('.cls-dots-menu button').forEach(b => b.addEventListener('click', () => shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))))
+  const tBackCls = shell.querySelector('#tBackClassesBtn')
+  if (tBackCls) tBackCls.onclick = () => { openTeacherClassId = null; renderTeacherShell() }
+  const tCopyInv = shell.querySelector('#tCopyInviteBtn')
+  if (tCopyInv) tCopyInv.onclick = () => {
+    const cls = getTeacherClasses().find(c => c.id === openTeacherClassId)
+    if (cls) copyClassInviteLink(cls)
+  }
+  const tMobAddBk = shell.querySelector('#tOpenClsAddBook')
+  if (tMobAddBk) tMobAddBk.onclick = () => {
+    if (openTeacherClassId) tTargetClassId = openTeacherClassId
+    teacherTab = 'add'
+    renderTeacherShell()
+  }
+  const tMobResync = shell.querySelector('#tMobileGcResync')
+  if (tMobResync) tMobResync.onclick = () => resyncGoogleClassroomRoster(openTeacherClassId)
+  const tMobLock = shell.querySelector('#tMobToggleLockBtn')
+  if (tMobLock && openTeacherClassId) tMobLock.onclick = () => toggleClassJoinLock(openTeacherClassId)
+  const tMobSb = shell.querySelector('#tMobSmartboardBtn')
+  if (tMobSb && openTeacherClassId) tMobSb.onclick = () => {
+    const cls = getTeacherClasses().find(c => c.id === openTeacherClassId)
+    if (!cls) return
+    const bks = getAssignedBooks().filter(b => b.classId === cls.id || b.subject === cls.name)
+    const sts = (state.customSets || []).filter(s => s.shared && s.classId === cls.id)
+    const words = [
+      ...sts.flatMap(s => s.words || []),
+      ...state.customWords.filter(w => w.classId === cls.id || w.source === cls.name),
+      ...bks.flatMap(b => b.words || [])
+    ]
+    openSmartboardWordModal(words, 0)
+  }
+  const tMobPass = shell.querySelector('#tMobileGcPassback')
+  if (tMobPass) tMobPass.onclick = () => passbackClassGradesToGoogleClassroom(openTeacherClassId)
+  const tMobAddStu = shell.querySelector('#tMobAddStuBtn')
+  if (tMobAddStu) tMobAddStu.onclick = () => {
+    const email = (shell.querySelector('#tMobAddStuEmail')?.value || '').trim()
+    if (addStudentToClassByEmail(openTeacherClassId, email)) renderTeacherShell()
+  }
+  shell.querySelectorAll('[data-mob-rmstu]').forEach(btn => {
+    btn.onclick = () => { removeStudentFromClass(openTeacherClassId, btn.dataset.mobRmstu); renderTeacherShell() }
+  })
+  shell.querySelectorAll('[data-open-sync]').forEach(btn => {
+    btn.onclick = e => { e.stopPropagation(); openClassSyncSheet(btn.dataset.openSync) }
+  })
+
+  attachSwipeToDelete(shell.querySelector('#tClassesList'), id => {
+    deleteTeacherClassById(id)
+    renderTeacherShell()
+  })
+
+  const expCsvBtn = shell.querySelector('#tExportCsvBtn')
+  if (expCsvBtn) expCsvBtn.onclick = () => exportMasteryCsv(tMasteryRows, 'vocabulum-class-mastery')
+  const refMast = shell.querySelector('#tRefreshMasteryBtn')
+  if (refMast) refMast.onclick = refreshTeacherMastery
+
+  // Books tab filter + synced delete
+  const filterSel = shell.querySelector('#tFilterClassSel')
+  if (filterSel) filterSel.onchange = e => { tFilterClassId = e.target.value; renderTeacherShell() }
+  const mobCreateSet = shell.querySelector('#tMobCreateSetBtn')
+  if (mobCreateSet) mobCreateSet.onclick = () => openCreateSetModal(tFilterClassId !== 'all' ? tFilterClassId : '')
+  shell.querySelectorAll('[data-mob-editset]').forEach(btn => {
+    btn.onclick = () => openCreateSetModal('', btn.dataset.mobEditset)
+  })
+  shell.querySelectorAll('[data-mob-delset]').forEach(btn => {
+    btn.onclick = () => deleteCustomSet(btn.dataset.mobDelset)
+  })
+
+  attachSwipeToDelete(shell.querySelector('#tAssignedBooksList'), id => {
+    const target = getAssignedBooks().find(b => b.id === id)
+    if (target?.syncKey) {
+      const before = getAssignedBooks().length
+      state.assignedBooks = getAssignedBooks().filter(b => b.syncKey !== target.syncKey)
+      const diff = before - state.assignedBooks.length
+      showToast(diff > 1 ? `Removed from ${diff} synced classes` : 'Removed book')
+    } else {
+      state.assignedBooks = getAssignedBooks().filter(b => b.id !== id)
+      showToast('Removed book')
+    }
+    if (!state.assignedBooks.some(b => b.id === state.activeBookId)) {
+      state.activeBookId = state.assignedBooks[0]?.id || ''
+    }
+    saveState()
+    renderAll()
+  })
+
+  // Add Book tab handlers (instant live search, 0ms!)
+  const bsInp = shell.querySelector('#tBookSearchInp')
+  if (bsInp) {
+    bsInp.oninput = e => {
+      tBookQuery = e.target.value
+      clearTimeout(tExtTimer)
+      const q = tBookQuery.trim()
+      if (q.length < 2) {
+        tExtBooks = []
+      } else {
+        tExtTimer = setTimeout(async () => {
+          const hits = await BOOKS.searchExternalBooks(q)
+          if (tBookQuery.trim() !== q) return
+          tExtBooks = hits
+          renderTeacherShell()
+          const ni = document.getElementById('tBookSearchInp')
+          if (ni) { ni.focus(); ni.selectionStart = ni.selectionEnd = ni.value.length }
+        }, 360)
+      }
+      renderTeacherShell()
+      const n = document.getElementById('tBookSearchInp')
+      if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
+    }
+  }
+
+  const loadChapterData = chIdx => {
+    const ch = tBookChapters[chIdx]
+    tBookParagraphs = ch ? BOOKS.splitChapterParagraphs(ch.text) : []
+    tReaderRecSet = ch ? BOOKS.getRecommendedWordSet(ch.text, 32) : new Set()
+    tReaderPicked = new Set()
+  }
+
+  shell.querySelectorAll('[data-bpick]').forEach(btn => {
+    btn.onclick = async () => {
+      const picked = displayResults[Number(btn.dataset.bpick)]
+      if (!picked) return
+      tSelectedBook = picked
+      tGeneratedWords = []
+      tSelectedWordIds = new Set()
+      tSelectedChapterIdx = 0
+      tSelectedParaIdx = -1
+      tBookMode = 'paragraphs'
+      tBookChapters = await BOOKS.loadBookChapters(picked.id)
+      loadChapterData(0)
+      renderTeacherShell()
+    }
+  })
+
+  const backSearch = shell.querySelector('#tBackSearchBtn')
+  if (backSearch) backSearch.onclick = () => { tSelectedBook = null; tGeneratedWords = []; tReaderPicked = new Set(); renderTeacherShell() }
+
+  const targetSel = shell.querySelector('#tTargetClassSel')
+  if (targetSel) targetSel.onchange = e => { tTargetClassId = e.target.value; renderTeacherShell() }
+
+  shell.querySelectorAll('[data-tbmode]').forEach(btn => {
+    btn.onclick = () => { tBookMode = btn.dataset.tbmode; renderTeacherShell() }
+  })
+
+  const chSel = shell.querySelector('#tChapterSel')
+  if (chSel) chSel.onchange = e => {
+    tSelectedChapterIdx = Number(e.target.value)
+    tSelectedParaIdx = -1
+    loadChapterData(tSelectedChapterIdx)
+    renderTeacherShell()
+  }
+  const paraSel = shell.querySelector('#tParaSel')
+  if (paraSel) paraSel.onchange = e => { tSelectedParaIdx = Number(e.target.value) }
+
+  // Interactive Chapter Reader: tap ANY word to toggle selection without losing scroll position!
+  const readerEl = shell.querySelector('#tChapterReader')
+  if (readerEl) {
+    readerEl.onclick = e => {
+      const tok = e.target.closest('[data-rword]')
+      if (!tok) return
+      const w = tok.dataset.rword
+      if (tReaderPicked.has(w)) tReaderPicked.delete(w)
+      else tReaderPicked.add(w)
+      const isPicked = tReaderPicked.has(w)
+      // Update all instances of this word in the reader in-place (zero scroll jump!)
+      readerEl.querySelectorAll(`[data-rword="${w}"]`).forEach(sp => {
+        sp.classList.toggle('rw-picked', isPicked)
+      })
+      const useBtn = shell.querySelector('#tUseReaderWordsBtn')
+      if (useBtn) {
+        useBtn.disabled = tReaderPicked.size === 0
+        useBtn.innerHTML = `${ms('auto_awesome', 'ms-sm')} Use Tapped Words (${tReaderPicked.size})`
+      }
+      const clrBtn = shell.querySelector('#tClearPickedBtn')
+      if (clrBtn) clrBtn.textContent = `Clear (${tReaderPicked.size})`
+    }
+  }
+  const clrPicked = shell.querySelector('#tClearPickedBtn')
+  if (clrPicked) clrPicked.onclick = () => { tReaderPicked = new Set(); renderTeacherShell() }
+
+  const useReaderBtn = shell.querySelector('#tUseReaderWordsBtn')
+  if (useReaderBtn) useReaderBtn.onclick = async () => {
+    const ch = tBookChapters[tSelectedChapterIdx]
+    if (!ch || !tReaderPicked.size) return
+    tGenerating = true
+    renderTeacherShell()
+    const pickedEntries = [...tReaderPicked].map(w => ({
+      word: w,
+      quote: BOOKS.findSentenceForWord(ch.text, w)
+    }))
+    tGeneratedWords = await BOOKS.enrichPickedWords(pickedEntries, {
+      bookTitle: tSelectedBook.title,
+      chapterLabel: ch.label
+    })
+    tSelectedWordIds = new Set(tGeneratedWords.map(w => w.id))
+    tGenerating = false
+    renderTeacherShell()
+  }
+
+  const genBtn = shell.querySelector('#tGenVocabBtn')
+  if (genBtn) genBtn.onclick = async () => {
+    const ch = tBookChapters[tSelectedChapterIdx]
+    if (!ch) return
+    const para = tSelectedParaIdx >= 0 ? tBookParagraphs[tSelectedParaIdx] : null
+    const srcText = para ? para.text : ch.text
+    const locLabel = para ? `${ch.label} · ¶ ${para.index}` : ch.label
+    tGenerating = true
+    renderTeacherShell()
+    tGeneratedWords = await BOOKS.generateVocabFromText(srcText, {
+      bookTitle: tSelectedBook.title,
+      chapterLabel: locLabel,
+      limit: 6
+    })
+    tSelectedWordIds = new Set(tGeneratedWords.map(w => w.id))
+    tGenerating = false
+    renderTeacherShell()
+  }
+
+  const freeAddBtn = shell.querySelector('#tFreeAddWordBtn')
+  if (freeAddBtn) freeAddBtn.onclick = async () => {
+    const raw = (shell.querySelector('#tFreeWordInp')?.value || '').trim()
+    if (!raw) { showToast('Enter a word first'); return }
+    const chTxt = (shell.querySelector('#tFreeChInp')?.value || 'Ch. 1').trim()
+    const qTxt = (shell.querySelector('#tFreeQuoteInp')?.value || '').trim()
+    tGenerating = true
+    renderTeacherShell()
+    const info = await BOOKS.lookupWordDetails(raw)
+    const wObj = {
+      id: 'bk-' + Date.now() + '-' + raw.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      word: raw[0].toUpperCase() + raw.slice(1),
+      pos: info.pos, pron: info.pron, def: info.def, synonyms: info.synonyms,
+      source: tSelectedBook.title, loc: chTxt, chapter: chTxt, quote: qTxt, schedule: 'NEXT', track: 'ela'
+    }
+    tGeneratedWords = [wObj, ...tGeneratedWords]
+    tSelectedWordIds.add(wObj.id)
+    tGenerating = false
+    renderTeacherShell()
+  }
+
+  const quickWordBtn = shell.querySelector('#tQuickAddWordBtn')
+  if (quickWordBtn) quickWordBtn.onclick = async () => {
+    const raw = (shell.querySelector('#tQuickWordInp')?.value || '').trim()
+    if (!raw) { showToast('Type a word first'); return }
+    const chTxt = (shell.querySelector('#tManualChInp')?.value || 'Ch. 1').trim()
+    const pTxt = (shell.querySelector('#tManualParaInp')?.value || '').trim()
+    const locLabel = [chTxt, pTxt].filter(Boolean).join(' · ')
+    tGenerating = true
+    renderTeacherShell()
+    const info = await BOOKS.lookupWordDetails(raw)
+    const wObj = {
+      id: 'bk-' + Date.now() + '-' + raw.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      word: raw[0].toUpperCase() + raw.slice(1),
+      pos: info.pos, pron: info.pron, def: info.def, synonyms: info.synonyms,
+      source: tSelectedBook.title, loc: locLabel, chapter: chTxt, quote: '', schedule: 'NEXT', track: 'ela'
+    }
+    tGeneratedWords = [wObj, ...tGeneratedWords]
+    tSelectedWordIds.add(wObj.id)
+    tGenerating = false
+    renderTeacherShell()
+  }
+
+  const genPassBtn = shell.querySelector('#tGenPassageBtn')
+  if (genPassBtn) genPassBtn.onclick = async () => {
+    const txt = (shell.querySelector('#tPassageInp')?.value || '').trim()
+    if (txt.length < 20) { showToast('Paste a paragraph first'); return }
+    tGenerating = true
+    renderTeacherShell()
+    tGeneratedWords = await BOOKS.generateVocabFromText(txt, {
+      bookTitle: tSelectedBook.title,
+      chapterLabel: 'Passage',
+      limit: 6
+    })
+    tSelectedWordIds = new Set(tGeneratedWords.map(w => w.id))
+    tGenerating = false
+    renderTeacherShell()
+  }
+
+  shell.querySelectorAll('[data-gchk]').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.dataset.gchk
+      if (tSelectedWordIds.has(id)) tSelectedWordIds.delete(id)
+      else tSelectedWordIds.add(id)
+      renderTeacherShell()
+    }
+  })
+
+  const assignBtn = shell.querySelector('#tAssignBookBtn')
+  if (assignBtn) assignBtn.onclick = () => {
+    const chosen = tGeneratedWords.filter(w => tSelectedWordIds.has(w.id))
+    if (!chosen.length) { showToast('Select at least 1 word'); return }
+    const ch = tBookChapters[tSelectedChapterIdx]
+    const para = tSelectedParaIdx >= 0 ? tBookParagraphs[tSelectedParaIdx] : null
+    const chLabel = para ? `${ch.label} · ¶ ${para.index}` : (ch ? ch.label : 'Assigned Reading')
+    const dueDate = (shell.querySelector('#tDueDateInp')?.value || '').trim()
+    const syncKey = syncedTargets.length > 1 ? ('sync-' + Date.now()) : ''
+
+    const created = syncedTargets.map((cls, idx) => ({
+      id: `${tSelectedBook.id}-${cls.id}-${Date.now()}-${idx}`,
+      classId: cls.id,
+      syncKey,
+      title: tSelectedBook.title,
+      author: tSelectedBook.author || '',
+      subject: cls.name,
+      chapters: chLabel,
+      dueDate,
+      cover: tSelectedBook.cover || '',
+      words: chosen.map(w => ({ ...w, id: `${w.id}-${cls.id}` }))
+    }))
+    state.assignedBooks = [...created, ...getAssignedBooks()]
+    state.activeBookId = created[0].id
+    state.schoolConnected = true
+    saveState()
+    syncPublishedTeacherClasses(syncedTargets)
+    tSelectedBook = null
+    tGeneratedWords = []
+    teacherTab = 'books'
+    renderAll()
+    showToast(created.length > 1 ? `Assigned to ${created.length} synced classes` : `Assigned to ${created[0].subject}`)
+  }
+
+  // Words tab: custom word with synced class mirroring
+  const wordClsSel = shell.querySelector('#tWordClassSel')
+  if (wordClsSel) wordClsSel.onchange = e => { tTargetClassId = e.target.value; renderTeacherShell() }
+
+  const addWBtn = shell.querySelector('#tAddWordBtn')
+  if (addWBtn) addWBtn.onclick = async () => {
+    const word = (shell.querySelector('#tWordInp')?.value || '').trim()
+    let def = (shell.querySelector('#tDefInp')?.value || '').trim()
+    const synRaw = (shell.querySelector('#tSynInp')?.value || '').trim()
+    if (!word) { showToast('Enter a word'); return }
+    let synonyms = synRaw ? synRaw.split(',').map(s => s.trim()).filter(Boolean) : []
+    let pos = 'word'
+    if (!def || !synonyms.length) {
+      showToast(`Looking up "${word}"…`)
+      const info = await BOOKS.lookupWordDetails(word)
+      if (!def) def = info.def
+      if (!synonyms.length) synonyms = info.synonyms
+      pos = info.pos
+    }
+    const syncKey = syncedTargets.length > 1 ? ('wsync-' + Date.now()) : ''
+    const added = syncedTargets.map((cls, idx) => ({
+      id: `custom-${Date.now()}-${idx}`,
+      classId: cls.id,
+      syncKey,
+      word: word[0].toUpperCase() + word.slice(1),
+      pos, def, synonyms,
+      source: cls.name, loc: 'Added Today', chapter: 'Custom', quote: '', schedule: 'NOW', track: 'ela'
+    }))
+    state.customWords = [...added, ...state.customWords]
+    state.schoolConnected = true
+    saveState()
+    renderAll()
+    generateWordAudio(word)
+    showToast(added.length > 1 ? `Added to ${added.length} synced classes` : `Added ${word}`)
+  }
+
+  attachSwipeToDelete(shell.querySelector('#tCustomWordsList'), id => {
+    const target = state.customWords.find(w => w.id === id)
+    if (target?.syncKey) {
+      const before = state.customWords.length
+      state.customWords = state.customWords.filter(w => w.syncKey !== target.syncKey)
+      const diff = before - state.customWords.length
+      showToast(diff > 1 ? `Deleted from ${diff} synced classes` : 'Deleted word')
+    } else {
+      state.customWords = state.customWords.filter(w => w.id !== id)
+      showToast('Deleted word')
+    }
+    saveState()
+    renderAll()
+  })
+
+  bindCommonHandlers(shell, true)
+}
+

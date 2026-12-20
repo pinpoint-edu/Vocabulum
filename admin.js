@@ -1010,15 +1010,24 @@ function bindEvents(root) {
   })
 
   const roleTog = root.querySelector('#admRoleToggle')
-  if (roleTog) roleTog.onclick = () => {
-    state.role = state.role === 'teacher' ? 'student' : 'teacher'
-    saveState()
-    window.location.href = state.role === 'teacher' ? '/teacher' : '/app'
+  if (roleTog) roleTog.onclick = async () => {
+    const nextRole = state.role === 'teacher' ? 'student' : 'teacher'
+    state.role = nextRole
+    roleTog.disabled = true
+    roleTog.textContent = nextRole === 'teacher' ? 'Switching to Teacher...' : 'Switching to Student...'
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
+    if (DB?.getUser?.()) {
+      try { await DB.pushUserState(state) } catch {}
+    }
+    window.location.href = nextRole === 'teacher' ? '/teacher' : '/app'
   }
   const distTog = root.querySelector('#admDistPlanTog')
-  if (distTog) distTog.onclick = () => {
+  if (distTog) distTog.onclick = async () => {
     state.districtPlan = !state.districtPlan
-    saveState()
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
+    if (DB?.getUser?.()) {
+      try { await DB.pushUserState(state) } catch {}
+    }
     render()
     showToast(`District Plan: ${state.districtPlan ? 'ON' : 'OFF'}`)
   }

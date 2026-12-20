@@ -1,0 +1,74 @@
+:root {
+  --paper: #efe5cf;
+  --card: #f7f0de;
+  --inset: #ece2c9;
+  --ink: #2a2018;
+  --mute: #6f6350;
+  --line: #c8b896;
+  --red: #8c2f20;
+  --blue: #27445d;
+  --green: #3d6347;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.avatar-btn, .dock-avatar, .dock-btn {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Geist', sans-serif;
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font-family: inherit; }
+.serif { font-family: 'Libre Baskerville', serif; font-weight: 500; }
+.mono { font-family: 'Geist Mono', monospace; }
+.ic { display: inline-flex; align-items: center; justify-content: center; height: 1em; }
+.ic svg { height: 100%; width: auto; display: block; }
+
+/* Full-bleed iPhone PWA Shell */
+.app-shell {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  height: 100dvh;
+  margin: 0 auto;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (min-width: 460px) {
+  body { background: #e6dbc0; }
+  .app-shell {
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    box-shadow: 0 0 48px rgba(42, 32, 24, .12);
+  }
+}
+
