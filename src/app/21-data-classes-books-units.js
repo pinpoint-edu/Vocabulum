@@ -396,39 +396,116 @@ function toggleClassUnitActive(classId, unitId) {
   showToast(u.active ? `"${u.name}" is now visible to students` : `"${u.name}" hidden from students`)
 }
 
-function deleteClassUnit(classId, unitId) {
+function deleteClassUnit(classId, unitId, deleteItems = false) {
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (!cls || !Array.isArray(cls.units)) return
+  const unitObj = cls.units.find(x => x.id === unitId)
+  const unitName = unitObj?.name || 'group'
   cls.units = cls.units.filter(x => x.id !== unitId)
-  for (const b of getAssignedBooks()) { if (b.unitId === unitId) b.unitId = '' }
-  for (const s of (state.customSets || [])) { if (s.unitId === unitId) s.unitId = '' }
+  const matchesGroup = item =>
+    (item.classId === classId || item.remoteClassId === classId) &&
+    (unitId === 'unit-general' ? (!item.unitId || item.unitId === 'unit-general') : item.unitId === unitId)
+
+  if (deleteItems) {
+    if (Array.isArray(state.assignedBooks)) {
+      state.assignedBooks = state.assignedBooks.filter(b => !matchesGroup(b))
+    }
+    if (Array.isArray(state.customSets)) {
+      state.customSets = state.customSets.filter(s => !(s.shared && matchesGroup(s)))
+    }
+  } else {
+    for (const b of getAssignedBooks()) { if (matchesGroup(b)) b.unitId = '' }
+    for (const s of (state.customSets || [])) { if (s.shared && matchesGroup(s)) s.unitId = '' }
+  }
   saveState()
+  if (DB?.getUser?.()) DB.pushUserState?.(state)
   syncPublishedTeacherClasses([cls])
   renderAll()
-  showToast('Group removed')
+  showToast(deleteItems ? `Deleted "${unitName}" and its items` : `Moved items to All & removed "${unitName}"`)
 }
 
-function transferGeneralToUnit(classId, targetUnitId) {
-  if (!classId || !targetUnitId || targetUnitId === 'unit-general') return
+function openDeleteUnitModal(classId, unitId) {
+  const cls = getTeacherClasses().find(c => c.id === classId)
+  if (!cls || !Array.isArray(cls.units)) return
+  const unitObj = cls.units.find(x => x.id === unitId)
+  if (!unitObj) return
+  const matchesGroup = item =>
+    (item.classId === classId || item.remoteClassId === classId) &&
+    (unitId === 'unit-general' ? (!item.unitId || item.unitId === 'unit-general') : item.unitId === unitId)
+  const bookCnt = getAssignedBooks().filter(matchesGroup).length
+  const setCnt = (state.customSets || []).filter(s => s.shared && matchesGroup(s)).length
+  const totalCnt = bookCnt + setCnt
+
+  const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
+  const content = document.getElementById('sheetContent')
+  sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+  bd.classList.remove('fullscreen-mode')
+
+  content.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <div class="app-eyebrow" style="color:var(--danger,var(--red))">DELETE GROUP</div>
+        <div class="serif" style="font-size:23px;line-height:1.15">Remove "${escapeHtml(unitObj.name)}"?</div>
+      </div>
+      <button class="sheet-icon-btn" id="duCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+    </div>
+    <div class="app-pos" style="font-size:13.5px;line-height:1.5;color:var(--ink)">
+      ${totalCnt > 0
+        ? `Deleting this group will permanently delete the <b>${totalCnt} ${totalCnt === 1 ? 'item' : 'items'}</b> inside it (${setCnt} ${setCnt === 1 ? 'set' : 'sets'}, ${bookCnt} ${bookCnt === 1 ? 'book' : 'books'}).`
+        : 'This group has no sets or books inside it.'}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+      ${totalCnt > 0 ? `
+        <button type="button" class="app-btn p" id="duMoveDelBtn" style="width:100%">${ms('drive_file_move', 'ms-sm')} Move to All &amp; Delete</button>
+        <button type="button" class="app-btn" id="duDelAllBtn" style="width:100%;color:var(--danger,var(--red));border-color:var(--danger,var(--red))">${ms('delete_forever', 'ms-sm')} Delete All (${totalCnt})</button>
+      ` : `
+        <button type="button" class="app-btn p" id="duDelAllBtn" style="width:100%;background:var(--danger,var(--red));border-color:var(--danger,var(--red))">${ms('delete', 'ms-sm')} Delete Group</button>
+      `}
+      <button type="button" class="app-btn" id="duCancelBtn" style="width:100%">Cancel</button>
+    </div>
+  `
+  sheet.style.transform = ''
+  bd.classList.add('open')
+
+  content.querySelector('#duCloseBtn').onclick = closeSheet
+  content.querySelector('#duCancelBtn').onclick = closeSheet
+  const mvBtn = content.querySelector('#duMoveDelBtn')
+  if (mvBtn) mvBtn.onclick = () => { closeSheet(); deleteClassUnit(classId, unitId, false) }
+  content.querySelector('#duDelAllBtn').onclick = () => { closeSheet(); deleteClassUnit(classId, unitId, true) }
+}
+
+function transferUnitItems(classId, fromUnitId, targetUnitId) {
+  if (!classId || fromUnitId === targetUnitId) return
   let moved = 0
+  const matchesFrom = item =>
+    (item.classId === classId || item.remoteClassId === classId) &&
+    (fromUnitId === 'unit-general' ? (!item.unitId || item.unitId === 'unit-general') : item.unitId === fromUnitId)
+
   for (const b of getAssignedBooks()) {
-    if ((b.classId === classId || b.remoteClassId === classId) && (!b.unitId || b.unitId === 'unit-general')) {
-      b.unitId = targetUnitId
+    if (matchesFrom(b)) {
+      b.unitId = targetUnitId || ''
       moved++
     }
   }
   for (const s of (state.customSets || [])) {
-    if (s.shared && (s.classId === classId || s.remoteClassId === classId) && (!s.unitId || s.unitId === 'unit-general')) {
-      s.unitId = targetUnitId
+    if (s.shared && matchesFrom(s)) {
+      s.unitId = targetUnitId || ''
       moved++
     }
   }
   saveState()
+  if (DB?.getUser?.()) DB.pushUserState?.(state)
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (cls) syncPublishedTeacherClasses([cls])
   renderAll()
-  const targetName = cls?.units?.find(u => u.id === targetUnitId)?.name || 'group'
-  showToast(moved ? `Moved ${moved} item${moved === 1 ? '' : 's'} from General to ${targetName}` : 'No items in General to move')
+  const fromName = cls?.units?.find(u => u.id === fromUnitId)?.name || 'group'
+  const targetName = targetUnitId ? (cls?.units?.find(u => u.id === targetUnitId)?.name || 'group') : 'All'
+  showToast(moved ? `Transferred ${moved} item${moved === 1 ? '' : 's'} from ${fromName} to ${targetName}` : `No items in ${fromName} to transfer`)
+}
+
+function transferGeneralToUnit(classId, targetUnitId) {
+  transferUnitItems(classId, 'unit-general', targetUnitId)
 }
 
 async function refreshTeacherRosters(specificClassId = '') {

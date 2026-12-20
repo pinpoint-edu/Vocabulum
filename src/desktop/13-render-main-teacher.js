@@ -105,30 +105,30 @@
                       <button class="app-btn p" id="dkAddUnitBtn" style="flex:none;padding:7px 13px;font-size:12.5px">${ms('add', 'ms-xs')} Add</button>
                     </div>
                   </div>
-                  ${clsUnits.length > 1 ? `
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                      <span class="app-pos" style="font-size:12px">Transfer General items to:</span>
-                      <select class="app-select" id="dkTransferGenSel" style="width:auto;padding:5px 10px;font-size:12px">
-                        <option value="">Choose target group...</option>
-                        ${clsUnits.filter(u => u.id !== 'unit-general').map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('')}
-                      </select>
-                    </div>
-                  ` : ''}
                   ${clsUnits.length ? `
                     <div class="unit-pill-bar">
                       <button class="unit-tab ${dTeacherUnitTab === 'all' ? 'on' : ''}" data-dk-tunit="all">All (${clsSets.length + clsBooks.length})</button>
-                      ${clsUnits.map(u => `
+                      ${clsUnits.map(u => {
+                        const otherUnits = clsUnits.filter(o => o.id !== u.id)
+                        return `
                         <div class="unit-chip-wrap ${dTeacherUnitTab === u.id ? 'on' : ''} ${u.active ? '' : 'archived'}">
                           <button type="button" class="unit-chip-main" data-dk-tunit="${escapeHtml(u.id)}">${!u.active ? ms('visibility_off', 'ms-xs') : ''}<span>${escapeHtml(u.name)}</span></button>
                           <div class="cls-dots-wrap">
                             <button type="button" class="cls-dots-btn unit-dots-btn" data-dk-unitmenu-btn="${escapeHtml(u.id)}" title="Group options" aria-label="Group options">${ms('more_vert', 'ms-xs')}</button>
                             <div class="cls-dots-menu translucent unit-dots-menu" data-dk-unitmenu="${escapeHtml(u.id)}">
                               <button type="button" data-dk-togunit="${escapeHtml(u.id)}">${ms(u.active ? 'visibility_off' : 'visibility', 'ms-xs')} ${u.active ? 'Hide from students' : 'Show to students'}</button>
+                              ${otherUnits.length ? `
+                                <button type="button" data-dk-transunit-tog="${escapeHtml(u.id)}">${ms('drive_file_move', 'ms-xs')} Transfer ${ms('expand_more', 'ms-xs')}</button>
+                                <div data-dk-transunit-list="${escapeHtml(u.id)}" style="display:none;flex-direction:column;gap:2px;padding:4px 0 4px 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:2px 0">
+                                  ${otherUnits.map(o => `<button type="button" data-dk-transunit-from="${escapeHtml(u.id)}" data-dk-transunit-to="${escapeHtml(o.id)}" style="font-size:12px;padding:6px 8px">${ms('subdirectory_arrow_right', 'ms-xs')} ${escapeHtml(o.name)}</button>`).join('')}
+                                  <button type="button" data-dk-transunit-from="${escapeHtml(u.id)}" data-dk-transunit-to="" style="font-size:12px;padding:6px 8px">${ms('subdirectory_arrow_right', 'ms-xs')} All (Ungrouped)</button>
+                                </div>
+                              ` : ''}
                               <button type="button" class="danger" data-dk-delunit="${escapeHtml(u.id)}">${ms('delete', 'ms-xs')} Remove group</button>
                             </div>
                           </div>
                         </div>
-                      `).join('')}
+                      `}).join('')}
                     </div>
                   ` : ''}
                 </div>

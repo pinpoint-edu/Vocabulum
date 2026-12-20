@@ -59,17 +59,28 @@
       deps.toggleClassUnitActive?.(dOpenClassId, btn.dataset.dkTogunit)
     }
   })
+  shell.querySelectorAll('[data-dk-transunit-tog]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const list = shell.querySelector(`[data-dk-transunit-list="${btn.dataset.dkTransunitTog}"]`)
+      if (list) list.style.display = list.style.display === 'flex' ? 'none' : 'flex'
+    }
+  })
+  shell.querySelectorAll('[data-dk-transunit-from]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
+      if (dOpenClassId) deps.transferUnitItems?.(dOpenClassId, btn.dataset.dkTransunitFrom, btn.dataset.dkTransunitTo)
+    }
+  })
   shell.querySelectorAll('[data-dk-delunit]').forEach(btn => {
     btn.onclick = e => {
       e.stopPropagation()
       shell.querySelectorAll('.cls-dots-menu.open').forEach(x => x.classList.remove('open'))
-      deps.deleteClassUnit?.(dOpenClassId, btn.dataset.dkDelunit)
+      if (deps.openDeleteUnitModal) deps.openDeleteUnitModal(dOpenClassId, btn.dataset.dkDelunit)
+      else deps.deleteClassUnit?.(dOpenClassId, btn.dataset.dkDelunit)
     }
   })
-  const dkTransferGen = shell.querySelector('#dkTransferGenSel')
-  if (dkTransferGen) dkTransferGen.onchange = e => {
-    if (e.target.value && dOpenClassId) deps.transferGeneralToUnit?.(dOpenClassId, e.target.value)
-  }
   const dkRefRoster = shell.querySelector('#dkRefRosterBtn')
   if (dkRefRoster) dkRefRoster.onclick = () => deps.refreshTeacherRosters?.(dOpenClassId)
   shell.querySelectorAll('[data-dk-itemunit]').forEach(sel => {
