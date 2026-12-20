@@ -5469,7 +5469,7 @@ body.desktop-mode .sheet.pq-fullscreen {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: var(--paper);
-  padding: calc(var(--safe-top) + 14px) 16px calc(var(--safe-bottom) + 42px);
+  padding: calc(var(--safe-top) + 14px) 16px max(14px, calc(var(--safe-bottom) - 14px));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -5846,8 +5846,8 @@ body.desktop-mode .sheet.pq-fullscreen {
 }
 .set-legal-foot {
   margin-top: auto;
-  padding-top: 24px;
-  padding-bottom: 6px;
+  padding-top: 18px;
+  padding-bottom: 0;
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
