@@ -158,8 +158,11 @@ Deno.serve(async (req) => {
 
   const nowUtc = new Date()
   let sent = 0
+  const sentEndpoints = new Set<string>()
 
   for (const row of subs) {
+    const epKey = String(row.endpoint || '')
+    if (epKey && sentEndpoints.has(epKey)) continue
     const offsetMin = Number(row.timezone_offset_min) || 0
     const localMs = nowUtc.getTime() - offsetMin * 60000
     const local = new Date(localMs)
@@ -176,6 +179,7 @@ Deno.serve(async (req) => {
 
     // Pick next due spaced-repetition word for this user, or rotate a rich fallback word
     if (due) {
+      if (epKey) sentEndpoints.add(epKey)
       const { data: dueWord } = await sb
         .from('word_progress')
         .select('word_id, word')
@@ -192,13 +196,13 @@ Deno.serve(async (req) => {
               title: `${dueWord.word} · Daily Review`,
               body: 'Tap to test your recall and hear pronunciation.',
               wordId: dueWord.word_id,
-              tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
+              tag: 'vocabulum-word-reminder'
             }
           : {
               title: fallback.word,
               body: formatPushBody(fallback.def, fallback.synonyms),
               wordId: fallback.id,
-              tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
+              tag: 'vocabulum-word-reminder'
             }
       )
 

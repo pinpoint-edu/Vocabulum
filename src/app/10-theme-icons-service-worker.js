@@ -344,6 +344,8 @@ function markCurrentSlotNotified(daySlot = null) {
 
 function checkScheduledReminders() {
   if (getNotifState() !== 'granted') return
+  // When Web Push is active, the server cron delivers the single reminder push (prevents duplicate notifications)
+  if (DB?.isPushSubscribed?.()) return
   const { slot, daySlot } = getCurrentDaySlot()
   const match = state.reminders.find(r => r.enabled && r.time === slot)
   if (match && lastNotifSlot !== daySlot) {

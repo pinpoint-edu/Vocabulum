@@ -352,8 +352,8 @@ function openRemindersModal() {
     if (extra) savedPool.unshift(extra)
   }
 
-  sheet.classList.add('tall', 'fixed-scroll')
-  sheet.classList.remove('lock-scroll', 'fullscreen')
+  sheet.classList.remove('tall', 'fixed-scroll', 'lock-scroll', 'fullscreen')
+  if (isDesk) sheet.classList.add('tall', 'fixed-scroll')
 
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex:none">
@@ -384,30 +384,33 @@ function openRemindersModal() {
           </div>
 
           <div>
-            <div class="app-pos" style="margin-bottom:6px;text-align:${isDesk ? 'left' : 'center'}">TOPICS</div>
-            <div class="topic-strip">
-              ${topicChoices.map(t => `
-                <button class="subset-chip ${!remWordId && remTopics.includes(t.id) ? 'on' : ''}" data-rtopic="${t.id}">${escapeHtml(t.label)}</button>
-              `).join('')}
-            </div>
+            <div class="app-pos" style="margin-bottom:6px">TOPIC</div>
+            ${isDesk ? `
+              <div class="topic-strip">
+                ${topicChoices.map(t => `
+                  <button class="subset-chip ${!remWordId && remTopics.includes(t.id) ? 'on' : ''}" data-rtopic="${t.id}">${escapeHtml(t.label)}</button>
+                `).join('')}
+              </div>
+            ` : `
+              <select class="app-select" id="remTopicSel">
+                ${topicChoices.map(t => `<option value="${escapeHtml(t.id)}" ${!remWordId && remTopics.includes(t.id) ? 'selected' : ''}>${escapeHtml(t.label)}</option>`).join('')}
+              </select>
+            `}
           </div>
 
           <div>
             <div class="app-pos" style="margin-bottom:6px">ASSIGN SPECIFIC WORD (OPTIONAL)</div>
-            <div style="display:flex;gap:8px;align-items:center">
-              <select class="app-select" id="remWordSel" style="flex:1">
-                <option value="">Random from selected topics</option>
-                ${savedPool.map(w => `<option value="${escapeHtml(w.id)}" ${remWordId === w.id ? 'selected' : ''}>${escapeHtml(w.word)} (${escapeHtml(getCollectionName(w))})</option>`).join('')}
-              </select>
-              <button class="app-btn" id="remCreateWordBtn" type="button" style="flex:none;padding:0 12px;height:42px">${ms('add', 'ms-sm')} New Word</button>
-            </div>
+            <select class="app-select" id="remWordSel">
+              <option value="">Random from selected topic</option>
+              ${savedPool.map(w => `<option value="${escapeHtml(w.id)}" ${remWordId === w.id ? 'selected' : ''}>${escapeHtml(w.word)} (${escapeHtml(getCollectionName(w))})</option>`).join('')}
+            </select>
           </div>
         </div>
       </div>
 
       <div class="dk-modal-col" style="min-height:0">
         <div class="app-pos" style="flex:none">ACTIVE (${state.reminders.length})</div>
-        <div class="rem-list-scroll" id="remListScroll">
+        <div class="rem-list-scroll" id="remListScroll" style="${!isDesk ? 'max-height:210px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px' : ''}">
           ${state.reminders.length ? state.reminders.map((r, idx) => isDesk ? `
             <div class="rem-row" style="margin-bottom:8px">
               <div>
@@ -507,6 +510,15 @@ function openRemindersModal() {
     }
   })
 
+  const remTopicSel = content.querySelector('#remTopicSel')
+  if (remTopicSel) {
+    remTopicSel.onchange = e => {
+      remWordId = ''
+      const wordSel = content.querySelector('#remWordSel')
+      if (wordSel) wordSel.value = ''
+      remTopics = [e.target.value || 'all']
+    }
+  }
   const remWordSel = content.querySelector('#remWordSel')
   if (remWordSel) {
     remWordSel.onchange = e => {
