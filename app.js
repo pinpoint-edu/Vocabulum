@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.78'
-const APP_BUILD = 'vocabulum-pwa-v218'
+const APP_VERSION = '1.2.79'
+const APP_BUILD = 'vocabulum-pwa-v219'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -3791,6 +3791,8 @@ function renderOnboarding() {
           <button class="app-btn p" id="preEmailBtn" style="width:100%;padding:13px 14px">${ms('mail', 'ms-sm')} Continue with Email</button>
           ${DB?.isPasskeySupported?.() ? `<button class="app-btn" id="prePasskeyBtn" style="width:100%;padding:11px 14px;font-weight:600">${ms('fingerprint', 'ms-sm')} Sign in with Passkey</button>` : ''}
           <div class="pre-legal-links">
+            <a href="/admin/login" style="color:var(--red);font-weight:600;text-decoration:none">Admin Sign In</a>
+            <span>·</span>
             <button type="button" id="prePrivacyBtn">Privacy Policy</button>
             <span>·</span>
             <button type="button" id="preTermsBtn">Terms of Service</button>

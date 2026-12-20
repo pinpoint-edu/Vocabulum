@@ -57,6 +57,8 @@ function renderOnboarding() {
           <button class="app-btn p" id="preEmailBtn" style="width:100%;padding:13px 14px">${ms('mail', 'ms-sm')} Continue with Email</button>
           ${DB?.isPasskeySupported?.() ? `<button class="app-btn" id="prePasskeyBtn" style="width:100%;padding:11px 14px;font-weight:600">${ms('fingerprint', 'ms-sm')} Sign in with Passkey</button>` : ''}
           <div class="pre-legal-links">
+            <a href="/admin/login" style="color:var(--red);font-weight:600;text-decoration:none">Admin Sign In</a>
+            <span>·</span>
             <button type="button" id="prePrivacyBtn">Privacy Policy</button>
             <span>·</span>
             <button type="button" id="preTermsBtn">Terms of Service</button>

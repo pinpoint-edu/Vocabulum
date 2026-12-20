@@ -27,6 +27,7 @@
   "rewrites": [
     { "source": "/settings", "destination": "/settings.html" },
     { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/login", "destination": "/admin.html" },
     { "source": "/school-admin", "destination": "/admin.html" },
     { "source": "/districts", "destination": "/districts.html" },
     { "source": "/login", "destination": "/index.html" },

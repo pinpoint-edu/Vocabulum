@@ -855,17 +855,98 @@ function render() {
   }
 
   const backUrl = state.role === 'teacher' ? '/teacher' : '/app'
-  if (!status.isPlatformAdmin && !status.isDistrictAdmin) {
+  const signedInUser = DB?.getUser?.()
+  if (!signedInUser) {
     root.innerHTML = `
-      <div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px">
-        <div class="app-card set-card" style="max-width:440px;width:100%">
-          <div class="app-eyebrow set-label" style="color:var(--red)">${ms('gpp_bad', 'ms-xs')} Access Restricted</div>
-          <div class="serif" style="font-size:24px">Admin Console</div>
-          <div class="app-pos" style="line-height:1.5">This page is restricted to approved Vocabulum platform and district administrators.</div>
-          <a class="app-btn p" href="${backUrl}" style="text-decoration:none;align-self:flex-start;padding:10px 18px">${ms('arrow_back', 'ms-sm')} Back to App</a>
+      <div style="min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px">
+        <div class="app-card set-card" style="max-width:440px;width:100%;gap:14px;padding:26px 24px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+            <a href="/" style="text-decoration:none;color:inherit;display:inline-flex;align-items:center">${getWordmarkHtml(34)}</a>
+            <span class="app-pill" style="font-size:11px;font-weight:600">${ms('admin_panel_settings', 'ms-xs')} Admin</span>
+          </div>
+          <div>
+            <div class="app-eyebrow" style="color:var(--red)">ADMINISTRATOR PORTAL</div>
+            <h1 class="serif" style="font-size:26px;margin:4px 0 6px;line-height:1.15">School &amp; District Sign In</h1>
+            <div class="app-pos" style="font-size:13px;line-height:1.45">Sign in with your approved administrator account to manage teachers, classrooms, and COPPA/FERPA-safe student rosters.</div>
+          </div>
+          <button type="button" class="app-btn" id="admLoginGoogle" style="width:100%;padding:11px 14px;font-weight:600">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z"/></svg>
+            Continue with Google
+          </button>
+          ${DB?.isPasskeySupported?.() ? `<button type="button" class="app-btn" id="admLoginPasskey" style="width:100%;padding:10px 14px;font-weight:600">${ms('fingerprint', 'ms-sm')} Sign in with Passkey</button>` : ''}
+          <div style="display:flex;align-items:center;gap:10px;color:var(--mute);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em">
+            <span style="flex:1;height:1px;background:var(--line)"></span>
+            <span>or email</span>
+            <span style="flex:1;height:1px;background:var(--line)"></span>
+          </div>
+          <form id="admLoginForm" style="display:flex;flex-direction:column;gap:10px">
+            <input class="app-input" id="admLoginEmail" type="email" placeholder="Administrator email" autocomplete="email" required>
+            <input class="app-input" id="admLoginPass" type="password" placeholder="Password" autocomplete="current-password" required>
+            <div id="admLoginErr" class="app-pos" style="color:var(--danger,#9e3123);font-size:12.5px;display:none"></div>
+            <button type="submit" class="app-btn p" id="admLoginSubmit" style="width:100%;padding:11px 16px">${ms('login', 'ms-sm')} Sign In to Admin Portal</button>
+          </form>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px;border-top:1px solid var(--line);font-size:12.5px;flex-wrap:wrap">
+            <a href="/login" style="color:var(--red);text-decoration:none;font-weight:600">Student &amp; Teacher Sign In →</a>
+            <a href="/districts" style="color:var(--mute);text-decoration:none">Request District Access</a>
+          </div>
         </div>
       </div>
     `
+    const gBtn = root.querySelector('#admLoginGoogle')
+    if (gBtn) gBtn.onclick = async () => {
+      gBtn.disabled = true
+      const res = await DB.signInWithGoogle()
+      if (res?.error) { gBtn.disabled = false; showToast(res.error) }
+    }
+    const pkBtn = root.querySelector('#admLoginPasskey')
+    if (pkBtn) pkBtn.onclick = async () => {
+      pkBtn.disabled = true
+      const res = await DB.signInWithPasskey()
+      pkBtn.disabled = false
+      if (res?.error) return showToast(res.error)
+      await verifyAndEnterAdmin()
+    }
+    const form = root.querySelector('#admLoginForm')
+    if (form) form.onsubmit = async e => {
+      e.preventDefault()
+      const email = (root.querySelector('#admLoginEmail')?.value || '').trim()
+      const pass = root.querySelector('#admLoginPass')?.value || ''
+      const errEl = root.querySelector('#admLoginErr')
+      const subBtn = root.querySelector('#admLoginSubmit')
+      if (errEl) { errEl.style.display = 'none'; errEl.textContent = '' }
+      if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Signing in...' }
+      const res = await DB.signIn(email, pass)
+      if (res?.error) {
+        if (subBtn) { subBtn.disabled = false; subBtn.innerHTML = `${ms('login', 'ms-sm')} Sign In to Admin Portal` }
+        if (errEl) { errEl.textContent = res.error; errEl.style.display = 'block' }
+        return
+      }
+      await verifyAndEnterAdmin()
+    }
+    return
+  }
+
+  if (!status.isPlatformAdmin && !status.isDistrictAdmin) {
+    root.innerHTML = `
+      <div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px">
+        <div class="app-card set-card" style="max-width:440px;width:100%;gap:12px">
+          <div class="app-eyebrow set-label" style="color:var(--danger,#9e3123)">${ms('gpp_bad', 'ms-xs')} Access Restricted</div>
+          <div class="serif" style="font-size:24px">Administrator Portal</div>
+          <div class="app-pos" style="line-height:1.5">Signed in as <b>${escapeHtml(signedInUser.email || '')}</b>, which is not approved as a Vocabulum school or platform administrator.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="app-btn p" href="${backUrl}" style="text-decoration:none;flex:none;padding:10px 16px">${ms('arrow_back', 'ms-sm')} Back to App</a>
+            <button type="button" class="app-btn" id="admSwitchAcctBtn" style="flex:none;padding:10px 16px">${ms('logout', 'ms-sm')} Switch Account</button>
+          </div>
+        </div>
+      </div>
+    `
+    const swBtn = root.querySelector('#admSwitchAcctBtn')
+    if (swBtn) swBtn.onclick = async () => {
+      swBtn.disabled = true
+      await DB.signOut?.()
+      status = { loaded: true, isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
+      render()
+    }
     return
   }
 
@@ -1454,20 +1535,29 @@ function bindEvents(root) {
   }
 }
 
-async function boot() {
-  applyTheme()
+async function verifyAndEnterAdmin() {
+  status = { ...status, loaded: false }
   render()
-  if (DB?.initAuth) await DB.initAuth(() => {})
   if (DB?.getUser?.()) {
     const res = await DB.getAdminStatus(true)
     status = { ...res, loaded: true }
     if (!status.isPlatformAdmin && status.isDistrictAdmin) activeTab = 'school'
+    if ((status.isPlatformAdmin || status.isDistrictAdmin) && window.location.pathname === '/admin/login') {
+      try { window.history.replaceState(null, '', status.isPlatformAdmin ? '/admin' : '/school-admin') } catch {}
+    }
     render()
     if (status.isPlatformAdmin || status.isDistrictAdmin) await loadTabData()
   } else {
     status = { loaded: true, isOwner: false, isPlatformAdmin: false, isDistrictAdmin: false, districtSchool: '' }
     render()
   }
+}
+
+async function boot() {
+  applyTheme()
+  render()
+  if (DB?.initAuth) await DB.initAuth(() => {})
+  await verifyAndEnterAdmin()
   let lastDesk = window.innerWidth >= 860 && !(window.navigator.standalone === true)
   window.addEventListener('resize', () => {
     const nowDesk = window.innerWidth >= 860 && !(window.navigator.standalone === true)

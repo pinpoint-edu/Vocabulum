@@ -24,33 +24,38 @@ function showToast(msg) {
 
 function applyTheme() {
   let pref = 'system'
+  let icon = 'classic'
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
     if (raw.theme) pref = raw.theme
+    if (raw.appIcon) icon = raw.appIcon
   } catch {}
   const resolved = pref === 'mesa'
     ? 'mesa'
     : (pref === 'dark' || (pref === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) ? 'dark' : 'light')
   document.documentElement.setAttribute('data-theme', resolved)
+  document.documentElement.setAttribute('data-accent', icon === 'mesa' ? 'mesa' : 'ink')
   const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex
+  return icon
 }
 
 function render() {
-  applyTheme()
+  const icon = applyTheme()
   const root = document.getElementById('districtsRoot')
   if (!root) return
 
-  const wmHtml = window.VOCABULUM_WORDMARK?.renderWordmark ? window.VOCABULUM_WORDMARK.renderWordmark('mesa', 40) : '<span class="serif" style="font-size:22px">Vocabulum</span>'
+  const wmHtml = window.VOCABULUM_WORDMARK?.renderWordmark ? window.VOCABULUM_WORDMARK.renderWordmark(icon, 40) : '<span class="serif" style="font-size:22px">Vocabulum</span>'
   root.innerHTML = `
     <div class="dk-landing" style="max-width:1120px;margin:0 auto;padding:0 20px">
       <header class="dk-land-nav" style="padding:18px 0">
         <a href="/" class="dk-land-brand" style="text-decoration:none;color:inherit">
           ${wmHtml}
         </a>
-        <div style="display:flex;align-items:center;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <a href="/" class="app-btn" style="flex:none;padding:8px 15px;text-decoration:none">Home</a>
+          <a href="/admin/login" class="app-btn" style="flex:none;padding:8px 15px;text-decoration:none">Admin Portal</a>
           <a href="/login" class="app-btn p" style="flex:none;padding:8px 15px;text-decoration:none">Sign In</a>
         </div>
       </header>

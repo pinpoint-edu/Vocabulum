@@ -141,7 +141,10 @@ function renderDesktopEntry(shell) {
             </div>
             <button class="app-btn p" id="dkEntVerifyOtp" style="width:100%">${ms('login', 'ms-sm')} Verify &amp; Sign In</button>
           `)}
-          <a href="/" class="dk-guest-link" id="dkEntGuest" style="text-decoration:none;text-align:center">← Back to Home</a>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <a href="/" class="dk-guest-link" id="dkEntGuest" style="text-decoration:none">← Back to Home</a>
+            <a href="/admin/login" class="dk-guest-link" style="text-decoration:none;color:var(--red);font-weight:600">Administrator Sign In →</a>
+          </div>
         </div>
       </div>
     `
@@ -312,12 +315,16 @@ function renderDesktopEntry(shell) {
     render()
   }
   shell.querySelector('#dkLandTheme').onclick = () => {
-    const order = ['light', 'dark', 'mesa']
-    const cur = state.theme === 'system'
-      ? (window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light')
-      : (state.theme || 'light')
-    state.theme = order[(order.indexOf(cur) + 1) % order.length]
-    saveState(); applyTheme(); render()
+    const order = ['classic', 'mesa', 'terracotta', 'dark']
+    const cur = state.appIcon || 'classic'
+    const next = order[(order.indexOf(cur) + 1) % order.length]
+    if (deps.selectAppIcon) deps.selectAppIcon(next)
+    else {
+      state.appIcon = next
+      state.theme = next === 'terracotta' ? 'mesa' : (next === 'dark' ? 'dark' : 'light')
+      saveState(); applyTheme()
+    }
+    render()
   }
   shell.querySelector('#dkLandHomeLogo').onclick = goEntry('home', '/')
   shell.querySelector('#dkLandHomeTab').onclick = goEntry('home', '/')

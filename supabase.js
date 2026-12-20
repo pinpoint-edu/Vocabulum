@@ -56,7 +56,9 @@ async function consumeGoogleIdTokenHash(sb) {
     try { sessionStorage.removeItem(GOOGLE_ID_AUTH_KEY) } catch {}
     try { localStorage.removeItem(GOOGLE_ID_AUTH_KEY) } catch {}
 
-    const cleanPath = (saved?.returnPath && saved.returnPath !== '/login' && saved.returnPath !== '/setup') ? saved.returnPath : '/'
+    const rawRet = String(saved?.returnPath || '')
+    const isAdminRet = rawRet.startsWith('/admin') || rawRet.startsWith('/school-admin')
+    const cleanPath = (rawRet && rawRet !== '/login' && rawRet !== '/setup' && !isAdminRet) ? rawRet : '/'
     try { window.history.replaceState(null, '', cleanPath) } catch {}
 
     if (saved?.state && retState && saved.state !== retState) {
@@ -66,7 +68,13 @@ async function consumeGoogleIdTokenHash(sb) {
     const payload = { provider: 'google', token: idToken }
     if (saved?.rawNonce) payload.nonce = saved.rawNonce
     const { error } = await sb.auth.signInWithIdToken(payload)
-    if (error) console.warn('Google signInWithIdToken failed:', error.message)
+    if (error) {
+      console.warn('Google signInWithIdToken failed:', error.message)
+      return
+    }
+    if (isAdminRet && !window.location.pathname.startsWith('/admin') && !window.location.pathname.startsWith('/school-admin')) {
+      window.location.replace(rawRet === '/admin/login' ? '/admin' : rawRet)
+    }
   } catch (err) {
     console.warn('consumeGoogleIdTokenHash error:', err)
   }
