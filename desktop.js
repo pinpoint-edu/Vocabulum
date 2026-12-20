@@ -314,6 +314,82 @@ function init(d) {
     syncModeVisibility()
     if (isDesktopViewport()) render()
   })
+
+  // Phone touch gestures: edge-swipe drawer, horizontal tab swipe, and pull-down sheet dismiss
+  let gStartX = 0, gStartY = 0, gMode = '', gSheet = null, gSheetDy = 0
+  document.addEventListener('touchstart', e => {
+    if (!isPhoneViewport() || !e.touches[0]) return
+    const t = e.touches[0]
+    gStartX = t.clientX
+    gStartY = t.clientY
+    gMode = ''
+    gSheet = null
+    gSheetDy = 0
+    const bd = document.getElementById('sheetBackdrop')
+    if (bd && bd.classList.contains('open')) {
+      const sh = document.getElementById('sheet')
+      const sc = sh?.querySelector('.sheet-content')
+      const onGrab = Boolean(e.target?.closest?.('.sheet-grabber'))
+      if (sh && (onGrab || !sc || sc.scrollTop <= 2)) {
+        gMode = 'sheet'
+        gSheet = sh
+      }
+      return
+    }
+    if (document.getElementById('overlayView')?.classList.contains('open')) return
+    if (e.target?.closest?.('.mob-dock, .cls-hscroll-row, input, textarea, select')) return
+    if (dMobDrawerOpen) gMode = 'drawer-close'
+    else if (gStartX <= 28) gMode = 'drawer-open'
+    else gMode = 'tab-swipe'
+  }, { passive: true })
+
+  document.addEventListener('touchmove', e => {
+    if (!gMode || !e.touches[0]) return
+    const dx = e.touches[0].clientX - gStartX
+    const dy = e.touches[0].clientY - gStartY
+    if (gMode === 'sheet' && gSheet) {
+      if (dy > 8 && Math.abs(dy) > Math.abs(dx)) {
+        gSheetDy = dy
+        gSheet.classList.add('dragging')
+        gSheet.style.transform = `translateY(${Math.round(dy)}px)`
+      }
+    }
+  }, { passive: true })
+
+  document.addEventListener('touchend', e => {
+    if (!gMode) return
+    const t = e.changedTouches?.[0]
+    const dx = t ? t.clientX - gStartX : 0
+    const dy = t ? t.clientY - gStartY : 0
+    if (gMode === 'sheet' && gSheet) {
+      gSheet.classList.remove('dragging')
+      if (gSheetDy > 76) {
+        gSheet.style.transform = ''
+        document.getElementById('sheetBackdrop')?.classList.remove('open', 'fullscreen-mode')
+      } else {
+        gSheet.style.transform = ''
+      }
+    } else if (gMode === 'drawer-open' && dx > 52 && Math.abs(dy) < 46) {
+      dMobDrawerOpen = true
+      render()
+    } else if (gMode === 'drawer-close' && dx < -48 && Math.abs(dy) < 46) {
+      dMobDrawerOpen = false
+      render()
+    } else if (gMode === 'tab-swipe' && Math.abs(dx) > 74 && Math.abs(dy) < 44) {
+      const dock = document.getElementById('dkMobDock')
+      if (dock) {
+        const btns = [...dock.querySelectorAll('.mob-dock-btn[data-dk-nav]')]
+        const cur = btns.findIndex(b => b.classList.contains('on'))
+        if (cur >= 0) {
+          const next = dx < 0 ? cur + 1 : cur - 1
+          if (btns[next]) btns[next].click()
+        }
+      }
+    }
+    gMode = ''
+    gSheet = null
+    gSheetDy = 0
+  }, { passive: true })
   window.addEventListener('keydown', e => {
     if (!isDesktopViewport() || !deps) return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
