@@ -172,7 +172,8 @@
                           </select>
                         ` : ''}
                         <div class="shared-set-foot">
-                          <div style="display:flex;gap:5px">
+                          <div style="display:flex;gap:5px;flex-wrap:wrap">
+                            <button type="button" class="chip-btn" data-dk-shareset="${escapeHtml(s.id)}" title="Copy shareable link for other teachers">${ms('link', 'ms-xs')} Link</button>
                             <button type="button" class="chip-btn" data-dk-exportset="${escapeHtml(s.id)}" title="Export CSV to share">${ms('download', 'ms-xs')} CSV</button>
                             <button type="button" class="chip-btn" data-dk-printset="${escapeHtml(s.id)}">${ms('print', 'ms-xs')} Print</button>
                           </div>
@@ -361,7 +362,10 @@
                             <div class="s">${escapeHtml(s.email || '')}${s.status === 'joined' ? ' · Joined' : (s.source === 'google_classroom' ? ' · Google Classroom' : ' · Invited')}</div>
                           </div>
                         </div>
-                        <button class="sq-del-btn" data-dk-rmstu="${escapeHtml(s.email || s.userId)}">${ms('person_remove', 'ms-xs')} Remove</button>
+                        <div style="display:flex;gap:6px;align-items:center;flex:none">
+                          ${s.userId ? `<button type="button" class="chip-btn" data-dk-stuprog="${escapeHtml(s.userId)}" data-dk-stuname="${escapeHtml(s.name || s.email || 'Student')}">${ms('insights', 'ms-xs')} Progress</button>` : ''}
+                          <button class="sq-del-btn" data-dk-rmstu="${escapeHtml(s.email || s.userId)}">${ms('person_remove', 'ms-xs')} Remove</button>
+                        </div>
                       </div>
                     `).join('')}
                   </div>

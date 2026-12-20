@@ -995,16 +995,38 @@ function bindEvents(root) {
     btn.onclick = async () => {
       const id = btn.dataset.repId
       const resolution = btn.dataset.repAct
-      let replacement = ''
       if (resolution === 'replace') {
-        const entered = window.prompt('Enter the clean replacement example sentence:', '')
-        if (!entered || !entered.trim()) return
-        replacement = entered.trim()
+        const card = btn.closest('.app-card') || btn.parentElement
+        let box = card?.querySelector('.adm-rep-inline')
+        if (box) { box.remove(); return }
+        box = document.createElement('div')
+        box.className = 'adm-rep-inline'
+        box.style.cssText = 'display:flex;gap:8px;margin-top:8px;flex-wrap:wrap'
+        box.innerHTML = `
+          <input class="app-input" placeholder="Enter clean replacement example sentence..." style="flex:1;min-width:180px">
+          <button type="button" class="app-btn p" style="flex:none;padding:8px 14px">Save</button>
+          <button type="button" class="app-btn" style="flex:none;padding:8px 12px">Cancel</button>
+        `
+        card?.appendChild(box)
+        const inp = box.querySelector('input')
+        const [saveB, cancelB] = box.querySelectorAll('button')
+        inp?.focus()
+        cancelB.onclick = () => box.remove()
+        saveB.onclick = async () => {
+          const replacement = (inp?.value || '').trim()
+          if (!replacement) return showToast('Enter a replacement sentence')
+          saveB.disabled = true; saveB.textContent = 'Saving...'
+          const res = await DB.callAdminConsole({ action: 'resolve-example-report', id, resolution, replacement })
+          if (res?.error) { saveB.disabled = false; saveB.textContent = 'Save'; return showToast(res.error) }
+          showToast('Replaced public example')
+          loadTabData()
+        }
+        return
       }
       btn.disabled = true
-      const res = await DB.callAdminConsole({ action: 'resolve-example-report', id, resolution, replacement })
+      const res = await DB.callAdminConsole({ action: 'resolve-example-report', id, resolution, replacement: '' })
       if (res?.error) { btn.disabled = false; return showToast(res.error) }
-      showToast(resolution === 'clear_cache' ? 'Removed from public cache' : resolution === 'replace' ? 'Replaced public example' : 'Report dismissed')
+      showToast(resolution === 'clear_cache' ? 'Removed from public cache' : 'Report dismissed')
       loadTabData()
     }
   })

@@ -169,42 +169,82 @@ Deno.serve(async (req) => {
       const target = parseMinutes(r.time || '')
       return target >= 0 && target === nowMins
     })
-    if (!due) continue
+    const isDueCheckMinute = nowMins === 9 * 60
+    if (!due && !isDueCheckMinute) continue
 
     // Pick next due spaced-repetition word for this user, or rotate a rich fallback word
-    const { data: dueWord } = await sb
-      .from('word_progress')
-      .select('word_id, word')
-      .eq('user_id', row.user_id)
-      .lte('next_review_at', nowUtc.toISOString())
-      .order('next_review_at', { ascending: true })
-      .limit(1)
-      .maybeSingle()
+    if (due) {
+      const { data: dueWord } = await sb
+        .from('word_progress')
+        .select('word_id, word')
+        .eq('user_id', row.user_id)
+        .lte('next_review_at', nowUtc.toISOString())
+        .order('next_review_at', { ascending: true })
+        .limit(1)
+        .maybeSingle()
 
-    const fallback = FALLBACK_WORDS[Math.floor(nowUtc.getTime() / 60000) % FALLBACK_WORDS.length]
-    const payload = JSON.stringify(
-      dueWord?.word
-        ? {
-            title: `${dueWord.word} · Daily Review`,
-            body: 'Tap to test your recall and hear pronunciation.',
-            wordId: dueWord.word_id,
-            tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
-          }
-        : {
-            title: fallback.word,
-            body: formatPushBody(fallback.def, fallback.synonyms),
-            wordId: fallback.id,
-            tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
-          }
-    )
+      const fallback = FALLBACK_WORDS[Math.floor(nowUtc.getTime() / 60000) % FALLBACK_WORDS.length]
+      const payload = JSON.stringify(
+        dueWord?.word
+          ? {
+              title: `${dueWord.word} · Daily Review`,
+              body: 'Tap to test your recall and hear pronunciation.',
+              wordId: dueWord.word_id,
+              tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
+            }
+          : {
+              title: fallback.word,
+              body: formatPushBody(fallback.def, fallback.synonyms),
+              wordId: fallback.id,
+              tag: 'vocabulum-push-' + Math.floor(nowUtc.getTime() / 60000)
+            }
+      )
 
-    try {
-      await webpush.sendNotification(row.subscription_json, payload)
-      sent++
-    } catch (e: unknown) {
-      const code = (e as { statusCode?: number })?.statusCode
-      if (code === 404 || code === 410) {
-        await sb.from('push_subscriptions').delete().eq('user_id', row.user_id).eq('endpoint', row.endpoint)
+      try {
+        await webpush.sendNotification(row.subscription_json, payload)
+        sent++
+      } catch (e: unknown) {
+        const code = (e as { statusCode?: number })?.statusCode
+        if (code === 404 || code === 410) {
+          await sb.from('push_subscriptions').delete().eq('user_id', row.user_id).eq('endpoint', row.endpoint)
+        }
+      }
+    }
+
+    // 24-hour assignment due-date reminders (runs at 9:00 AM user local time)
+    if (isDueCheckMinute && row.user_id) {
+      const tomorrow = new Date(local.getTime() + 24 * 60 * 60 * 1000)
+      const tomorrowIso = tomorrow.toISOString().slice(0, 10)
+      const { data: mems } = await sb
+        .from('class_memberships')
+        .select('class_id')
+        .eq('student_id', row.user_id)
+      const classIds = (mems || []).map((m: { class_id?: string }) => m.class_id).filter(Boolean)
+      if (classIds.length) {
+        const { data: clsRows } = await sb
+          .from('classes')
+          .select('id, name, books_json, sets_json')
+          .in('id', classIds)
+        const dueItems: string[] = []
+        for (const c of (clsRows || [])) {
+          for (const b of (Array.isArray(c.books_json) ? c.books_json : [])) {
+            if (b?.dueDate === tomorrowIso && b?.title) dueItems.push(`${b.title} (${c.name})`)
+          }
+          for (const s of (Array.isArray(c.sets_json) ? c.sets_json : [])) {
+            if (s?.dueDate === tomorrowIso && s?.name) dueItems.push(`${s.name} (${c.name})`)
+          }
+        }
+        if (dueItems.length) {
+          const duePayload = JSON.stringify({
+            title: dueItems.length === 1 ? `Due Tomorrow: ${dueItems[0]}` : `${dueItems.length} Assignments Due Tomorrow`,
+            body: dueItems.length === 1 ? 'Tap to review your vocabulary before class.' : dueItems.slice(0, 3).join(' · '),
+            tag: `vocabulum-due-${tomorrowIso}`
+          })
+          try {
+            await webpush.sendNotification(row.subscription_json, duePayload)
+            sent++
+          } catch {}
+        }
       }
     }
   }

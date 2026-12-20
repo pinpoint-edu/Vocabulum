@@ -21,7 +21,7 @@ async function loadSchoolIndex() {
   if (schoolIndexLoading) return schoolIndexLoading
   schoolIndexLoading = (async () => {
     try {
-      const resp = await fetch('./assets/schools.txt')
+      const resp = await fetch('/assets/schools.txt')
       if (!resp.ok) { schoolIndexLoading = null; return [] }
       const txt = await resp.text()
       const entries = []

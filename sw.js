@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vocabulum-pwa-v211'
+const CACHE_NAME = 'vocabulum-pwa-v212'
 const ASSETS = [
   './',
   './index.html',
@@ -29,10 +29,14 @@ const ASSETS = [
   './assets/icon-180.png',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  './assets/icon-terracotta-192.png',
-  './assets/icon-dark-192.png',
-  './assets/icon-classic-192.png',
-  './assets/icon-mesa-192.png'
+  './assets/logos/icon/terracotta/vocabulum-terracotta-512.png',
+  './assets/logos/icon/dark/vocabulum-dark-512.png',
+  './assets/logos/icon/classic/vocabulum-classic-512.png',
+  './assets/logos/icon/mesa/vocabulum-mesa-512.png',
+  './assets/logos/seal/terracotta/vocabulum-terracotta-512.png',
+  './assets/logos/seal/dark/vocabulum-dark-512.png',
+  './assets/logos/seal/classic/vocabulum-classic-512.png',
+  './assets/logos/seal/mesa/vocabulum-mesa-512.png'
 ]
 
 self.addEventListener('install', event => {

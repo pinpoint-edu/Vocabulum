@@ -852,16 +852,107 @@ function renderTeacherShell() {
       loadMobAdminSection('school')
     }
   })
+  const openMobAddClassWordModal = (defaultClsId = '') => {
+    const tList = getTeacherClasses()
+    if (!tList.length) return showToast('Create a class first')
+    const initClsId = defaultClsId || openTeacherClassId || tTargetClassId || tList[0].id
+    const sheet = document.getElementById('sheet')
+    const bd = document.getElementById('sheetBackdrop')
+    const content = document.getElementById('sheetContent')
+    if (!sheet || !bd || !content) return
+    sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+    bd.classList.remove('fullscreen-mode')
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div class="app-eyebrow">ADD CLASS WORD</div>
+          <div class="serif" style="font-size:23px;line-height:1.15">Add Word</div>
+        </div>
+        <button type="button" class="sheet-icon-btn" id="mobCwClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      ${!defaultClsId ? `
+        <select class="app-select" id="mobCwCls">
+          ${tList.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === initClsId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+        </select>
+      ` : ''}
+      <input class="app-input" id="mobCwWord" placeholder="Word (e.g. Pragmatic)">
+      <select class="app-select" id="mobCwPos">
+        <option value="">Part of speech (auto-detect)</option>
+        <option value="n.">Noun (n.)</option>
+        <option value="v.">Verb (v.)</option>
+        <option value="adj.">Adjective (adj.)</option>
+        <option value="adv.">Adverb (adv.)</option>
+        <option value="phrase">Phrase / Idiom</option>
+        <option value="other">Other...</option>
+      </select>
+      <input class="app-input" id="mobCwPosOther" placeholder="Custom part of speech" style="display:none">
+      <textarea class="app-textarea" id="mobCwDef" style="min-height:64px" placeholder="Definition (auto-fills if blank)..."></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="app-pos" style="font-size:11.5px">EXAMPLE (OPTIONAL)</span>
+        <button type="button" class="chip-btn" id="mobCwGenEx" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+      </div>
+      <textarea class="app-textarea" id="mobCwQuote" style="min-height:56px" placeholder="Example sentence..."></textarea>
+      <div class="app-btns" style="margin-top:2px">
+        <button type="button" class="app-btn" id="mobCwCancel">Cancel</button>
+        <button type="button" class="app-btn p" id="mobCwSave">${ms('add_circle', 'ms-sm')} Add Word</button>
+      </div>
+    `
+    sheet.style.transform = ''
+    bd.classList.add('open')
+    content.querySelector('#mobCwClose').onclick = closeSheet
+    content.querySelector('#mobCwCancel').onclick = closeSheet
+    const pSel = content.querySelector('#mobCwPos')
+    const pOth = content.querySelector('#mobCwPosOther')
+    pSel.onchange = () => { pOth.style.display = pSel.value === 'other' ? '' : 'none'; if (pSel.value === 'other') pOth.focus() }
+    const genB = content.querySelector('#mobCwGenEx')
+    genB.onclick = async () => {
+      const wTxt = (content.querySelector('#mobCwWord')?.value || '').trim()
+      const dTxt = (content.querySelector('#mobCwDef')?.value || '').trim()
+      if (!wTxt || !dTxt) return showToast('Enter a word and definition first')
+      genB.disabled = true; genB.textContent = 'Loading...'
+      const res = await DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pSel.value === 'other' ? pOth.value.trim() : pSel.value }])
+      genB.disabled = false; genB.innerHTML = `${ms('format_quote', 'ms-xs')} Use Example`
+      const arr = res?.ok ? (res.results[DB.makeExampleKey(wTxt, dTxt)] || []) : []
+      if (!arr.length) return showToast(res?.error || 'Could not generate example')
+      content.querySelector('#mobCwQuote').value = arr[0]
+    }
+    const saveB = content.querySelector('#mobCwSave')
+    saveB.onclick = async () => {
+      const cid = defaultClsId || content.querySelector('#mobCwCls')?.value || initClsId
+      const cls = getTeacherClasses().find(c => c.id === cid)
+      const word = (content.querySelector('#mobCwWord')?.value || '').trim()
+      let def = (content.querySelector('#mobCwDef')?.value || '').trim()
+      let pos = pSel.value === 'other' ? pOth.value.trim() : pSel.value
+      const quote = (content.querySelector('#mobCwQuote')?.value || '').trim()
+      if (!cls || !word) return showToast('Enter a word first')
+      saveB.disabled = true
+      let synonyms = []
+      if (!def || !pos) {
+        const info = await BOOKS.lookupWordDetails(word)
+        if (!def) def = info.def
+        synonyms = info.synonyms
+        if (!pos) pos = info.pos || 'word'
+      }
+      const targets = getSyncedClasses(cls.id)
+      const syncKey = targets.length > 1 ? ('wsync-' + Date.now()) : ''
+      const added = targets.map((c, idx) => ({
+        id: `custom-${Date.now()}-${idx}`, classId: c.id, syncKey,
+        word: word[0].toUpperCase() + word.slice(1), pos, def, synonyms,
+        source: c.name, loc: 'Class Word', chapter: 'Custom', quote, schedule: 'NOW', track: 'ela'
+      }))
+      state.customWords = [...added, ...state.customWords]
+      state.schoolConnected = true
+      closeSheet(); saveState(); syncPublishedTeacherClasses(targets); renderAll(); generateWordAudio(word)
+      showToast(`Added ${word} to ${cls.name}`)
+    }
+    setTimeout(() => content.querySelector('#mobCwWord')?.focus(), 50)
+  }
   const tCreateHubWord = shell.querySelector('#tCreateHubWord')
-  if (tCreateHubWord) tCreateHubWord.onclick = () => { teacherTab = 'words'; renderTeacherShell() }
+  if (tCreateHubWord) tCreateHubWord.onclick = () => openMobAddClassWordModal('')
   const tCreateHubSet = shell.querySelector('#tCreateHubSet')
   if (tCreateHubSet) tCreateHubSet.onclick = () => openCreateSetModal(tTargetClassId || openTeacherClassId || '')
   const tOpenClsAddWord = shell.querySelector('#tOpenClsAddWord')
-  if (tOpenClsAddWord) tOpenClsAddWord.onclick = () => {
-    if (openTeacherClassId) tTargetClassId = openTeacherClassId
-    teacherTab = 'words'
-    renderTeacherShell()
-  }
+  if (tOpenClsAddWord) tOpenClsAddWord.onclick = () => openMobAddClassWordModal(openTeacherClassId || '')
   shell.querySelectorAll('[data-mob-delclsword]').forEach(btn => {
     btn.onclick = e => {
       e.stopPropagation()

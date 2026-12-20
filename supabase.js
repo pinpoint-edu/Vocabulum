@@ -933,13 +933,30 @@ async function deleteTeacherClass(localClassId) {
   if (!sb || !currentUser || !localClassId) return { ok: false }
   try {
     const remoteId = getRemoteClassId(localClassId)
-    await sb.from('word_progress').delete().eq('class_id', remoteId).catch(() => {})
-    await sb.from('class_enrollments').delete().eq('class_id', remoteId).catch(() => {})
+    try { await sb.from('word_progress').delete().eq('class_id', remoteId) } catch {}
+    try { await sb.from('class_memberships').delete().eq('class_id', remoteId) } catch {}
     const { error } = await sb.from('classes').delete().eq('id', remoteId).eq('teacher_id', currentUser.id)
     if (error) return { ok: false, error: error.message }
     return { ok: true }
   } catch (e) {
     return { ok: false, error: String(e?.message || e) }
+  }
+}
+
+async function fetchStudentClassProgress(remoteClassId, studentUserId) {
+  const sb = await getClient()
+  if (!sb || !currentUser || !remoteClassId || !studentUserId) return []
+  try {
+    const { data, error } = await sb
+      .from('word_progress')
+      .select('word_id, word, attempts, correct_count, mastered, updated_at')
+      .eq('class_id', remoteClassId)
+      .eq('user_id', studentUserId)
+      .order('updated_at', { ascending: false })
+    if (error || !Array.isArray(data)) return []
+    return data
+  } catch {
+    return []
   }
 }
 
@@ -1600,6 +1617,7 @@ window.VOCABULUM_DB = {
   syncStudentRemoteClasses,
   sendClassInvitePush,
   fetchClassRoster,
+  fetchStudentClassProgress,
   lookupStudentByIdentifier,
   isUsernameAvailable,
   joinClassByCode,

@@ -187,7 +187,7 @@ function openQuizSetup(wordIds, title = 'Saved') {
   bd.classList.remove('fullscreen-mode')
 
   const opts = {
-    types: { mc: true, blank: true, tf: false, rev: true },
+    types: { mc: true, ctx: true, blank: true, tf: false, rev: true },
     shuffle: true
   }
 
@@ -205,7 +205,8 @@ function openQuizSetup(wordIds, title = 'Saved') {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           ${[
             ['mc', 'Multiple Choice', 'Pick synonym or meaning (1-4)'],
-            ['blank', 'Fill in the Blank', 'Type the missing word in context'],
+            ['ctx', 'Context Sentence', 'Pick the word that fits the blank (1-4)'],
+            ['blank', 'Type the Blank', 'Type the missing word in context'],
             ['tf', 'True / False', 'Judge if the definition matches (1-2)'],
             ['rev', 'Reverse Match', 'Pick the word from its meaning (1-4)']
           ].map(([k, lbl, sub]) => `
@@ -478,6 +479,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
         ${uniqueMissed.length ? `<div class="app-pos">You missed ${uniqueMissed.length} word${uniqueMissed.length === 1 ? '' : 's'}. Retry just those to lock them in.</div>` : `<div class="app-pos" style="color:var(--green)">Perfect score!</div>`}
         <div class="app-btns" style="margin-top:4px;flex-wrap:wrap">
           ${uniqueMissed.length ? `<button class="app-btn p" id="qzRetryMissedBtn">${ms('replay', 'ms-sm')} Retry ${uniqueMissed.length} Missed</button>` : ''}
+          ${uniqueMissed.length ? `<button class="app-btn" id="qzFlashMissedBtn">${ms('style', 'ms-sm')} Flashcards</button>` : ''}
           <button class="app-btn" id="qzAgainBtn">New Quiz</button>
           <button class="app-btn ${uniqueMissed.length ? '' : 'p'}" id="qzDoneBtn">Done</button>
         </div>
@@ -485,6 +487,8 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
     `
     const retryBtn = content.querySelector('#qzRetryMissedBtn')
     if (retryBtn) retryBtn.onclick = () => openMixedQuiz(uniqueMissed, `${title} (Missed)`, 0, 0, quizOpts, [])
+    const flashMissedBtn = content.querySelector('#qzFlashMissedBtn')
+    if (flashMissedBtn) flashMissedBtn.onclick = () => openFlashcards(uniqueMissed, `${title} (Missed)`, 0, 0)
     content.querySelector('#qzAgainBtn').onclick = () => openQuizSetup(wordIds, title)
     content.querySelector('#qzDoneBtn').onclick = closeWithCleanup
     setKeyHandler(e => {
@@ -514,6 +518,53 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
     }
     const nextMissed = ok ? uniqueMissed : [...uniqueMissed, w.id]
     setTimeout(() => openMixedQuiz(wordIds, title, idx + 1, score + (ok ? 1 : 0), quizOpts, nextMissed), delay)
+  }
+
+  // Context Fill-in-the-Blank (Multiple Choice 1-4)
+  if (mode === 'ctx') {
+    const maskedSentence = getExampleSentence(w, true)
+    content.innerHTML = `
+      <div class="prac-bar"><i style="width:${pct}%"></i></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="app-eyebrow">${escapeHtml(title)} · ${idx + 1} / ${words.length}</div>
+        <button class="sheet-icon-btn" id="qzExitBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>
+      </div>
+      <div class="prac-stage" style="display:flex;flex-direction:column;gap:12px">
+        <div class="app-pos">COMPLETE THE SENTENCE</div>
+        <div class="sheet-title" style="font-size:21px;line-height:1.35;margin:0">"${escapeHtml(maskedSentence)}"</div>
+        <div class="quiz-sq-grid">
+          ${options.map((o, oi) => `
+            <button type="button" class="quiz-sq-opt" data-ctx-id="${escapeHtml(o.id)}">
+              <span class="kbd-hint" style="margin:0 0 4px">${oi + 1}</span>
+              <span class="serif" style="font-size:19px">${escapeHtml(o.word)}</span>
+              <span class="app-pos" style="font-size:11px">${escapeHtml(o.pos || '')}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `
+    sheet.style.transform = ''
+    bd.classList.add('open')
+    content.querySelector('#qzExitBtn').onclick = closeWithCleanup
+    let locked = false
+    const btns = [...content.querySelectorAll('[data-ctx-id]')]
+    const pick = btn => {
+      if (locked || !btn) return
+      locked = true
+      const ok = btn.dataset.ctxId === w.id
+      btn.classList.add(ok ? 'ok' : 'bad')
+      if (!ok) {
+        const right = btns.find(b => b.dataset.ctxId === w.id)
+        if (right) right.classList.add('ok')
+      }
+      recordAndNext(ok, ok ? 650 : 1200)
+    }
+    btns.forEach(b => { b.onclick = () => pick(b) })
+    setKeyHandler(e => {
+      const k = Number(e.key)
+      if (k >= 1 && k <= btns.length) { e.preventDefault(); pick(btns[k - 1]) }
+    })
+    return
   }
 
   // Typed Fill in the Blank

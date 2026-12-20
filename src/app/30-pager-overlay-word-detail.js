@@ -167,18 +167,36 @@ function openEditWordModal(wordId) {
       syncRestoreVisibility()
     }
   }
-  if (ewReportBtn) ewReportBtn.onclick = async () => {
+  if (ewReportBtn) ewReportBtn.onclick = () => {
     const curVal = (ewQuoteEl?.value || '').trim()
     if (!curVal) return
     const wTxt = (content.querySelector('#ewWordInp')?.value || w.word || '').trim()
     const dTxt = (content.querySelector('#ewDefInp')?.value || w.def || '').trim()
-    const reason = window.prompt('Report this example sentence as inappropriate? (Optional reason):', '')
-    if (reason === null) return
-    ewReportBtn.disabled = true
-    const res = await DB.reportWordExample?.({ word: wTxt, def: dTxt, example: curVal, reason })
-    ewReportBtn.disabled = false
-    if (!res?.ok) return showToast(res?.error || 'Could not send report')
-    showToast('Reported example to admin review')
+    let box = content.querySelector('#ewReportInlineBox')
+    if (box) { box.remove(); return }
+    box = document.createElement('div')
+    box.id = 'ewReportInlineBox'
+    box.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--red);background:var(--inset);margin-top:6px'
+    box.innerHTML = `
+      <div class="app-pos" style="color:var(--red);font-weight:600;font-size:12px">Report this example sentence for admin review</div>
+      <input class="app-input" id="ewReportReasonInp" placeholder="Optional reason (e.g. off-topic, too dark)...">
+      <div class="app-btns" style="margin-top:0">
+        <button type="button" class="app-btn" id="ewReportCancelBtn">Cancel</button>
+        <button type="button" class="app-btn p" id="ewReportSendBtn">Send Report</button>
+      </div>
+    `
+    ewQuoteEl?.parentElement?.appendChild(box)
+    box.querySelector('#ewReportReasonInp')?.focus()
+    box.querySelector('#ewReportCancelBtn').onclick = () => box.remove()
+    box.querySelector('#ewReportSendBtn').onclick = async e => {
+      const sendBtn = e.currentTarget
+      const reason = (box.querySelector('#ewReportReasonInp')?.value || '').trim()
+      sendBtn.disabled = true; sendBtn.textContent = 'Sending...'
+      const res = await DB.reportWordExample?.({ word: wTxt, def: dTxt, example: curVal, reason })
+      if (!res?.ok) { sendBtn.disabled = false; sendBtn.textContent = 'Send Report'; return showToast(res?.error || 'Could not send report') }
+      box.remove()
+      showToast('Reported example to admin review')
+    }
   }
   if (ewGenExBtn) ewGenExBtn.onclick = async () => {
     const wTxt = (content.querySelector('#ewWordInp')?.value || '').trim()

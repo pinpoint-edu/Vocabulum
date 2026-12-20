@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.71'
-const APP_BUILD = 'vocabulum-pwa-v211'
+const APP_VERSION = '1.2.72'
+const APP_BUILD = 'vocabulum-pwa-v212'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -2036,18 +2036,36 @@ function openEditWordModal(wordId) {
       syncRestoreVisibility()
     }
   }
-  if (ewReportBtn) ewReportBtn.onclick = async () => {
+  if (ewReportBtn) ewReportBtn.onclick = () => {
     const curVal = (ewQuoteEl?.value || '').trim()
     if (!curVal) return
     const wTxt = (content.querySelector('#ewWordInp')?.value || w.word || '').trim()
     const dTxt = (content.querySelector('#ewDefInp')?.value || w.def || '').trim()
-    const reason = window.prompt('Report this example sentence as inappropriate? (Optional reason):', '')
-    if (reason === null) return
-    ewReportBtn.disabled = true
-    const res = await DB.reportWordExample?.({ word: wTxt, def: dTxt, example: curVal, reason })
-    ewReportBtn.disabled = false
-    if (!res?.ok) return showToast(res?.error || 'Could not send report')
-    showToast('Reported example to admin review')
+    let box = content.querySelector('#ewReportInlineBox')
+    if (box) { box.remove(); return }
+    box = document.createElement('div')
+    box.id = 'ewReportInlineBox'
+    box.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--red);background:var(--inset);margin-top:6px'
+    box.innerHTML = `
+      <div class="app-pos" style="color:var(--red);font-weight:600;font-size:12px">Report this example sentence for admin review</div>
+      <input class="app-input" id="ewReportReasonInp" placeholder="Optional reason (e.g. off-topic, too dark)...">
+      <div class="app-btns" style="margin-top:0">
+        <button type="button" class="app-btn" id="ewReportCancelBtn">Cancel</button>
+        <button type="button" class="app-btn p" id="ewReportSendBtn">Send Report</button>
+      </div>
+    `
+    ewQuoteEl?.parentElement?.appendChild(box)
+    box.querySelector('#ewReportReasonInp')?.focus()
+    box.querySelector('#ewReportCancelBtn').onclick = () => box.remove()
+    box.querySelector('#ewReportSendBtn').onclick = async e => {
+      const sendBtn = e.currentTarget
+      const reason = (box.querySelector('#ewReportReasonInp')?.value || '').trim()
+      sendBtn.disabled = true; sendBtn.textContent = 'Sending...'
+      const res = await DB.reportWordExample?.({ word: wTxt, def: dTxt, example: curVal, reason })
+      if (!res?.ok) { sendBtn.disabled = false; sendBtn.textContent = 'Send Report'; return showToast(res?.error || 'Could not send report') }
+      box.remove()
+      showToast('Reported example to admin review')
+    }
   }
   if (ewGenExBtn) ewGenExBtn.onclick = async () => {
     const wTxt = (content.querySelector('#ewWordInp')?.value || '').trim()
@@ -7772,16 +7790,107 @@ function renderTeacherShell() {
       loadMobAdminSection('school')
     }
   })
+  const openMobAddClassWordModal = (defaultClsId = '') => {
+    const tList = getTeacherClasses()
+    if (!tList.length) return showToast('Create a class first')
+    const initClsId = defaultClsId || openTeacherClassId || tTargetClassId || tList[0].id
+    const sheet = document.getElementById('sheet')
+    const bd = document.getElementById('sheetBackdrop')
+    const content = document.getElementById('sheetContent')
+    if (!sheet || !bd || !content) return
+    sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+    bd.classList.remove('fullscreen-mode')
+    content.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div class="app-eyebrow">ADD CLASS WORD</div>
+          <div class="serif" style="font-size:23px;line-height:1.15">Add Word</div>
+        </div>
+        <button type="button" class="sheet-icon-btn" id="mobCwClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+      </div>
+      ${!defaultClsId ? `
+        <select class="app-select" id="mobCwCls">
+          ${tList.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === initClsId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+        </select>
+      ` : ''}
+      <input class="app-input" id="mobCwWord" placeholder="Word (e.g. Pragmatic)">
+      <select class="app-select" id="mobCwPos">
+        <option value="">Part of speech (auto-detect)</option>
+        <option value="n.">Noun (n.)</option>
+        <option value="v.">Verb (v.)</option>
+        <option value="adj.">Adjective (adj.)</option>
+        <option value="adv.">Adverb (adv.)</option>
+        <option value="phrase">Phrase / Idiom</option>
+        <option value="other">Other...</option>
+      </select>
+      <input class="app-input" id="mobCwPosOther" placeholder="Custom part of speech" style="display:none">
+      <textarea class="app-textarea" id="mobCwDef" style="min-height:64px" placeholder="Definition (auto-fills if blank)..."></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="app-pos" style="font-size:11.5px">EXAMPLE (OPTIONAL)</span>
+        <button type="button" class="chip-btn" id="mobCwGenEx" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+      </div>
+      <textarea class="app-textarea" id="mobCwQuote" style="min-height:56px" placeholder="Example sentence..."></textarea>
+      <div class="app-btns" style="margin-top:2px">
+        <button type="button" class="app-btn" id="mobCwCancel">Cancel</button>
+        <button type="button" class="app-btn p" id="mobCwSave">${ms('add_circle', 'ms-sm')} Add Word</button>
+      </div>
+    `
+    sheet.style.transform = ''
+    bd.classList.add('open')
+    content.querySelector('#mobCwClose').onclick = closeSheet
+    content.querySelector('#mobCwCancel').onclick = closeSheet
+    const pSel = content.querySelector('#mobCwPos')
+    const pOth = content.querySelector('#mobCwPosOther')
+    pSel.onchange = () => { pOth.style.display = pSel.value === 'other' ? '' : 'none'; if (pSel.value === 'other') pOth.focus() }
+    const genB = content.querySelector('#mobCwGenEx')
+    genB.onclick = async () => {
+      const wTxt = (content.querySelector('#mobCwWord')?.value || '').trim()
+      const dTxt = (content.querySelector('#mobCwDef')?.value || '').trim()
+      if (!wTxt || !dTxt) return showToast('Enter a word and definition first')
+      genB.disabled = true; genB.textContent = 'Loading...'
+      const res = await DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pSel.value === 'other' ? pOth.value.trim() : pSel.value }])
+      genB.disabled = false; genB.innerHTML = `${ms('format_quote', 'ms-xs')} Use Example`
+      const arr = res?.ok ? (res.results[DB.makeExampleKey(wTxt, dTxt)] || []) : []
+      if (!arr.length) return showToast(res?.error || 'Could not generate example')
+      content.querySelector('#mobCwQuote').value = arr[0]
+    }
+    const saveB = content.querySelector('#mobCwSave')
+    saveB.onclick = async () => {
+      const cid = defaultClsId || content.querySelector('#mobCwCls')?.value || initClsId
+      const cls = getTeacherClasses().find(c => c.id === cid)
+      const word = (content.querySelector('#mobCwWord')?.value || '').trim()
+      let def = (content.querySelector('#mobCwDef')?.value || '').trim()
+      let pos = pSel.value === 'other' ? pOth.value.trim() : pSel.value
+      const quote = (content.querySelector('#mobCwQuote')?.value || '').trim()
+      if (!cls || !word) return showToast('Enter a word first')
+      saveB.disabled = true
+      let synonyms = []
+      if (!def || !pos) {
+        const info = await BOOKS.lookupWordDetails(word)
+        if (!def) def = info.def
+        synonyms = info.synonyms
+        if (!pos) pos = info.pos || 'word'
+      }
+      const targets = getSyncedClasses(cls.id)
+      const syncKey = targets.length > 1 ? ('wsync-' + Date.now()) : ''
+      const added = targets.map((c, idx) => ({
+        id: `custom-${Date.now()}-${idx}`, classId: c.id, syncKey,
+        word: word[0].toUpperCase() + word.slice(1), pos, def, synonyms,
+        source: c.name, loc: 'Class Word', chapter: 'Custom', quote, schedule: 'NOW', track: 'ela'
+      }))
+      state.customWords = [...added, ...state.customWords]
+      state.schoolConnected = true
+      closeSheet(); saveState(); syncPublishedTeacherClasses(targets); renderAll(); generateWordAudio(word)
+      showToast(`Added ${word} to ${cls.name}`)
+    }
+    setTimeout(() => content.querySelector('#mobCwWord')?.focus(), 50)
+  }
   const tCreateHubWord = shell.querySelector('#tCreateHubWord')
-  if (tCreateHubWord) tCreateHubWord.onclick = () => { teacherTab = 'words'; renderTeacherShell() }
+  if (tCreateHubWord) tCreateHubWord.onclick = () => openMobAddClassWordModal('')
   const tCreateHubSet = shell.querySelector('#tCreateHubSet')
   if (tCreateHubSet) tCreateHubSet.onclick = () => openCreateSetModal(tTargetClassId || openTeacherClassId || '')
   const tOpenClsAddWord = shell.querySelector('#tOpenClsAddWord')
-  if (tOpenClsAddWord) tOpenClsAddWord.onclick = () => {
-    if (openTeacherClassId) tTargetClassId = openTeacherClassId
-    teacherTab = 'words'
-    renderTeacherShell()
-  }
+  if (tOpenClsAddWord) tOpenClsAddWord.onclick = () => openMobAddClassWordModal(openTeacherClassId || '')
   shell.querySelectorAll('[data-mob-delclsword]').forEach(btn => {
     btn.onclick = e => {
       e.stopPropagation()
@@ -9435,6 +9544,97 @@ async function init() {
   })
 
   const params = new URLSearchParams(location.search)
+  const shareSetParam = params.get('shareSet')
+  if (shareSetParam) {
+    try {
+      const b64 = shareSetParam.replace(/-/g, '+').replace(/_/g, '/')
+      const decoded = JSON.parse(decodeURIComponent(escape(atob(b64))))
+      if (decoded?.n && Array.isArray(decoded.w) && decoded.w.length) {
+        try { history.replaceState(null, '', location.pathname) } catch {}
+        setTimeout(() => {
+          const sheet = document.getElementById('sheet')
+          const bd = document.getElementById('sheetBackdrop')
+          const content = document.getElementById('sheetContent')
+          if (!sheet || !bd || !content) return
+          const tClasses = state.role === 'teacher' ? getTeacherClasses() : []
+          sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+          bd.classList.remove('fullscreen-mode')
+          content.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+              <div>
+                <div class="app-eyebrow">SHARED VOCABULARY SET</div>
+                <div class="serif" style="font-size:23px;line-height:1.15">${escapeHtml(decoded.n)}</div>
+              </div>
+              <button type="button" class="sheet-icon-btn" id="impSetClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+            </div>
+            <div class="app-pos">${decoded.w.length} word${decoded.w.length === 1 ? '' : 's'}${decoded.d ? ' · ' + escapeHtml(decoded.d) : ''}</div>
+            <div class="shared-set-chips">
+              ${decoded.w.slice(0, 8).map(x => `<span class="saved-word-pill">${escapeHtml(x[0] || '')}</span>`).join('')}
+              ${decoded.w.length > 8 ? `<span class="saved-word-pill" style="opacity:.7">+${decoded.w.length - 8}</span>` : ''}
+            </div>
+            ${tClasses.length ? `
+              <div>
+                <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">IMPORT INTO CLASS</div>
+                <select class="app-select" id="impSetClsSel">
+                  ${tClasses.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
+            <div class="app-btns" style="margin-top:4px">
+              <button type="button" class="app-btn" id="impSetCancel">Cancel</button>
+              <button type="button" class="app-btn p" id="impSetConfirm">${ms('download', 'ms-sm')} Import Set</button>
+            </div>
+          `
+          sheet.style.transform = ''
+          bd.classList.add('open')
+          content.querySelector('#impSetClose').onclick = closeSheet
+          content.querySelector('#impSetCancel').onclick = closeSheet
+          content.querySelector('#impSetConfirm').onclick = () => {
+            const now = Date.now()
+            const clsId = content.querySelector('#impSetClsSel')?.value || ''
+            const builtWords = decoded.w.map((x, i) => ({
+              id: 'set-' + now + '-' + i + '-' + String(x[0] || '').toLowerCase().replace(/[^a-z0-9]/g, ''),
+              word: String(x[0] || '').trim(),
+              pos: String(x[1] || 'word').trim(),
+              pron: '',
+              def: String(x[2] || '').trim(),
+              synonyms: [],
+              source: decoded.n,
+              loc: decoded.n,
+              chapter: 'Set',
+              quote: String(x[3] || '').trim(),
+              schedule: 'SAVED',
+              track: 'everyday',
+              ...(clsId ? { classId: clsId } : {})
+            })).filter(x => x.word)
+            const setObj = {
+              id: 'cset-' + now + '-' + Math.random().toString(36).slice(2, 6),
+              name: decoded.n,
+              description: decoded.d || '',
+              words: builtWords,
+              classId: clsId,
+              shared: Boolean(clsId),
+              createdAt: now
+            }
+            state.customSets = [setObj, ...(state.customSets || [])]
+            if (!clsId) {
+              for (const w of builtWords) {
+                if (!state.savedIds.includes(w.id)) state.savedIds.unshift(w.id)
+              }
+            }
+            saveState()
+            if (clsId) {
+              const cls = getTeacherClasses().find(c => c.id === clsId)
+              if (cls) syncPublishedTeacherClasses([cls])
+            }
+            closeSheet()
+            renderAll()
+            showToast(`Imported "${decoded.n}" (${builtWords.length} words)`)
+          }
+        }, 350)
+      }
+    } catch {}
+  }
   const joinParam = params.get('join')
   if (joinParam) {
     try { sessionStorage.setItem('vocabulum_pending_join', joinParam.trim().toUpperCase()) } catch {}

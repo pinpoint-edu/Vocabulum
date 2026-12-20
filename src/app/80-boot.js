@@ -182,6 +182,97 @@ async function init() {
   })
 
   const params = new URLSearchParams(location.search)
+  const shareSetParam = params.get('shareSet')
+  if (shareSetParam) {
+    try {
+      const b64 = shareSetParam.replace(/-/g, '+').replace(/_/g, '/')
+      const decoded = JSON.parse(decodeURIComponent(escape(atob(b64))))
+      if (decoded?.n && Array.isArray(decoded.w) && decoded.w.length) {
+        try { history.replaceState(null, '', location.pathname) } catch {}
+        setTimeout(() => {
+          const sheet = document.getElementById('sheet')
+          const bd = document.getElementById('sheetBackdrop')
+          const content = document.getElementById('sheetContent')
+          if (!sheet || !bd || !content) return
+          const tClasses = state.role === 'teacher' ? getTeacherClasses() : []
+          sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+          bd.classList.remove('fullscreen-mode')
+          content.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+              <div>
+                <div class="app-eyebrow">SHARED VOCABULARY SET</div>
+                <div class="serif" style="font-size:23px;line-height:1.15">${escapeHtml(decoded.n)}</div>
+              </div>
+              <button type="button" class="sheet-icon-btn" id="impSetClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+            </div>
+            <div class="app-pos">${decoded.w.length} word${decoded.w.length === 1 ? '' : 's'}${decoded.d ? ' · ' + escapeHtml(decoded.d) : ''}</div>
+            <div class="shared-set-chips">
+              ${decoded.w.slice(0, 8).map(x => `<span class="saved-word-pill">${escapeHtml(x[0] || '')}</span>`).join('')}
+              ${decoded.w.length > 8 ? `<span class="saved-word-pill" style="opacity:.7">+${decoded.w.length - 8}</span>` : ''}
+            </div>
+            ${tClasses.length ? `
+              <div>
+                <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">IMPORT INTO CLASS</div>
+                <select class="app-select" id="impSetClsSel">
+                  ${tClasses.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
+            <div class="app-btns" style="margin-top:4px">
+              <button type="button" class="app-btn" id="impSetCancel">Cancel</button>
+              <button type="button" class="app-btn p" id="impSetConfirm">${ms('download', 'ms-sm')} Import Set</button>
+            </div>
+          `
+          sheet.style.transform = ''
+          bd.classList.add('open')
+          content.querySelector('#impSetClose').onclick = closeSheet
+          content.querySelector('#impSetCancel').onclick = closeSheet
+          content.querySelector('#impSetConfirm').onclick = () => {
+            const now = Date.now()
+            const clsId = content.querySelector('#impSetClsSel')?.value || ''
+            const builtWords = decoded.w.map((x, i) => ({
+              id: 'set-' + now + '-' + i + '-' + String(x[0] || '').toLowerCase().replace(/[^a-z0-9]/g, ''),
+              word: String(x[0] || '').trim(),
+              pos: String(x[1] || 'word').trim(),
+              pron: '',
+              def: String(x[2] || '').trim(),
+              synonyms: [],
+              source: decoded.n,
+              loc: decoded.n,
+              chapter: 'Set',
+              quote: String(x[3] || '').trim(),
+              schedule: 'SAVED',
+              track: 'everyday',
+              ...(clsId ? { classId: clsId } : {})
+            })).filter(x => x.word)
+            const setObj = {
+              id: 'cset-' + now + '-' + Math.random().toString(36).slice(2, 6),
+              name: decoded.n,
+              description: decoded.d || '',
+              words: builtWords,
+              classId: clsId,
+              shared: Boolean(clsId),
+              createdAt: now
+            }
+            state.customSets = [setObj, ...(state.customSets || [])]
+            if (!clsId) {
+              for (const w of builtWords) {
+                if (!state.savedIds.includes(w.id)) state.savedIds.unshift(w.id)
+              }
+            }
+            saveState()
+            if (clsId) {
+              const cls = getTeacherClasses().find(c => c.id === clsId)
+              if (cls) syncPublishedTeacherClasses([cls])
+            }
+            closeSheet()
+            renderAll()
+            showToast(`Imported "${decoded.n}" (${builtWords.length} words)`)
+          }
+        }, 350)
+      }
+    } catch {}
+  }
   const joinParam = params.get('join')
   if (joinParam) {
     try { sessionStorage.setItem('vocabulum_pending_join', joinParam.trim().toUpperCase()) } catch {}

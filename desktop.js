@@ -1652,7 +1652,8 @@ function render() {
                           </select>
                         ` : ''}
                         <div class="shared-set-foot">
-                          <div style="display:flex;gap:5px">
+                          <div style="display:flex;gap:5px;flex-wrap:wrap">
+                            <button type="button" class="chip-btn" data-dk-shareset="${escapeHtml(s.id)}" title="Copy shareable link for other teachers">${ms('link', 'ms-xs')} Link</button>
                             <button type="button" class="chip-btn" data-dk-exportset="${escapeHtml(s.id)}" title="Export CSV to share">${ms('download', 'ms-xs')} CSV</button>
                             <button type="button" class="chip-btn" data-dk-printset="${escapeHtml(s.id)}">${ms('print', 'ms-xs')} Print</button>
                           </div>
@@ -1841,7 +1842,10 @@ function render() {
                             <div class="s">${escapeHtml(s.email || '')}${s.status === 'joined' ? ' · Joined' : (s.source === 'google_classroom' ? ' · Google Classroom' : ' · Invited')}</div>
                           </div>
                         </div>
-                        <button class="sq-del-btn" data-dk-rmstu="${escapeHtml(s.email || s.userId)}">${ms('person_remove', 'ms-xs')} Remove</button>
+                        <div style="display:flex;gap:6px;align-items:center;flex:none">
+                          ${s.userId ? `<button type="button" class="chip-btn" data-dk-stuprog="${escapeHtml(s.userId)}" data-dk-stuname="${escapeHtml(s.name || s.email || 'Student')}">${ms('insights', 'ms-xs')} Progress</button>` : ''}
+                          <button class="sq-del-btn" data-dk-rmstu="${escapeHtml(s.email || s.userId)}">${ms('person_remove', 'ms-xs')} Remove</button>
+                        </div>
                       </div>
                     `).join('')}
                   </div>
@@ -3789,6 +3793,93 @@ function render() {
   shell.querySelectorAll('[data-dk-rmstu]').forEach(btn => {
     btn.onclick = () => deps.removeStudentFromClass?.(dOpenClassId, btn.dataset.dkRmstu)
   })
+  shell.querySelectorAll('[data-dk-stuprog]').forEach(btn => {
+    btn.onclick = async () => {
+      const uid = btn.dataset.dkStuprog
+      const stuName = btn.dataset.dkStuname || 'Student'
+      const openCls = getTeacherClasses().find(c => c.id === dOpenClassId)
+      if (!openCls || !uid) return
+      const sheet = document.getElementById('sheet')
+      const bd = document.getElementById('sheetBackdrop')
+      const content = document.getElementById('sheetContent')
+      if (!sheet || !bd || !content) return
+      sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
+      bd.classList.remove('fullscreen-mode')
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <div class="app-eyebrow">${escapeHtml(openCls.name)} · STUDENT PROGRESS</div>
+            <div class="serif" style="font-size:23px;line-height:1.15">${escapeHtml(stuName)}</div>
+          </div>
+          <button type="button" class="sheet-icon-btn" id="spCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        </div>
+        <div class="app-pos" style="padding:18px 0"><span class="search-dots">Loading progress</span></div>
+      `
+      sheet.style.transform = ''
+      bd.classList.add('open')
+      const closeSp = () => { bd.classList.remove('open'); sheet.style.transform = '' }
+      content.querySelector('#spCloseBtn').onclick = closeSp
+
+      const remoteId = deps.DB?.getRemoteClassId ? deps.DB.getRemoteClassId(openCls.id) : openCls.id
+      const rows = await deps.DB?.fetchStudentClassProgress?.(remoteId, uid) || []
+      const byWord = new Map(rows.map(r => [String(r.word || '').toLowerCase(), r]))
+      const clsBooks = getAssignedBooks().filter(b => b.classId === openCls.id || b.subject === openCls.name)
+      const clsSets = (state.customSets || []).filter(s => s.shared && s.classId === openCls.id)
+      const allClsWords = [
+        ...clsSets.flatMap(s => s.words || []),
+        ...state.customWords.filter(w => w.classId === openCls.id || w.source === openCls.name),
+        ...clsBooks.flatMap(b => b.words || [])
+      ]
+      const seen = new Set()
+      const uniqueWords = allClsWords.filter(w => {
+        const k = String(w?.word || '').toLowerCase()
+        if (!k || seen.has(k)) return false
+        seen.add(k)
+        return true
+      })
+      const masteredCount = uniqueWords.filter(w => byWord.get(w.word.toLowerCase())?.mastered).length
+      const practicingCount = uniqueWords.filter(w => {
+        const p = byWord.get(w.word.toLowerCase())
+        return p && !p.mastered && Number(p.attempts || 0) > 0
+      }).length
+      const notStartedCount = Math.max(0, uniqueWords.length - masteredCount - practicingCount)
+
+      content.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <div class="app-eyebrow">${escapeHtml(openCls.name)} · STUDENT PROGRESS</div>
+            <div class="serif" style="font-size:23px;line-height:1.15">${escapeHtml(stuName)}</div>
+          </div>
+          <button type="button" class="sheet-icon-btn" id="spCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        </div>
+        <div class="set-summary-bar" style="margin:4px 0">
+          <div class="set-sum-pill on">${ms('check_circle', 'ms-xs')} ${masteredCount} Mastered</div>
+          <div class="set-sum-pill">${ms('pending', 'ms-xs')} ${practicingCount} Practicing</div>
+          <div class="set-sum-pill">${ms('radio_button_unchecked', 'ms-xs')} ${notStartedCount} Not Started</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:7px;max-height:54vh;overflow-y:auto;padding-right:4px">
+          ${uniqueWords.length ? uniqueWords.map(w => {
+            const p = byWord.get(w.word.toLowerCase())
+            const att = Number(p?.attempts || 0)
+            const cor = Number(p?.correct_count || 0)
+            const acc = att > 0 ? Math.round((cor / att) * 100) : 0
+            const badge = p?.mastered
+              ? `<span class="app-pill" style="color:var(--green);border-color:var(--green);font-size:11px">Mastered (${acc}%)</span>`
+              : (att > 0
+                ? `<span class="app-pill red" style="font-size:11px">${acc}% (${cor}/${att})</span>`
+                : `<span class="app-pos" style="font-size:11.5px">Not started</span>`)
+            return `
+              <div class="about-row" style="padding:8px 10px;border-radius:10px;background:var(--inset)">
+                <span><b>${escapeHtml(w.word)}</b> ${w.pos ? `<small style="color:var(--mute)">${escapeHtml(w.pos)}</small>` : ''}</span>
+                ${badge}
+              </div>
+            `
+          }).join('') : `<div class="app-pos">No words assigned to this class yet.</div>`}
+        </div>
+      `
+      content.querySelector('#spCloseBtn').onclick = closeSp
+    }
+  })
   const dkRM = shell.querySelector('#dkRefMasteryBtn')
   if (dkRM) dkRM.onclick = () => deps.refreshTeacherMastery?.()
   const dkExpCsv = shell.querySelector('#dkExportCsvBtn')
@@ -3870,6 +3961,26 @@ function render() {
     if (row.some(c => c.trim() !== '')) rows.push(row)
     return rows
   }
+  shell.querySelectorAll('[data-dk-shareset]').forEach(btn => {
+    btn.onclick = () => {
+      const s = (state.customSets || []).find(x => x.id === btn.dataset.dkShareset)
+      if (!s) return
+      try {
+        const compact = {
+          n: s.name || 'Vocabulary Set',
+          d: s.description || '',
+          w: (s.words || []).slice(0, 60).map(x => [x.word || '', x.pos || 'word', x.def || '', x.quote || ''])
+        }
+        const jsonStr = JSON.stringify(compact)
+        const b64 = btoa(unescape(encodeURIComponent(jsonStr))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+        const url = `${window.location.origin}/?shareSet=${b64}`
+        navigator.clipboard?.writeText(url).catch(() => {})
+        showToast(`Copied share link for "${s.name}"`)
+      } catch {
+        showToast('Could not create share link')
+      }
+    }
+  })
   shell.querySelectorAll('[data-dk-exportset]').forEach(btn => {
     btn.onclick = () => {
       const s = (state.customSets || []).find(x => x.id === btn.dataset.dkExportset)
