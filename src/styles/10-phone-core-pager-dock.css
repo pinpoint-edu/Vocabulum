@@ -413,9 +413,9 @@
 /* ---------- Floating Liquid Glass Dock + Draggable Active Pill ---------- */
 .dock {
   position: absolute;
-  left: 24px;
-  right: 24px;
-  bottom: calc(var(--safe-bottom) + 14px);
+  left: 18px;
+  right: 18px;
+  bottom: max(12px, calc(var(--safe-bottom) - 16px));
   z-index: 25;
   height: 58px;
   border-radius: 29px;

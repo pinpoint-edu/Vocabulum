@@ -494,9 +494,9 @@ button, input, select, textarea { font-family: inherit; }
 /* ---------- Floating Liquid Glass Dock + Draggable Active Pill ---------- */
 .dock {
   position: absolute;
-  left: 24px;
-  right: 24px;
-  bottom: calc(var(--safe-bottom) + 14px);
+  left: 18px;
+  right: 18px;
+  bottom: max(12px, calc(var(--safe-bottom) - 16px));
   z-index: 25;
   height: 58px;
   border-radius: 29px;
@@ -2144,7 +2144,7 @@ body.desktop-mode .qs-icon-grid .icon-opt img {
   position: absolute;
   left: 18px;
   right: 18px;
-  bottom: calc(var(--safe-bottom) + 12px);
+  bottom: max(12px, calc(var(--safe-bottom) - 16px));
   height: 58px;
   border-radius: 30px;
   padding: 5px;

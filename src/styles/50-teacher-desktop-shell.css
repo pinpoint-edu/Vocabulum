@@ -26,7 +26,7 @@
   position: absolute;
   left: 18px;
   right: 18px;
-  bottom: calc(var(--safe-bottom) + 12px);
+  bottom: max(12px, calc(var(--safe-bottom) - 16px));
   height: 58px;
   border-radius: 30px;
   padding: 5px;
