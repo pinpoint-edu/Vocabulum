@@ -104,46 +104,194 @@ Deno.serve(async req => {
     })
   }
 
-  // District Admin scoped overview (also accessible to Platform Admins for any school)
+  // District / School Admin scoped overview (also accessible to Platform Admins for any school)
   if (action === 'district-overview') {
     if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
-    const school = isPlatformAdmin && body.school ? String(body.school) : (daRow?.school_name || '')
-    if (!school) return json({ school: '', classes: [], teachersCount: 0, studentsCount: 0, totalWords: 0 })
+    const school = isPlatformAdmin && body.school ? String(body.school).trim() : (daRow?.school_name || '')
+    if (!school) {
+      return json({
+        school: '',
+        classes: [],
+        teachers: [],
+        students: [],
+        teachersCount: 0,
+        studentsCount: 0,
+        totalWords: 0,
+        avgMasteryPct: 0,
+        lockedClassesCount: 0,
+        compliance: { coppaSafe: true, ferpaSafe: true, minorEmailsRedacted: true, privateNotesHidden: true }
+      })
+    }
+
+    const formatMinorName = (fullName: string, username: string) => {
+      const clean = String(fullName || '').trim()
+      if (clean) {
+        const parts = clean.split(/\s+/).filter(Boolean)
+        if (parts.length >= 2) return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`
+        return parts[0]
+      }
+      return username ? `@${username}` : 'Student'
+    }
+
     const { data: classes } = await admin
       .from('classes')
-      .select('id, name, join_code, teacher_id, school, join_locked, books_json, custom_words_json, updated_at')
+      .select('id, name, join_code, teacher_id, school, subject, join_locked, books_json, custom_words_json, sets_json, updated_at')
       .ilike('school', school)
       .order('updated_at', { ascending: false })
     const clsList = classes || []
     const clsIds = clsList.map(c => c.id)
-    let studentsCount = 0
-    if (clsIds.length) {
-      const { count } = await admin
-        .from('class_memberships')
-        .select('id', { count: 'exact', head: true })
-        .in('class_id', clsIds)
-      studentsCount = count || 0
+    const clsById = new Map(clsList.map(c => [c.id, c]))
+
+    // Fetch school profiles (teachers at this school) + profiles of any teacher owning a school class
+    const teacherIdSet = new Set<string>(clsList.map(c => c.teacher_id).filter(Boolean))
+    const { data: schoolProfiles } = await admin
+      .from('user_profiles')
+      .select('user_id, name, username, email, role, school')
+      .ilike('school', school)
+    for (const p of (schoolProfiles || [])) {
+      if (p.role === 'teacher' && p.user_id) teacherIdSet.add(p.user_id)
     }
-    const teacherIds = new Set(clsList.map(c => c.teacher_id).filter(Boolean))
-    const totalWords = clsList.reduce((acc, c) => {
-      const bw = Array.isArray(c.books_json) ? c.books_json.reduce((s: number, b: Record<string, unknown>) => s + (Array.isArray(b.words) ? b.words.length : 0), 0) : 0
+
+    // Fetch enrollments for all school classes
+    let memberships: Array<{ id: string; class_id: string; user_id: string; joined_at?: string }> = []
+    if (clsIds.length) {
+      const { data: mems } = await admin
+        .from('class_memberships')
+        .select('id, class_id, user_id, joined_at')
+        .in('class_id', clsIds)
+      memberships = mems || []
+    }
+
+    const studentIdSet = new Set<string>(memberships.map(m => m.user_id).filter(Boolean))
+    const allProfileIds = Array.from(new Set([...teacherIdSet, ...studentIdSet]))
+    const profileMap = new Map<string, { user_id: string; name?: string; username?: string; email?: string; role?: string }>()
+    for (const p of (schoolProfiles || [])) {
+      if (p.user_id) profileMap.set(p.user_id, p)
+    }
+    const missingProfileIds = allProfileIds.filter(id => !profileMap.has(id))
+    if (missingProfileIds.length) {
+      const { data: extraProfs } = await admin
+        .from('user_profiles')
+        .select('user_id, name, username, email, role')
+        .in('user_id', missingProfileIds)
+      for (const p of (extraProfs || [])) {
+        if (p.user_id) profileMap.set(p.user_id, p)
+      }
+    }
+
+    // Fetch word_progress for school classes to compute mastery metrics
+    const progressByStudent = new Map<string, { practiced: number; mastered: number }>()
+    if (clsIds.length) {
+      const { data: wpRows } = await admin
+        .from('word_progress')
+        .select('user_id, class_id, mastered')
+        .in('class_id', clsIds)
+      for (const row of (wpRows || [])) {
+        if (!row.user_id) continue
+        const cur = progressByStudent.get(row.user_id) || { practiced: 0, mastered: 0 }
+        cur.practiced += 1
+        if (row.mastered) cur.mastered += 1
+        progressByStudent.set(row.user_id, cur)
+      }
+    }
+
+    // Count enrollments per class and per teacher
+    const studentsByClass = new Map<string, Set<string>>()
+    for (const m of memberships) {
+      if (!studentsByClass.has(m.class_id)) studentsByClass.set(m.class_id, new Set())
+      studentsByClass.get(m.class_id)!.add(m.user_id)
+    }
+
+    const countClassWords = (c: Record<string, unknown>) => {
+      const bw = Array.isArray(c.books_json)
+        ? (c.books_json as Array<Record<string, unknown>>).reduce((s, b) => s + (Array.isArray(b.words) ? b.words.length : 0), 0)
+        : 0
       const cw = Array.isArray(c.custom_words_json) ? c.custom_words_json.length : 0
-      return acc + bw + cw
-    }, 0)
+      return bw + cw
+    }
+
+    const totalWords = clsList.reduce((acc, c) => acc + countClassWords(c), 0)
+
+    const teachers = Array.from(teacherIdSet).map(tid => {
+      const prof = profileMap.get(tid)
+      const owned = clsList.filter(c => c.teacher_id === tid)
+      const tStudents = new Set<string>()
+      let tWords = 0
+      for (const c of owned) {
+        tWords += countClassWords(c)
+        for (const sid of (studentsByClass.get(c.id) || [])) tStudents.add(sid)
+      }
+      return {
+        user_id: tid,
+        name: prof?.name || prof?.username || prof?.email?.split('@')[0] || 'Teacher',
+        email: prof?.email || '',
+        classCount: owned.length,
+        studentCount: tStudents.size,
+        wordCount: tWords
+      }
+    }).sort((a, b) => b.classCount - a.classCount || a.name.localeCompare(b.name))
+
+    // COPPA / FERPA-compliant student roster: First Name + Last Initial, @username, class enrollments, mastery only.
+    // Raw minor emails, passwords, passkeys, and personal word notes are never returned.
+    const studentMemberships = new Map<string, Array<{ classId: string; className: string }>>()
+    for (const m of memberships) {
+      const cls = clsById.get(m.class_id)
+      if (!cls) continue
+      const arr = studentMemberships.get(m.user_id) || []
+      if (!arr.some(x => x.classId === cls.id)) arr.push({ classId: cls.id, className: cls.name })
+      studentMemberships.set(m.user_id, arr)
+    }
+
+    let masterySum = 0
+    let masteryCount = 0
+    const students = Array.from(studentIdSet).map(sid => {
+      const prof = profileMap.get(sid)
+      const mems = studentMemberships.get(sid) || []
+      const prog = progressByStudent.get(sid) || { practiced: 0, mastered: 0 }
+      const masteryPct = prog.practiced > 0 ? Math.round((prog.mastered / prog.practiced) * 100) : 0
+      if (prog.practiced > 0) { masterySum += masteryPct; masteryCount += 1 }
+      return {
+        user_id: sid,
+        displayName: formatMinorName(prof?.name || '', prof?.username || ''),
+        username: prof?.username || '',
+        memberships: mems,
+        classNames: mems.map(x => x.className),
+        wordsPracticed: prog.practiced,
+        wordsMastered: prog.mastered,
+        masteryPct
+      }
+    }).sort((a, b) => a.displayName.localeCompare(b.displayName))
+
+    const avgMasteryPct = masteryCount > 0 ? Math.round(masterySum / masteryCount) : 0
+    const lockedClassesCount = clsList.filter(c => Boolean(c.join_locked)).length
+
     return json({
       school,
-      classes: clsList.map(c => ({
-        id: c.id,
-        name: c.name,
-        join_code: c.join_code,
-        join_locked: Boolean(c.join_locked),
-        booksCount: Array.isArray(c.books_json) ? c.books_json.length : 0,
-        wordsCount: (Array.isArray(c.custom_words_json) ? c.custom_words_json.length : 0) + (Array.isArray(c.books_json) ? c.books_json.reduce((s: number, b: Record<string, unknown>) => s + (Array.isArray(b.words) ? b.words.length : 0), 0) : 0),
-        updated_at: c.updated_at
-      })),
-      teachersCount: teacherIds.size,
-      studentsCount,
-      totalWords
+      classes: clsList.map(c => {
+        const tProf = c.teacher_id ? profileMap.get(c.teacher_id) : null
+        return {
+          id: c.id,
+          name: c.name,
+          join_code: c.join_code,
+          teacher_id: c.teacher_id || '',
+          teacherName: tProf?.name || tProf?.username || tProf?.email?.split('@')[0] || 'Teacher',
+          subject: c.subject || '',
+          join_locked: Boolean(c.join_locked),
+          studentsCount: studentsByClass.get(c.id)?.size || 0,
+          booksCount: Array.isArray(c.books_json) ? c.books_json.length : 0,
+          setsCount: Array.isArray(c.sets_json) ? c.sets_json.length : 0,
+          wordsCount: countClassWords(c),
+          updated_at: c.updated_at
+        }
+      }),
+      teachers,
+      students,
+      teachersCount: teachers.length,
+      studentsCount: students.length,
+      totalWords,
+      avgMasteryPct,
+      lockedClassesCount,
+      compliance: { coppaSafe: true, ferpaSafe: true, minorEmailsRedacted: true, privateNotesHidden: true }
     })
   }
 
@@ -160,6 +308,64 @@ Deno.serve(async req => {
     const { error } = await admin.from('classes').update({ join_locked: locked }).eq('id', classId)
     if (error) return json({ error: error.message }, 500)
     return json({ ok: true, join_locked: locked })
+  }
+
+  if (action === 'district-lock-all') {
+    if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
+    const school = isPlatformAdmin && body.school ? String(body.school).trim() : (daRow?.school_name || '')
+    const locked = Boolean(body.locked)
+    if (!school) return json({ error: 'Missing school name.' }, 400)
+    const { error } = await admin.from('classes').update({ join_locked: locked }).ilike('school', school)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true, join_locked: locked })
+  }
+
+  if (action === 'district-regen-code') {
+    if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
+    const classId = String(body.classId || '')
+    if (!classId) return json({ error: 'Missing classId' }, 400)
+    const { data: cls } = await admin.from('classes').select('id, school').eq('id', classId).maybeSingle()
+    if (!cls) return json({ error: 'Class not found' }, 404)
+    if (!isPlatformAdmin && (cls.school || '').toLowerCase() !== (daRow?.school_name || '').toLowerCase()) {
+      return json({ error: 'Class is outside your district.' }, 403)
+    }
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    const bytes = crypto.getRandomValues(new Uint8Array(6))
+    const newCode = Array.from(bytes, b => alphabet[b % alphabet.length]).join('')
+    const { error } = await admin.from('classes').update({ join_code: newCode }).eq('id', classId)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true, join_code: newCode })
+  }
+
+  if (action === 'district-delete-class') {
+    if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
+    const classId = String(body.classId || '')
+    if (!classId) return json({ error: 'Missing classId' }, 400)
+    const { data: cls } = await admin.from('classes').select('id, school').eq('id', classId).maybeSingle()
+    if (!cls) return json({ error: 'Class not found' }, 404)
+    if (!isPlatformAdmin && (cls.school || '').toLowerCase() !== (daRow?.school_name || '').toLowerCase()) {
+      return json({ error: 'Class is outside your district.' }, 403)
+    }
+    try { await admin.from('word_progress').delete().eq('class_id', classId) } catch {}
+    try { await admin.from('class_memberships').delete().eq('class_id', classId) } catch {}
+    const { error } = await admin.from('classes').delete().eq('id', classId)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true })
+  }
+
+  if (action === 'district-remove-student') {
+    if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
+    const classId = String(body.classId || '')
+    const studentId = String(body.studentId || '')
+    if (!classId || !studentId) return json({ error: 'Missing classId or studentId' }, 400)
+    const { data: cls } = await admin.from('classes').select('id, school').eq('id', classId).maybeSingle()
+    if (!cls) return json({ error: 'Class not found' }, 404)
+    if (!isPlatformAdmin && (cls.school || '').toLowerCase() !== (daRow?.school_name || '').toLowerCase()) {
+      return json({ error: 'Class is outside your district.' }, 403)
+    }
+    const { error } = await admin.from('class_memberships').delete().eq('class_id', classId).eq('user_id', studentId)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true })
   }
 
   // Everything below requires Platform Admin

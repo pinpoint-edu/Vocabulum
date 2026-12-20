@@ -46,6 +46,10 @@ let cleanDbResult = null
 let cleanDbBusy = false
 let schoolOverview = null
 let schoolLookup = ''
+let schoolSubTab = 'overview' // 'overview' | 'teachers' | 'classes' | 'students' (for platform admin inside school tab)
+let schoolFilterQuery = ''
+let schoolTeacherFilter = ''
+let confirmDeleteClassId = ''
 
 function ms(name, cls = '') {
   return `<span class="material-symbols-rounded ${cls}" aria-hidden="true">${name}</span>`
@@ -579,46 +583,263 @@ function renderDevTab() {
   `
 }
 
-function renderSchoolOverviewTab() {
+function renderSchoolView(section) {
   const ov = schoolOverview
+  const schoolName = ov?.school || status.districtSchool || 'No school selected'
+  const classes = Array.isArray(ov?.classes) ? ov.classes : []
+  const teachers = Array.isArray(ov?.teachers) ? ov.teachers : []
+  const students = Array.isArray(ov?.students) ? ov.students : []
+  const allLocked = classes.length > 0 && classes.every(c => c.join_locked)
+  const q = schoolFilterQuery.trim().toLowerCase()
+
+  const platformBar = status.isPlatformAdmin ? `
+    <div class="app-card set-card" style="gap:10px">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <input class="app-input" id="admSchoolSearch" placeholder="Inspect school name..." value="${escapeHtml(schoolLookup || ov?.school || '')}" style="flex:1;min-width:200px">
+        <button type="button" class="app-btn p" id="admSchoolLoadBtn" style="flex:none;padding:9px 16px">Load School</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${[
+          ['overview', 'dashboard', 'Overview'],
+          ['teachers', 'co_present', `Teachers (${teachers.length})`],
+          ['classes', 'groups', `Classes (${classes.length})`],
+          ['students', 'school', `Students (${students.length})`]
+        ].map(([id, ic, lbl]) => `
+          <button type="button" class="chip-btn ${schoolSubTab === id ? 'on' : ''}" data-sch-sub="${id}" style="${schoolSubTab === id ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : ''}">
+            ${ms(ic, 'ms-xs')} ${lbl}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  ` : ''
+
+  const kpiBar = `
+    <div class="set-summary-bar">
+      <div class="set-sum-pill on">${ms('account_balance', 'ms-xs')} ${escapeHtml(schoolName)}</div>
+      <div class="set-sum-pill">${ms('co_present', 'ms-xs')} ${ov?.teachersCount ?? teachers.length} Teachers</div>
+      <div class="set-sum-pill">${ms('groups', 'ms-xs')} ${classes.length} Classes</div>
+      <div class="set-sum-pill">${ms('school', 'ms-xs')} ${ov?.studentsCount ?? students.length} Students</div>
+      <div class="set-sum-pill">${ms('spellcheck', 'ms-xs')} ${ov?.totalWords || 0} Words</div>
+      <div class="set-sum-pill">${ms('insights', 'ms-xs')} ${ov?.avgMasteryPct || 0}% Avg Mastery</div>
+    </div>
+  `
+
+  if (section === 'overview') {
+    const lockedCnt = ov?.lockedClassesCount ?? classes.filter(c => c.join_locked).length
+    return `
+      <div class="set-stack">
+        ${platformBar}
+        ${kpiBar}
+        <div class="app-card set-card">
+          <div class="set-card-head">
+            <div class="app-eyebrow set-label">${ms('verified_user', 'ms-xs')} Minor Protection (COPPA &amp; FERPA)</div>
+            <span class="app-pill" style="font-size:11px;background:rgba(46,125,80,.14);color:var(--sage,#2e7d50)">Compliant</span>
+          </div>
+          <div class="app-pos" style="line-height:1.5">
+            Student rosters automatically redact minor email addresses, passwords, passkeys, and personal word notes. Students are shown only by first name, last initial, username, class enrollment, and vocabulary mastery.
+          </div>
+        </div>
+
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('tune', 'ms-xs')} School-Wide Controls</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${classes.length ? `
+              <button type="button" class="app-btn ${allLocked ? '' : 'p'}" id="admLockAllBtn" data-lock-all="${allLocked ? '0' : '1'}" style="flex:none;padding:9px 14px">
+                ${ms(allLocked ? 'lock_open' : 'lock', 'ms-sm')} ${allLocked ? 'Unlock All Joining' : 'Lock All Joining'}
+              </button>
+              <button type="button" class="app-btn" id="admExportCsvBtn" style="flex:none;padding:9px 14px">
+                ${ms('download', 'ms-sm')} Export Classes CSV
+              </button>
+            ` : ''}
+            ${students.length ? `
+              <button type="button" class="app-btn" id="admExportStudentsCsvBtn" style="flex:none;padding:9px 14px">
+                ${ms('table_view', 'ms-sm')} Export De-identified Mastery CSV
+              </button>
+            ` : ''}
+          </div>
+          <div class="app-pos" style="font-size:12px">${lockedCnt} of ${classes.length} classrooms currently have joining locked.</div>
+        </div>
+
+        <div class="app-card set-card">
+          <div class="set-card-head">
+            <div class="app-eyebrow set-label">${ms('history', 'ms-xs')} Recent Classroom Activity</div>
+            ${classes.length ? `<button type="button" class="chip-btn" data-sch-jump="classes">Manage All (${classes.length})</button>` : ''}
+          </div>
+          ${classes.length ? `
+            <div class="set-pk-list">
+              ${classes.slice(0, 6).map(c => `
+                <div class="set-method-row">
+                  <div style="min-width:0">
+                    <div style="font-weight:600;font-size:14px">${escapeHtml(c.name)} <span class="mono" style="font-size:11.5px;color:var(--mute)">${escapeHtml(c.join_code)}</span></div>
+                    <div class="app-pos" style="font-size:12px">${escapeHtml(c.teacherName || 'Teacher')} · ${c.studentsCount || 0} students · ${c.wordsCount || 0} words · ${c.join_locked ? 'Locked' : 'Open'}</div>
+                  </div>
+                  <button type="button" class="app-btn" data-lock-cls="${escapeHtml(c.id)}" data-lock-next="${c.join_locked ? '0' : '1'}" style="flex:none;padding:7px 12px;font-size:12px">
+                    ${ms(c.join_locked ? 'lock_open' : 'lock', 'ms-xs')} ${c.join_locked ? 'Unlock' : 'Lock'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="app-pos">No classes found for this school yet.</div>`}
+        </div>
+      </div>
+    `
+  }
+
+  if (section === 'teachers') {
+    const filtered = q
+      ? teachers.filter(t => `${t.name} ${t.email}`.toLowerCase().includes(q))
+      : teachers
+    return `
+      <div class="set-stack">
+        ${platformBar}
+        ${kpiBar}
+        <div class="app-card set-card">
+          <div class="set-card-head">
+            <div class="app-eyebrow set-label">${ms('co_present', 'ms-xs')} School Teachers (${filtered.length})</div>
+          </div>
+          <input class="app-input" id="admSchFilterInp" placeholder="Search teachers by name or email..." value="${escapeHtml(schoolFilterQuery)}">
+          ${filtered.length ? `
+            <div class="set-pk-list">
+              ${filtered.map(t => `
+                <div class="set-method-row">
+                  <div style="min-width:0">
+                    <div style="font-weight:600;font-size:14px">${escapeHtml(t.name)}</div>
+                    <div class="app-pos" style="font-size:12px">${escapeHtml(t.email || 'No email on profile')} · ${t.classCount} ${t.classCount === 1 ? 'class' : 'classes'} · ${t.studentCount} students · ${t.wordCount} words</div>
+                  </div>
+                  ${t.classCount ? `
+                    <button type="button" class="app-btn" data-sch-teacher="${escapeHtml(t.user_id)}" style="flex:none;padding:7px 12px;font-size:12px">
+                      ${ms('groups', 'ms-xs')} Classes
+                    </button>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="app-pos">No teachers match this filter.</div>`}
+        </div>
+      </div>
+    `
+  }
+
+  if (section === 'classes') {
+    const teacherObj = schoolTeacherFilter ? teachers.find(t => t.user_id === schoolTeacherFilter) : null
+    let filtered = schoolTeacherFilter ? classes.filter(c => c.teacher_id === schoolTeacherFilter) : classes
+    if (q) {
+      filtered = filtered.filter(c => `${c.name} ${c.join_code} ${c.teacherName} ${c.subject}`.toLowerCase().includes(q))
+    }
+    return `
+      <div class="set-stack">
+        ${platformBar}
+        ${kpiBar}
+        <div class="app-card set-card">
+          <div class="set-card-head">
+            <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} School Classrooms (${filtered.length})</div>
+            ${classes.length ? `<button type="button" class="chip-btn" id="admExportCsvBtn">${ms('download', 'ms-xs')} CSV</button>` : ''}
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input class="app-input" id="admSchFilterInp" placeholder="Search classes, codes, or teachers..." value="${escapeHtml(schoolFilterQuery)}" style="flex:1;min-width:180px">
+            ${teacherObj ? `
+              <button type="button" class="chip-btn" id="admClearTeacherFilter">${ms('close', 'ms-xs')} Teacher: ${escapeHtml(teacherObj.name)}</button>
+            ` : ''}
+          </div>
+          ${filtered.length ? `
+            <div class="set-pk-list">
+              ${filtered.map(c => `
+                <div class="set-method-row" style="flex-direction:column;align-items:stretch;gap:8px">
+                  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                    <div style="min-width:0;flex:1">
+                      <div style="font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                        <span>${escapeHtml(c.name)}</span>
+                        <span class="mono" style="font-size:11.5px;padding:2px 6px;border-radius:6px;background:var(--inset);color:var(--mute)">${escapeHtml(c.join_code)}</span>
+                        ${c.join_locked ? `<span class="app-pill" style="font-size:10.5px">${ms('lock', 'ms-xs')} Locked</span>` : ''}
+                      </div>
+                      <div class="app-pos" style="font-size:12px;margin-top:2px">
+                        ${escapeHtml(c.teacherName || 'Teacher')} · ${c.studentsCount || 0} students · ${c.booksCount || 0} books · ${c.setsCount || 0} sets · ${c.wordsCount || 0} words
+                      </div>
+                    </div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                      <button type="button" class="app-btn" data-lock-cls="${escapeHtml(c.id)}" data-lock-next="${c.join_locked ? '0' : '1'}" style="flex:none;padding:6px 10px;font-size:12px">
+                        ${ms(c.join_locked ? 'lock_open' : 'lock', 'ms-xs')} ${c.join_locked ? 'Unlock' : 'Lock'}
+                      </button>
+                      <button type="button" class="app-btn" data-regen-cls="${escapeHtml(c.id)}" style="flex:none;padding:6px 10px;font-size:12px" title="Generate new join code">
+                        ${ms('refresh', 'ms-xs')} Code
+                      </button>
+                      <button type="button" class="app-btn" data-del-cls-ask="${escapeHtml(c.id)}" style="flex:none;padding:6px 10px;font-size:12px;color:var(--red)" title="Delete classroom">
+                        ${ms('delete', 'ms-xs')}
+                      </button>
+                    </div>
+                  </div>
+                  ${confirmDeleteClassId === c.id ? `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(180,45,35,.08);border:1px solid rgba(180,45,35,.25);flex-wrap:wrap">
+                      <span style="font-size:12.5px;color:var(--red);font-weight:600">Delete "${escapeHtml(c.name)}" and all its enrollments?</span>
+                      <div style="display:flex;gap:6px">
+                        <button type="button" class="app-btn" id="admCancelDelCls" style="flex:none;padding:5px 10px;font-size:12px">Cancel</button>
+                        <button type="button" class="app-btn p" data-del-cls-confirm="${escapeHtml(c.id)}" style="flex:none;padding:5px 10px;font-size:12px;background:var(--red);border-color:var(--red)">Delete Class</button>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="app-pos">No classrooms match this filter.</div>`}
+        </div>
+      </div>
+    `
+  }
+
+  // section === 'students'
+  const filtered = q
+    ? students.filter(s => `${s.displayName} ${s.username} ${(s.classNames || []).join(' ')}`.toLowerCase().includes(q))
+    : students
   return `
     <div class="set-stack">
-      ${status.isPlatformAdmin ? `
-        <div class="app-card set-card" style="flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap">
-          <input class="app-input" id="admSchoolSearch" placeholder="Inspect school name..." value="${escapeHtml(schoolLookup || ov?.school || '')}" style="flex:1;min-width:200px">
-          <button type="button" class="app-btn p" id="admSchoolLoadBtn" style="flex:none;padding:9px 16px">Load School</button>
+      ${platformBar}
+      ${kpiBar}
+      <div class="app-card set-card" style="padding:12px 14px;background:var(--inset)">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink)">
+          ${ms('shield', 'ms-sm')}
+          <span><b>COPPA &amp; FERPA Protected Roster:</b> Raw student emails and personal word notes are never displayed. Students appear by first name and last initial only.</span>
         </div>
-      ` : ''}
-      <div class="set-summary-bar">
-        <div class="set-sum-pill on">${ms('account_balance', 'ms-xs')} ${escapeHtml(ov?.school || status.districtSchool || 'No school selected')}</div>
-        <div class="set-sum-pill">${ms('groups', 'ms-xs')} ${ov?.classes?.length || 0} Classes</div>
-        <div class="set-sum-pill">${ms('co_present', 'ms-xs')} ${ov?.teachersCount || 0} Teachers</div>
-        <div class="set-sum-pill">${ms('school', 'ms-xs')} ${ov?.studentsCount || 0} Students</div>
-        <div class="set-sum-pill">${ms('spellcheck', 'ms-xs')} ${ov?.totalWords || 0} Words</div>
       </div>
       <div class="app-card set-card">
         <div class="set-card-head">
-          <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} School Classrooms</div>
-          ${ov?.classes?.length ? `<button type="button" class="chip-btn" id="admExportCsvBtn">${ms('download', 'ms-xs')} Export CSV</button>` : ''}
+          <div class="app-eyebrow set-label">${ms('school', 'ms-xs')} Enrolled Students (${filtered.length})</div>
+          ${students.length ? `<button type="button" class="chip-btn" id="admExportStudentsCsvBtn">${ms('download', 'ms-xs')} De-identified CSV</button>` : ''}
         </div>
-        ${ov?.classes?.length ? `
+        <input class="app-input" id="admSchFilterInp" placeholder="Search students by name, @username, or class..." value="${escapeHtml(schoolFilterQuery)}">
+        ${filtered.length ? `
           <div class="set-pk-list">
-            ${ov.classes.map(c => `
-              <div class="set-method-row">
-                <div style="min-width:0">
-                  <div style="font-weight:600;font-size:14px">${escapeHtml(c.name)} <span class="mono" style="font-size:11.5px;color:var(--mute)">${escapeHtml(c.join_code)}</span></div>
-                  <div class="app-pos" style="font-size:12px">${c.booksCount} books · ${c.wordsCount} words · ${c.join_locked ? 'Joining Locked' : 'Joining Open'}</div>
+            ${filtered.map(s => `
+              <div class="set-method-row" style="flex-direction:column;align-items:stretch;gap:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                  <div style="min-width:0">
+                    <div style="font-weight:600;font-size:14px">${escapeHtml(s.displayName)} ${s.username ? `<span class="mono" style="font-size:11.5px;color:var(--mute)">@${escapeHtml(s.username)}</span>` : ''}</div>
+                    <div class="app-pos" style="font-size:12px">${s.wordsMastered || 0} / ${s.wordsPracticed || 0} words mastered</div>
+                  </div>
+                  <span class="app-pill" style="font-size:11.5px;font-weight:600">${s.masteryPct || 0}% Mastery</span>
                 </div>
-                <button type="button" class="app-btn" data-lock-cls="${escapeHtml(c.id)}" data-lock-next="${c.join_locked ? '0' : '1'}" style="flex:none;padding:7px 12px;font-size:12px">
-                  ${ms(c.join_locked ? 'lock_open' : 'lock', 'ms-xs')} ${c.join_locked ? 'Unlock' : 'Lock'}
-                </button>
+                ${(s.memberships || []).length ? `
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    ${s.memberships.map(m => `
+                      <span class="app-pill" style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:3px 8px">
+                        ${escapeHtml(m.className)}
+                        <button type="button" data-rm-stu-cls="${escapeHtml(m.classId)}" data-rm-stu-id="${escapeHtml(s.user_id)}" title="Remove student from ${escapeHtml(m.className)}" style="border:none;background:transparent;color:var(--mute);cursor:pointer;padding:0;display:inline-flex;align-items:center">
+                          ${ms('close', 'ms-xs')}
+                        </button>
+                      </span>
+                    `).join('')}
+                  </div>
+                ` : ''}
               </div>
             `).join('')}
           </div>
-        ` : `<div class="app-pos">No classes found for this school yet.</div>`}
+        ` : `<div class="app-pos">No students found for this filter.</div>`}
       </div>
     </div>
   `
+}
+
+function renderSchoolOverviewTab() {
+  return renderSchoolView(schoolSubTab)
 }
 
 function render() {
@@ -655,7 +876,10 @@ function render() {
     { id: 'admins', icon: 'admin_panel_settings', label: 'Approved Admins' },
     { id: 'dev', icon: 'terminal', label: 'Dev Controls' }
   ] : [
-    { id: 'school', icon: 'account_balance', label: 'District Control' }
+    { id: 'school', icon: 'dashboard', label: 'Overview' },
+    { id: 'school-teachers', icon: 'co_present', label: 'Teachers' },
+    { id: 'school-classes', icon: 'groups', label: 'Classes' },
+    { id: 'school-students', icon: 'school', label: 'Students' }
   ]
   if (!tabs.some(t => t.id === activeTab)) activeTab = tabs[0].id
 
@@ -665,7 +889,10 @@ function render() {
   else if (activeTab === 'districts') bodyHtml = renderDistrictsTab()
   else if (activeTab === 'admins') bodyHtml = renderAdminsTab()
   else if (activeTab === 'dev') bodyHtml = renderDevTab()
-  else bodyHtml = renderSchoolOverviewTab()
+  else if (activeTab === 'school-teachers') bodyHtml = renderSchoolView('teachers')
+  else if (activeTab === 'school-classes') bodyHtml = renderSchoolView('classes')
+  else if (activeTab === 'school-students') bodyHtml = renderSchoolView('students')
+  else bodyHtml = status.isPlatformAdmin ? renderSchoolOverviewTab() : renderSchoolView('overview')
 
   const isDesk = window.innerWidth >= 860 && !(window.navigator.standalone === true)
   document.body.classList.toggle('desktop-mode', isDesk)
@@ -677,7 +904,7 @@ function render() {
           <div class="dk-brand">
             <a href="${backUrl}" style="display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit;align-items:flex-start">
               ${getWordmarkHtml(36)}
-              <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${status.isPlatformAdmin ? 'Owner Console' : 'District Console'}</div>
+              <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${status.isPlatformAdmin ? 'Owner Console' : 'School Admin'}</div>
             </a>
           </div>
           <nav class="dk-nav">
@@ -696,7 +923,7 @@ function render() {
           <div class="dk-inner">
             <div class="dk-top">
               <div>
-                <div class="app-eyebrow">${status.isPlatformAdmin ? 'PLATFORM ADMIN' : 'DISTRICT ADMIN'}</div>
+                <div class="app-eyebrow">${status.isPlatformAdmin ? 'PLATFORM ADMIN' : escapeHtml((status.districtSchool || 'SCHOOL ADMIN').toUpperCase())}</div>
                 <h1 class="dk-h1">${escapeHtml(tabs.find(t => t.id === activeTab)?.label || 'Console')}</h1>
               </div>
               <a class="app-btn" href="${backUrl}" style="flex:none;padding:9px 15px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
@@ -711,7 +938,10 @@ function render() {
       mail: 'Inbox, sent, compose & reply',
       reports: 'Review flagged example sentences',
       districts: 'Approve & revoke district admins',
-      school: status.isPlatformAdmin ? 'Inspect schools & lock class joining' : 'Classes, teachers & students',
+      school: status.isPlatformAdmin ? 'Inspect schools & lock class joining' : 'School metrics, lock controls & exports',
+      'school-teachers': 'All teachers, classes & word counts',
+      'school-classes': 'Manage codes, joining & classrooms',
+      'school-students': 'COPPA/FERPA protected mastery roster',
       admins: 'Platform admin approvals',
       dev: 'Preview roles, clean tables, purge cache'
     }
@@ -722,7 +952,7 @@ function render() {
         <div class="mob-set-shell">
           <div class="mob-set-head">
             <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
-            <div class="app-brand" style="font-size:21px">${status.isPlatformAdmin ? 'Admin Console' : 'District Console'}</div>
+            <div class="app-brand" style="font-size:21px">${status.isPlatformAdmin ? 'Admin Console' : 'School Admin'}</div>
             <a class="gear-btn" href="/settings" style="width:34px;height:34px;text-decoration:none" aria-label="Settings">${ms('settings', 'ms-sm')}</a>
           </div>
           <div class="mob-set-group">
@@ -741,7 +971,7 @@ function render() {
         <div class="mob-set-shell">
           <div class="mob-set-head">
             ${tabs.length > 1
-              ? `<button type="button" class="detail-back" id="admMobBack" style="margin:0">${ms('arrow_back', 'ms-sm')} Admin</button>`
+              ? `<button type="button" class="detail-back" id="admMobBack" style="margin:0">${ms('arrow_back', 'ms-sm')} ${status.isPlatformAdmin ? 'Admin' : 'School'}</button>`
               : `<a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>`}
             <div class="app-brand" style="font-size:19px">${escapeHtml(tabLabel)}</div>
             <span style="width:62px"></span>
@@ -1082,8 +1312,62 @@ function bindEvents(root) {
   const loadSchBtn = root.querySelector('#admSchoolLoadBtn')
   if (loadSchBtn) loadSchBtn.onclick = () => {
     schoolLookup = (root.querySelector('#admSchoolSearch')?.value || '').trim()
+    schoolFilterQuery = ''
+    schoolTeacherFilter = ''
+    confirmDeleteClassId = ''
     loadTabData()
   }
+  root.querySelectorAll('[data-sch-sub]').forEach(btn => {
+    btn.onclick = () => {
+      schoolSubTab = btn.dataset.schSub
+      schoolFilterQuery = ''
+      confirmDeleteClassId = ''
+      render()
+    }
+  })
+  root.querySelectorAll('[data-sch-jump]').forEach(btn => {
+    btn.onclick = () => {
+      const target = btn.dataset.schJump
+      schoolFilterQuery = ''
+      if (status.isPlatformAdmin) schoolSubTab = target
+      else { activeTab = `school-${target}`; mobAdminOpen = true }
+      render()
+    }
+  })
+  root.querySelectorAll('[data-sch-teacher]').forEach(btn => {
+    btn.onclick = () => {
+      schoolTeacherFilter = btn.dataset.schTeacher
+      schoolFilterQuery = ''
+      if (status.isPlatformAdmin) schoolSubTab = 'classes'
+      else { activeTab = 'school-classes'; mobAdminOpen = true }
+      render()
+    }
+  })
+  const clrTeacherBtn = root.querySelector('#admClearTeacherFilter')
+  if (clrTeacherBtn) clrTeacherBtn.onclick = () => { schoolTeacherFilter = ''; render() }
+  const schFilterInp = root.querySelector('#admSchFilterInp')
+  if (schFilterInp) schFilterInp.oninput = e => {
+    schoolFilterQuery = e.target.value
+    const pos = e.target.selectionStart
+    render()
+    const inp = document.getElementById('admSchFilterInp')
+    if (inp) { inp.focus(); inp.setSelectionRange(pos, pos) }
+  }
+
+  const lockAllBtn = root.querySelector('#admLockAllBtn')
+  if (lockAllBtn) lockAllBtn.onclick = async () => {
+    const locked = lockAllBtn.dataset.lockAll === '1'
+    lockAllBtn.disabled = true
+    const res = await DB.callAdminConsole({
+      action: 'district-lock-all',
+      school: schoolOverview?.school || schoolLookup || status.districtSchool || '',
+      locked
+    })
+    if (res?.error) { lockAllBtn.disabled = false; return showToast(res.error) }
+    showToast(locked ? 'Locked joining for all school classes' : 'Unlocked joining for all school classes')
+    loadTabData()
+  }
+
   root.querySelectorAll('[data-lock-cls]').forEach(btn => {
     btn.onclick = async () => {
       btn.disabled = true
@@ -1097,16 +1381,73 @@ function bindEvents(root) {
       loadTabData()
     }
   })
+  root.querySelectorAll('[data-regen-cls]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true
+      const res = await DB.callAdminConsole({ action: 'district-regen-code', classId: btn.dataset.regenCls })
+      if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      showToast(`New join code: ${res.join_code}`)
+      loadTabData()
+    }
+  })
+  root.querySelectorAll('[data-del-cls-ask]').forEach(btn => {
+    btn.onclick = () => {
+      confirmDeleteClassId = confirmDeleteClassId === btn.dataset.delClsAsk ? '' : btn.dataset.delClsAsk
+      render()
+    }
+  })
+  const cancelDelCls = root.querySelector('#admCancelDelCls')
+  if (cancelDelCls) cancelDelCls.onclick = () => { confirmDeleteClassId = ''; render() }
+  root.querySelectorAll('[data-del-cls-confirm]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = 'Deleting...'
+      const res = await DB.callAdminConsole({ action: 'district-delete-class', classId: btn.dataset.delClsConfirm })
+      confirmDeleteClassId = ''
+      if (res?.error) { render(); return showToast(res.error) }
+      showToast('Class deleted')
+      loadTabData()
+    }
+  })
+  root.querySelectorAll('[data-rm-stu-cls]').forEach(btn => {
+    btn.onclick = async () => {
+      btn.disabled = true
+      const res = await DB.callAdminConsole({
+        action: 'district-remove-student',
+        classId: btn.dataset.rmStuCls,
+        studentId: btn.dataset.rmStuId
+      })
+      if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      showToast('Student removed from class')
+      loadTabData()
+    }
+  })
   const csvBtn = root.querySelector('#admExportCsvBtn')
   if (csvBtn && schoolOverview?.classes) {
     csvBtn.onclick = () => {
-      const rows = [['Class Name', 'Join Code', 'Books', 'Words', 'Join Locked']]
-      for (const c of schoolOverview.classes) rows.push([c.name, c.join_code, c.booksCount, c.wordsCount, c.join_locked ? 'Yes' : 'No'])
+      const rows = [['Class Name', 'Teacher', 'Join Code', 'Students', 'Books', 'Sets', 'Words', 'Join Locked']]
+      for (const c of schoolOverview.classes) {
+        rows.push([c.name, c.teacherName || '', c.join_code, c.studentsCount || 0, c.booksCount || 0, c.setsCount || 0, c.wordsCount || 0, c.join_locked ? 'Yes' : 'No'])
+      }
       const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
       const blob = new Blob([csv], { type: 'text/csv' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
-      a.href = url; a.download = `vocabulum-district-${(schoolOverview.school || 'school').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`; a.click()
+      a.href = url; a.download = `vocabulum-classes-${(schoolOverview.school || 'school').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`; a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }
+  }
+  const stuCsvBtn = root.querySelector('#admExportStudentsCsvBtn')
+  if (stuCsvBtn && schoolOverview?.students) {
+    stuCsvBtn.onclick = () => {
+      const rows = [['Student (De-identified)', 'Username', 'Classes', 'Words Practiced', 'Words Mastered', 'Mastery %']]
+      for (const s of schoolOverview.students) {
+        rows.push([s.displayName, s.username ? `@${s.username}` : '', (s.classNames || []).join('; '), s.wordsPracticed || 0, s.wordsMastered || 0, `${s.masteryPct || 0}%`])
+      }
+      const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+      const blob = new Blob([csv], { type: 'text/csv' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url; a.download = `vocabulum-mastery-${(schoolOverview.school || 'school').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`; a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     }
   }

@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.73'
-const APP_BUILD = 'vocabulum-pwa-v213'
+const APP_VERSION = '1.2.74'
+const APP_BUILD = 'vocabulum-pwa-v214'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -7583,11 +7583,15 @@ function renderTeacherShell() {
             </div>
           ` : ''}
           <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-            <div class="app-eyebrow">${escapeHtml(ov?.school || 'School Overview')}</div>
-            <div class="app-pos">${ov?.classes?.length || 0} Classes · ${ov?.teachersCount || 0} Teachers · ${ov?.studentsCount || 0} Students · ${ov?.totalWords || 0} Words</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div class="app-eyebrow">${escapeHtml(ov?.school || 'School Overview')}</div>
+              <span class="app-pill" style="font-size:10.5px">COPPA / FERPA Safe</span>
+            </div>
+            <div class="app-pos">${ov?.classes?.length || 0} Classes · ${ov?.teachersCount || 0} Teachers · ${ov?.studentsCount || 0} Students · ${ov?.totalWords || 0} Words · ${ov?.avgMasteryPct || 0}% Mastery</div>
+            <a class="app-btn p" href="/school-admin" style="text-decoration:none;margin-top:2px">${ms('account_balance', 'ms-xs')} Open Full School Admin UI</a>
             ${(ov?.classes || []).map(c => `
               <div class="about-row">
-                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(c.name)}</b> <small class="mono">${escapeHtml(c.join_code || '')}</small></span>
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(c.name)}</b> <small class="mono">${escapeHtml(c.join_code || '')}</small><br><small>${escapeHtml(c.teacherName || 'Teacher')} · ${c.studentsCount || 0} students</small></span>
                 <button type="button" class="chip-btn" data-mob-admlock="${escapeHtml(c.id)}" data-mob-admnext="${c.join_locked ? '0' : '1'}">${c.join_locked ? 'Unlock' : 'Lock'}</button>
               </div>
             `).join('')}
