@@ -231,7 +231,7 @@ test('core smoke flow: login -> create class -> add word -> delete word -> delet
   }
 })
 
-test('phone unified shell & role switch: teacher -> student updates state, switches nav, and pushes to DB', async () => {
+test('phone role switch: teacher -> student updates state, hides teacher shell, and pushes to DB', async () => {
   const { dom, window, document, mockDb } = await bootApp('/login')
   try {
     // Sign in as teacher
@@ -240,15 +240,14 @@ test('phone unified shell & role switch: teacher -> student updates state, switc
     document.querySelector('#dkEntSignIn').click()
     await tick(60)
 
-    // Switch viewport to phone size and verify unified shell renders phone top/bottom bars
+    // Switch viewport to phone size and open Quick Settings
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
     window.dispatchEvent(new window.Event('resize'))
-    await tick(40)
+    await tick(30)
 
-    assert.equal(document.body.classList.contains('phone-mode'), true, 'body should enter phone-mode at 390px')
-    const mobSetBtn = document.querySelector('#dkMobSettingsBtn')
-    assert.ok(mobSetBtn, 'unified phone top bar Quick Settings button should render')
-    mobSetBtn.click()
+    const tSetBtn = document.querySelector('#tOpenSettingsBtn')
+    assert.ok(tSetBtn, 'teacher phone Quick Settings button should render')
+    tSetBtn.click()
     await tick(30)
 
     const swBtn = document.querySelector('#qsSwitchRoleBtn')
@@ -258,7 +257,7 @@ test('phone unified shell & role switch: teacher -> student updates state, switc
 
     const saved = JSON.parse(window.localStorage.getItem('vocabulum_pwa_v2'))
     assert.equal(saved.role, 'student', 'role should switch to student')
-    assert.ok(document.querySelector('[data-dk-nav="home"]'), 'unified phone shell should show student Home nav')
+    assert.equal(document.querySelector('#teacherShell').classList.contains('active'), false, 'teacher shell should hide on phone')
     assert.ok(mockDb._calls.pushedStates.includes('student'), 'role switch should push student role to DB immediately')
   } finally {
     dom.window.close()

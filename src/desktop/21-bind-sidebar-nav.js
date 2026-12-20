@@ -1,63 +1,3 @@
-  // Mobile top bar, drawer, and draggable floating pill dock bindings
-  const mobMenuBtn = shell.querySelector('#dkMobMenuBtn')
-  if (mobMenuBtn) mobMenuBtn.onclick = () => { dMobDrawerOpen = true; render() }
-  const mobDrawerBd = shell.querySelector('#dkMobDrawerBd')
-  if (mobDrawerBd) mobDrawerBd.onclick = () => { dMobDrawerOpen = false; render() }
-  const mobDrawerClose = shell.querySelector('#dkMobDrawerClose')
-  if (mobDrawerClose) mobDrawerClose.onclick = () => { dMobDrawerOpen = false; render() }
-  const mobSetBtn = shell.querySelector('#dkMobSettingsBtn')
-  if (mobSetBtn) mobSetBtn.onclick = openSettingsSheet
-  shell.querySelectorAll('[data-mob-href]').forEach(btn => {
-    btn.onclick = () => { window.location.href = btn.dataset.mobHref }
-  })
-  shell.querySelectorAll('[data-mob-open-set]').forEach(btn => {
-    btn.onclick = openSettingsSheet
-  })
-  const mobDock = shell.querySelector('#dkMobDock')
-  const mobPill = shell.querySelector('#dkMobDockPill')
-  if (mobDock && mobPill) {
-    const n = Number(mobDock.dataset.count) || 4
-    let dragging = false
-    let moved = false
-    let startX = 0
-    let targetIdx = 0
-    const idxFromClientX = clientX => {
-      const r = mobDock.getBoundingClientRect()
-      const innerW = Math.max(1, r.width - 10)
-      const rel = Math.max(0, Math.min(innerW - 1, clientX - r.left - 5))
-      return { idx: Math.max(0, Math.min(n - 1, Math.floor((rel / innerW) * n))), frac: Math.max(0, Math.min(n - 1, (rel / innerW) * n - 0.5)) }
-    }
-    const onStart = clientX => {
-      dragging = true
-      moved = false
-      startX = clientX
-      mobPill.classList.add('dragging')
-      const { idx } = idxFromClientX(clientX)
-      targetIdx = idx
-    }
-    const onMove = clientX => {
-      if (!dragging) return
-      if (Math.abs(clientX - startX) > 6) moved = true
-      const { idx, frac } = idxFromClientX(clientX)
-      targetIdx = idx
-      mobPill.style.transform = `translateX(${frac * 100}%) scale(1.04)`
-    }
-    const onEnd = () => {
-      if (!dragging) return
-      dragging = false
-      mobPill.classList.remove('dragging')
-      mobPill.style.transform = `translateX(${targetIdx * 100}%)`
-      if (moved) {
-        const targetBtn = mobDock.querySelector(`[data-mob-dock-idx="${targetIdx}"]`)
-        if (targetBtn) targetBtn.click()
-      }
-    }
-    mobDock.addEventListener('touchstart', e => { if (e.touches[0]) onStart(e.touches[0].clientX) }, { passive: true })
-    mobDock.addEventListener('touchmove', e => { if (e.touches[0]) onMove(e.touches[0].clientX) }, { passive: true })
-    mobDock.addEventListener('touchend', onEnd, { passive: true })
-    mobDock.addEventListener('touchcancel', onEnd, { passive: true })
-  }
-
   // Sidebar collapse toggle + nav bindings
   const sbToggle = shell.querySelector('#dkSidebarToggle')
   if (sbToggle) sbToggle.onclick = () => {
@@ -67,7 +7,6 @@
   }
   shell.querySelectorAll('[data-dk-nav]').forEach(btn => {
     btn.onclick = () => {
-      dMobDrawerOpen = false
       if (isTeacher) {
         state._deskTeacherTab = btn.dataset.dkNav
         if (btn.dataset.dkNav === 'classes') dOpenClassId = null
@@ -83,7 +22,6 @@
   })
   shell.querySelectorAll('[data-dk-sidecls]').forEach(btn => {
     btn.onclick = () => {
-      dMobDrawerOpen = false
       state._deskTeacherTab = 'classes'
       dOpenClassId = btn.dataset.dkSidecls
       dClassSubTab = 'books'

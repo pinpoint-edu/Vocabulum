@@ -2,9 +2,9 @@ function syncModeVisibility() {
   const desk = document.getElementById('desktopShell')
   const mob = document.getElementById('appShell')
   if (!desk || !mob) return
-  document.body.classList.add('desktop-mode')
-  document.body.classList.toggle('phone-mode', isPhoneViewport())
-  desk.classList.add('active')
+  const onDesktop = isDesktopViewport()
+  document.body.classList.toggle('desktop-mode', onDesktop)
+  desk.classList.toggle('active', onDesktop)
 }
 
 function render() {

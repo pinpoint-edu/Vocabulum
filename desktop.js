@@ -159,14 +159,9 @@ let dPdfScope = 'chapters' // 'chapters' | 'pages'
 let dPdfPagesInp = ''
 let dPdfSelectedChIdxs = new Set([0])
 let dWordCount = 10
-let dMobDrawerOpen = false
-
-function isPhoneViewport() {
-  return window.innerWidth < 860 || window.navigator.standalone === true
-}
 
 function isDesktopViewport() {
-  return true
+  return window.innerWidth >= 860 && !(window.navigator.standalone === true)
 }
 
 function isDesktopAuthed() {
@@ -314,157 +309,6 @@ function init(d) {
     syncModeVisibility()
     if (isDesktopViewport()) render()
   })
-
-  // Interactive 1:1 finger-tracking phone gestures (drawer, bottom sheets, detail overlay; no tab-swipe)
-  let gStartX = 0, gStartY = 0, gStartT = 0, gMode = '', gLocked = false
-  let gEl = null, gBd = null, gWidth = 244, gCurD = 0
-
-  document.addEventListener('touchstart', e => {
-    if (!isPhoneViewport() || !e.touches[0]) return
-    const t = e.touches[0]
-    gStartX = t.clientX
-    gStartY = t.clientY
-    gStartT = Date.now()
-    gMode = ''
-    gLocked = false
-    gEl = null
-    gBd = null
-    gCurD = 0
-
-    // 1. Bottom sheet live pull-down (with subtle upward rubber-band)
-    const bd = document.getElementById('sheetBackdrop')
-    if (bd && bd.classList.contains('open')) {
-      const sh = document.getElementById('sheet')
-      const sc = sh?.querySelector('.sheet-content')
-      const onGrab = Boolean(e.target?.closest?.('.sheet-grabber'))
-      if (sh && (onGrab || !sc || sc.scrollTop <= 2)) {
-        gMode = 'sheet'
-        gEl = sh
-        gBd = bd
-      }
-      return
-    }
-
-    // 2. Word detail overlay live left-edge swipe-back
-    const ov = document.getElementById('overlayView')
-    if (ov && ov.classList.contains('open')) {
-      if (gStartX <= 34) {
-        gMode = 'overlay-back'
-        gEl = ov
-        gWidth = Math.max(280, window.innerWidth)
-      }
-      return
-    }
-
-    if (e.target?.closest?.('.mob-dock, .cls-hscroll-row, input, textarea, select')) return
-
-    // 3. Slide-out drawer live edge-drag open / drag close
-    const sb = document.querySelector('#desktopShell .dk-sidebar')
-    const dbd = document.getElementById('dkMobDrawerBd')
-    if (!sb) return
-    gWidth = Math.max(200, sb.getBoundingClientRect().width || 244)
-    if (dMobDrawerOpen) {
-      gMode = 'drawer-close'
-      gEl = sb
-      gBd = dbd
-    } else if (gStartX <= 30) {
-      gMode = 'drawer-open'
-      gEl = sb
-      gBd = dbd
-    }
-  }, { passive: true })
-
-  document.addEventListener('touchmove', e => {
-    if (!gMode || !gEl || !e.touches[0]) return
-    const dx = e.touches[0].clientX - gStartX
-    const dy = e.touches[0].clientY - gStartY
-
-    if (!gLocked) {
-      if (Math.hypot(dx, dy) < 6) return
-      if (gMode === 'sheet') {
-        if (Math.abs(dy) < Math.abs(dx)) { gMode = ''; return }
-      } else {
-        if (Math.abs(dx) < Math.abs(dy)) { gMode = ''; return }
-      }
-      gLocked = true
-      gEl.style.transition = 'none'
-      if (gBd) gBd.style.transition = 'none'
-    }
-
-    if (gMode === 'sheet') {
-      const y = dy >= 0 ? dy : dy * 0.12
-      gCurD = dy
-      gEl.classList.add('dragging')
-      gEl.style.transform = `translateY(${y.toFixed(1)}px)`
-      if (gBd && dy >= 0) {
-        const prog = Math.max(0.15, 1 - dy / 340)
-        gBd.style.opacity = String(prog.toFixed(3))
-      }
-    } else if (gMode === 'drawer-open') {
-      const clamped = Math.max(0, Math.min(gWidth, dx))
-      gCurD = clamped
-      gEl.style.transform = `translateX(${(clamped - gWidth).toFixed(1)}px)`
-      if (gBd) {
-        gBd.style.pointerEvents = 'auto'
-        gBd.style.opacity = (clamped / gWidth).toFixed(3)
-      }
-    } else if (gMode === 'drawer-close') {
-      const clamped = Math.min(0, Math.max(-gWidth, dx))
-      gCurD = clamped
-      gEl.style.transform = `translateX(${clamped.toFixed(1)}px)`
-      if (gBd) {
-        gBd.style.opacity = Math.max(0, 1 + clamped / gWidth).toFixed(3)
-      }
-    } else if (gMode === 'overlay-back') {
-      const clamped = Math.max(0, dx)
-      gCurD = clamped
-      gEl.style.transform = `translateX(${clamped.toFixed(1)}px)`
-    }
-  }, { passive: true })
-
-  const finishGesture = () => {
-    if (!gMode) return
-    const dt = Math.max(16, Date.now() - gStartT)
-    if (gLocked && gEl) {
-      gEl.style.transition = ''
-      if (gBd) { gBd.style.transition = ''; gBd.style.opacity = ''; gBd.style.pointerEvents = '' }
-      if (gMode === 'sheet') {
-        gEl.classList.remove('dragging')
-        const vy = gCurD / dt
-        if (gCurD > 80 || vy > 0.55) {
-          gEl.style.transform = ''
-          document.getElementById('sheetBackdrop')?.classList.remove('open', 'fullscreen-mode')
-        } else {
-          gEl.style.transform = ''
-        }
-      } else if (gMode === 'drawer-open') {
-        const vx = gCurD / dt
-        gEl.style.transform = ''
-        dMobDrawerOpen = (gCurD > gWidth * 0.36 || vx > 0.45)
-        gEl.classList.toggle('mob-open', dMobDrawerOpen)
-        gBd?.classList.toggle('open', dMobDrawerOpen)
-      } else if (gMode === 'drawer-close') {
-        const vx = -gCurD / dt
-        gEl.style.transform = ''
-        dMobDrawerOpen = !((-gCurD) > gWidth * 0.32 || vx > 0.45)
-        gEl.classList.toggle('mob-open', dMobDrawerOpen)
-        gBd?.classList.toggle('open', dMobDrawerOpen)
-      } else if (gMode === 'overlay-back') {
-        const vx = gCurD / dt
-        gEl.style.transform = ''
-        if (gCurD > gWidth * 0.32 || vx > 0.5) {
-          gEl.querySelector('.detail-back')?.click()
-        }
-      }
-    }
-    gMode = ''
-    gLocked = false
-    gEl = null
-    gBd = null
-    gCurD = 0
-  }
-  document.addEventListener('touchend', finishGesture, { passive: true })
-  document.addEventListener('touchcancel', finishGesture, { passive: true })
   window.addEventListener('keydown', e => {
     if (!isDesktopViewport() || !deps) return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -533,9 +377,9 @@ function syncModeVisibility() {
   const desk = document.getElementById('desktopShell')
   const mob = document.getElementById('appShell')
   if (!desk || !mob) return
-  document.body.classList.add('desktop-mode')
-  document.body.classList.toggle('phone-mode', isPhoneViewport())
-  desk.classList.add('active')
+  const onDesktop = isDesktopViewport()
+  document.body.classList.toggle('desktop-mode', onDesktop)
+  desk.classList.toggle('active', onDesktop)
 }
 
 function render() {
@@ -2822,8 +2666,7 @@ function render() {
     }
   }
 
-  const isPhone = isPhoneViewport()
-  const collapsed = !isPhone && !inSettings && Boolean(state.sidebarCollapsed)
+  const collapsed = !inSettings && Boolean(state.sidebarCollapsed)
   const themeLabel = (state.theme || 'system')[0].toUpperCase() + (state.theme || 'system').slice(1)
   const settingsNavItems = [
     { id: 'account', icon: 'person', label: 'Account' },
@@ -2834,28 +2677,17 @@ function render() {
   ]
 
   shell.innerHTML = `
-    ${isPhone ? `
-      <header class="mob-top-bar">
-        <button type="button" class="mob-icon-btn" id="dkMobMenuBtn" aria-label="Open menu">${ms('menu', 'ms-sm')}</button>
-        <div class="mob-top-wm">${getWordmarkHtml(28)}</div>
-        <button type="button" class="mob-icon-btn" id="dkMobSettingsBtn" aria-label="Quick Settings">${ms('settings', 'ms-sm')}</button>
-      </header>
-      <div class="mob-drawer-bd ${dMobDrawerOpen ? 'open' : ''}" id="dkMobDrawerBd"></div>
-    ` : ''}
-    <aside class="dk-sidebar ${collapsed ? 'collapsed' : ''} ${isPhone && dMobDrawerOpen ? 'mob-open' : ''}">
+    <aside class="dk-sidebar ${collapsed ? 'collapsed' : ''}">
       <div class="dk-brand">
         ${collapsed ? `
           <button class="dk-logo-btn" id="dkSidebarToggle" data-tip="Expand Sidebar" aria-label="Expand Sidebar">
             <img src="${getSealLogoUrl(192)}" alt="Vocabulum" style="border:none;border-radius:0;background:transparent">
             <span class="dk-logo-overlay">${ms('left_panel_open', 'ms-sm')}</span>
           </button>
-        ` : (inSettings || isPhone ? `
-          <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px">
-            <div style="display:flex;flex-direction:column;gap:3px;min-width:0;align-items:flex-start">
-              ${getWordmarkHtml(34)}
-              <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${isTeacher ? 'Teacher Studio' : (isPhone ? 'Vocabulary' : 'for Desktop')}</div>
-            </div>
-            ${isPhone ? `<button type="button" class="mob-icon-btn" id="dkMobDrawerClose" aria-label="Close menu">${ms('close', 'ms-sm')}</button>` : ''}
+        ` : (inSettings ? `
+          <div style="display:flex;flex-direction:column;gap:3px;min-width:0;align-items:flex-start">
+            ${getWordmarkHtml(36)}
+            <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
           </div>
         ` : `
           <div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1;align-items:flex-start">
@@ -2947,38 +2779,6 @@ function render() {
     <main class="dk-main">
       <div class="dk-inner">${mainHtml}</div>
     </main>
-    ${isPhone ? (() => {
-      const adm = deps.getAdminStatus ? deps.getAdminStatus() : null
-      const hasAdmin = Boolean(adm && (adm.isPlatformAdmin || adm.isDistrictAdmin))
-      const tClasses = isTeacher ? getTeacherClasses() : []
-      const hasOpenTeacherClass = isTeacher && activeTab === 'classes' && Boolean(dOpenClassId && tClasses.some(c => c.id === dOpenClassId))
-      const dockItems = isTeacher
-        ? [
-            { kind: 'nav', id: 'classes', icon: 'groups', label: 'Classes', on: activeTab === 'classes' && !hasOpenTeacherClass },
-            { kind: 'nav', id: 'add', icon: 'add_circle', label: 'Create', on: activeTab === 'add' },
-            hasAdmin
-              ? { kind: 'href', href: '/admin', icon: 'admin_panel_settings', label: 'Admin', on: false }
-              : { kind: 'settings', icon: 'settings', label: 'Settings', on: inSettings }
-          ]
-        : [
-            { kind: 'nav', id: 'home', icon: 'home', label: 'Home', on: activeTab === 'home' },
-            { kind: 'nav', id: 'saved', icon: 'bookmark', label: 'Saved', on: activeTab === 'saved' },
-            { kind: 'nav', id: 'curriculum', icon: 'groups', label: 'Classes', on: activeTab === 'curriculum' },
-            { kind: 'nav', id: 'profile', icon: 'person', label: 'Profile', on: activeTab === 'profile', avatar: state.profile.avatar || '' }
-          ]
-      const onIdx = Math.max(0, dockItems.findIndex(x => x.on))
-      return `
-        <nav class="mob-dock" id="dkMobDock" data-count="${dockItems.length}" style="--dock-n:${dockItems.length}" aria-label="Navigation">
-          <div class="mob-dock-pill" id="dkMobDockPill" style="transform:translateX(${onIdx * 100}%)"></div>
-          ${dockItems.map((it, i) => `
-            <button type="button" class="mob-dock-btn ${it.on ? 'on' : ''}" data-mob-dock-idx="${i}" ${it.kind === 'nav' ? `data-dk-nav="${it.id}"` : (it.kind === 'href' ? `data-mob-href="${it.href}"` : 'data-mob-open-set="1"')} aria-label="${escapeHtml(it.label)}">
-              ${it.avatar ? `<span class="mob-dock-av"><img src="${escapeHtml(it.avatar)}" alt=""></span>` : ms(it.icon, 'ms-sm')}
-              <span>${escapeHtml(it.label)}</span>
-            </button>
-          `).join('')}
-        </nav>
-      `
-    })() : ''}
     ${dFullscreenCode ? `
       <div class="dk-code-fs" id="dkCodeFsOverlay">
         <div class="dk-code-fs-top">
@@ -3004,66 +2804,6 @@ function render() {
     ` : ''}
   `
 
-  // Mobile top bar, drawer, and draggable floating pill dock bindings
-  const mobMenuBtn = shell.querySelector('#dkMobMenuBtn')
-  if (mobMenuBtn) mobMenuBtn.onclick = () => { dMobDrawerOpen = true; render() }
-  const mobDrawerBd = shell.querySelector('#dkMobDrawerBd')
-  if (mobDrawerBd) mobDrawerBd.onclick = () => { dMobDrawerOpen = false; render() }
-  const mobDrawerClose = shell.querySelector('#dkMobDrawerClose')
-  if (mobDrawerClose) mobDrawerClose.onclick = () => { dMobDrawerOpen = false; render() }
-  const mobSetBtn = shell.querySelector('#dkMobSettingsBtn')
-  if (mobSetBtn) mobSetBtn.onclick = openSettingsSheet
-  shell.querySelectorAll('[data-mob-href]').forEach(btn => {
-    btn.onclick = () => { window.location.href = btn.dataset.mobHref }
-  })
-  shell.querySelectorAll('[data-mob-open-set]').forEach(btn => {
-    btn.onclick = openSettingsSheet
-  })
-  const mobDock = shell.querySelector('#dkMobDock')
-  const mobPill = shell.querySelector('#dkMobDockPill')
-  if (mobDock && mobPill) {
-    const n = Number(mobDock.dataset.count) || 4
-    let dragging = false
-    let moved = false
-    let startX = 0
-    let targetIdx = 0
-    const idxFromClientX = clientX => {
-      const r = mobDock.getBoundingClientRect()
-      const innerW = Math.max(1, r.width - 10)
-      const rel = Math.max(0, Math.min(innerW - 1, clientX - r.left - 5))
-      return { idx: Math.max(0, Math.min(n - 1, Math.floor((rel / innerW) * n))), frac: Math.max(0, Math.min(n - 1, (rel / innerW) * n - 0.5)) }
-    }
-    const onStart = clientX => {
-      dragging = true
-      moved = false
-      startX = clientX
-      mobPill.classList.add('dragging')
-      const { idx } = idxFromClientX(clientX)
-      targetIdx = idx
-    }
-    const onMove = clientX => {
-      if (!dragging) return
-      if (Math.abs(clientX - startX) > 6) moved = true
-      const { idx, frac } = idxFromClientX(clientX)
-      targetIdx = idx
-      mobPill.style.transform = `translateX(${frac * 100}%) scale(1.04)`
-    }
-    const onEnd = () => {
-      if (!dragging) return
-      dragging = false
-      mobPill.classList.remove('dragging')
-      mobPill.style.transform = `translateX(${targetIdx * 100}%)`
-      if (moved) {
-        const targetBtn = mobDock.querySelector(`[data-mob-dock-idx="${targetIdx}"]`)
-        if (targetBtn) targetBtn.click()
-      }
-    }
-    mobDock.addEventListener('touchstart', e => { if (e.touches[0]) onStart(e.touches[0].clientX) }, { passive: true })
-    mobDock.addEventListener('touchmove', e => { if (e.touches[0]) onMove(e.touches[0].clientX) }, { passive: true })
-    mobDock.addEventListener('touchend', onEnd, { passive: true })
-    mobDock.addEventListener('touchcancel', onEnd, { passive: true })
-  }
-
   // Sidebar collapse toggle + nav bindings
   const sbToggle = shell.querySelector('#dkSidebarToggle')
   if (sbToggle) sbToggle.onclick = () => {
@@ -3073,7 +2813,6 @@ function render() {
   }
   shell.querySelectorAll('[data-dk-nav]').forEach(btn => {
     btn.onclick = () => {
-      dMobDrawerOpen = false
       if (isTeacher) {
         state._deskTeacherTab = btn.dataset.dkNav
         if (btn.dataset.dkNav === 'classes') dOpenClassId = null
@@ -3089,7 +2828,6 @@ function render() {
   })
   shell.querySelectorAll('[data-dk-sidecls]').forEach(btn => {
     btn.onclick = () => {
-      dMobDrawerOpen = false
       state._deskTeacherTab = 'classes'
       dOpenClassId = btn.dataset.dkSidecls
       dClassSubTab = 'books'

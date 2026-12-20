@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.67'
-const APP_BUILD = 'vocabulum-pwa-v207'
+const APP_VERSION = '1.2.68'
+const APP_BUILD = 'vocabulum-pwa-v208'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -7064,15 +7064,22 @@ function renderTeacherShell() {
               </div>
             ` : `<div class="app-card"><div class="app-pos">No books assigned to ${escapeHtml(openTCls.name)} yet.</div></div>`}
           ` : mobTeacherClsTab === 'words' ? `
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="app-eyebrow" style="color:var(--mute)">Class Words (${clsWords.length})</div>
+              <button class="chip-btn on" id="tOpenClsAddWord">+ Add Word</button>
+            </div>
             ${clsWords.length ? `
               <div class="app-list">
                 ${clsWords.map(w => `
-                  <div class="app-item" style="cursor:default">
-                    <div style="min-width:0">
+                  <div class="app-item" data-action="open-word" data-id="${escapeHtml(w.id)}" style="cursor:pointer">
+                    <div style="min-width:0;flex:1">
                       <div class="w" style="font-size:16px">${escapeHtml(w.word)} <span class="app-pos" style="font-weight:400">${escapeHtml(w.pos || '')}</span></div>
-                      <div class="s">${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}${w.source ? ' · ' + escapeHtml(w.source) : ''}</div>
+                      <div class="s">${escapeHtml(w.def || (w.synonyms || []).slice(0, 3).join(', '))}</div>
                     </div>
-                    <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                    <div style="display:flex;gap:5px;flex:none;align-items:center">
+                      <button type="button" class="speak-btn" data-action="edit-word-def" data-id="${escapeHtml(w.id)}" style="width:30px;height:30px" aria-label="Edit word">${ms('edit', 'ms-xs')}</button>
+                      <button type="button" class="sq-del-btn icon-only" data-mob-delclsword="${escapeHtml(w.id)}" aria-label="Delete word">${ms('delete', 'ms-xs')}</button>
+                    </div>
                   </div>
                 `).join('')}
               </div>
@@ -7246,10 +7253,16 @@ function renderTeacherShell() {
     bodyHtml = `
       <div class="app-head">
         <div>
-          <div class="app-eyebrow">BOOK &amp; PARAGRAPH PICKER</div>
-          <div class="app-brand" style="font-size:26px">Add Book</div>
+          <div class="app-eyebrow">TEACHER STUDIO</div>
+          <div class="app-brand" style="font-size:26px">Create</div>
         </div>
       </div>
+      ${!tSelectedBook ? `
+        <div class="app-btns" style="margin-top:0">
+          <button type="button" class="app-btn" id="tCreateHubWord">${ms('spellcheck', 'ms-sm')} Create Word</button>
+          <button type="button" class="app-btn p" id="tCreateHubSet">${ms('style', 'ms-sm')} Create Set</button>
+        </div>
+      ` : ''}
       ${tSelectedBook ? `
         <button class="detail-back" id="tBackSearchBtn"><span class="ic">${ICONS.chevLeft}</span>All Books</button>
         <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
@@ -7328,7 +7341,7 @@ function renderTeacherShell() {
                     <div class="app-pos" style="margin-top:3px">Synonyms: ${escapeHtml((w.synonyms || []).join(', '))}</div>
                     ${w.quote ? `<div class="app-pos" style="margin-top:3px;font-style:italic">"${highlightQuoteWord(w.quote.slice(0, 120), w)}${w.quote.length > 120 ? '…' : ''}"</div>` : ''}
                   </div>
-                  <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                  <button type="button" class="speak-btn" data-action="edit-word-def" data-id="${escapeHtml(w.id)}" aria-label="Edit word">${ms('edit', 'ms-xs')}</button>
                 </div>
               `
             }).join('')}
@@ -7386,7 +7399,7 @@ function renderTeacherShell() {
                   <div class="w" style="font-size:16px">${escapeHtml(w.word)}</div>
                   <div class="s">${escapeHtml(w.source || 'Class')} · ${escapeHtml((w.synonyms || []).slice(0, 2).join(', '))}</div>
                 </div>
-                <button class="speak-btn" data-action="speak" data-word="${escapeHtml(w.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
+                <button type="button" class="speak-btn" data-action="edit-word-def" data-id="${escapeHtml(w.id)}" aria-label="Edit word">${ms('edit', 'ms-xs')}</button>
               </div>
             </div>
           `).join('')}
@@ -7395,16 +7408,19 @@ function renderTeacherShell() {
     `
   }
 
-  const T_TABS = ['classes', 'books', 'add', 'words']
+  const hasAdminTab = Boolean(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin)
+  const T_TABS = hasAdminTab ? ['classes', 'add', 'books', 'admin'] : ['classes', 'add', 'books', 'words']
   const tDockIdx = Math.max(0, T_TABS.indexOf(teacherTab))
   shell.innerHTML = `
     <div class="teacher-body" id="teacherBody">${ptrMarkup()}${bodyHtml}</div>
     <nav class="teacher-dock" id="teacherDock" aria-label="Teacher Navigation">
       <div class="dock-pill" id="teacherDockPill" aria-hidden="true" style="transform:translateX(${tDockIdx * 100}%)"></div>
       <button class="t-dock-btn ${teacherTab === 'classes' ? 'on' : ''}" data-ttab="classes" data-tidx="0">${ms('groups', 'ms-sm')}<span>Classes</span></button>
-      <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books" data-tidx="1">${ms('menu_book', 'ms-sm')}<span>Books</span></button>
-      <button class="t-dock-btn ${teacherTab === 'add' ? 'on' : ''}" data-ttab="add" data-tidx="2">${ms('add_circle', 'ms-sm')}<span>Add Book</span></button>
-      <button class="t-dock-btn ${teacherTab === 'words' ? 'on' : ''}" data-ttab="words" data-tidx="3">${ms('spellcheck', 'ms-sm')}<span>Words</span></button>
+      <button class="t-dock-btn ${teacherTab === 'add' ? 'on' : ''}" data-ttab="add" data-tidx="1">${ms('add_circle', 'ms-sm')}<span>Create</span></button>
+      <button class="t-dock-btn ${teacherTab === 'books' ? 'on' : ''}" data-ttab="books" data-tidx="2">${ms('menu_book', 'ms-sm')}<span>Books</span></button>
+      ${hasAdminTab
+        ? `<button class="t-dock-btn" data-ttab="admin" data-tidx="3">${ms('admin_panel_settings', 'ms-sm')}<span>Admin</span></button>`
+        : `<button class="t-dock-btn ${teacherTab === 'words' ? 'on' : ''}" data-ttab="words" data-tidx="3">${ms('spellcheck', 'ms-sm')}<span>Words</span></button>`}
     </nav>
   `
 
@@ -7459,6 +7475,10 @@ function renderTeacherShell() {
       tPill.classList.remove('dragging')
       tPill.style.transform = `translateX(${tdTargetIdx * 100}%)`
       const nextTab = T_TABS[tdTargetIdx] || 'classes'
+      if (nextTab === 'admin') {
+        window.location.href = '/admin'
+        return
+      }
       if (nextTab !== teacherTab) {
         teacherTab = nextTab
         renderTeacherShell()
@@ -7467,6 +7487,37 @@ function renderTeacherShell() {
     tDock.addEventListener('pointerup', finishTeacherDock)
     tDock.addEventListener('pointercancel', finishTeacherDock)
   }
+  const tCreateHubWord = shell.querySelector('#tCreateHubWord')
+  if (tCreateHubWord) tCreateHubWord.onclick = () => { teacherTab = 'words'; renderTeacherShell() }
+  const tCreateHubSet = shell.querySelector('#tCreateHubSet')
+  if (tCreateHubSet) tCreateHubSet.onclick = () => openCreateSetModal(tTargetClassId || openTeacherClassId || '')
+  const tOpenClsAddWord = shell.querySelector('#tOpenClsAddWord')
+  if (tOpenClsAddWord) tOpenClsAddWord.onclick = () => {
+    if (openTeacherClassId) tTargetClassId = openTeacherClassId
+    teacherTab = 'words'
+    renderTeacherShell()
+  }
+  shell.querySelectorAll('[data-mob-delclsword]').forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation()
+      const wid = btn.dataset.mobDelclsword
+      if (!wid) return
+      const cw = (state.customWords || []).find(w => w.id === wid)
+      state.customWords = cw?.syncKey
+        ? (state.customWords || []).filter(w => w.syncKey !== cw.syncKey)
+        : (state.customWords || []).filter(w => w.id !== wid)
+      for (const b of (state.assignedBooks || [])) {
+        if (Array.isArray(b.words)) b.words = b.words.filter(w => w && w.id !== wid)
+      }
+      for (const s of (state.customSets || [])) {
+        if (Array.isArray(s.words)) s.words = s.words.filter(w => w && w.id !== wid)
+      }
+      saveState()
+      syncPublishedTeacherClasses(getTeacherClasses())
+      renderAll()
+      showToast('Deleted word')
+    }
+  })
   const emptyAdd = shell.querySelector('#tEmptyAddBtn')
   if (emptyAdd) emptyAdd.onclick = () => { teacherTab = 'add'; renderTeacherShell() }
 
