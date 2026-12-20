@@ -333,67 +333,69 @@
             </div>
           `
           })() : dClassSubTab === 'students' ? `
-            <div class="dk-home-grid">
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div class="app-eyebrow set-label">${ms('person_add', 'ms-xs')} Invite Student by Email or @Username</div>
-                <div class="app-pos">Invite students to <b>${escapeHtml(openCls.name)}</b> using their email or Vocabulum @username.</div>
-                <input class="app-input" id="dkAddStuEmail" placeholder="Email or @username (e.g. @alex42)">
-                <input class="app-input" id="dkAddStuName" placeholder="Student name (optional)">
-                <button class="app-btn p" id="dkAddStuBtn" style="width:100%">${ms('person_add', 'ms-sm')} Send Invite</button>
-                ${openCls.gcCourseId ? `
-                  <button class="app-btn" id="dkStuGcSyncBtn" style="width:100%">${ms('sync', 'ms-sm')} Sync Roster from Google Classroom</button>
-                ` : ''}
-              </div>
-              <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-                <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <div class="app-card cls-words-big-card">
+                <div class="cls-words-big-head">
                   <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} Class Roster (${(openCls.roster || []).filter(r => !r.removed).length})</div>
-                  <button class="chip-btn" id="dkRefRosterBtn">${ms('refresh', 'ms-xs')} Refresh</button>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    ${openCls.gcCourseId ? `<button type="button" class="chip-btn" id="dkStuGcSyncBtn">${ms('sync', 'ms-xs')} Sync Classroom</button>` : ''}
+                    <button type="button" class="chip-btn" id="dkRefRosterBtn">${ms('refresh', 'ms-xs')} Refresh</button>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                  <input class="app-input" id="dkAddStuEmail" placeholder="Invite student by email or @username..." style="flex:1.4;min-width:210px">
+                  <input class="app-input" id="dkAddStuName" placeholder="Name (optional)" style="flex:1;min-width:150px">
+                  <button type="button" class="app-btn p" id="dkAddStuBtn" style="flex:none;padding:9px 16px">${ms('person_add', 'ms-sm')} Send Invite</button>
                 </div>
                 ${(openCls.roster || []).filter(r => !r.removed).length ? `
-                  <div class="app-list">
+                  <div class="cls-words-big-list">
                     ${(openCls.roster || []).filter(r => !r.removed).map(s => `
-                      <div class="app-item" style="cursor:default">
-                        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                      <div class="app-item" style="cursor:default;padding:11px 14px">
+                        <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
                           <div class="avatar-btn ${s.avatar ? 'has-photo' : ''}" style="width:36px;height:36px;flex:none;cursor:default">
                             ${s.avatar ? `<img src="${escapeHtml(s.avatar)}" alt="">` : `<span class="ic" style="height:16px;opacity:.55">${ICONS.prof}</span>`}
                           </div>
-                          <div style="min-width:0">
-                            <div class="w" style="font-size:15.5px">${escapeHtml(s.name || s.email)} ${s.username ? `<span class="app-pos" style="font-weight:500">@${escapeHtml(s.username)}</span>` : ''}</div>
-                            <div class="s">${escapeHtml(s.email || '')}${s.status === 'joined' ? ' · Joined' : (s.source === 'google_classroom' ? ' · Google Classroom' : ' · Invited')}</div>
+                          <div style="min-width:0;flex:1">
+                            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                              <span class="w" style="font-size:15.5px">${escapeHtml(s.name || s.email)}</span>
+                              ${s.username ? `<span class="app-pos" style="font-size:12px">@${escapeHtml(s.username)}</span>` : ''}
+                              <span class="shared-set-pill" style="${s.status === 'joined' ? 'color:var(--green);border-color:var(--green)' : ''}">${s.status === 'joined' ? 'Joined' : (s.source === 'google_classroom' ? 'Classroom' : 'Invited')}</span>
+                            </div>
+                            ${s.email ? `<div class="s" style="font-size:12px;margin-top:2px">${escapeHtml(s.email)}</div>` : ''}
                           </div>
                         </div>
                         <div style="display:flex;gap:6px;align-items:center;flex:none">
                           ${s.userId ? `<button type="button" class="chip-btn" data-dk-stuprog="${escapeHtml(s.userId)}" data-dk-stuname="${escapeHtml(s.name || s.email || 'Student')}">${ms('insights', 'ms-xs')} Progress</button>` : ''}
-                          <button class="sq-del-btn" data-dk-rmstu="${escapeHtml(s.email || s.userId)}">${ms('person_remove', 'ms-xs')} Remove</button>
+                          <button type="button" class="sq-del-btn icon-only" data-dk-rmstu="${escapeHtml(s.email || s.userId)}" title="Remove student" aria-label="Remove student">${ms('person_remove', 'ms-xs')}</button>
                         </div>
                       </div>
                     `).join('')}
                   </div>
-                ` : `<div class="app-pos">No students on this roster yet. Invite by email or @username on the left, share the class code, or sync from Google Classroom.</div>`}
+                ` : `<div class="app-pos" style="padding:28px 0;text-align:center">No students on this roster yet. Invite by email or @username above, or share the class join code.</div>`}
               </div>
-            </div>
 
-            <div class="app-card" style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-                <div class="app-eyebrow set-label">${ms('co_present', 'ms-xs')} Co-Teachers (${(openCls.coTeachers || []).length})</div>
-                ${openCls.isCoTeacher ? `<span class="app-pill" style="font-size:11px">You are a Co-Teacher</span>` : ''}
+              <div class="app-card cls-words-big-card">
+                <div class="cls-words-big-head">
+                  <div class="app-eyebrow set-label">${ms('co_present', 'ms-xs')} Co-Teachers (${(openCls.coTeachers || []).length})</div>
+                  ${openCls.isCoTeacher ? `<span class="app-pill" style="font-size:11px">You are a Co-Teacher</span>` : ''}
+                </div>
+                ${!openCls.isCoTeacher ? `
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <input class="app-input" id="dkAddCoTeachInp" type="email" placeholder="Invite co-teacher by email..." style="flex:1;min-width:200px">
+                    <button type="button" class="app-btn p" id="dkAddCoTeachBtn" style="flex:none;padding:9px 15px">${ms('person_add', 'ms-sm')} Add Co-Teacher</button>
+                  </div>
+                ` : ''}
+                ${(openCls.coTeachers || []).length ? `
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    ${(openCls.coTeachers || []).map(ct => `
+                      <div class="about-row" style="padding:8px 10px;border-radius:10px;background:var(--inset)">
+                        <span><b>${escapeHtml(ct.email)}</b> <small style="color:var(--mute)">· Co-Teacher</small></span>
+                        ${!openCls.isCoTeacher ? `<button type="button" class="sq-del-btn icon-only" data-dk-rmcoteach="${escapeHtml(ct.email)}" title="Remove co-teacher" aria-label="Remove co-teacher">${ms('delete', 'ms-xs')}</button>` : ''}
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `<div class="app-pos" style="font-size:12.5px">No co-teachers added yet. Co-teachers can manage books, sets, and words for this class.</div>`}
               </div>
-              ${!openCls.isCoTeacher ? `
-                <div style="display:flex;gap:8px;flex-wrap:wrap">
-                  <input class="app-input" id="dkAddCoTeachInp" type="email" placeholder="Invite co-teacher by email..." style="flex:1;min-width:200px">
-                  <button class="app-btn p" id="dkAddCoTeachBtn" style="flex:none;padding:9px 15px">${ms('person_add', 'ms-sm')} Add Co-Teacher</button>
-                </div>
-              ` : ''}
-              ${(openCls.coTeachers || []).length ? `
-                <div style="display:flex;flex-direction:column;gap:6px">
-                  ${(openCls.coTeachers || []).map(ct => `
-                    <div class="about-row">
-                      <span><b>${escapeHtml(ct.email)}</b> <small style="color:var(--mute)">· Co-Teacher</small></span>
-                      ${!openCls.isCoTeacher ? `<button class="sq-del-btn icon-only" data-dk-rmcoteach="${escapeHtml(ct.email)}" title="Remove co-teacher" aria-label="Remove co-teacher">${ms('delete', 'ms-xs')}</button>` : ''}
-                    </div>
-                  `).join('')}
-                </div>
-              ` : `<div class="app-pos" style="font-size:12.5px">No co-teachers added yet. Co-teachers can manage books, sets, and words for this class.</div>`}
             </div>
           ` : `
             ${(() => {

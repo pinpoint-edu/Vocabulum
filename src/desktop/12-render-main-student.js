@@ -416,19 +416,25 @@
                       </div>
                         <div class="cls-hscroll-row" id="dkStuSetsRow">
                           ${visSets.map(s => `
-                            <div class="app-card cls-hbook-card" style="display:flex;flex-direction:column;gap:10px">
-                              <div>
-                                <div class="app-eyebrow">TEACHER SET · ${(s.words || []).length} WORD${(s.words || []).length === 1 ? '' : 'S'}</div>
-                                <div class="serif" style="font-size:19px;margin:2px 0;line-height:1.2">${escapeHtml(s.name)}</div>
-                                ${s.description ? `<div class="app-pos">${escapeHtml(s.description)}</div>` : ''}
-                              </div>
-                              ${(s.words || []).length ? `
-                                <div class="dk-syn-chips">
-                                  ${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                            <div class="app-card cls-hbook-card shared-set-card">
+                              <div class="shared-set-head">
+                                <div style="min-width:0;flex:1">
+                                  <div class="shared-set-title serif">${escapeHtml(s.name)}</div>
+                                  <div class="shared-set-meta">
+                                    <span class="shared-set-pill">${(s.words || []).length} word${(s.words || []).length === 1 ? '' : 's'}</span>
+                                    ${s.dueDate ? `<span class="shared-set-due">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(s.dueDate) : s.dueDate)}</span>` : ''}
+                                  </div>
                                 </div>
-                                <div class="app-btns" style="margin-top:auto">
-                                  <button class="app-btn" data-dk-setfc="${escapeHtml(s.id)}">${ms('style', 'ms-sm')} Flashcards</button>
-                                  <button class="app-btn p" data-dk-setqz="${escapeHtml(s.id)}">${ms('quiz', 'ms-sm')} Quiz</button>
+                              </div>
+                              ${s.description ? `<div class="app-pos" style="font-size:12.5px;line-height:1.4">${escapeHtml(s.description)}</div>` : ''}
+                              ${(s.words || []).length ? `
+                                <div class="shared-set-chips">
+                                  ${s.words.slice(0, 5).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                                  ${s.words.length > 5 ? `<span class="saved-word-pill" style="opacity:.7">+${s.words.length - 5}</span>` : ''}
+                                </div>
+                                <div class="shared-set-foot" style="gap:8px">
+                                  <button type="button" class="app-btn" data-dk-setfc="${escapeHtml(s.id)}" style="flex:1;padding:8px 10px;font-size:13px">${ms('style', 'ms-xs')} Flashcards</button>
+                                  <button type="button" class="app-btn p" data-dk-setqz="${escapeHtml(s.id)}" style="flex:1;padding:8px 10px;font-size:13px">${ms('quiz', 'ms-xs')} Quiz</button>
                                 </div>
                               ` : ''}
                             </div>
@@ -450,20 +456,22 @@
                       </div>
                         <div class="cls-hscroll-row" id="dkStuBooksRow">
                           ${visBooks.map(b => `
-                            <div class="app-card cls-hbook-card">
-                              <div class="curr-book-top">
-                                <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openStuCls?.color))}" alt="">
+                            <div class="app-card cls-hbook-card shared-set-card">
+                              <div class="curr-book-top" style="align-items:flex-start">
+                                <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openStuCls?.color))}" alt="" style="width:54px;height:78px;border-radius:8px;flex:none">
                                 <div style="min-width:0;flex:1">
-                                  <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
-                                  <div class="serif" style="font-size:19px;margin:2px 0;line-height:1.2">${escapeHtml(b.title)}</div>
-                                  <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
-                                  ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:4px">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(b.dueDate) : b.dueDate)}</div>` : ''}
+                                  <div class="shared-set-title serif" style="font-size:18px">${escapeHtml(b.title)}</div>
+                                  <div class="app-pos" style="font-size:12px;margin-top:2px">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                                  <div class="shared-set-meta">
+                                    <span class="shared-set-pill">${(b.words || []).length} word${(b.words || []).length === 1 ? '' : 's'}</span>
+                                    ${b.dueDate ? `<span class="shared-set-due">Due ${escapeHtml(deps.formatDueDate ? deps.formatDueDate(b.dueDate) : b.dueDate)}</span>` : ''}
+                                  </div>
                                 </div>
                               </div>
                               ${(b.words || []).length ? `
-                                <div class="app-btns" style="margin-top:0">
-                                  <button class="app-btn" data-dk-bkfc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
-                                  <button class="app-btn p" data-dk-bkqz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
+                                <div class="shared-set-foot" style="gap:8px">
+                                  <button type="button" class="app-btn" data-dk-bkfc="${b.id}" style="flex:1;padding:8px 10px;font-size:13px">${ms('style', 'ms-xs')} Flashcards</button>
+                                  <button type="button" class="app-btn p" data-dk-bkqz="${b.id}" style="flex:1;padding:8px 10px;font-size:13px">${ms('quiz', 'ms-xs')} Quiz</button>
                                 </div>
                               ` : ''}
                             </div>

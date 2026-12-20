@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.72'
-const APP_BUILD = 'vocabulum-pwa-v212'
+const APP_VERSION = '1.2.73'
+const APP_BUILD = 'vocabulum-pwa-v213'
 
 // Capture ?join=CODE or ?invite=CLASS_ID immediately before desktop router replaces URL
 try {
@@ -4840,21 +4840,29 @@ function renderCurriculumPane() {
             ` : ''}
             ${visSets.length ? `
               <div class="app-eyebrow" style="color:var(--mute)">Most Recent Sets (${visSets.length})</div>
-              <div style="display:flex;flex-direction:column;gap:9px">
+              <div style="display:flex;flex-direction:column;gap:10px">
                 ${visSets.map(s => `
-                  <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:14px">
-                    <div>
-                      <div class="app-eyebrow">TEACHER SET · ${(s.words || []).length} WORD${(s.words || []).length === 1 ? '' : 'S'}</div>
-                      <div class="serif" style="font-size:19px;margin-top:2px">${escapeHtml(s.name)}</div>
-                      ${s.description ? `<div class="app-pos" style="margin-top:2px">${escapeHtml(s.description)}</div>` : ''}
-                    </div>
-                    ${(s.words || []).length ? `
-                      <div class="dk-syn-chips">
-                        ${s.words.slice(0, 6).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                  <div class="app-card shared-set-card">
+                    <div class="shared-set-head">
+                      <div style="min-width:0;flex:1">
+                        <div class="shared-set-title serif">${escapeHtml(s.name)}</div>
+                        <div class="shared-set-meta">
+                          <span class="shared-set-pill">${(s.words || []).length} word${(s.words || []).length === 1 ? '' : 's'}</span>
+                          ${s.dueDate ? `<span class="shared-set-due">Due ${escapeHtml(formatDueDate(s.dueDate))}</span>` : ''}
+                        </div>
                       </div>
-                      <div class="app-btns" style="margin-top:0">
-                        <button class="app-btn" data-set-fc="${escapeHtml(s.id)}">${ms('style', 'ms-sm')} Flashcards</button>
-                        <button class="app-btn p" data-set-qz="${escapeHtml(s.id)}">${ms('quiz', 'ms-sm')} Quiz</button>
+                    </div>
+                    ${s.description ? `<div class="app-pos" style="font-size:12.5px;line-height:1.4">${escapeHtml(s.description)}</div>` : ''}
+                    ${(s.words || []).length ? `
+                      <div class="shared-set-chips">
+                        ${s.words.slice(0, 6).map(w => `<span class="saved-word-pill">${escapeHtml(w.word)}</span>`).join('')}
+                        ${s.words.length > 6 ? `<span class="saved-word-pill" style="opacity:.7">+${s.words.length - 6}</span>` : ''}
+                      </div>
+                      <div class="shared-set-foot">
+                        <div class="app-btns" style="margin-top:0;width:100%">
+                          <button type="button" class="app-btn" data-set-fc="${escapeHtml(s.id)}">${ms('style', 'ms-sm')} Flashcards</button>
+                          <button type="button" class="app-btn p" data-set-qz="${escapeHtml(s.id)}">${ms('quiz', 'ms-sm')} Quiz</button>
+                        </div>
                       </div>
                     ` : ''}
                   </div>
@@ -4866,20 +4874,24 @@ function renderCurriculumPane() {
               <div class="app-eyebrow" style="color:var(--mute)">Books in ${escapeHtml(openCls.name)} (${visBooks.length})</div>
               <div class="cls-hscroll-row">
                 ${visBooks.map(b => `
-                  <div class="app-card cls-hbook-card">
-                    <div class="curr-book-top">
-                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openCls?.color))}" alt="">
+                  <div class="app-card cls-hbook-card shared-set-card">
+                    <div class="curr-book-top" style="align-items:flex-start">
+                      <img class="curr-cover" src="${escapeHtml(BOOKS.getBookCover(b, openCls?.color))}" alt="" style="width:52px;height:74px;border-radius:8px;flex:none">
                       <div style="min-width:0;flex:1">
-                        <div class="app-eyebrow">${(b.words || []).length} WORDS</div>
-                        <div class="app-word" style="font-size:18px;margin:2px 0">${escapeHtml(b.title)}</div>
-                        <div class="app-pos">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
-                        ${b.dueDate ? `<div class="app-pos" style="color:var(--red);font-weight:600;margin-top:3px">Due ${escapeHtml(formatDueDate(b.dueDate))}</div>` : ''}
+                        <div class="shared-set-title serif" style="font-size:17.5px">${escapeHtml(b.title)}</div>
+                        <div class="app-pos" style="font-size:12px;margin-top:2px">${escapeHtml(b.author || '')}${b.chapters ? ' · ' + escapeHtml(b.chapters) : ''}</div>
+                        <div class="shared-set-meta">
+                          <span class="shared-set-pill">${(b.words || []).length} word${(b.words || []).length === 1 ? '' : 's'}</span>
+                          ${b.dueDate ? `<span class="shared-set-due">Due ${escapeHtml(formatDueDate(b.dueDate))}</span>` : ''}
+                        </div>
                       </div>
                     </div>
                     ${(b.words || []).length ? `
-                      <div class="app-btns" style="margin-top:0">
-                        <button class="app-btn" data-bk-fc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
-                        <button class="app-btn p" data-bk-qz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
+                      <div class="shared-set-foot">
+                        <div class="app-btns" style="margin-top:0;width:100%">
+                          <button type="button" class="app-btn" data-bk-fc="${b.id}">${ms('style', 'ms-sm')} Flashcards</button>
+                          <button type="button" class="app-btn p" data-bk-qz="${b.id}">${ms('quiz', 'ms-sm')} Quiz</button>
+                        </div>
                       </div>
                     ` : ''}
                   </div>
