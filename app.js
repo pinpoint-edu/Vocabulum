@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.90'
-const APP_BUILD = 'vocabulum-pwa-v230'
+const APP_VERSION = '1.2.91'
+const APP_BUILD = 'vocabulum-pwa-v231'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -501,9 +501,12 @@ async function sendRealNotification(wordObj, delayMs = 0) {
     return
   }
 
+  const cleanDef = String(w.def || '').trim().replace(/\s+/g, ' ')
+  const shortDef = cleanDef.length > 88 ? cleanDef.slice(0, 85).replace(/\s+\S*$/, '') + '...' : cleanDef
+  const synLine = Array.isArray(w.synonyms) && w.synonyms.length ? `Synonyms: ${w.synonyms.slice(0, 2).join(', ')}` : ''
   const payload = {
-    title: `${w.word} (${w.pos})`,
-    body: `${w.synonyms.slice(0, 3).join(', ')}. ${w.def}`,
+    title: `${w.word}${w.pos ? ` (${w.pos})` : ''}`,
+    body: [shortDef, synLine].filter(Boolean).join('\n'),
     wordId: w.id,
     tag: 'word-' + Date.now()
   }

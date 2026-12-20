@@ -65,7 +65,7 @@ function openRecallQuiz(wordId) {
       </div>
     </div>
     <div class="prac-stage" style="gap:12px">
-      <div class="app-pos">PICK SIMPLER SYNONYMS <span class="kbd-hint">1-4</span></div>
+      <div class="app-pos">PICK SYNONYMS <span class="kbd-hint">1-4</span></div>
       <div class="sheet-title" style="font-size:34px;margin:0">${escapeHtml(w.word)}</div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
         <div class="app-pos">${escapeHtml(w.pos)}</div>
@@ -731,7 +731,7 @@ function openMixedQuiz(wordIds, title = 'Saved', idx = 0, score = 0, quizOpts = 
   const qType = mode === 'rev' ? 'rev' : mcSub
   const trimDef = s => s.length > 68 ? s.slice(0, 65).trim() + '…' : s
 
-  let promptLabel = 'PICK SIMPLER SYNONYMS'
+  let promptLabel = 'PICK SYNONYMS'
   let headline = escapeHtml(w.word)
   let sub = escapeHtml(w.pos)
   let optLabel = opt => escapeHtml(opt.synonyms.slice(0, 3).join(', '))

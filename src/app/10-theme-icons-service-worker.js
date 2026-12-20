@@ -285,9 +285,12 @@ async function sendRealNotification(wordObj, delayMs = 0) {
     return
   }
 
+  const cleanDef = String(w.def || '').trim().replace(/\s+/g, ' ')
+  const shortDef = cleanDef.length > 88 ? cleanDef.slice(0, 85).replace(/\s+\S*$/, '') + '...' : cleanDef
+  const synLine = Array.isArray(w.synonyms) && w.synonyms.length ? `Synonyms: ${w.synonyms.slice(0, 2).join(', ')}` : ''
   const payload = {
-    title: `${w.word} (${w.pos})`,
-    body: `${w.synonyms.slice(0, 3).join(', ')}. ${w.def}`,
+    title: `${w.word}${w.pos ? ` (${w.pos})` : ''}`,
+    body: [shortDef, synLine].filter(Boolean).join('\n'),
     wordId: w.id,
     tag: 'word-' + Date.now()
   }

@@ -42,8 +42,10 @@ function parseMinutes(timeStr: string): number {
 }
 
 function formatPushBody(def: string, synonyms: string[]) {
-  const syn = Array.isArray(synonyms) && synonyms.length ? `Simpler: ${synonyms.slice(0, 3).join(', ')}` : ''
-  return [def, syn].filter(Boolean).join('\n')
+  const cleanDef = String(def || '').trim().replace(/\s+/g, ' ')
+  const shortDef = cleanDef.length > 88 ? cleanDef.slice(0, 85).replace(/\s+\S*$/, '') + '...' : cleanDef
+  const syn = Array.isArray(synonyms) && synonyms.length ? `Synonyms: ${synonyms.slice(0, 2).join(', ')}` : ''
+  return [shortDef, syn].filter(Boolean).join('\n')
 }
 
 Deno.serve(async (req) => {
