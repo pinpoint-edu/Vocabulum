@@ -244,6 +244,13 @@ async function getPiperSession(showProgress = false) {
           if (ort?.env?.wasm) {
             ort.env.wasm.numThreads = 1
             ort.env.wasm.proxy = false
+            try {
+              Object.defineProperty(ort.env.wasm, 'numThreads', {
+                get: () => 1,
+                set: () => {},
+                configurable: true
+              })
+            } catch {}
           }
         } catch {}
       }

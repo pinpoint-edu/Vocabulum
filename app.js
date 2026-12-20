@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.86'
-const APP_BUILD = 'vocabulum-pwa-v226'
+const APP_VERSION = '1.2.87'
+const APP_BUILD = 'vocabulum-pwa-v227'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -5841,7 +5841,7 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
       const need = draftWords.filter(w => String(w.def || '').trim() && !String(w.quote || '').trim())
       if (!need.length) return
       busyMsg = 'ex'; draftWarn = ''; renderBuilder()
-      const res = await DB.generateExamplesBatch?.(need.map(w => ({ word: w.word, def: w.def, pos: w.pos })))
+      const res = await DB.generateWordExamples?.(need.map(w => ({ word: w.word, def: w.def, pos: w.pos })))
       busyMsg = ''
       if (!res?.ok) {
         draftWarn = res?.error || 'Could not generate examples right now.'
@@ -5896,8 +5896,8 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
           if (wObj.def) addedNeedEx.push(wObj)
         }
       }
-      if (addedNeedEx.length && DB.generateExamplesBatch) {
-        const exRes = await DB.generateExamplesBatch(addedNeedEx.map(w => ({ word: w.word, def: w.def, pos: w.pos })))
+      if (addedNeedEx.length && DB.generateWordExamples) {
+        const exRes = await DB.generateWordExamples(addedNeedEx.map(w => ({ word: w.word, def: w.def, pos: w.pos })))
         if (exRes?.ok) {
           for (const w of addedNeedEx) {
             const k = `${w.word.trim().toLowerCase()}::${w.def.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 120)}`
@@ -5982,7 +5982,7 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
       const prompt = (content.querySelector('#csTopicInp')?.value || draftName || '').trim()
       if (!prompt) return showToast('Enter a topic prompt first')
       busyMsg = 'topic'; draftWarn = ''; renderBuilder()
-      const res = await DB.generateSetFromPrompt?.(prompt, 8)
+      const res = await DB.generateVocabSet?.(prompt, 8)
       busyMsg = ''
       if (res?.ok && Array.isArray(res.words) && res.words.length) {
         if (!draftName.trim() && res.title) draftName = res.title
