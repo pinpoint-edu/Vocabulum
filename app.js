@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.84'
-const APP_BUILD = 'vocabulum-pwa-v224'
+const APP_VERSION = '1.2.85'
+const APP_BUILD = 'vocabulum-pwa-v225'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -5466,11 +5466,14 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
 function openCreateSetModal(defaultClassId = '', editSetId = '') {
   const CS_DRAFT_KEY = 'vocabulum_create_set_draft_v1'
   const sheet = document.getElementById('sheet')
+  const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
   const isTeacher = state.role === 'teacher'
   const tClasses = isTeacher ? getTeacherClasses() : []
   const editingSet = editSetId ? (state.customSets || []).find(s => s.id === editSetId) : null
-  sheet.classList.remove('tall', 'full', 'fullscreen')
+  sheet.classList.remove('tall', 'full', 'lock-scroll', 'fixed-scroll')
+  sheet.classList.add('fullscreen')
+  bd.classList.add('fullscreen-mode')
   if (!editingSet) setOpenModalPersist('create-set')
   const savedCs = !editingSet ? (() => { try { return JSON.parse(localStorage.getItem(CS_DRAFT_KEY) || '{}') || {} } catch { return {} } })() : {}
 
@@ -5478,103 +5481,205 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
   let draftDesc = editingSet ? (editingSet.description || '') : (savedCs.desc || '')
   let draftClassId = editingSet ? (editingSet.classId || '') : (savedCs.classId || (isTeacher ? defaultClassId : ''))
   let draftWords = editingSet
-    ? (editingSet.words || []).map(w => ({ word: w.word, pos: w.pos || 'word', pron: w.pron || '', def: w.def || '', synonyms: Array.isArray(w.synonyms) ? w.synonyms : [], found: true }))
-    : (Array.isArray(savedCs.words) ? savedCs.words : [])
+    ? (editingSet.words || []).map(w => ({
+        word: w.word,
+        pos: w.pos || 'word',
+        pron: w.pron || '',
+        def: w.def || '',
+        quote: w.quote || w.example || '',
+        synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
+        found: true
+      }))
+    : (Array.isArray(savedCs.words) ? savedCs.words.map(w => ({ ...w, quote: w.quote || w.example || '' })) : [])
+
+  let addTab = 'list' // 'list' | 'manual' | 'csv' | 'existing' | 'topic'
+  let editingWordIdx = -1
+  let draftWarn = ''
+  let busyMsg = ''
+
   const saveCsDraft = () => {
     if (editingSet) return
     try { localStorage.setItem(CS_DRAFT_KEY, JSON.stringify({ name: draftName, desc: draftDesc, classId: draftClassId, words: draftWords })) } catch {}
   }
-  let draftWarn = ''
-  let busyMsg = ''
+
+  const parseCsvLine = line => {
+    const out = []
+    let cur = '', inQ = false
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]
+      if (ch === '"') {
+        if (inQ && line[i + 1] === '"') { cur += '"'; i++ }
+        else inQ = !inQ
+      } else if (ch === ',' && !inQ) {
+        out.push(cur.trim()); cur = ''
+      } else cur += ch
+    }
+    out.push(cur.trim())
+    return out
+  }
 
   const renderBuilder = () => {
     saveCsDraft()
+    const missingExCount = draftWords.filter(w => String(w.def || '').trim() && !String(w.quote || '').trim()).length
+    const curSetLower = new Set(draftWords.map(w => String(w.word || '').toLowerCase()))
+    const existingPool = (() => {
+      const seen = new Set()
+      const pool = []
+      for (const id of (state.savedIds || [])) {
+        const w = getWordById(id)
+        if (w && !curSetLower.has(w.word.toLowerCase()) && !seen.has(w.word.toLowerCase())) {
+          seen.add(w.word.toLowerCase()); pool.push(w)
+        }
+      }
+      for (const w of (state.customWords || [])) {
+        if (w?.word && !curSetLower.has(w.word.toLowerCase()) && !seen.has(w.word.toLowerCase())) {
+          seen.add(w.word.toLowerCase()); pool.push(w)
+        }
+      }
+      return pool
+    })()
+
     content.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">
         <div>
           <div class="app-eyebrow">${editingSet ? 'EDIT STUDY SET' : 'CREATE STUDY SET'}</div>
-          <div class="serif" style="font-size:24px;line-height:1.15">${editingSet ? escapeHtml(editingSet.name) : 'New Study Set'}</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">${editingSet ? escapeHtml(draftName || editingSet.name) : 'New Study Set'}</div>
         </div>
-        <button class="sheet-icon-btn" id="csCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="app-btn p" id="csSaveTopBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:9px 16px">${ms('check', 'ms-sm')} ${editingSet ? 'Save Changes' : 'Create Set'}</button>
+          <button class="sheet-icon-btn" id="csCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
+        </div>
       </div>
 
-      ${draftWarn ? `<div class="alert-shake" style="padding:10px 12px;border-radius:12px;background:rgba(184,74,54,.12);border:1px solid var(--red);color:var(--red);font-size:13px;line-height:1.4">${escapeHtml(draftWarn)}</div>` : ''}
+      ${draftWarn ? `<div class="alert-shake" style="padding:10px 12px;border-radius:12px;background:rgba(var(--accent-rgb),.12);border:1px solid var(--red);color:var(--red);font-size:13px;line-height:1.4">${escapeHtml(draftWarn)}</div>` : ''}
 
-      <div class="dk-modal-2col">
-        <div class="dk-modal-col">
-          <div style="display:flex;gap:8px">
-            <input class="app-input" id="csNameInp" placeholder="Set topic or name (e.g. Biology, Finance)" value="${escapeHtml(draftName)}" style="flex:1">
-            <button class="app-btn" id="csGenBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 13px">${ms('auto_awesome', 'ms-sm')} ${busyMsg === 'gen' ? 'Generating...' : 'Generate'}</button>
-          </div>
-          <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
-
-          <div style="display:flex;gap:8px">
-            <input class="app-input" id="csAddWordInp" placeholder="Add word(s), comma separated" style="flex:1">
-            <button class="app-btn" id="csAddWordBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:0 14px">${ms('add', 'ms-sm')} ${busyMsg === 'add' ? 'Checking...' : 'Add'}</button>
-          </div>
-
-          <details style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--inset)">
-            <summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink)">${ms('content_paste', 'ms-xs')} Paste List (Quizlet / CSV)</summary>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-              <textarea class="app-input" id="csPasteInp" rows="4" placeholder="Paste one per line:&#10;Pragmatic - Dealing with things sensibly&#10;Eloquent	Fluent or persuasive in speaking" style="padding:8px 10px;font-size:12.5px;resize:vertical"></textarea>
-              <button class="app-btn" id="csImportPasteBtn" type="button" style="align-self:flex-start;padding:7px 12px;font-size:12.5px">${ms('download', 'ms-xs')} Import Lines</button>
-            </div>
-          </details>
-
-          ${(() => {
-            const curSet = new Set(draftWords.map(w => String(w.word || '').toLowerCase()))
-            const availSaved = state.savedIds.map(id => getWordById(id)).filter(w => w && !curSet.has(String(w.word || '').toLowerCase()))
-            return availSaved.length ? `
-              <div>
-                <div class="app-pos" style="margin-bottom:5px">ADD FROM SAVED WORDS</div>
-                <select class="app-select" id="csPickSavedSel">
-                  <option value="">Pick a saved word to add...</option>
-                  ${availSaved.map(w => `<option value="${escapeHtml(w.id)}">${escapeHtml(w.word)} (${escapeHtml(getCollectionName(w))})</option>`).join('')}
-                </select>
-              </div>
-            ` : ''
-          })()}
-
-          ${isTeacher && tClasses.length ? `
-            <div>
-              <div class="app-pos" style="margin-bottom:5px">SHARE WITH CLASS (TEACHER ONLY)</div>
+      <div class="dk-modal-2col" style="flex:1;min-height:0;align-items:start">
+        <div class="dk-modal-col" style="gap:12px">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <input class="app-input" id="csNameInp" placeholder="Set title (e.g. Unit 3 Vocabulary)" value="${escapeHtml(draftName)}">
+            <input class="app-input" id="csDescInp" placeholder="Short description (optional)" value="${escapeHtml(draftDesc)}">
+            ${isTeacher && tClasses.length ? `
               <select class="app-select" id="csClassSel">
                 <option value="" ${!draftClassId ? 'selected' : ''}>Private Set (Only Me)</option>
                 ${tClasses.map(c => `<option value="${escapeHtml(c.id)}" ${draftClassId === c.id ? 'selected' : ''}>Share with ${escapeHtml(c.name)}</option>`).join('')}
               </select>
+            ` : ''}
+          </div>
+
+          <div class="app-seg" style="flex-wrap:wrap">
+            ${[
+              ['list', 'format_list_bulleted', 'From List'],
+              ['manual', 'add_circle', 'Manual'],
+              ['csv', 'upload_file', 'CSV'],
+              ['existing', 'bookmark', 'Existing'],
+              ['topic', 'auto_awesome', 'Topic']
+            ].map(([id, ic, lbl]) => `
+              <button type="button" class="${addTab === id ? 'on' : ''}" data-cs-tab="${id}">${ms(ic, 'ms-xs')}${lbl}</button>
+            `).join('')}
+          </div>
+
+          ${addTab === 'list' ? `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div class="app-pos" style="font-size:12px;line-height:1.4">Paste one word per line (auto-fills definitions &amp; examples), or use <b>Word - Definition</b>.</div>
+              <textarea class="app-textarea" id="csListInp" rows="5" placeholder="Pragmatic&#10;Ephemeral&#10;Eloquent - Fluent or persuasive in speaking"></textarea>
+              <button class="app-btn p" id="csListAddBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('add', 'ms-sm')} ${busyMsg === 'list' ? 'Looking up words...' : 'Add Words from List'}</button>
+            </div>
+          ` : addTab === 'manual' ? `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;gap:8px">
+                <input class="app-input" id="csManWord" placeholder="Word" style="flex:1">
+                <select class="app-select" id="csManPos" style="width:128px;flex:none">
+                  <option value="n.">Noun (n.)</option>
+                  <option value="v.">Verb (v.)</option>
+                  <option value="adj.">Adjective (adj.)</option>
+                  <option value="adv.">Adverb (adv.)</option>
+                  <option value="phrase">Phrase</option>
+                </select>
+              </div>
+              <textarea class="app-textarea" id="csManDef" rows="2" placeholder="Definition (or click Lookup)"></textarea>
+              <input class="app-input" id="csManEx" placeholder="Example sentence (optional)">
+              <div class="app-btns" style="margin-top:0">
+                <button class="app-btn" id="csManLookupBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('search', 'ms-xs')} Lookup</button>
+                <button class="app-btn p" id="csManAddBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('add', 'ms-sm')} Add Word</button>
+              </div>
+            </div>
+          ` : addTab === 'csv' ? `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div class="app-pos" style="font-size:12px">Upload a CSV file or paste rows (<b>Word, Part of Speech, Definition, Example</b>).</div>
+              <input type="file" id="csCsvFile" accept=".csv,text/csv,text/plain" class="app-input" style="padding:8px">
+              <textarea class="app-textarea" id="csCsvPaste" rows="4" placeholder="Pragmatic,adj.,Dealing with things sensibly,She took a pragmatic approach."></textarea>
+              <button class="app-btn p" id="csCsvImpBtn" type="button">${ms('upload', 'ms-sm')} Import CSV</button>
+            </div>
+          ` : addTab === 'existing' ? `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${existingPool.length ? `
+                <div class="app-pos" style="font-size:12px">Tap any saved or class word to add it to this set:</div>
+                <div style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto">
+                  ${existingPool.slice(0, 60).map(w => `
+                    <button type="button" class="app-item" data-cs-pick="${escapeHtml(w.id)}" style="text-align:left;padding:9px 11px">
+                      <div style="min-width:0">
+                        <div class="w" style="font-size:14.5px">${escapeHtml(w.word)} <span class="app-pos" style="font-weight:400">${escapeHtml(w.pos || '')}</span></div>
+                        <div class="s" style="font-size:12px">${escapeHtml(String(w.def || '').slice(0, 80))}</div>
+                      </div>
+                      <span class="chip-btn" style="flex:none">+ Add</span>
+                    </button>
+                  `).join('')}
+                </div>
+              ` : `<div class="app-pos">No additional saved or class words available to add.</div>`}
             </div>
           ` : `
-            <div class="app-pos" style="font-size:12px">Private study set. Only teachers can share sets to classes.</div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div class="app-pos" style="font-size:12px">Generate a batch of classroom-ready words with definitions &amp; examples from a topic prompt.</div>
+              <input class="app-input" id="csTopicInp" placeholder="e.g. Persuasive writing, American Revolution, Genetics" value="${escapeHtml(draftName)}">
+              <button class="app-btn p" id="csTopicGenBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('auto_awesome', 'ms-sm')} ${busyMsg === 'topic' ? 'Generating words...' : 'Generate Words'}</button>
+            </div>
           `}
-
-          <div class="app-btns" style="margin-top:4px">
-            <button class="app-btn" id="csCancelBtn" type="button">Cancel</button>
-            <button class="app-btn p" id="csSaveBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('library_books', 'ms-sm')} ${editingSet ? 'Save Changes' : 'Create Set'}</button>
-          </div>
         </div>
 
-        <div class="dk-modal-col">
-          <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="dk-modal-col" style="gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <div class="app-pos">WORDS IN SET (${draftWords.length})</div>
-            ${draftWords.length ? `<button class="chip-btn" id="csClearWordsBtn" type="button">Clear</button>` : ''}
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${missingExCount > 0 ? `<button class="chip-btn on" id="csGenMissingExBtn" type="button" ${busyMsg ? 'disabled' : ''}>${ms('format_quote', 'ms-xs')} ${busyMsg === 'ex' ? 'Generating...' : `Generate Missing Examples (${missingExCount})`}</button>` : ''}
+              ${draftWords.length ? `<button class="chip-btn" id="csExportCsvBtn" type="button">${ms('download', 'ms-xs')} Export CSV</button>` : ''}
+              ${draftWords.length ? `<button class="chip-btn" id="csClearWordsBtn" type="button">Clear</button>` : ''}
+            </div>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:8px;max-height:min(44dvh, 360px);overflow-y:auto;padding-right:2px">
-            ${draftWords.length ? draftWords.map((w, idx) => `
-              <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid ${!w.def ? 'var(--red)' : 'var(--line)'}">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-                  <div style="font-weight:600;font-size:15px">
-                    ${escapeHtml(w.word)}
-                    <span class="app-pos" style="font-weight:400;margin-left:4px">${escapeHtml(w.pos || 'word')}</span>
-                    ${!w.found ? `<span style="font-size:11px;color:var(--red);font-weight:600;margin-left:6px">Not in dictionary</span>` : ''}
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:min(58dvh, 490px);overflow-y:auto;padding-right:2px">
+            ${draftWords.length ? draftWords.map((w, idx) => {
+              const isEd = editingWordIdx === idx
+              return `
+                <div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid ${!w.def ? 'var(--red)' : 'var(--line)'}">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <div style="font-weight:600;font-size:15px;min-width:0">
+                      ${escapeHtml(w.word)}
+                      <span class="app-pos" style="font-weight:400;margin-left:4px">${escapeHtml(w.pos || 'word')}</span>
+                      ${!w.quote ? `<span style="font-size:11px;color:var(--mute);font-weight:500;margin-left:6px">No example</span>` : ''}
+                    </div>
+                    <div style="display:flex;gap:5px;flex:none">
+                      <button class="chip-btn" type="button" data-cs-ed="${idx}" style="padding:3px 9px;font-size:11.5px">${ms(isEd ? 'check' : 'edit', 'ms-xs')} ${isEd ? 'Done' : 'Edit'}</button>
+                      <button class="sheet-icon-btn" type="button" data-cs-rm="${idx}" style="width:26px;height:26px" aria-label="Remove word"><span class="ic">${ICONS.close}</span></button>
+                    </div>
                   </div>
-                  <button class="sheet-icon-btn" type="button" data-cs-rm="${idx}" style="width:26px;height:26px" aria-label="Remove word"><span class="ic">${ICONS.close}</span></button>
+                  ${isEd ? `
+                    <div style="display:flex;flex-direction:column;gap:6px;margin-top:2px">
+                      <div style="display:flex;gap:6px">
+                        <input class="app-input" data-cs-w="${idx}" value="${escapeHtml(w.word || '')}" placeholder="Word" style="flex:1;padding:6px 9px;font-size:13px">
+                        <input class="app-input" data-cs-pos="${idx}" value="${escapeHtml(w.pos || '')}" placeholder="PoS" style="width:82px;flex:none;padding:6px 9px;font-size:13px">
+                      </div>
+                      <textarea class="app-textarea" data-cs-def="${idx}" rows="2" placeholder="Definition (required)" style="padding:6px 9px;font-size:13px;min-height:54px">${escapeHtml(w.def || '')}</textarea>
+                      <input class="app-input" data-cs-ex="${idx}" value="${escapeHtml(w.quote || '')}" placeholder="Example sentence (optional)" style="padding:6px 9px;font-size:13px">
+                    </div>
+                  ` : `
+                    <div style="font-size:13px;line-height:1.4;color:var(--ink)">${escapeHtml(w.def || 'Missing definition - click Edit')}</div>
+                    ${w.quote ? `<div class="app-pos" style="font-size:12px;font-style:italic">"${escapeHtml(w.quote)}"</div>` : ''}
+                  `}
                 </div>
-                <input class="app-input" data-cs-def="${idx}" value="${escapeHtml(w.def || '')}" placeholder="${!w.found ? 'Not in dictionary - enter definition (required)' : 'Definition'}" style="padding:7px 10px;font-size:13px;${!w.def ? 'border-color:var(--red)' : ''}">
-              </div>
-            `).join('') : `
-              <div class="app-pos" style="padding:16px;text-align:center;border:1px dashed var(--line);border-radius:12px">
-                Enter a set name and click <b>Generate</b>, or add words on the left.
+              `
+            }).join('') : `
+              <div class="app-pos" style="padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px">
+                Add words from a list, manually, CSV, existing words, or a topic prompt.
               </div>
             `}
           </div>
@@ -5582,184 +5687,48 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
       </div>
     `
 
-    content.querySelector('#csCloseBtn').onclick = closeSheet
-    content.querySelector('#csCancelBtn').onclick = closeSheet
-
-    const nameInp = content.querySelector('#csNameInp')
-    const descInp = content.querySelector('#csDescInp')
-    const addInp = content.querySelector('#csAddWordInp')
-    const clsSel = content.querySelector('#csClassSel')
-
-    nameInp.oninput = e => { draftName = e.target.value; saveCsDraft() }
-    descInp.oninput = e => { draftDesc = e.target.value; saveCsDraft() }
-    if (clsSel) clsSel.onchange = e => { draftClassId = e.target.value; saveCsDraft() }
-
-    content.querySelectorAll('[data-cs-def]').forEach(inp => {
-      inp.oninput = e => {
-        const i = Number(inp.dataset.csDef)
-        if (draftWords[i]) {
-          draftWords[i].def = e.target.value
-          if (e.target.value.trim()) inp.style.borderColor = ''
-          saveCsDraft()
-        }
-      }
-    })
-    content.querySelectorAll('[data-cs-rm]').forEach(btn => {
-      btn.onclick = () => {
-        const i = Number(btn.dataset.csRm)
-        draftWords.splice(i, 1)
-        draftWarn = ''
-        renderBuilder()
-      }
-    })
-    const clearBtn = content.querySelector('#csClearWordsBtn')
-    if (clearBtn) clearBtn.onclick = () => { draftWords = []; draftWarn = ''; renderBuilder() }
-
-    content.querySelector('#csGenBtn').onclick = async () => {
-      const topic = draftName.trim()
-      if (!topic) { showToast('Enter a set topic or name first'); nameInp.focus(); return }
-      busyMsg = 'gen'
-      draftWarn = ''
-      renderBuilder()
-      const generated = await BOOKS.generateTopicWords(topic, 8)
-      busyMsg = ''
-      if (!generated.length) {
-        draftWarn = `Could not auto-generate dictionary words for "${topic}". Add words manually below.`
-      } else {
-        const existing = new Set(draftWords.map(w => w.word.toLowerCase()))
-        const fresh = generated.filter(g => !existing.has(g.word.toLowerCase()))
-        draftWords = [...draftWords, ...fresh]
-        if (!draftDesc.trim()) draftDesc = `${draftWords.length} words for ${topic}`
-        showToast(`Added ${fresh.length} dictionary words`)
-      }
-      renderBuilder()
-    }
-
-    const runAddWords = async () => {
-      const rawText = (addInp?.value || '').trim()
-      if (!rawText) return
-      const parts = rawText.split(/[,\n]+/).map(s => s.trim()).filter(Boolean)
-      if (!parts.length) return
-      busyMsg = 'add'
-      draftWarn = ''
-      renderBuilder()
-      const notFound = []
-      const existing = new Set(draftWords.map(w => w.word.toLowerCase()))
-      for (const rawW of parts) {
-        if (existing.has(rawW.toLowerCase())) continue
-        existing.add(rawW.toLowerCase())
-        const info = await BOOKS.lookupWordDetails(rawW)
-        const cap = rawW[0].toUpperCase() + rawW.slice(1)
-        if (!info.found) notFound.push(cap)
-        draftWords.push({
-          word: cap,
-          pos: info.pos || 'word',
-          pron: info.pron || '',
-          def: info.found ? info.def : '',
-          synonyms: info.synonyms || [],
-          found: info.found
-        })
-      }
-      busyMsg = ''
-      if (notFound.length) {
-        draftWarn = `Not in dictionary: ${notFound.join(', ')}. Enter a definition manually for ${notFound.length === 1 ? 'this word' : 'these words'} before saving.`
-      }
-      renderBuilder()
-    }
-    content.querySelector('#csAddWordBtn').onclick = runAddWords
-    addInp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runAddWords() } }
-    const impPasteBtn = content.querySelector('#csImportPasteBtn')
-    if (impPasteBtn) impPasteBtn.onclick = () => {
-      const raw = (content.querySelector('#csPasteInp')?.value || '').trim()
-      if (!raw) return showToast('Paste word - definition lines first')
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-      const existing = new Set(draftWords.map(w => String(w.word || '').toLowerCase()))
-      let added = 0
-      for (const line of lines) {
-        let parts = line.split('\t')
-        if (parts.length < 2) parts = line.split(/\s+[-:]\s+/)
-        if (parts.length < 2 && line.includes(',')) {
-          const idx = line.indexOf(',')
-          parts = [line.slice(0, idx), line.slice(idx + 1)]
-        }
-        const rawW = String(parts[0] || '').replace(/^["']|["']$/g, '').trim()
-        const rawD = String(parts.slice(1).join(' - ') || '').replace(/^["']|["']$/g, '').trim()
-        if (!rawW || existing.has(rawW.toLowerCase())) continue
-        existing.add(rawW.toLowerCase())
-        draftWords.push({
-          word: rawW[0].toUpperCase() + rawW.slice(1),
-          pos: 'word',
-          pron: '',
-          def: rawD,
-          synonyms: [],
-          found: Boolean(rawD)
-        })
-        added++
-      }
-      if (!added) return showToast('No new words found in pasted text')
-      renderBuilder()
-      showToast(`Imported ${added} word${added === 1 ? '' : 's'}`)
-    }
-    const pickSavedSel = content.querySelector('#csPickSavedSel')
-    if (pickSavedSel) {
-      pickSavedSel.onchange = e => {
-        const w = getWordById(e.target.value)
-        if (!w) return
-        if (!draftWords.some(x => x.word.toLowerCase() === w.word.toLowerCase())) {
-          draftWords.push({
-            word: w.word,
-            pos: w.pos || 'word',
-            pron: w.pron || '',
-            def: w.def || '',
-            synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
-            found: true
-          })
-        }
-        renderBuilder()
-      }
-    }
-
-    content.querySelector('#csSaveBtn').onclick = () => {
+    const doSave = () => {
       const name = draftName.trim()
-      if (!name) { showToast('Enter a name for this set'); nameInp.focus(); return }
-      if (!draftWords.length) {
-        draftWarn = 'Add at least one word or click Generate.'
-        renderBuilder()
-        return
-      }
+      if (!name) { showToast('Enter a name for this set'); content.querySelector('#csNameInp')?.focus(); return }
+      if (!draftWords.length) { draftWarn = 'Add at least one word before saving.'; renderBuilder(); return }
       const missing = draftWords.filter(w => !String(w.def || '').trim())
       if (missing.length) {
-        draftWarn = `Definition required for: ${missing.map(w => w.word).join(', ')}. Enter a definition manually before saving.`
-        renderBuilder()
-        return
+        draftWarn = `Definition required for: ${missing.map(w => w.word).join(', ')}.`
+        renderBuilder(); return
       }
       const desc = draftDesc.trim()
       const now = Date.now()
       const builtWords = draftWords.map((w, i) => ({
         id: 'set-' + now + '-' + i + '-' + w.word.toLowerCase().replace(/[^a-z0-9]/g, ''),
-        word: w.word,
-        pos: w.pos || 'word',
+        word: w.word.trim(),
+        pos: (w.pos || 'word').trim(),
         pron: w.pron || '',
         def: w.def.trim(),
         synonyms: Array.isArray(w.synonyms) ? w.synonyms : [],
         source: name,
         loc: name,
         chapter: 'Set',
-        quote: '',
+        quote: String(w.quote || '').trim(),
         schedule: 'SAVED',
         track: 'everyday'
       }))
       if (editingSet) {
         const oldIds = new Set((editingSet.words || []).map(w => w.id))
+        const prevClassId = editingSet.classId || ''
         editingSet.name = name
         editingSet.description = desc
+        if (isTeacher) {
+          editingSet.classId = draftClassId || ''
+          editingSet.shared = Boolean(draftClassId)
+        }
         editingSet.words = editingSet.classId ? builtWords.map(w => ({ ...w, classId: editingSet.classId })) : builtWords
         editingSet.updatedAt = now
         if (!editingSet.shared) {
           state.savedIds = [...builtWords.map(w => w.id), ...state.savedIds.filter(id => !oldIds.has(id))]
-        } else if (editingSet.classId && isTeacher) {
-          const cls = getTeacherClasses().find(c => c.id === editingSet.classId)
-          if (cls) syncPublishedTeacherClasses([cls])
+        }
+        if (isTeacher) {
+          const toSync = getTeacherClasses().filter(c => c.id === editingSet.classId || c.id === prevClassId)
+          if (toSync.length) syncPublishedTeacherClasses(toSync)
         }
         if (openSavedCollName) openSavedCollName = name
         saveState()
@@ -5810,11 +5779,237 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
         showToast(`Created set "${name}" (${builtWords.length} words)`)
       }
     }
+
+    content.querySelector('#csCloseBtn').onclick = closeSheet
+    content.querySelector('#csSaveTopBtn').onclick = doSave
+    content.querySelector('#csNameInp').oninput = e => { draftName = e.target.value; saveCsDraft() }
+    content.querySelector('#csDescInp').oninput = e => { draftDesc = e.target.value; saveCsDraft() }
+    const clsSel = content.querySelector('#csClassSel')
+    if (clsSel) clsSel.onchange = e => { draftClassId = e.target.value; saveCsDraft() }
+
+    content.querySelectorAll('[data-cs-tab]').forEach(b => {
+      b.onclick = () => { addTab = b.dataset.csTab; renderBuilder() }
+    })
+
+    content.querySelectorAll('[data-cs-ed]').forEach(b => {
+      b.onclick = () => {
+        const i = Number(b.dataset.csEd)
+        editingWordIdx = editingWordIdx === i ? -1 : i
+        renderBuilder()
+      }
+    })
+    content.querySelectorAll('[data-cs-w]').forEach(el => {
+      el.oninput = e => { const i = Number(el.dataset.csW); if (draftWords[i]) { draftWords[i].word = e.target.value; saveCsDraft() } }
+    })
+    content.querySelectorAll('[data-cs-pos]').forEach(el => {
+      el.oninput = e => { const i = Number(el.dataset.csPos); if (draftWords[i]) { draftWords[i].pos = e.target.value; saveCsDraft() } }
+    })
+    content.querySelectorAll('[data-cs-def]').forEach(el => {
+      el.oninput = e => { const i = Number(el.dataset.csDef); if (draftWords[i]) { draftWords[i].def = e.target.value; saveCsDraft() } }
+    })
+    content.querySelectorAll('[data-cs-ex]').forEach(el => {
+      el.oninput = e => { const i = Number(el.dataset.csEx); if (draftWords[i]) { draftWords[i].quote = e.target.value; saveCsDraft() } }
+    })
+    content.querySelectorAll('[data-cs-rm]').forEach(btn => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.csRm)
+        draftWords.splice(i, 1)
+        if (editingWordIdx === i) editingWordIdx = -1
+        else if (editingWordIdx > i) editingWordIdx--
+        draftWarn = ''
+        renderBuilder()
+      }
+    })
+
+    const clearBtn = content.querySelector('#csClearWordsBtn')
+    if (clearBtn) clearBtn.onclick = () => { draftWords = []; editingWordIdx = -1; draftWarn = ''; renderBuilder() }
+
+    const expCsvBtn = content.querySelector('#csExportCsvBtn')
+    if (expCsvBtn) expCsvBtn.onclick = () => {
+      const rows = [['Word', 'Part of Speech', 'Definition', 'Example']]
+      for (const w of draftWords) rows.push([w.word, w.pos || '', w.def || '', w.quote || ''])
+      const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n')
+      const blob = new Blob([csv], { type: 'text/csv' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url; a.download = `${(draftName || 'vocabulum-set').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`; a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }
+
+    const genMissBtn = content.querySelector('#csGenMissingExBtn')
+    if (genMissBtn) genMissBtn.onclick = async () => {
+      const need = draftWords.filter(w => String(w.def || '').trim() && !String(w.quote || '').trim())
+      if (!need.length) return
+      busyMsg = 'ex'; draftWarn = ''; renderBuilder()
+      const res = await DB.generateExamplesBatch?.(need.map(w => ({ word: w.word, def: w.def, pos: w.pos })))
+      busyMsg = ''
+      if (!res?.ok) {
+        draftWarn = res?.error || 'Could not generate examples right now.'
+        renderBuilder(); return
+      }
+      let filled = 0
+      for (const w of need) {
+        const k = `${w.word.trim().toLowerCase()}::${w.def.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 120)}`
+        const arr = res.results?.[k] || res.results?.[w.word.toLowerCase()]
+        if (Array.isArray(arr) && arr[0]) { w.quote = arr[0]; filled++ }
+      }
+      showToast(filled ? `Generated ${filled} example${filled === 1 ? '' : 's'}` : 'No new examples returned')
+      renderBuilder()
+    }
+
+    // Tab: From List
+    const listBtn = content.querySelector('#csListAddBtn')
+    if (listBtn) listBtn.onclick = async () => {
+      const raw = (content.querySelector('#csListInp')?.value || '').trim()
+      if (!raw) return showToast('Enter at least one word')
+      const lines = raw.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean)
+      busyMsg = 'list'; draftWarn = ''; renderBuilder()
+      const existing = new Set(draftWords.map(w => w.word.toLowerCase()))
+      const addedNeedEx = []
+      for (const line of lines) {
+        let parts = line.split(/\t|\s+[-:]\s+/)
+        if (parts.length < 2 && line.includes(',') && !line.includes(' ')) {
+          // Comma-separated word list
+          for (const sub of line.split(',').map(s => s.trim()).filter(Boolean)) {
+            if (existing.has(sub.toLowerCase())) continue
+            existing.add(sub.toLowerCase())
+            const info = await BOOKS.lookupWordDetails(sub)
+            const cap = sub[0].toUpperCase() + sub.slice(1)
+            const wObj = { word: cap, pos: info.pos || 'word', pron: info.pron || '', def: info.found ? info.def : '', quote: '', synonyms: info.synonyms || [], found: info.found }
+            draftWords.push(wObj)
+            if (wObj.def) addedNeedEx.push(wObj)
+          }
+          continue
+        }
+        const rawW = String(parts[0] || '').trim()
+        const rawD = String(parts.slice(1).join(' - ') || '').trim()
+        if (!rawW || existing.has(rawW.toLowerCase())) continue
+        existing.add(rawW.toLowerCase())
+        const cap = rawW[0].toUpperCase() + rawW.slice(1)
+        if (rawD) {
+          const wObj = { word: cap, pos: 'word', pron: '', def: rawD, quote: '', synonyms: [], found: true }
+          draftWords.push(wObj); addedNeedEx.push(wObj)
+        } else {
+          const info = await BOOKS.lookupWordDetails(rawW)
+          const wObj = { word: cap, pos: info.pos || 'word', pron: info.pron || '', def: info.found ? info.def : '', quote: '', synonyms: info.synonyms || [], found: info.found }
+          draftWords.push(wObj)
+          if (wObj.def) addedNeedEx.push(wObj)
+        }
+      }
+      if (addedNeedEx.length && DB.generateExamplesBatch) {
+        const exRes = await DB.generateExamplesBatch(addedNeedEx.map(w => ({ word: w.word, def: w.def, pos: w.pos })))
+        if (exRes?.ok) {
+          for (const w of addedNeedEx) {
+            const k = `${w.word.trim().toLowerCase()}::${w.def.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 120)}`
+            const arr = exRes.results?.[k] || exRes.results?.[w.word.toLowerCase()]
+            if (Array.isArray(arr) && arr[0]) w.quote = arr[0]
+          }
+        }
+      }
+      busyMsg = ''
+      renderBuilder()
+    }
+
+    // Tab: Manual
+    const manLk = content.querySelector('#csManLookupBtn')
+    if (manLk) manLk.onclick = async () => {
+      const wTxt = (content.querySelector('#csManWord')?.value || '').trim()
+      if (!wTxt) return showToast('Enter a word first')
+      manLk.disabled = true; manLk.textContent = 'Looking up...'
+      const info = await BOOKS.lookupWordDetails(wTxt)
+      manLk.disabled = false; manLk.innerHTML = `${ms('search', 'ms-xs')} Lookup`
+      if (info.found) {
+        const dEl = content.querySelector('#csManDef')
+        if (dEl) dEl.value = info.def
+      } else showToast('Word not found - enter definition manually')
+    }
+    const manAdd = content.querySelector('#csManAddBtn')
+    if (manAdd) manAdd.onclick = () => {
+      const wTxt = (content.querySelector('#csManWord')?.value || '').trim()
+      const posTxt = (content.querySelector('#csManPos')?.value || 'word').trim()
+      const dTxt = (content.querySelector('#csManDef')?.value || '').trim()
+      const eTxt = (content.querySelector('#csManEx')?.value || '').trim()
+      if (!wTxt || !dTxt) return showToast('Enter both word and definition')
+      draftWords.push({ word: wTxt[0].toUpperCase() + wTxt.slice(1), pos: posTxt, pron: '', def: dTxt, quote: eTxt, synonyms: [], found: true })
+      renderBuilder()
+    }
+
+    // Tab: CSV
+    const csvFile = content.querySelector('#csCsvFile')
+    if (csvFile) csvFile.onchange = async e => {
+      const f = e.target.files?.[0]
+      if (!f) return
+      const txt = await f.text()
+      const ta = content.querySelector('#csCsvPaste')
+      if (ta) ta.value = txt
+    }
+    const csvImp = content.querySelector('#csCsvImpBtn')
+    if (csvImp) csvImp.onclick = () => {
+      const raw = (content.querySelector('#csCsvPaste')?.value || '').trim()
+      if (!raw) return showToast('Upload or paste CSV rows first')
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+      const existing = new Set(draftWords.map(w => w.word.toLowerCase()))
+      let added = 0
+      lines.forEach((line, idx) => {
+        const cols = parseCsvLine(line)
+        if (idx === 0 && /^word$/i.test(cols[0] || '')) return
+        const w = (cols[0] || '').trim()
+        if (!w || existing.has(w.toLowerCase())) return
+        existing.add(w.toLowerCase())
+        const pos = cols.length >= 3 ? (cols[1] || 'word').trim() : 'word'
+        const def = cols.length >= 3 ? (cols[2] || '').trim() : (cols[1] || '').trim()
+        const ex = cols.length >= 4 ? (cols[3] || '').trim() : ''
+        draftWords.push({ word: w[0].toUpperCase() + w.slice(1), pos, pron: '', def, quote: ex, synonyms: [], found: Boolean(def) })
+        added++
+      })
+      showToast(added ? `Imported ${added} word${added === 1 ? '' : 's'}` : 'No new words found in CSV')
+      renderBuilder()
+    }
+
+    // Tab: Existing
+    content.querySelectorAll('[data-cs-pick]').forEach(b => {
+      b.onclick = () => {
+        const w = existingPool.find(x => x.id === b.dataset.csPick)
+        if (!w) return
+        draftWords.push({ word: w.word, pos: w.pos || 'word', pron: w.pron || '', def: w.def || '', quote: w.quote || w.example || '', synonyms: Array.isArray(w.synonyms) ? w.synonyms : [], found: true })
+        renderBuilder()
+      }
+    })
+
+    // Tab: Topic
+    const topicBtn = content.querySelector('#csTopicGenBtn')
+    if (topicBtn) topicBtn.onclick = async () => {
+      const prompt = (content.querySelector('#csTopicInp')?.value || draftName || '').trim()
+      if (!prompt) return showToast('Enter a topic prompt first')
+      busyMsg = 'topic'; draftWarn = ''; renderBuilder()
+      const res = await DB.generateSetFromPrompt?.(prompt, 8)
+      busyMsg = ''
+      if (res?.ok && Array.isArray(res.words) && res.words.length) {
+        if (!draftName.trim() && res.title) draftName = res.title
+        const existing = new Set(draftWords.map(w => w.word.toLowerCase()))
+        const fresh = res.words.filter(w => !existing.has(w.word.toLowerCase())).map(w => ({
+          word: w.word, pos: w.pos || 'word', pron: '', def: w.def || '', quote: w.quote || '', synonyms: w.synonyms || [], found: true
+        }))
+        draftWords = [...draftWords, ...fresh]
+        showToast(`Added ${fresh.length} words`)
+      } else {
+        const fallback = await BOOKS.generateTopicWords(prompt, 8)
+        if (fallback.length) {
+          const existing = new Set(draftWords.map(w => w.word.toLowerCase()))
+          const fresh = fallback.filter(g => !existing.has(g.word.toLowerCase())).map(g => ({ ...g, quote: '' }))
+          draftWords = [...draftWords, ...fresh]
+          showToast(`Added ${fresh.length} dictionary words`)
+        } else {
+          draftWarn = res?.error || `Could not generate words for "${prompt}".`
+        }
+      }
+      renderBuilder()
+    }
   }
 
   renderBuilder()
   sheet.style.transform = ''
-  document.getElementById('sheetBackdrop').classList.add('open')
+  bd.classList.add('open')
   setTimeout(() => content.querySelector('#csNameInp')?.focus(), 60)
 }
 
