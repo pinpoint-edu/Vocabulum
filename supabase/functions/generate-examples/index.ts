@@ -18,6 +18,59 @@ function makeKey(word: string, def: string) {
   return `${w}::${d}`
 }
 
+function cleanSentence(s: unknown) {
+  return String(s || '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/\u2014/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+const GROQ_MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b']
+
+async function callGroqJson(groqKey: string, messages: Array<{ role: string; content: string }>, temperature = 0.6) {
+  let lastStatus = 502
+  let lastErr = 'No response from upstream model.'
+  for (const model of GROQ_MODELS) {
+    try {
+      const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${groqKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model,
+          temperature,
+          response_format: { type: 'json_object' },
+          messages
+        })
+      })
+      if (!resp.ok) {
+        lastStatus = resp.status
+        lastErr = (await resp.text().catch(() => '')).slice(0, 180)
+        continue
+      }
+      const data = await resp.json().catch(() => null)
+      const content = String(data?.choices?.[0]?.message?.content || '').trim()
+      if (!content) continue
+      try {
+        return { ok: true, parsed: JSON.parse(content) as Record<string, unknown>, model }
+      } catch {
+        const m = content.match(/\{[\s\S]*\}/)
+        if (m) {
+          try { return { ok: true, parsed: JSON.parse(m[0]) as Record<string, unknown>, model } } catch {}
+        }
+        lastErr = 'Invalid JSON from model.'
+      }
+    } catch (e) {
+      lastErr = String((e as Error)?.message || e)
+    }
+  }
+  return { ok: false, status: lastStatus, error: lastErr }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
@@ -65,38 +118,22 @@ Deno.serve(async req => {
         'Never use em-dashes. ' +
         'Return ONLY valid JSON: { "title": "Short Set Title", "words": [{ "word": "...", "pos": "adj.", "def": "...", "quote": "...", "synonyms": ["...", "..."] }] }.'
 
-      const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${groqKey}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          model: 'openai/gpt-oss-20b',
-          temperature: 0.7,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: setSysPrompt },
-            { role: 'user', content: `Topic: ${prompt}\nNumber of words: ${count}` }
-          ]
-        })
-      })
-      if (!groqRes.ok) {
-        const errTxt = await groqRes.text().catch(() => '')
-        return json({ error: `Upstream generation failed (${groqRes.status}): ${errTxt.slice(0, 160)}` }, 502)
+      const setRes = await callGroqJson(groqKey, [
+        { role: 'system', content: setSysPrompt },
+        { role: 'user', content: `Topic: ${prompt}\nNumber of words: ${count}` }
+      ], 0.65)
+      if (!setRes.ok) {
+        return json({ error: `Upstream generation failed (${setRes.status}): ${setRes.error}` }, 502)
       }
-      const groqData = await groqRes.json().catch(() => null)
-      const content = groqData?.choices?.[0]?.message?.content || '{}'
-      let parsed: Record<string, unknown> = {}
-      try { parsed = JSON.parse(content) } catch { parsed = {} }
+      const parsed = setRes.parsed || {}
       const rawWords = Array.isArray(parsed?.words) ? parsed.words : []
       const words = rawWords.map((w: Record<string, unknown>) => {
         const wordStr = String(w?.word || '').trim()
         return {
           word: wordStr ? wordStr[0].toUpperCase() + wordStr.slice(1) : '',
           pos: String(w?.pos || 'word').trim(),
-          def: String(w?.def || '').replace(/\u2014/g, ', ').trim(),
-          quote: String(w?.quote || '').replace(/\u2014/g, ', ').trim(),
+          def: cleanSentence(w?.def),
+          quote: cleanSentence(w?.quote),
           synonyms: Array.isArray(w?.synonyms) ? w.synonyms.map(s => String(s || '').trim()).filter(Boolean).slice(0, 3) : []
         }
       }).filter((w: { word: string; def: string }) => w.word && w.def)
@@ -182,36 +219,16 @@ Deno.serve(async req => {
         'Never use em-dashes. ' +
         'Return ONLY a valid JSON object matching this exact structure: { "items": { "<key>": ["sentence 1", "sentence 2", "sentence 3"] } }.'
 
-      const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${groqKey}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          model: 'openai/gpt-oss-20b',
-          temperature: 0.7,
-          response_format: { type: 'json_object' },
-          messages: [
-            { role: 'system', content: sysPrompt },
-            { role: 'user', content: JSON.stringify(payloadList) }
-          ]
-        })
-      })
+      const exRes = await callGroqJson(groqKey, [
+        { role: 'system', content: sysPrompt },
+        { role: 'user', content: JSON.stringify(payloadList) }
+      ], 0.6)
 
-      if (!groqRes.ok) {
-        const errTxt = await groqRes.text().catch(() => '')
-        return json({ error: `Upstream generation failed (${groqRes.status}): ${errTxt.slice(0, 160)}`, results }, 502)
+      if (!exRes.ok) {
+        return json({ error: `Upstream generation failed (${exRes.status}): ${exRes.error}`, results }, 502)
       }
 
-      const groqData = await groqRes.json().catch(() => null)
-      const content = groqData?.choices?.[0]?.message?.content || '{}'
-      let parsed: Record<string, unknown> = {}
-      try {
-        parsed = JSON.parse(content)
-      } catch {
-        parsed = {}
-      }
+      const parsed = exRes.parsed || {}
       const mapObj = (parsed?.items && typeof parsed.items === 'object')
         ? (parsed.items as Record<string, unknown>)
         : parsed
@@ -221,7 +238,7 @@ Deno.serve(async req => {
         const rawArr = mapObj[it.key] || mapObj[it.word] || mapObj[it.word.toLowerCase()]
         if (Array.isArray(rawArr)) {
           const clean = rawArr
-            .map(s => String(s || '').replace(/\u2014/g, ', ').trim())
+            .map(s => cleanSentence(s))
             .filter(Boolean)
             .slice(0, 3)
           if (clean.length) {

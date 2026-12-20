@@ -238,6 +238,15 @@ async function getPiperSession(showProgress = false) {
   piperStatus = 'Loading…'
   piperLoading = (async () => {
     try {
+      if (!self.crossOriginIsolated) {
+        try {
+          const ort = await import('https://esm.sh/onnxruntime-web@1.19.2')
+          if (ort?.env?.wasm) {
+            ort.env.wasm.numThreads = 1
+            ort.env.wasm.proxy = false
+          }
+        } catch {}
+      }
       const tts = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.5?deps=onnxruntime-web@1.19.2')
       const session = await tts.TtsSession.create({
         voiceId: PIPER_VOICE_ID,
