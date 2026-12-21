@@ -231,11 +231,13 @@
     const feed = getFeedWords()
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
-    if (curIdx <= 0) return
+    if (curIdx <= 0) { window._dkUnlockHeroCard?.(); return }
+    const nextIdx = curIdx - 1
     dWordAnimDir = window._dkArrowRepeat ? 'blur-prev' : 'prev'
     window._dkArrowRepeat = false
-    activeDetailId = feed[curIdx - 1].id
+    activeDetailId = feed[nextIdx].id
     render()
+    if (nextIdx === 0) window._dkScheduleHeroUnlock?.(160)
   }
   const dkNext = shell.querySelector('#dkNextWordBtn')
   if (dkNext) dkNext.onclick = () => {
@@ -243,11 +245,13 @@
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     const idx = curIdx >= 0 ? curIdx : 0
-    if (idx >= feed.length - 1) return
+    if (idx >= feed.length - 1) { window._dkUnlockHeroCard?.(); return }
+    const nextIdx = idx + 1
     dWordAnimDir = window._dkArrowRepeat ? 'blur-next' : 'next'
     window._dkArrowRepeat = false
-    activeDetailId = feed[idx + 1].id
+    activeDetailId = feed[nextIdx].id
     render()
+    if (nextIdx >= feed.length - 1) window._dkScheduleHeroUnlock?.(160)
   }
   const dkSS = shell.querySelector('#dkSavedSearch')
   if (dkSS) dkSS.oninput = e => {

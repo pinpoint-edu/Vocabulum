@@ -368,17 +368,23 @@ function init(d) {
     if (e.key === 'ArrowRight') {
       e.preventDefault()
       window._dkArrowRepeat = Boolean(e.repeat)
-      if (e.repeat && !window._dkHeroLockH) {
-        const card = document.querySelector('.dk-hero-card')
-        if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+      if (e.repeat) {
+        if (!window._dkHeroLockH) {
+          const card = document.querySelector('.dk-hero-card')
+          if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+        }
+        window._dkScheduleHeroUnlock?.(210)
       }
       document.getElementById('dkNextWordBtn')?.click()
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
       window._dkArrowRepeat = Boolean(e.repeat)
-      if (e.repeat && !window._dkHeroLockH) {
-        const card = document.querySelector('.dk-hero-card')
-        if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+      if (e.repeat) {
+        if (!window._dkHeroLockH) {
+          const card = document.querySelector('.dk-hero-card')
+          if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+        }
+        window._dkScheduleHeroUnlock?.(210)
       }
       document.getElementById('dkPrevWordBtn')?.click()
     } else if (e.key === 's' || e.key === 'S') {
@@ -390,6 +396,8 @@ function init(d) {
     }
   })
   const unlockHeroCard = () => {
+    clearTimeout(window._dkHeroUnlockTimer)
+    window._dkHeroUnlockTimer = 0
     if (!window._dkHeroLockH) return
     window._dkHeroLockH = 0
     const card = document.querySelector('.dk-hero-card')
@@ -397,6 +405,11 @@ function init(d) {
       card.style.height = ''
       card.style.overflow = ''
     }
+  }
+  window._dkUnlockHeroCard = unlockHeroCard
+  window._dkScheduleHeroUnlock = (ms = 210) => {
+    clearTimeout(window._dkHeroUnlockTimer)
+    window._dkHeroUnlockTimer = setTimeout(unlockHeroCard, ms)
   }
   window.addEventListener('blur', unlockHeroCard)
   window.addEventListener('keyup', e => {

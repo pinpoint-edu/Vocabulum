@@ -369,17 +369,23 @@ function init(d) {
     if (e.key === 'ArrowRight') {
       e.preventDefault()
       window._dkArrowRepeat = Boolean(e.repeat)
-      if (e.repeat && !window._dkHeroLockH) {
-        const card = document.querySelector('.dk-hero-card')
-        if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+      if (e.repeat) {
+        if (!window._dkHeroLockH) {
+          const card = document.querySelector('.dk-hero-card')
+          if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+        }
+        window._dkScheduleHeroUnlock?.(210)
       }
       document.getElementById('dkNextWordBtn')?.click()
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
       window._dkArrowRepeat = Boolean(e.repeat)
-      if (e.repeat && !window._dkHeroLockH) {
-        const card = document.querySelector('.dk-hero-card')
-        if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+      if (e.repeat) {
+        if (!window._dkHeroLockH) {
+          const card = document.querySelector('.dk-hero-card')
+          if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+        }
+        window._dkScheduleHeroUnlock?.(210)
       }
       document.getElementById('dkPrevWordBtn')?.click()
     } else if (e.key === 's' || e.key === 'S') {
@@ -391,6 +397,8 @@ function init(d) {
     }
   })
   const unlockHeroCard = () => {
+    clearTimeout(window._dkHeroUnlockTimer)
+    window._dkHeroUnlockTimer = 0
     if (!window._dkHeroLockH) return
     window._dkHeroLockH = 0
     const card = document.querySelector('.dk-hero-card')
@@ -398,6 +406,11 @@ function init(d) {
       card.style.height = ''
       card.style.overflow = ''
     }
+  }
+  window._dkUnlockHeroCard = unlockHeroCard
+  window._dkScheduleHeroUnlock = (ms = 210) => {
+    clearTimeout(window._dkHeroUnlockTimer)
+    window._dkHeroUnlockTimer = setTimeout(unlockHeroCard, ms)
   }
   window.addEventListener('blur', unlockHeroCard)
   window.addEventListener('keyup', e => {
@@ -716,7 +729,7 @@ function render() {
                 <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
               </select>
             </div>
-            <button class="app-btn ${(() => { const sp = window._dkSpinShuffle; window._dkSpinShuffle = false; return sp ? 'spinning' : '' })()}" id="dkRefreshBtn" style="flex:none;padding:8px 14px">${ms('refresh', 'ms-sm')} Shuffle</button>
+            <button class="app-btn ${(() => { const sp = window._dkSpinShuffle; window._dkSpinShuffle = false; return sp ? 'spinning' : '' })()}" id="dkRefreshBtn" style="flex:none;padding:8px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
             <div class="cls-dots-wrap">
               <button class="app-btn p" id="dkCreateBtn" style="flex:none;padding:8px 14px">${ms('add', 'ms-sm')} Create ${ms('expand_more', 'ms-xs')}</button>
               <div class="cls-dots-menu" id="dkCreateMenu">
@@ -3737,11 +3750,13 @@ function render() {
     const feed = getFeedWords()
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
-    if (curIdx <= 0) return
+    if (curIdx <= 0) { window._dkUnlockHeroCard?.(); return }
+    const nextIdx = curIdx - 1
     dWordAnimDir = window._dkArrowRepeat ? 'blur-prev' : 'prev'
     window._dkArrowRepeat = false
-    activeDetailId = feed[curIdx - 1].id
+    activeDetailId = feed[nextIdx].id
     render()
+    if (nextIdx === 0) window._dkScheduleHeroUnlock?.(160)
   }
   const dkNext = shell.querySelector('#dkNextWordBtn')
   if (dkNext) dkNext.onclick = () => {
@@ -3749,11 +3764,13 @@ function render() {
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     const idx = curIdx >= 0 ? curIdx : 0
-    if (idx >= feed.length - 1) return
+    if (idx >= feed.length - 1) { window._dkUnlockHeroCard?.(); return }
+    const nextIdx = idx + 1
     dWordAnimDir = window._dkArrowRepeat ? 'blur-next' : 'next'
     window._dkArrowRepeat = false
-    activeDetailId = feed[idx + 1].id
+    activeDetailId = feed[nextIdx].id
     render()
+    if (nextIdx >= feed.length - 1) window._dkScheduleHeroUnlock?.(160)
   }
   const dkSS = shell.querySelector('#dkSavedSearch')
   if (dkSS) dkSS.oninput = e => {

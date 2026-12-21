@@ -39,7 +39,7 @@
                 <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
               </select>
             </div>
-            <button class="app-btn ${(() => { const sp = window._dkSpinShuffle; window._dkSpinShuffle = false; return sp ? 'spinning' : '' })()}" id="dkRefreshBtn" style="flex:none;padding:8px 14px">${ms('refresh', 'ms-sm')} Shuffle</button>
+            <button class="app-btn ${(() => { const sp = window._dkSpinShuffle; window._dkSpinShuffle = false; return sp ? 'spinning' : '' })()}" id="dkRefreshBtn" style="flex:none;padding:8px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
             <div class="cls-dots-wrap">
               <button class="app-btn p" id="dkCreateBtn" style="flex:none;padding:8px 14px">${ms('add', 'ms-sm')} Create ${ms('expand_more', 'ms-xs')}</button>
               <div class="cls-dots-menu" id="dkCreateMenu">

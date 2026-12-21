@@ -60,8 +60,9 @@ button, input, select, textarea { font-family: inherit; }
   font-variation-settings: 'SOFT' 60, 'opsz' 36;
 }
 .mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
-.ic { display: inline-flex; align-items: center; justify-content: center; height: 1em; }
+.ic { display: inline-flex; align-items: center; justify-content: center; height: 1em; line-height: 1; }
 .ic svg { height: 100%; width: auto; display: block; }
+.ic .ms { font-size: inherit; width: 1em; height: 1em; }
 
 /* Full-bleed iPhone PWA Shell */
 .app-shell {

@@ -88,50 +88,24 @@ function ms(name, cls = '') {
   return `<span class="ms ${cls}" data-ic="${name}" aria-hidden="true">${name}</span>`
 }
 const ICONS = {
-  home: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V21h6.5v-6.5h5V21H21V10.5L12 3Z"/></svg>',
-  saved: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1Z"/></svg>',
-  curr: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 4v2h8V7H7Zm0 4v2h8v-2H7Z"/></svg>',
-  prof: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5Z"/></svg>',
-  bell: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22a2.5 2.5 0 0 0 2.4-2H9.6A2.5 2.5 0 0 0 12 22Zm7-6v-5a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>',
-  chevDown: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3.2 5.5 8 10.3l4.8-4.8 1.2 1.2L8 12.7 2 6.7l1.2-1.2Z"/></svg>',
-  chevLeft: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.5 3.2 5.7 8l4.8 4.8-1.2 1.2L3.3 8l6-6 1.2 1.2Z"/></svg>',
-  speaker: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3Zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.5v2.1a7 7 0 0 1 0 12.8v2.1a9 9 0 0 0 0-17Z"/></svg>',
-  gear: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.7 7.7 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.2h-4l-.3 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.7 7.7 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.3 2.7h4l.3-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.3-4-4 1.4-1.4 2.6 2.6 5.4-5.4 1.4 1.4-6.8 6.8Z"/></svg>',
-  pencil: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg>',
-  checkmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>',
-  xmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  home: ms('home'),
+  saved: ms('bookmark'),
+  curr: ms('menu_book'),
+  prof: ms('account_circle'),
+  bell: ms('notifications'),
+  chevDown: ms('expand_more'),
+  chevLeft: ms('chevron_left'),
+  speaker: ms('volume_up'),
+  gear: ms('settings'),
+  check: ms('check_circle'),
+  pencil: ms('edit'),
+  checkmark: ms('check'),
+  xmark: ms('close'),
+  close: ms('close')
 }
 
 async function loadSFSymbols() {
-  const base = 'https://cdn.jsdelivr.net/npm/@bradleyhodges/sfsymbols@8.1.3/dist/module/'
-  const map = {
-    home: ['sfHouseFill.js', 'sfHouseFill'],
-    saved: ['sfBookmarkFill.js', 'sfBookmarkFill'],
-    curr: ['sfBookClosedFill.js', 'sfBookClosedFill'],
-    prof: ['sfPersonCropCircleFill.js', 'sfPersonCropCircleFill'],
-    bell: ['sfBellFill.js', 'sfBellFill'],
-    chevDown: ['sfChevronDown.js', 'sfChevronDown'],
-    chevLeft: ['sfChevronLeft.js', 'sfChevronLeft'],
-    speaker: ['sfSpeakerWave2Fill.js', 'sfSpeakerWave2Fill'],
-    gear: ['sfGearshapeFill.js', 'sfGearshapeFill'],
-    check: ['sfCheckmarkCircleFill.js', 'sfCheckmarkCircleFill'],
-    pencil: ['sfPencil.js', 'sfPencil'],
-    checkmark: ['sfCheckmark.js', 'sfCheckmark'],
-    xmark: ['sfXmark.js', 'sfXmark']
-  }
-  await Promise.all(Object.entries(map).map(async ([k, [file, exp]]) => {
-    try {
-      const mod = await import(base + file)
-      const sym = mod[exp]
-      if (sym) {
-        ICONS[k] = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sym.viewBox}" fill="currentColor">` +
-          sym.svgPathData.map(p => `<path d="${p.d}"/>`).join('') + '</svg>'
-        if (k === 'xmark') ICONS.close = ICONS[k]
-      }
-    } catch {}
-  }))
+  // All UI icons now use Google Material Symbols Rounded natively.
 }
 
 /* ---------- U.S. School & College Directory (delegated to schools.js) ---------- */

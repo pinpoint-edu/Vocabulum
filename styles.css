@@ -61,8 +61,9 @@ button, input, select, textarea { font-family: inherit; }
   font-variation-settings: 'SOFT' 60, 'opsz' 36;
 }
 .mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
-.ic { display: inline-flex; align-items: center; justify-content: center; height: 1em; }
+.ic { display: inline-flex; align-items: center; justify-content: center; height: 1em; line-height: 1; }
 .ic svg { height: 100%; width: auto; display: block; }
+.ic .ms { font-size: inherit; width: 1em; height: 1em; }
 
 /* Full-bleed iPhone PWA Shell */
 .app-shell {
@@ -210,8 +211,9 @@ button, input, select, textarea { font-family: inherit; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 12px;
-  width: 12px;
+  font-size: 16px;
+  height: 16px;
+  width: 16px;
   color: var(--mute);
   pointer-events: none;
   transform-origin: center;
@@ -350,7 +352,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .speak-btn:active { transform: scale(.92); }
 .speak-btn.speaking { background: var(--red); border-color: var(--red); color: #fff; }
-.speak-btn .ic { height: 16px; }
+.speak-btn .ic { font-size: 19px; height: 19px; }
 
 .quote-box {
   background: var(--inset);
@@ -480,11 +482,12 @@ button, input, select, textarea { font-family: inherit; }
 }
 .v-sel-wrap .v-sel-chev {
   position: absolute;
-  right: 12px;
+  right: 11px;
   top: 50%;
-  width: 12px;
-  height: 12px;
-  margin-top: -6px;
+  font-size: 17px;
+  width: 17px;
+  height: 17px;
+  margin-top: -8.5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -635,7 +638,7 @@ button, input, select, textarea { font-family: inherit; }
   padding: 0;
   transition: color .2s ease;
 }
-.dock-btn .ic { height: 20px; }
+.dock-btn .ic { font-size: 22px; height: 22px; }
 .dock-btn.on { color: var(--red); }
 
 /* ---------- Centered Taller Custom Reminders Modal ---------- */
