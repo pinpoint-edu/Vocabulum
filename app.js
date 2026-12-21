@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.7'
-const APP_BUILD = 'vocabulum-pwa-v255'
+const APP_VERSION = '1.4.8'
+const APP_BUILD = 'vocabulum-pwa-v256'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -2433,7 +2433,7 @@ function renderOverlay() {
       <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
         <input class="app-input" id="tWord" placeholder="Word">
         <input class="app-input" id="tDef" placeholder="Definition">
-        <input class="app-input" id="tSyn" placeholder="Simpler synonyms (comma separated)">
+        <input class="app-input" id="tSyn" placeholder="Synonyms (comma separated)">
         <button class="app-btn saved" data-taction="add-word" style="width:100%;margin-top:2px">${ms('add_circle', 'ms-sm')} Add to Class</button>
       </div>
       ${state.customWords.length ? `
@@ -3893,7 +3893,7 @@ function renderOnboarding() {
     const perm = getNotifState()
     bodyHtml = `
       <div class="serif" style="font-size:28px;line-height:1.15">Daily reminders</div>
-      <p class="onboard-desc">Get your words and simpler synonyms right on your iPhone lock screen throughout the day.</p>
+      <p class="onboard-desc">Get daily words and synonyms right on your iPhone lock screen.</p>
       <div class="notif-anim" aria-label="How to enable iOS notifications">
         <div class="na-step na-s1">
           <div class="na-ic">↑<span class="na-ring"></span></div>
@@ -8212,7 +8212,7 @@ function renderTeacherShell() {
         ${syncedPeers.length ? `<div class="app-pos set-label" style="color:var(--red)">${ms('sync', 'ms-xs')} Mirrors to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
         <input class="app-input" id="tWordInp" placeholder="Word (auto-fills definition if left blank)">
         <input class="app-input" id="tDefInp" placeholder="Definition (optional)">
-        <input class="app-input" id="tSynInp" placeholder="Simpler synonyms (optional)">
+        <input class="app-input" id="tSynInp" placeholder="Synonyms (optional)">
         <button class="app-btn saved" id="tAddWordBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')}</button>
       </div>
       <div class="app-eyebrow" style="color:var(--mute)">Custom Words (${state.customWords.length})</div>

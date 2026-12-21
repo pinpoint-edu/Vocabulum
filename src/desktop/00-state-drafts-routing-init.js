@@ -1,6 +1,8 @@
 ;(() => {
 let deps = null
 let activeDetailId = null
+let dLastNavKey = ''
+let dWordAnimDir = ''
 let desktopBookQuery = ''
 let dExtBooks = []
 let dExtBusy = false

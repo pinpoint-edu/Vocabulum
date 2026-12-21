@@ -655,7 +655,7 @@ function renderTeacherShell() {
         ${syncedPeers.length ? `<div class="app-pos set-label" style="color:var(--red)">${ms('sync', 'ms-xs')} Mirrors to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
         <input class="app-input" id="tWordInp" placeholder="Word (auto-fills definition if left blank)">
         <input class="app-input" id="tDefInp" placeholder="Definition (optional)">
-        <input class="app-input" id="tSynInp" placeholder="Simpler synonyms (optional)">
+        <input class="app-input" id="tSynInp" placeholder="Synonyms (optional)">
         <button class="app-btn saved" id="tAddWordBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add to ${syncedTargets.length > 1 ? `${syncedTargets.length} Synced Classes` : escapeHtml(targetCls?.name || 'Class')}</button>
       </div>
       <div class="app-eyebrow" style="color:var(--mute)">Custom Words (${state.customWords.length})</div>

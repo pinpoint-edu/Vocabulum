@@ -448,7 +448,7 @@ function renderOverlay() {
       <div class="app-card" style="display:flex;flex-direction:column;gap:9px">
         <input class="app-input" id="tWord" placeholder="Word">
         <input class="app-input" id="tDef" placeholder="Definition">
-        <input class="app-input" id="tSyn" placeholder="Simpler synonyms (comma separated)">
+        <input class="app-input" id="tSyn" placeholder="Synonyms (comma separated)">
         <button class="app-btn saved" data-taction="add-word" style="width:100%;margin-top:2px">${ms('add_circle', 'ms-sm')} Add to Class</button>
       </div>
       ${state.customWords.length ? `

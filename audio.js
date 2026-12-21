@@ -520,41 +520,86 @@ function expandPosForSpeech(rawPos) {
   return map[clean] || String(rawPos || '').replace(/\.+$/, '').trim()
 }
 
+function concatBuffersWithPause(ctx, buffers, pauseSec = 0.38) {
+  const valid = buffers.filter(Boolean)
+  if (!valid.length) return null
+  const sr = valid[0].sampleRate || ctx.sampleRate || 22050
+  const pauseSamples = Math.round(sr * pauseSec)
+  let totalLen = 0
+  for (let i = 0; i < valid.length; i++) {
+    totalLen += valid[i].length
+    if (i < valid.length - 1) totalLen += pauseSamples
+  }
+  const out = ctx.createBuffer(1, Math.max(1, totalLen), sr)
+  const dst = out.getChannelData(0)
+  let offset = 0
+  for (let i = 0; i < valid.length; i++) {
+    dst.set(valid[i].getChannelData(0), offset)
+    offset += valid[i].length
+    if (i < valid.length - 1) offset += pauseSamples
+  }
+  return out
+}
+
 async function readCardAloud(wordObj, btn) {
   if (!wordObj) return
   const spokenPos = expandPosForSpeech(wordObj.pos)
   const ex = String(wordObj.quote || wordObj.example || '').trim()
-  const parts = [
+  const segments = [
     wordObj.word ? `${wordObj.word}.` : '',
     spokenPos ? `${spokenPos}.` : '',
     wordObj.def || '',
-    ex ? `Example: ${ex}` : ''
+    ex ? `Example. ${ex}` : ''
   ].filter(Boolean)
-  const text = parts.join(' ')
-  if (!text) return
+  if (!segments.length) return
+
   stopAllAudio()
-  getAudioCtx()
-  if (btn) btn.classList.add('speaking')
+  const ctx = getAudioCtx()
+  const setProg = pct => {
+    if (!btn) return
+    btn.style.setProperty('--read-prog', `${Math.max(0, Math.min(100, Math.round(pct)))}%`)
+  }
+  const clearBtn = () => {
+    if (!btn) return
+    btn.classList.remove('loading', 'speaking')
+    btn.style.setProperty('--read-prog', '0%')
+  }
+
+  if (btn) {
+    btn.classList.add('loading')
+    setProg(12)
+  }
+
   try {
     const sess = piperSession || await getPiperSession(false)
-    if (sess) {
-      const wavBlob = await sess.predict(text)
-      if (wavBlob) {
-        const ab = await wavBlob.arrayBuffer()
-        const ctx = getAudioCtx()
-        if (ctx) {
+    if (sess && ctx) {
+      setProg(22)
+      const decodedSegs = []
+      for (let i = 0; i < segments.length; i++) {
+        const wavBlob = await sess.predict(segments[i])
+        if (wavBlob) {
+          const ab = await wavBlob.arrayBuffer()
           try {
-            const decoded = await ctx.decodeAudioData(ab.slice(0))
-            const ok = await playAudioBuffer(decoded, btn)
-            if (ok) return
+            const dec = await ctx.decodeAudioData(ab.slice(0))
+            decodedSegs.push(dec)
           } catch {}
         }
-        const ok = await playBlobViaHtmlAudio(wavBlob, btn)
+        setProg(22 + ((i + 1) / segments.length) * 76)
+      }
+      const combined = concatBuffersWithPause(ctx, decodedSegs, 0.42)
+      if (combined) {
+        setProg(100)
+        if (btn) { btn.classList.remove('loading'); btn.classList.add('speaking') }
+        const ok = await playAudioBuffer(combined, btn)
+        clearBtn()
         if (ok) return
       }
     }
   } catch {}
-  speakSystem(text, btn)
+
+  if (btn) { btn.classList.remove('loading'); setProg(100) }
+  speakSystem(segments.join(' ... '), btn)
+  setTimeout(clearBtn, Math.max(3800, segments.join(' ').length * 80))
 }
 
 window.VOCABULUM_AUDIO = {

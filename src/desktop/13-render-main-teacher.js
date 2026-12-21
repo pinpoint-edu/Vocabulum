@@ -283,7 +283,7 @@
                         </div>
                         <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
                       </div>
-                      <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                      <div class="app-pos" style="font-size:12.5px"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
                       ${wCover ? `
                         <div class="cls-hword-src">
                           <img src="${wCover}" alt="">
@@ -1157,7 +1157,7 @@
             ${syncedPeers.length ? `<div class="app-pos set-label" style="color:var(--red)">${ms('sync', 'ms-xs')} Mirrors to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
             <input class="app-input" id="dkWWord" placeholder="Word (auto-fills definition if blank)">
             <input class="app-input" id="dkWDef" placeholder="Definition (optional)">
-            <input class="app-input" id="dkWSyn" placeholder="Simpler synonyms (optional)">
+            <input class="app-input" id="dkWSyn" placeholder="Synonyms (optional)">
             <button class="app-btn saved" id="dkWAddBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add Word</button>
           </div>
           <div class="app-list">

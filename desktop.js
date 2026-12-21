@@ -2,6 +2,8 @@
 ;(() => {
 let deps = null
 let activeDetailId = null
+let dLastNavKey = ''
+let dWordAnimDir = ''
 let desktopBookQuery = ''
 let dExtBooks = []
 let dExtBusy = false
@@ -709,7 +711,7 @@ function render() {
         ` : ''}
 
         <div class="dk-home-grid">
-          <div class="app-card dk-hero-card">
+          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : '') })()}">
             <div class="dk-hero-top">
               <div class="src-row" style="min-width:0;flex:1">
                 ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
@@ -746,7 +748,10 @@ function render() {
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex:none">
                 <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:6px 10px;font-size:11.5px;font-weight:700">0.75x</button>
-                <button class="read-card-btn" id="dkReadCardBtn" title="Read whole card aloud with neural voice">${ms('record_voice_over', 'ms-xs')} Read</button>
+                <button class="read-card-btn" id="dkReadCardBtn" title="Read whole card aloud">
+                  <span class="rcb-base">${ms('record_voice_over', 'ms-xs')} Read</span>
+                  <span class="rcb-fill" aria-hidden="true">${ms('record_voice_over', 'ms-xs')} Read</span>
+                </button>
                 <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
               </div>
             </div>
@@ -758,7 +763,7 @@ function render() {
               return exTxt ? `<div class="quote-box"><i>"${deps.highlightQuoteWord ? deps.highlightQuoteWord(exTxt, mainW) : escapeHtml(exTxt)}"</i>${attr}</div>` : ''
             })()}
             <div class="dk-syn-block">
-              <div class="app-pos" style="margin-bottom:6px">SIMPLER SYNONYMS</div>
+              <div class="app-pos" style="margin-bottom:6px">Synonyms</div>
               <div class="dk-syn-chips">
                 ${(mainW.synonyms || []).map(s => `<span class="prof-tag">${escapeHtml(s)}</span>`).join('')}
               </div>
@@ -866,7 +871,7 @@ function render() {
                 </div>
                 <div class="app-pos">${escapeHtml(w.pos || '')}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
                 <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
-                <div class="app-pos"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                <div class="app-pos"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
               </div>
             `).join('')}
           </div>
@@ -1185,7 +1190,7 @@ function render() {
                               </div>
                               <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
                             </div>
-                            <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                            <div class="app-pos" style="font-size:12.5px"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
                             ${wCover ? `
                               <div class="cls-hword-src">
                                 <img src="${wCover}" alt="">
@@ -1212,7 +1217,7 @@ function render() {
                     </div>
                     <div class="app-pos">${escapeHtml(w.pos || '')}${w.source ? ' · ' + escapeHtml(w.source) : ''}</div>
                     <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
-                    <div class="app-pos"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                    <div class="app-pos"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
                   </div>
                 `).join('')}
               </div>
@@ -1793,7 +1798,7 @@ function render() {
                         </div>
                         <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
                       </div>
-                      <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                      <div class="app-pos" style="font-size:12.5px"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
                       ${wCover ? `
                         <div class="cls-hword-src">
                           <img src="${wCover}" alt="">
@@ -2667,7 +2672,7 @@ function render() {
             ${syncedPeers.length ? `<div class="app-pos set-label" style="color:var(--red)">${ms('sync', 'ms-xs')} Mirrors to ${escapeHtml(syncedPeers.map(p => p.name).join(', '))}</div>` : ''}
             <input class="app-input" id="dkWWord" placeholder="Word (auto-fills definition if blank)">
             <input class="app-input" id="dkWDef" placeholder="Definition (optional)">
-            <input class="app-input" id="dkWSyn" placeholder="Simpler synonyms (optional)">
+            <input class="app-input" id="dkWSyn" placeholder="Synonyms (optional)">
             <button class="app-btn saved" id="dkWAddBtn" style="width:100%">${ms('add_circle', 'ms-sm')} Add Word</button>
           </div>
           <div class="app-list">
@@ -2787,10 +2792,10 @@ function render() {
 
       <div class="dk-side-foot">
         <div class="dk-side-foot-row">
-          <button type="button" class="dk-foot-user" id="dkSideUserInfoBtn" title="${escapeHtml(getDisplayName())}">
+          <div class="dk-foot-user" title="${escapeHtml(getDisplayName())}">
             <span class="dk-foot-name">${escapeHtml(state.profile.firstName || getDisplayName())}</span>
             ${state.profile.username ? `<span class="dk-foot-handle">@${escapeHtml(state.profile.username)}</span>` : ''}
-          </button>
+          </div>
           <div class="dk-foot-btns">
             <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
               ${ms('settings', 'ms-sm')}
@@ -2803,7 +2808,12 @@ function render() {
       </div>
     </aside>
     <main class="dk-main">
-      <div class="dk-inner">${mainHtml}</div>
+      <div class="dk-inner ${(() => {
+        const navKey = `${isTeacher ? 't' : 's'}|${activeTab}|${dOpenClassId || ''}|${dOpenStuClassId || ''}|${dClassSubTab}|${dStuClassSubTab}`
+        const changed = dLastNavKey && dLastNavKey !== navKey
+        dLastNavKey = navKey
+        return changed ? 'dk-nav-enter' : ''
+      })()}">${mainHtml}</div>
     </main>
     ${dFullscreenCode ? `
       <div class="dk-code-fs" id="dkCodeFsOverlay">
@@ -2898,8 +2908,6 @@ function render() {
   }
   const dkSideAcct = shell.querySelector('#dkSideAccountBtn')
   if (dkSideAcct) dkSideAcct.onclick = e => { e.stopPropagation(); openAccountSwitcherPopover(dkSideAcct) }
-  const dkSideUser = shell.querySelector('#dkSideUserInfoBtn')
-  if (dkSideUser) dkSideUser.onclick = e => { e.stopPropagation(); openAccountSwitcherPopover(dkSideAcct || dkSideUser) }
   const dkSetOut = shell.querySelector('#dkSetSignOutBtn')
   if (dkSetOut) dkSetOut.onclick = async () => {
     await deps.DB?.signOut?.()
@@ -3677,6 +3685,7 @@ function render() {
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     if (curIdx <= 0) return
+    dWordAnimDir = 'prev'
     activeDetailId = feed[curIdx - 1].id
     render()
   }
@@ -3687,6 +3696,7 @@ function render() {
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     const idx = curIdx >= 0 ? curIdx : 0
     if (idx >= feed.length - 1) return
+    dWordAnimDir = 'next'
     activeDetailId = feed[idx + 1].id
     render()
   }

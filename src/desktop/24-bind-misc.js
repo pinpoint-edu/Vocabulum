@@ -232,6 +232,7 @@
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     if (curIdx <= 0) return
+    dWordAnimDir = 'prev'
     activeDetailId = feed[curIdx - 1].id
     render()
   }
@@ -242,6 +243,7 @@
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     const idx = curIdx >= 0 ? curIdx : 0
     if (idx >= feed.length - 1) return
+    dWordAnimDir = 'next'
     activeDetailId = feed[idx + 1].id
     render()
   }

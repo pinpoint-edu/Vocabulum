@@ -403,7 +403,7 @@ function renderOnboarding() {
     const perm = getNotifState()
     bodyHtml = `
       <div class="serif" style="font-size:28px;line-height:1.15">Daily reminders</div>
-      <p class="onboard-desc">Get your words and simpler synonyms right on your iPhone lock screen throughout the day.</p>
+      <p class="onboard-desc">Get daily words and synonyms right on your iPhone lock screen.</p>
       <div class="notif-anim" aria-label="How to enable iOS notifications">
         <div class="na-step na-s1">
           <div class="na-ic">↑<span class="na-ring"></span></div>

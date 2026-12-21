@@ -96,10 +96,10 @@
 
       <div class="dk-side-foot">
         <div class="dk-side-foot-row">
-          <button type="button" class="dk-foot-user" id="dkSideUserInfoBtn" title="${escapeHtml(getDisplayName())}">
+          <div class="dk-foot-user" title="${escapeHtml(getDisplayName())}">
             <span class="dk-foot-name">${escapeHtml(state.profile.firstName || getDisplayName())}</span>
             ${state.profile.username ? `<span class="dk-foot-handle">@${escapeHtml(state.profile.username)}</span>` : ''}
-          </button>
+          </div>
           <div class="dk-foot-btns">
             <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
               ${ms('settings', 'ms-sm')}
@@ -112,7 +112,12 @@
       </div>
     </aside>
     <main class="dk-main">
-      <div class="dk-inner">${mainHtml}</div>
+      <div class="dk-inner ${(() => {
+        const navKey = `${isTeacher ? 't' : 's'}|${activeTab}|${dOpenClassId || ''}|${dOpenStuClassId || ''}|${dClassSubTab}|${dStuClassSubTab}`
+        const changed = dLastNavKey && dLastNavKey !== navKey
+        dLastNavKey = navKey
+        return changed ? 'dk-nav-enter' : ''
+      })()}">${mainHtml}</div>
     </main>
     ${dFullscreenCode ? `
       <div class="dk-code-fs" id="dkCodeFsOverlay">

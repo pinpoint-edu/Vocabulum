@@ -58,7 +58,7 @@
         ` : ''}
 
         <div class="dk-home-grid">
-          <div class="app-card dk-hero-card">
+          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : '') })()}">
             <div class="dk-hero-top">
               <div class="src-row" style="min-width:0;flex:1">
                 ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
@@ -95,7 +95,10 @@
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex:none">
                 <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:6px 10px;font-size:11.5px;font-weight:700">0.75x</button>
-                <button class="read-card-btn" id="dkReadCardBtn" title="Read whole card aloud with neural voice">${ms('record_voice_over', 'ms-xs')} Read</button>
+                <button class="read-card-btn" id="dkReadCardBtn" title="Read whole card aloud">
+                  <span class="rcb-base">${ms('record_voice_over', 'ms-xs')} Read</span>
+                  <span class="rcb-fill" aria-hidden="true">${ms('record_voice_over', 'ms-xs')} Read</span>
+                </button>
                 <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
               </div>
             </div>
@@ -107,7 +110,7 @@
               return exTxt ? `<div class="quote-box"><i>"${deps.highlightQuoteWord ? deps.highlightQuoteWord(exTxt, mainW) : escapeHtml(exTxt)}"</i>${attr}</div>` : ''
             })()}
             <div class="dk-syn-block">
-              <div class="app-pos" style="margin-bottom:6px">SIMPLER SYNONYMS</div>
+              <div class="app-pos" style="margin-bottom:6px">Synonyms</div>
               <div class="dk-syn-chips">
                 ${(mainW.synonyms || []).map(s => `<span class="prof-tag">${escapeHtml(s)}</span>`).join('')}
               </div>
@@ -215,7 +218,7 @@
                 </div>
                 <div class="app-pos">${escapeHtml(w.pos || '')}${w.loc ? ' · ' + escapeHtml(w.loc) : ''}</div>
                 <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
-                <div class="app-pos"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                <div class="app-pos"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
               </div>
             `).join('')}
           </div>
@@ -534,7 +537,7 @@
                               </div>
                               <button class="speak-btn" data-dk-speak="${escapeHtml(w.word)}" style="width:32px;height:32px" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
                             </div>
-                            <div class="app-pos" style="font-size:12.5px"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                            <div class="app-pos" style="font-size:12.5px"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
                             ${wCover ? `
                               <div class="cls-hword-src">
                                 <img src="${wCover}" alt="">
@@ -561,7 +564,7 @@
                     </div>
                     <div class="app-pos">${escapeHtml(w.pos || '')}${w.source ? ' · ' + escapeHtml(w.source) : ''}</div>
                     <div style="font-size:13.5px;line-height:1.45">${escapeHtml(w.def || '')}</div>
-                    <div class="app-pos"><b>Simpler:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
+                    <div class="app-pos"><b>Synonyms:</b> ${escapeHtml((w.synonyms || []).slice(0, 3).join(', '))}</div>
                   </div>
                 `).join('')}
               </div>
