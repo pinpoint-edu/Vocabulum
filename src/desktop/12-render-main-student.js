@@ -58,7 +58,7 @@
         ` : ''}
 
         <div class="dk-home-grid">
-          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'blur-next' ? 'word-blur-next' : (d === 'blur-prev' ? 'word-blur-prev' : (d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : ''))) })()}">
+          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'blur-next' ? 'word-blur-next' : (d === 'blur-prev' ? 'word-blur-prev' : (d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : ''))) })()}"${window._dkHeroLockH ? ` style="height:${window._dkHeroLockH}px;overflow:hidden"` : ''}>
             <div class="dk-hero-top">
               <div class="src-row" style="min-width:0;flex:1">
                 ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}

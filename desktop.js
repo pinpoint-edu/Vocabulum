@@ -369,10 +369,18 @@ function init(d) {
     if (e.key === 'ArrowRight') {
       e.preventDefault()
       window._dkArrowRepeat = Boolean(e.repeat)
+      if (e.repeat && !window._dkHeroLockH) {
+        const card = document.querySelector('.dk-hero-card')
+        if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+      }
       document.getElementById('dkNextWordBtn')?.click()
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
       window._dkArrowRepeat = Boolean(e.repeat)
+      if (e.repeat && !window._dkHeroLockH) {
+        const card = document.querySelector('.dk-hero-card')
+        if (card) window._dkHeroLockH = Math.round(card.getBoundingClientRect().height)
+      }
       document.getElementById('dkPrevWordBtn')?.click()
     } else if (e.key === 's' || e.key === 'S') {
       e.preventDefault()
@@ -382,7 +390,21 @@ function init(d) {
       document.querySelector('.dk-hero-card [data-dk-speak]')?.click()
     }
   })
+  const unlockHeroCard = () => {
+    if (!window._dkHeroLockH) return
+    window._dkHeroLockH = 0
+    const card = document.querySelector('.dk-hero-card')
+    if (card) {
+      card.style.height = ''
+      card.style.overflow = ''
+    }
+  }
+  window.addEventListener('blur', unlockHeroCard)
   window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      unlockHeroCard()
+      return
+    }
     if (e.key === 'Alt' && window._dkAltSolo) {
       window._dkAltSolo = false
       const tag = (e.target?.tagName || '').toUpperCase()
@@ -713,7 +735,7 @@ function render() {
         ` : ''}
 
         <div class="dk-home-grid">
-          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'blur-next' ? 'word-blur-next' : (d === 'blur-prev' ? 'word-blur-prev' : (d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : ''))) })()}">
+          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'blur-next' ? 'word-blur-next' : (d === 'blur-prev' ? 'word-blur-prev' : (d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : ''))) })()}"${window._dkHeroLockH ? ` style="height:${window._dkHeroLockH}px;overflow:hidden"` : ''}>
             <div class="dk-hero-top">
               <div class="src-row" style="min-width:0;flex:1">
                 ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}

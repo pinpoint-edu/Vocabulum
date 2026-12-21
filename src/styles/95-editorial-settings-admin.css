@@ -376,13 +376,9 @@
 .dk-hero-card.word-slide-prev {
   animation: vSlidePrev .24s var(--ease-out) both;
 }
-.dk-hero-card.word-blur-next {
-  overflow-x: hidden;
-  animation: vCardWhipNext .13s cubic-bezier(.2, .9, .3, 1) both;
-}
+.dk-hero-card.word-blur-next,
 .dk-hero-card.word-blur-prev {
   overflow-x: hidden;
-  animation: vCardWhipPrev .13s cubic-bezier(.2, .9, .3, 1) both;
 }
 .dk-hero-card.word-blur-next > * {
   animation: vMotionStreakNext .15s cubic-bezier(.18, .9, .28, 1) both;
@@ -603,14 +599,47 @@
 :is(button, a):hover [data-ic="fullscreen"] { transform: scale(1.18); }
 :is(button, a):hover [data-ic="more_vert"] { transform: scaleY(1.16); }
 
-/* Speaker button tactile spring */
+/* Speaker button tactile spring & high-contrast active accent states */
 .speak-btn {
   transition: transform .22s var(--ease-spring), background .16s var(--ease-in-out), border-color .16s var(--ease-in-out), color .16s var(--ease-in-out);
 }
-.speak-btn:hover {
+.speak-btn:not(.speaking):hover {
   transform: scale(1.08);
   border-color: var(--red);
   color: var(--red);
+}
+.speak-btn.speaking,
+.speak-btn.speaking:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fdfaf2;
+  transform: scale(1.04);
+}
+.speak-btn.speaking .ic,
+.speak-btn.speaking .ms,
+.app-btn.p,
+.app-btn.p:hover,
+.chip-btn.on,
+.chip-btn.on:hover,
+.dk-foot-sq.on,
+.dk-foot-sq.on:hover,
+.sheet-icon-btn.confirm,
+.sheet-icon-btn.confirm:hover {
+  color: #fdfaf2;
+}
+:root[data-theme="mesa"] .speak-btn.speaking,
+:root[data-theme="mesa"] .speak-btn.speaking:hover,
+:root[data-theme="mesa"] .speak-btn.speaking .ic,
+:root[data-theme="mesa"] .speak-btn.speaking .ms,
+:root[data-theme="mesa"] .app-btn.p,
+:root[data-theme="mesa"] .app-btn.p:hover,
+:root[data-theme="mesa"] .chip-btn.on,
+:root[data-theme="mesa"] .chip-btn.on:hover,
+:root[data-theme="mesa"] .dk-foot-sq.on,
+:root[data-theme="mesa"] .dk-foot-sq.on:hover,
+:root[data-theme="mesa"] .sheet-icon-btn.confirm,
+:root[data-theme="mesa"] .sheet-icon-btn.confirm:hover {
+  color: #7a2618;
 }
 .speak-btn:active {
   transform: scale(.93);
@@ -728,14 +757,8 @@
   color: var(--mute);
   padding: 0 1px;
 }
-.app-btn, .chip-btn, .icon-sq-btn, .dk-foot-sq, .speak-btn, .dk-nav-btn {
-  transition: transform .14s cubic-bezier(.22, 1, .36, 1), background .15s ease, border-color .15s ease, box-shadow .16s ease, color .15s ease;
-}
-.app-btn:active, .chip-btn:active, .icon-sq-btn:active, .dk-foot-sq:active, .speak-btn:active {
-  transform: scale(.96);
-}
 .dk-gc-card {
-  transition: transform .18s cubic-bezier(.22, 1, .36, 1), box-shadow .18s ease, border-color .18s ease;
+  transition: transform .18s var(--ease-out), box-shadow .18s var(--ease-in-out), border-color .18s var(--ease-in-out);
 }
 .dk-gc-card:hover {
   transform: translateY(-2px);
