@@ -35,8 +35,12 @@ function formatSingleWordForPiper(text) {
 function setSlowMode(on) {
   slowMode = Boolean(on)
   try {
-    if (activeHtmlAudio) activeHtmlAudio.playbackRate = slowMode ? 0.75 : 1.0
-    if (activeSourceNode && activeSourceNode.playbackRate) activeSourceNode.playbackRate.value = slowMode ? 0.75 : 1.0
+    if (activeHtmlAudio) {
+      activeHtmlAudio.preservesPitch = true
+      activeHtmlAudio.webkitPreservesPitch = true
+      activeHtmlAudio.mozPreservesPitch = true
+      activeHtmlAudio.playbackRate = slowMode ? 0.75 : 1.0
+    }
   } catch {}
 }
 
@@ -267,24 +271,20 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', stopAllAudio)
 
 async function playAudioBuffer(buffer, btn) {
-  const ctx = getAudioCtx()
   if (!buffer) return false
   // Stop any previous sound WITHOUT suspending audioCtx (suspending blocks playback on iOS Safari!)
   stopCurrentSource()
-  if (slowMode) {
-    const ok = await playSlowPitchPreserved(buffer, btn)
-    if (ok) return true
-  }
+  // Prefer pitch-preserved HTMLAudio so toggling 0.75x mid-playback never shifts pitch down
+  const htmlOk = await playBlobViaHtmlAudio(bufferToWavBlob(buffer), btn)
+  if (htmlOk) return true
+  const ctx = getAudioCtx()
   if (ctx && ctx.state === 'suspended') {
     try { await ctx.resume() } catch {}
   }
-  if (!ctx || ctx.state !== 'running') {
-    return playBlobViaHtmlAudio(bufferToWavBlob(buffer), btn)
-  }
+  if (!ctx || ctx.state !== 'running') return false
   return new Promise(resolve => {
     const src = ctx.createBufferSource()
     src.buffer = buffer
-    if (slowMode) src.playbackRate.value = 0.75
     src.connect(ctx.destination)
     activeSourceNode = src
     activeSpeakBtn = btn || null
