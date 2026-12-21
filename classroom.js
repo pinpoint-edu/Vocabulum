@@ -265,6 +265,23 @@ async function createCourse(token, { name, section = '', room = '', descriptionH
   return { ok: true, course: mapCourse(res.data || {}) }
 }
 
+// 20b. Update an existing Google Classroom Course (requires classroom.courses)
+async function updateCourse(token, courseId, { name, section, room, descriptionHeading } = {}) {
+  const body = {}
+  const mask = []
+  if (typeof name === 'string' && name.trim()) { body.name = name.trim(); mask.push('name') }
+  if (typeof section === 'string') { body.section = section.trim(); mask.push('section') }
+  if (typeof room === 'string') { body.room = room.trim(); mask.push('room') }
+  if (typeof descriptionHeading === 'string') { body.descriptionHeading = descriptionHeading.trim(); mask.push('descriptionHeading') }
+  if (!mask.length) return { ok: true, skipped: true }
+  const res = await gcFetch(`/courses/${encodeURIComponent(courseId)}?updateMask=${mask.join(',')}`, token, {
+    method: 'PATCH',
+    body
+  })
+  if (res.error) return res
+  return { ok: true, course: mapCourse(res.data || {}) }
+}
+
 // 21a. Invite Student to Google Classroom Course (requires classroom.rosters)
 async function inviteStudentToCourse(token, courseId, email) {
   const clean = String(email || '').trim().toLowerCase()
@@ -277,7 +294,23 @@ async function inviteStudentToCourse(token, courseId, email) {
   return { ok: true, invitation: res.data }
 }
 
-// 21b. Remove Student from Google Classroom Course (requires classroom.rosters)
+// 21b. List Pending Invitations for a Course (requires classroom.rosters)
+async function listCourseInvitations(token, courseId) {
+  const res = await gcFetch(`/invitations?courseId=${encodeURIComponent(courseId)}&pageSize=100`, token)
+  if (res.error) return res
+  return { ok: true, invitations: res.data?.invitations || [] }
+}
+
+// 21c. Delete a Pending Student Invitation from Google Classroom (requires classroom.rosters)
+async function deleteInvitation(token, invitationId) {
+  const id = String(invitationId || '').trim()
+  if (!id) return { error: 'Missing invitation id' }
+  const res = await gcFetch(`/invitations/${encodeURIComponent(id)}`, token, { method: 'DELETE' })
+  if (res.error) return res
+  return { ok: true }
+}
+
+// 21d. Remove Enrolled Student from Google Classroom Course (requires classroom.rosters)
 async function removeStudentFromCourse(token, courseId, userIdOrEmail) {
   const target = String(userIdOrEmail || '').trim()
   if (!target) return { error: 'Missing student identifier' }
@@ -296,7 +329,10 @@ window.VOCABULUM_CLASSROOM = {
   fetchCourseTeachers,
   fetchCourseRoster,
   createCourse,
+  updateCourse,
   inviteStudentToCourse,
+  listCourseInvitations,
+  deleteInvitation,
   removeStudentFromCourse,
   postAssignment,
   postMultiClassAssignment,

@@ -110,12 +110,20 @@ async function addStudentToClassByEmail(classId, rawIdentifier, rawName = '') {
       removed: false
     })
   }
-  saveState()
-  syncPublishedTeacherClasses([cls])
+  let gcInvId = ''
   if (cls.gcCourseId && GC?.inviteStudentToCourse) {
     const gcTok = DB?.getGoogleToken?.()
-    if (gcTok) GC.inviteStudentToCourse(gcTok, cls.gcCourseId, email).catch(() => {})
+    if (gcTok) {
+      const invRes = await GC.inviteStudentToCourse(gcTok, cls.gcCourseId, email).catch(() => null)
+      if (invRes?.ok && invRes.invitation?.id) {
+        gcInvId = invRes.invitation.id
+        const entry = cls.roster.find(r => String(r.email || '').toLowerCase() === email)
+        if (entry) entry.gcInvitationId = gcInvId
+      }
+    }
   }
+  saveState()
+  syncPublishedTeacherClasses([cls])
   DB?.sendClassInvitePush?.({
     email,
     classId: DB.getRemoteClassId ? DB.getRemoteClassId(cls.id) : cls.id,
@@ -128,7 +136,7 @@ async function addStudentToClassByEmail(classId, rawIdentifier, rawName = '') {
   return true
 }
 
-function removeStudentFromClass(classId, emailOrId) {
+async function removeStudentFromClass(classId, emailOrId) {
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (!cls || !Array.isArray(cls.roster)) return
   const target = String(emailOrId || '').toLowerCase()
@@ -138,15 +146,41 @@ function removeStudentFromClass(classId, emailOrId) {
     if (match) removedEntry = r
     return match ? { ...r, removed: true } : r
   })
-  if (cls.gcCourseId && removedEntry && GC?.removeStudentFromCourse) {
-    const gcTok = DB?.getGoogleToken?.()
-    const gcTarget = removedEntry.userId || removedEntry.email
-    if (gcTok && gcTarget) GC.removeStudentFromCourse(gcTok, cls.gcCourseId, gcTarget).catch(() => {})
-  }
   saveState()
   syncPublishedTeacherClasses([cls])
   renderAll()
-  showToast('Student removed from class')
+
+  let gcRemoved = false
+  if (cls.gcCourseId && removedEntry) {
+    const gcTok = DB?.getGoogleToken?.()
+    if (gcTok) {
+      // 1. Delete pending Google Classroom invitation if present (or look it up)
+      let invId = removedEntry.gcInvitationId || ''
+      if (!invId && GC?.listCourseInvitations) {
+        const listRes = await GC.listCourseInvitations(gcTok, cls.gcCourseId).catch(() => null)
+        if (listRes?.ok) {
+          const matchEmail = String(removedEntry.email || '').toLowerCase()
+          const matchUid = String(removedEntry.userId || '')
+          const hit = (listRes.invitations || []).find(inv =>
+            (matchUid && String(inv.userId || '') === matchUid) ||
+            (matchEmail && String(inv.userId || '').toLowerCase() === matchEmail)
+          )
+          if (hit?.id) invId = hit.id
+        }
+      }
+      if (invId && GC?.deleteInvitation) {
+        const delInv = await GC.deleteInvitation(gcTok, invId).catch(() => null)
+        if (delInv?.ok) gcRemoved = true
+      }
+      // 2. Also remove enrolled student from Classroom roster if applicable
+      const gcTarget = removedEntry.userId || removedEntry.email
+      if (!gcRemoved && gcTarget && GC?.removeStudentFromCourse) {
+        const delStu = await GC.removeStudentFromCourse(gcTok, cls.gcCourseId, gcTarget).catch(() => null)
+        if (delStu?.ok) gcRemoved = true
+      }
+    }
+  }
+  showToast(gcRemoved ? 'Removed from Vocabulum & Google Classroom' : 'Student removed from class')
 }
 
 function recordWordAttempt(w, isCorrect) {

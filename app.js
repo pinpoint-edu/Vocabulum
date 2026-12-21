@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.2'
-const APP_BUILD = 'vocabulum-pwa-v250'
+const APP_VERSION = '1.4.3'
+const APP_BUILD = 'vocabulum-pwa-v251'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -5293,12 +5293,20 @@ async function addStudentToClassByEmail(classId, rawIdentifier, rawName = '') {
       removed: false
     })
   }
-  saveState()
-  syncPublishedTeacherClasses([cls])
+  let gcInvId = ''
   if (cls.gcCourseId && GC?.inviteStudentToCourse) {
     const gcTok = DB?.getGoogleToken?.()
-    if (gcTok) GC.inviteStudentToCourse(gcTok, cls.gcCourseId, email).catch(() => {})
+    if (gcTok) {
+      const invRes = await GC.inviteStudentToCourse(gcTok, cls.gcCourseId, email).catch(() => null)
+      if (invRes?.ok && invRes.invitation?.id) {
+        gcInvId = invRes.invitation.id
+        const entry = cls.roster.find(r => String(r.email || '').toLowerCase() === email)
+        if (entry) entry.gcInvitationId = gcInvId
+      }
+    }
   }
+  saveState()
+  syncPublishedTeacherClasses([cls])
   DB?.sendClassInvitePush?.({
     email,
     classId: DB.getRemoteClassId ? DB.getRemoteClassId(cls.id) : cls.id,
@@ -5311,7 +5319,7 @@ async function addStudentToClassByEmail(classId, rawIdentifier, rawName = '') {
   return true
 }
 
-function removeStudentFromClass(classId, emailOrId) {
+async function removeStudentFromClass(classId, emailOrId) {
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (!cls || !Array.isArray(cls.roster)) return
   const target = String(emailOrId || '').toLowerCase()
@@ -5321,15 +5329,41 @@ function removeStudentFromClass(classId, emailOrId) {
     if (match) removedEntry = r
     return match ? { ...r, removed: true } : r
   })
-  if (cls.gcCourseId && removedEntry && GC?.removeStudentFromCourse) {
-    const gcTok = DB?.getGoogleToken?.()
-    const gcTarget = removedEntry.userId || removedEntry.email
-    if (gcTok && gcTarget) GC.removeStudentFromCourse(gcTok, cls.gcCourseId, gcTarget).catch(() => {})
-  }
   saveState()
   syncPublishedTeacherClasses([cls])
   renderAll()
-  showToast('Student removed from class')
+
+  let gcRemoved = false
+  if (cls.gcCourseId && removedEntry) {
+    const gcTok = DB?.getGoogleToken?.()
+    if (gcTok) {
+      // 1. Delete pending Google Classroom invitation if present (or look it up)
+      let invId = removedEntry.gcInvitationId || ''
+      if (!invId && GC?.listCourseInvitations) {
+        const listRes = await GC.listCourseInvitations(gcTok, cls.gcCourseId).catch(() => null)
+        if (listRes?.ok) {
+          const matchEmail = String(removedEntry.email || '').toLowerCase()
+          const matchUid = String(removedEntry.userId || '')
+          const hit = (listRes.invitations || []).find(inv =>
+            (matchUid && String(inv.userId || '') === matchUid) ||
+            (matchEmail && String(inv.userId || '').toLowerCase() === matchEmail)
+          )
+          if (hit?.id) invId = hit.id
+        }
+      }
+      if (invId && GC?.deleteInvitation) {
+        const delInv = await GC.deleteInvitation(gcTok, invId).catch(() => null)
+        if (delInv?.ok) gcRemoved = true
+      }
+      // 2. Also remove enrolled student from Classroom roster if applicable
+      const gcTarget = removedEntry.userId || removedEntry.email
+      if (!gcRemoved && gcTarget && GC?.removeStudentFromCourse) {
+        const delStu = await GC.removeStudentFromCourse(gcTok, cls.gcCourseId, gcTarget).catch(() => null)
+        if (delStu?.ok) gcRemoved = true
+      }
+    }
+  }
+  showToast(gcRemoved ? 'Removed from Vocabulum & Google Classroom' : 'Student removed from class')
 }
 
 function recordWordAttempt(w, isCorrect) {
@@ -6603,7 +6637,12 @@ function openEditClassModal(classId) {
     highlightWordsInQuotes: cls.highlightWordsInQuotes !== false
   }
 
+  let gcPickOpen = false
+  let gcPickLoading = false
+  let gcPickCourses = []
+
   const renderEdit = () => {
+    const liveRef = getTeacherClasses().find(c => c.id === classId) || cls
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
@@ -6670,6 +6709,37 @@ function openEditClassModal(classId) {
             </div>
             <button type="button" class="sq-toggle ${draft.highlightWordsInQuotes ? 'on' : ''}" id="ecHlToggle" aria-label="Toggle word highlight in examples"></button>
           </div>
+          <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--inset)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div style="font-weight:600;font-size:13px">Google Classroom</div>
+              ${liveRef.gcCourseId ? `<span class="app-pill" style="font-size:10.5px;color:var(--green)">Linked</span>` : `<span class="app-pos" style="font-size:11.5px">Not linked</span>`}
+            </div>
+            ${liveRef.gcCourseId ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="chip-btn" id="ecGcSyncNowBtn">${ms('sync', 'ms-xs')} Sync Roster</button>
+                <span class="app-pos" style="font-size:11.5px;align-self:center">Saving updates course details in Classroom</span>
+              </div>
+            ` : `
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="chip-btn" id="ecGcLinkExistBtn">${ms('link', 'ms-xs')} Sync with Existing Class</button>
+                <button type="button" class="chip-btn on" id="ecGcCreateNewBtn">${ms('add', 'ms-xs')} Create in Classroom</button>
+              </div>
+              ${gcPickOpen ? `
+                <div style="display:flex;flex-direction:column;gap:6px;max-height:140px;overflow-y:auto;padding-top:4px;border-top:1px solid var(--line)">
+                  ${gcPickLoading ? `<div class="app-pos" style="font-size:12px">Loading Google Classroom courses...</div>`
+                    : gcPickCourses.length ? gcPickCourses.map(c => `
+                      <button type="button" class="app-item" data-ec-bindgc="${escapeHtml(c.id)}" style="text-align:left;padding:7px 10px">
+                        <div style="min-width:0">
+                          <div class="w" style="font-size:13.5px">${escapeHtml(c.name)}</div>
+                          <div class="s" style="font-size:11px">${escapeHtml([c.section, c.room].filter(Boolean).join(' · ') || 'Active')}</div>
+                        </div>
+                        <span class="chip-btn" style="flex:none">Link</span>
+                      </button>
+                    `).join('') : `<div class="app-pos" style="font-size:12px">No active Google Classroom courses found.</div>`}
+                </div>
+              ` : ''}
+            `}
+          </div>
           <div class="app-btns" style="margin-top:auto">
             <button type="button" class="app-btn" id="ecCancelBtn">Cancel</button>
             <button type="button" class="app-btn p" id="ecSaveBtn">${ms('check', 'ms-sm')} Save</button>
@@ -6723,7 +6793,61 @@ function openEditClassModal(classId) {
     })
     const hlTog = content.querySelector('#ecHlToggle')
     if (hlTog) hlTog.onclick = () => { draft.highlightWordsInQuotes = !draft.highlightWordsInQuotes; renderEdit() }
-    content.querySelector('#ecSaveBtn').onclick = () => {
+    const ecGcSyncNow = content.querySelector('#ecGcSyncNowBtn')
+    if (ecGcSyncNow) ecGcSyncNow.onclick = () => resyncGoogleClassroomRoster(classId)
+    const ecGcLinkExist = content.querySelector('#ecGcLinkExistBtn')
+    if (ecGcLinkExist) ecGcLinkExist.onclick = async () => {
+      const token = await ensureGcToken()
+      if (!token) return
+      gcPickOpen = true; gcPickLoading = true; renderEdit()
+      const res = await GC.fetchTeacherCourses(token)
+      gcPickLoading = false
+      if (res?.needsAuth) { DB.clearGoogleToken?.(); DB.connectGoogleClassroom(); return }
+      gcPickCourses = res?.ok ? (res.courses || []) : []
+      renderEdit()
+    }
+    content.querySelectorAll('[data-ec-bindgc]').forEach(b => {
+      b.onclick = async () => {
+        const cid = b.dataset.ecBindgc
+        const picked = gcPickCourses.find(x => x.id === cid)
+        const liveCls = getTeacherClasses().find(c => c.id === classId) || cls
+        if (!picked || !liveCls) return
+        liveCls.gcCourseId = picked.id
+        liveCls.gcLink = picked.alternateLink || ''
+        if (picked.enrollmentCode) liveCls.joinCode = picked.enrollmentCode.toUpperCase()
+        liveCls.gcSyncedAt = Date.now()
+        saveState()
+        syncPublishedTeacherClasses([liveCls])
+        gcPickOpen = false
+        renderEdit()
+        showToast(`Linked to "${picked.name}"`)
+        resyncGoogleClassroomRoster(classId)
+      }
+    })
+    const ecGcCreateNew = content.querySelector('#ecGcCreateNewBtn')
+    if (ecGcCreateNew) ecGcCreateNew.onclick = async () => {
+      const token = await ensureGcToken()
+      if (!token) return
+      const liveCls = getTeacherClasses().find(c => c.id === classId) || cls
+      ecGcCreateNew.disabled = true; ecGcCreateNew.textContent = 'Creating...'
+      const res = await GC.createCourse(token, {
+        name: (content.querySelector('#ecNameInp')?.value ?? draft.name).trim() || liveCls.name,
+        section: (content.querySelector('#ecPerInp')?.value ?? draft.period).trim(),
+        room: (content.querySelector('#ecRoomInp')?.value ?? draft.room).trim(),
+        descriptionHeading: draft.isOther ? (draft.customSubject || 'Other') : draft.subject
+      })
+      if (res?.needsAuth) { DB.clearGoogleToken?.(); DB.connectGoogleClassroom(); return }
+      if (!res?.ok) { ecGcCreateNew.disabled = false; ecGcCreateNew.textContent = 'Create in Classroom'; return showToast(res?.error || 'Failed to create course') }
+      liveCls.gcCourseId = res.course.id
+      liveCls.gcLink = res.course.alternateLink || ''
+      if (res.course.enrollmentCode) liveCls.joinCode = res.course.enrollmentCode.toUpperCase()
+      liveCls.gcSyncedAt = Date.now()
+      saveState()
+      syncPublishedTeacherClasses([liveCls])
+      renderEdit()
+      showToast(`Created "${liveCls.name}" in Google Classroom`)
+    }
+    content.querySelector('#ecSaveBtn').onclick = async () => {
       const liveName = (content.querySelector('#ecNameInp')?.value ?? draft.name).trim()
       const livePeriod = (content.querySelector('#ecPerInp')?.value ?? draft.period).trim()
       const liveRoom = (content.querySelector('#ecRoomInp')?.value ?? draft.room).trim()
@@ -6747,6 +6871,17 @@ function openEditClassModal(classId) {
       if (oldName !== liveCls.name) {
         for (const b of getAssignedBooks()) {
           if (b.classId === liveCls.id) b.subject = liveCls.name
+        }
+      }
+      if (liveCls.gcCourseId && GC?.updateCourse) {
+        const gcTok = DB?.getGoogleToken?.()
+        if (gcTok) {
+          await GC.updateCourse(gcTok, liveCls.gcCourseId, {
+            name: liveCls.name,
+            section: liveCls.period,
+            room: liveCls.room,
+            descriptionHeading: liveCls.subject
+          }).catch(() => {})
         }
       }
       saveState()
@@ -6822,47 +6957,72 @@ async function openGoogleClassroomImportModal() {
   const selectedIds = new Set(courses.map(c => c.id))
 
   const renderCourses = () => {
+    const allSelected = courses.length > 0 && selectedIds.size === courses.length
     content.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow" style="color:var(--green)">${res.verified ? 'Verified Teacher · Google Classroom' : 'Google Classroom'}</div>
-          <div class="serif" style="font-size:22px;margin-top:2px">Import Classes</div>
+          <div class="app-eyebrow" style="color:var(--green)">${res.verified ? 'Google Classroom · Connected' : 'Google Classroom'}</div>
+          <div class="serif" style="font-size:23px;margin-top:2px">Import Courses</div>
         </div>
         <button class="sheet-icon-btn" id="gcCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
       ${staleArchived.length ? `
         <div class="app-card" style="padding:10px 12px;background:var(--paper-2);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div class="app-pos" style="font-size:12.5px"><b>${staleArchived.length}</b> linked class${staleArchived.length === 1 ? ' was' : 'es were'} archived in Google Classroom.</div>
-          <button type="button" class="chip-btn" id="gcArchiveStaleBtn">${ms('archive', 'ms-xs')} Archive in Vocabulum</button>
+          <button type="button" class="chip-btn" id="gcArchiveStaleBtn">${ms('archive', 'ms-xs')} Archive</button>
         </div>
       ` : ''}
       ${courses.length ? `
-        <div class="app-pos">Imports rosters and co-teachers automatically.</div>
-        <div class="app-list" style="max-height:260px;overflow-y:auto">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="app-pos" style="font-size:12.5px">Syncs rosters and co-teachers automatically.</div>
+          <button type="button" class="chip-btn" id="gcToggleAllBtn">${allSelected ? 'Clear All' : 'Select All'}</button>
+        </div>
+        <div class="app-list" style="max-height:270px;overflow-y:auto;gap:8px">
           ${courses.map(c => {
             const on = selectedIds.has(c.id)
             const imported = existingGcIds.has(c.id)
             return `
-              <button class="app-item" data-gc-pick="${c.id}" style="text-align:left;border:${on ? '1.5px solid var(--red)' : '1px solid var(--line)'}">
-                <div style="min-width:0">
-                  <div class="w" style="font-size:15.5px">${escapeHtml(c.name)} ${imported ? '<span class="app-pill" style="font-size:10px;padding:2px 6px">Imported</span>' : ''}</div>
-                  <div class="s">${escapeHtml([c.section, c.room, c.enrollmentCode ? `Code ${c.enrollmentCode}` : ''].filter(Boolean).join(' · ') || 'Active Course')}</div>
+              <button class="app-item" data-gc-pick="${c.id}" style="text-align:left;padding:11px 13px;border-radius:14px;border:${on ? '1.5px solid var(--red)' : '1px solid var(--line)'};background:${on ? 'var(--red-soft)' : 'var(--card)'}">
+                <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span class="w" style="font-size:15px">${escapeHtml(c.name)}</span>
+                    ${imported ? '<span class="app-pill" style="font-size:10px;padding:2px 6px">Linked</span>' : ''}
+                  </div>
+                  <div class="s" style="font-size:12px">${escapeHtml([c.section, c.room].filter(Boolean).join(' · ') || 'Active Course')}${c.enrollmentCode ? ` · <span class="mono">${escapeHtml(c.enrollmentCode)}</span>` : ''}</div>
                 </div>
                 <span class="gen-word-chk ${on ? 'on' : ''}">${on ? ms('check', 'ms-xs') : ''}</span>
               </button>
             `
           }).join('')}
         </div>
-        <button class="app-btn p" id="gcImportNowBtn" style="width:100%" ${!selectedIds.size ? 'disabled' : ''}>${ms('download', 'ms-sm')} Import ${selectedIds.size} Class${selectedIds.size === 1 ? '' : 'es'}</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="app-btn" id="gcNewCourseBtn" style="flex:none;padding:10px 14px">${ms('add', 'ms-sm')} New Course</button>
+          <button class="app-btn p" id="gcImportNowBtn" style="flex:1" ${!selectedIds.size ? 'disabled' : ''}>${ms('download', 'ms-sm')} Import ${selectedIds.size} Course${selectedIds.size === 1 ? '' : 's'}</button>
+        </div>
       ` : `
-        <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-          <div class="serif" style="font-size:18px">No active teacher courses found</div>
-          <div class="app-pos">Create a class at <b>classroom.google.com</b>, then refresh.</div>
-          <button class="app-btn p" id="gcRetryBtn" style="width:100%">Refresh</button>
+        <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:16px">
+          <div class="serif" style="font-size:18px">No active Google Classroom courses</div>
+          <div class="app-pos">Create a course right from Vocabulum or refresh after creating one in Google Classroom.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="app-btn p" id="gcNewCourseBtn" style="flex:1">${ms('add', 'ms-sm')} Create Course</button>
+            <button class="app-btn" id="gcRetryBtn" style="flex:none;padding:10px 16px">Refresh</button>
+          </div>
         </div>
       `}
     `
     content.querySelector('#gcCloseBtn').onclick = closeSheet
+    const togAll = content.querySelector('#gcToggleAllBtn')
+    if (togAll) togAll.onclick = () => {
+      if (allSelected) selectedIds.clear()
+      else courses.forEach(c => selectedIds.add(c.id))
+      renderCourses()
+    }
+    const newCBtn = content.querySelector('#gcNewCourseBtn')
+    if (newCBtn) newCBtn.onclick = () => {
+      try { localStorage.setItem('vocabulum_draft_add_class', JSON.stringify({ step: 0, draft: { name: '', subject: 'English / ELA', isOther: false, customSubject: '', icon: '', iconQ: '', period: '', room: '', color: 'terracotta', linkedIds: [], createInGc: true } })) } catch {}
+      closeSheet()
+      openAddClassWizard()
+    }
     const archBtn = content.querySelector('#gcArchiveStaleBtn')
     if (archBtn) archBtn.onclick = () => {
       const archSet = new Set(staleArchived.map(c => c.id))

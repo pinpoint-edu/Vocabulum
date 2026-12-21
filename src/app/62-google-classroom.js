@@ -57,47 +57,72 @@ async function openGoogleClassroomImportModal() {
   const selectedIds = new Set(courses.map(c => c.id))
 
   const renderCourses = () => {
+    const allSelected = courses.length > 0 && selectedIds.size === courses.length
     content.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow" style="color:var(--green)">${res.verified ? 'Verified Teacher · Google Classroom' : 'Google Classroom'}</div>
-          <div class="serif" style="font-size:22px;margin-top:2px">Import Classes</div>
+          <div class="app-eyebrow" style="color:var(--green)">${res.verified ? 'Google Classroom · Connected' : 'Google Classroom'}</div>
+          <div class="serif" style="font-size:23px;margin-top:2px">Import Courses</div>
         </div>
         <button class="sheet-icon-btn" id="gcCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
       ${staleArchived.length ? `
         <div class="app-card" style="padding:10px 12px;background:var(--paper-2);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
           <div class="app-pos" style="font-size:12.5px"><b>${staleArchived.length}</b> linked class${staleArchived.length === 1 ? ' was' : 'es were'} archived in Google Classroom.</div>
-          <button type="button" class="chip-btn" id="gcArchiveStaleBtn">${ms('archive', 'ms-xs')} Archive in Vocabulum</button>
+          <button type="button" class="chip-btn" id="gcArchiveStaleBtn">${ms('archive', 'ms-xs')} Archive</button>
         </div>
       ` : ''}
       ${courses.length ? `
-        <div class="app-pos">Imports rosters and co-teachers automatically.</div>
-        <div class="app-list" style="max-height:260px;overflow-y:auto">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="app-pos" style="font-size:12.5px">Syncs rosters and co-teachers automatically.</div>
+          <button type="button" class="chip-btn" id="gcToggleAllBtn">${allSelected ? 'Clear All' : 'Select All'}</button>
+        </div>
+        <div class="app-list" style="max-height:270px;overflow-y:auto;gap:8px">
           ${courses.map(c => {
             const on = selectedIds.has(c.id)
             const imported = existingGcIds.has(c.id)
             return `
-              <button class="app-item" data-gc-pick="${c.id}" style="text-align:left;border:${on ? '1.5px solid var(--red)' : '1px solid var(--line)'}">
-                <div style="min-width:0">
-                  <div class="w" style="font-size:15.5px">${escapeHtml(c.name)} ${imported ? '<span class="app-pill" style="font-size:10px;padding:2px 6px">Imported</span>' : ''}</div>
-                  <div class="s">${escapeHtml([c.section, c.room, c.enrollmentCode ? `Code ${c.enrollmentCode}` : ''].filter(Boolean).join(' · ') || 'Active Course')}</div>
+              <button class="app-item" data-gc-pick="${c.id}" style="text-align:left;padding:11px 13px;border-radius:14px;border:${on ? '1.5px solid var(--red)' : '1px solid var(--line)'};background:${on ? 'var(--red-soft)' : 'var(--card)'}">
+                <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span class="w" style="font-size:15px">${escapeHtml(c.name)}</span>
+                    ${imported ? '<span class="app-pill" style="font-size:10px;padding:2px 6px">Linked</span>' : ''}
+                  </div>
+                  <div class="s" style="font-size:12px">${escapeHtml([c.section, c.room].filter(Boolean).join(' · ') || 'Active Course')}${c.enrollmentCode ? ` · <span class="mono">${escapeHtml(c.enrollmentCode)}</span>` : ''}</div>
                 </div>
                 <span class="gen-word-chk ${on ? 'on' : ''}">${on ? ms('check', 'ms-xs') : ''}</span>
               </button>
             `
           }).join('')}
         </div>
-        <button class="app-btn p" id="gcImportNowBtn" style="width:100%" ${!selectedIds.size ? 'disabled' : ''}>${ms('download', 'ms-sm')} Import ${selectedIds.size} Class${selectedIds.size === 1 ? '' : 'es'}</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="app-btn" id="gcNewCourseBtn" style="flex:none;padding:10px 14px">${ms('add', 'ms-sm')} New Course</button>
+          <button class="app-btn p" id="gcImportNowBtn" style="flex:1" ${!selectedIds.size ? 'disabled' : ''}>${ms('download', 'ms-sm')} Import ${selectedIds.size} Course${selectedIds.size === 1 ? '' : 's'}</button>
+        </div>
       ` : `
-        <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-          <div class="serif" style="font-size:18px">No active teacher courses found</div>
-          <div class="app-pos">Create a class at <b>classroom.google.com</b>, then refresh.</div>
-          <button class="app-btn p" id="gcRetryBtn" style="width:100%">Refresh</button>
+        <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:16px">
+          <div class="serif" style="font-size:18px">No active Google Classroom courses</div>
+          <div class="app-pos">Create a course right from Vocabulum or refresh after creating one in Google Classroom.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="app-btn p" id="gcNewCourseBtn" style="flex:1">${ms('add', 'ms-sm')} Create Course</button>
+            <button class="app-btn" id="gcRetryBtn" style="flex:none;padding:10px 16px">Refresh</button>
+          </div>
         </div>
       `}
     `
     content.querySelector('#gcCloseBtn').onclick = closeSheet
+    const togAll = content.querySelector('#gcToggleAllBtn')
+    if (togAll) togAll.onclick = () => {
+      if (allSelected) selectedIds.clear()
+      else courses.forEach(c => selectedIds.add(c.id))
+      renderCourses()
+    }
+    const newCBtn = content.querySelector('#gcNewCourseBtn')
+    if (newCBtn) newCBtn.onclick = () => {
+      try { localStorage.setItem('vocabulum_draft_add_class', JSON.stringify({ step: 0, draft: { name: '', subject: 'English / ELA', isOther: false, customSubject: '', icon: '', iconQ: '', period: '', room: '', color: 'terracotta', linkedIds: [], createInGc: true } })) } catch {}
+      closeSheet()
+      openAddClassWizard()
+    }
     const archBtn = content.querySelector('#gcArchiveStaleBtn')
     if (archBtn) archBtn.onclick = () => {
       const archSet = new Set(staleArchived.map(c => c.id))
