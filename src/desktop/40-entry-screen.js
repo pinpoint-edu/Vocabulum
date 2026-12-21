@@ -29,21 +29,27 @@ function renderDesktopEntry(shell) {
   }
 
   let bodyContent = ''
-  if (dEntryMode === 'terms' || dEntryMode === 'privacy') {
+  if (dEntryMode === 'terms' || dEntryMode === 'privacy' || dEntryMode === 'about') {
     const LEGAL = window.VOCABULUM_LEGAL
     const docHtml = dEntryMode === 'privacy'
       ? (LEGAL?.getPrivacyPolicyHtml?.() || '')
-      : (LEGAL?.getTermsOfServiceHtml?.() || '')
+      : (dEntryMode === 'terms' ? (LEGAL?.getTermsOfServiceHtml?.() || '') : (LEGAL?.getAboutUsHtml?.() || ''))
+    const pdfLabel = dEntryMode === 'privacy' ? 'Privacy PDF' : (dEntryMode === 'terms' ? 'Terms PDF' : 'About PDF')
     bodyContent = `
       <div class="dk-legal-wrap">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <button class="app-btn" id="dkLegalBack" style="flex:none;padding:8px 16px">${ms('arrow_back', 'ms-sm')} ${authed && state.onboarded ? 'Back to App' : 'Back to Home'}</button>
-          <div style="display:flex;gap:8px">
+        <div class="dk-legal-bar">
+          <div class="dk-legal-bar-group">
+            <button class="app-btn" id="dkLegalBack" style="flex:none;padding:8px 14px">${ms('arrow_back', 'ms-sm')} ${authed && state.onboarded ? 'Back to App' : 'Back'}</button>
             <a href="/privacy" class="app-btn ${dEntryMode === 'privacy' ? 'p' : ''}" id="dkLegalPrivTab" style="flex:none;padding:8px 14px;text-decoration:none">Privacy Policy</a>
             <a href="/terms" class="app-btn ${dEntryMode === 'terms' ? 'p' : ''}" id="dkLegalTermsTab" style="flex:none;padding:8px 14px;text-decoration:none">Terms of Service</a>
+            <a href="/about" class="app-btn ${dEntryMode === 'about' ? 'p' : ''}" id="dkLegalAboutTab" style="flex:none;padding:8px 14px;text-decoration:none">About Us</a>
+          </div>
+          <div class="dk-legal-bar-group">
+            <button type="button" class="app-btn" id="dkLegalPdfOne" style="flex:none;padding:8px 14px">${ms('picture_as_pdf', 'ms-sm')} Download ${pdfLabel}</button>
+            <button type="button" class="app-btn" id="dkLegalPdfAll" style="flex:none;padding:8px 14px">${ms('download', 'ms-sm')} Download All (PDF)</button>
           </div>
         </div>
-        <div class="app-card" style="padding:34px 38px;border-radius:24px">${docHtml}</div>
+        ${docHtml}
       </div>
     `
   } else if (dEntryMode === 'home') {
@@ -339,10 +345,11 @@ function renderDesktopEntry(shell) {
       </header>
       ${bodyContent}
       <footer class="dk-land-footer">
-        <span>© 2026 Vocabulum · COPPA, FERPA &amp; California Privacy Ready</span>
+        <span>© 2026 Vocabulum · Pre-Release Demo</span>
         <div style="display:flex;gap:16px">
           <a href="/privacy" id="dkFootPrivacy">Privacy Policy</a>
           <a href="/terms" id="dkFootTerms">Terms of Service</a>
+          <a href="/about" id="dkFootAbout">About Us</a>
         </div>
       </footer>
     </div>
@@ -369,12 +376,14 @@ function renderDesktopEntry(shell) {
   if (fPriv) fPriv.onclick = goEntry('privacy', '/privacy')
   const fTerms = shell.querySelector('#dkFootTerms')
   if (fTerms) fTerms.onclick = goEntry('terms', '/terms')
+  const fAbout = shell.querySelector('#dkFootAbout')
+  if (fAbout) fAbout.onclick = goEntry('about', '/about')
 
-  if (dEntryMode === 'terms' || dEntryMode === 'privacy') {
+  if (dEntryMode === 'terms' || dEntryMode === 'privacy' || dEntryMode === 'about') {
     const lBack = shell.querySelector('#dkLegalBack')
     if (lBack) lBack.onclick = () => {
       if (authed && state.onboarded) {
-        dForceEntry = false
+        dForceEntry = false; dEntryMode = 'home'
         pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
         render()
       } else {
@@ -385,6 +394,12 @@ function renderDesktopEntry(shell) {
     if (lPriv) lPriv.onclick = goEntry('privacy', '/privacy')
     const lTerms = shell.querySelector('#dkLegalTermsTab')
     if (lTerms) lTerms.onclick = goEntry('terms', '/terms')
+    const lAbout = shell.querySelector('#dkLegalAboutTab')
+    if (lAbout) lAbout.onclick = goEntry('about', '/about')
+    const lPdfOne = shell.querySelector('#dkLegalPdfOne')
+    if (lPdfOne) lPdfOne.onclick = () => window.VOCABULUM_LEGAL?.downloadLegalPdf?.(dEntryMode)
+    const lPdfAll = shell.querySelector('#dkLegalPdfAll')
+    if (lPdfAll) lPdfAll.onclick = () => window.VOCABULUM_LEGAL?.downloadLegalPdf?.('all')
     return
   } else if (dEntryMode === 'home') {
     return

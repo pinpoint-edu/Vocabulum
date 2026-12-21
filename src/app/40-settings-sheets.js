@@ -342,7 +342,7 @@ function openLegalSheet(type = 'privacy', backToSettings = false) {
   const LEGAL = window.VOCABULUM_LEGAL
   const html = type === 'terms'
     ? (LEGAL?.getTermsOfServiceHtml?.() || '')
-    : (LEGAL?.getPrivacyPolicyHtml?.() || '')
+    : (type === 'about' ? (LEGAL?.getAboutUsHtml?.() || '') : (LEGAL?.getPrivacyPolicyHtml?.() || ''))
   const bd = document.getElementById('sheetBackdrop')
   const sheet = document.getElementById('sheet')
   const content = document.getElementById('sheetContent')
@@ -350,14 +350,16 @@ function openLegalSheet(type = 'privacy', backToSettings = false) {
   sheet.classList.add('full')
   sheet.classList.remove('tall', 'fixed-scroll', 'lock-scroll')
   content.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--paper);padding:4px 0 10px;z-index:2;border-bottom:1px solid var(--line)">
-      <div style="display:flex;gap:6px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;position:sticky;top:0;background:var(--paper);padding:4px 0 10px;z-index:2;border-bottom:1px solid var(--line)">
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
         <button class="chip-btn ${type === 'privacy' ? 'on' : ''}" id="legTabPriv">Privacy</button>
         <button class="chip-btn ${type === 'terms' ? 'on' : ''}" id="legTabTerms">Terms</button>
+        <button class="chip-btn ${type === 'about' ? 'on' : ''}" id="legTabAbout">About</button>
+        <button class="chip-btn" id="legPdfBtn" title="Download PDF">${ms('picture_as_pdf', 'ms-xs')} PDF</button>
       </div>
       <button class="sheet-icon-btn" id="legCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
     </div>
-    <div style="padding:8px 0 32px">${html}</div>
+    <div style="padding:10px 0 32px">${html}</div>
   `
   sheet.style.transform = ''
   sheet.scrollTop = 0
@@ -365,5 +367,7 @@ function openLegalSheet(type = 'privacy', backToSettings = false) {
   content.querySelector('#legCloseBtn').onclick = () => closeSheet()
   content.querySelector('#legTabPriv').onclick = () => openLegalSheet('privacy', backToSettings)
   content.querySelector('#legTabTerms').onclick = () => openLegalSheet('terms', backToSettings)
+  content.querySelector('#legTabAbout').onclick = () => openLegalSheet('about', backToSettings)
+  content.querySelector('#legPdfBtn').onclick = () => LEGAL?.downloadLegalPdf?.(type)
 }
 

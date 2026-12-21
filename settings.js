@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.3.2'
-const APP_BUILD = 'vocabulum-pwa-v242'
+const APP_VERSION = '1.3.3'
+const APP_BUILD = 'vocabulum-pwa-v243'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -659,16 +659,24 @@ function render() {
 
   let bodyHtml = ''
   if (legalView) {
-    const html = legalView === 'terms' ? (LEGAL?.getTermsOfServiceHtml?.() || '') : (LEGAL?.getPrivacyPolicyHtml?.() || '')
+    const html = legalView === 'terms'
+      ? (LEGAL?.getTermsOfServiceHtml?.() || '')
+      : (legalView === 'about' ? (LEGAL?.getAboutUsHtml?.() || '') : (LEGAL?.getPrivacyPolicyHtml?.() || ''))
+    const lTitle = legalView === 'terms' ? 'Terms of Service' : (legalView === 'about' ? 'About Us' : 'Privacy Policy')
     bodyHtml = `
-      <div class="dk-top">
-        <div>
-          <div class="app-eyebrow">LEGAL</div>
-          <h1 class="dk-h1">${legalView === 'terms' ? 'Terms of Service' : 'Privacy Policy'}</h1>
+      <div class="dk-top" style="flex-wrap:wrap;gap:10px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="app-btn" id="setCloseLegalBtn" style="flex:none;padding:8px 14px">${ms('arrow_back', 'ms-sm')} Back</button>
+          <button type="button" class="app-btn ${legalView === 'privacy' ? 'p' : ''}" data-set-legal="privacy" style="flex:none;padding:8px 14px">Privacy Policy</button>
+          <button type="button" class="app-btn ${legalView === 'terms' ? 'p' : ''}" data-set-legal="terms" style="flex:none;padding:8px 14px">Terms of Service</button>
+          <button type="button" class="app-btn ${legalView === 'about' ? 'p' : ''}" data-set-legal="about" style="flex:none;padding:8px 14px">About Us</button>
         </div>
-        <button type="button" class="app-btn" id="setCloseLegalBtn" style="flex:none;padding:9px 15px">${ms('arrow_back', 'ms-sm')} Back to Settings</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="app-btn" id="setLegalPdfOne" style="flex:none;padding:8px 14px">${ms('picture_as_pdf', 'ms-sm')} Download PDF</button>
+          <button type="button" class="app-btn" id="setLegalPdfAll" style="flex:none;padding:8px 14px">${ms('download', 'ms-sm')} All (PDF)</button>
+        </div>
       </div>
-      <div class="app-card" style="padding:22px 24px;line-height:1.6">${html}</div>
+      <div style="padding:8px 0 24px">${html}</div>
     `
   } else if (activeTab === 'account') {
     bodyHtml = renderAccountTab(user)
@@ -691,6 +699,8 @@ function render() {
       <button type="button" data-set-legal="privacy">Privacy Policy</button>
       <span>·</span>
       <button type="button" data-set-legal="terms">Terms of Service</button>
+      <span>·</span>
+      <button type="button" data-set-legal="about">About Us</button>
       <span>·</span>
       <span>© 2026 Vocabulum</span>
     </footer>
@@ -825,7 +835,7 @@ function render() {
         <div class="mob-set-shell">
           <div class="mob-set-head">
             <button type="button" class="detail-back" id="mobSetBackList" style="margin:0">${ms('arrow_back', 'ms-sm')} Settings</button>
-            <div class="app-brand" style="font-size:19px">${legalView ? (legalView === 'terms' ? 'Terms' : 'Privacy') : escapeHtml(title)}</div>
+            <div class="app-brand" style="font-size:19px">${legalView ? (legalView === 'terms' ? 'Terms' : (legalView === 'about' ? 'About Us' : 'Privacy')) : escapeHtml(title)}</div>
             <span style="width:62px"></span>
           </div>
           <div class="mob-set-body">${bodyHtml}${legalFooterHtml}</div>
@@ -868,6 +878,10 @@ function bindEvents(root) {
 
   const closeLegal = root.querySelector('#setCloseLegalBtn')
   if (closeLegal) closeLegal.onclick = () => { legalView = ''; render() }
+  const setPdfOne = root.querySelector('#setLegalPdfOne')
+  if (setPdfOne) setPdfOne.onclick = () => LEGAL?.downloadLegalPdf?.(legalView || 'privacy')
+  const setPdfAll = root.querySelector('#setLegalPdfAll')
+  if (setPdfAll) setPdfAll.onclick = () => LEGAL?.downloadLegalPdf?.('all')
 
   // Account tab
   const syncBtn = root.querySelector('#setSyncNowBtn')

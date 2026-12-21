@@ -170,9 +170,11 @@ function isDesktopAuthed() {
 function getDesktopUrlForState(state, isTeacher, activeTab) {
   if (dEntryMode === 'terms' && dForceEntry) return '/terms'
   if (dEntryMode === 'privacy' && dForceEntry) return '/privacy'
+  if (dEntryMode === 'about' && dForceEntry) return '/about'
   if (!isDesktopAuthed()) {
     if (dEntryMode === 'terms') return '/terms'
     if (dEntryMode === 'privacy') return '/privacy'
+    if (dEntryMode === 'about') return '/about'
     return dEntryMode === 'login' ? '/login' : '/'
   }
   if (!state.onboarded || dForceEntry) {
@@ -180,6 +182,7 @@ function getDesktopUrlForState(state, isTeacher, activeTab) {
     if (dEntryMode === 'setup') return '/setup'
     if (dEntryMode === 'terms') return '/terms'
     if (dEntryMode === 'privacy') return '/privacy'
+    if (dEntryMode === 'about') return '/about'
     return '/'
   }
   if (isTeacher) {
@@ -220,6 +223,11 @@ function syncRouteFromUrl() {
   }
   if (p === '/privacy') {
     dEntryMode = 'privacy'
+    dForceEntry = true
+    return
+  }
+  if (p === '/about') {
+    dEntryMode = 'about'
     dForceEntry = true
     return
   }

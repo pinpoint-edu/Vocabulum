@@ -8,7 +8,7 @@ function openHome() {
 function openLegal(type) {
   dEntryMode = type === 'terms' ? 'terms' : 'privacy'
   dForceEntry = true
-  pushDesktopUrl(type === 'terms' ? '/terms' : '/privacy')
+  pushDesktopUrl(type === 'terms' ? '/terms' : (type === 'about' ? '/about' : '/privacy'))
   render()
 }
 
