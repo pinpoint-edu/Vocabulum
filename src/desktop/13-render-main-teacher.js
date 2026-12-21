@@ -173,6 +173,7 @@
                         ` : ''}
                         <div class="shared-set-foot">
                           <div style="display:flex;gap:5px;flex-wrap:wrap">
+                            ${openCls.gcCourseId ? `<button type="button" class="chip-btn ${s.gcCourseWorkId ? 'on' : ''}" data-dk-gcset="${escapeHtml(s.id)}" title="Assign or update in Google Classroom">${ms('publish', 'ms-xs')} ${s.gcCourseWorkId ? 'Assigned' : 'Classroom'}</button>` : ''}
                             <button type="button" class="chip-btn" data-dk-shareset="${escapeHtml(s.id)}" title="Copy shareable link for other teachers">${ms('link', 'ms-xs')} Link</button>
                             <button type="button" class="chip-btn" data-dk-exportset="${escapeHtml(s.id)}" title="Export CSV to share">${ms('download', 'ms-xs')} CSV</button>
                             <button type="button" class="chip-btn" data-dk-printset="${escapeHtml(s.id)}">${ms('print', 'ms-xs')} Print</button>
@@ -218,7 +219,8 @@
                             ${clsUnits.map(u => `<option value="${escapeHtml(u.id)}" ${b.unitId === u.id ? 'selected' : ''}>Group: ${escapeHtml(u.name)}</option>`).join('')}
                           </select>
                         ` : ''}
-                        <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:auto">
+                        <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:auto;flex-wrap:wrap">
+                          ${openCls.gcCourseId ? `<button class="chip-btn ${b.gcCourseWorkId ? 'on' : ''}" data-dk-gcbook="${escapeHtml(b.id)}">${ms('publish', 'ms-xs')} ${b.gcCourseWorkId ? 'Assigned' : 'Classroom'}</button>` : ''}
                           <button class="chip-btn" data-dk-printbook="${escapeHtml(b.id)}">${ms('print', 'ms-xs')} Print</button>
                           <button class="sq-del-btn" data-dk-delbook="${b.id}" aria-label="Remove book">${ms('delete', 'ms-xs')} Delete</button>
                         </div>
@@ -261,7 +263,10 @@
                     <span class="app-eyebrow" style="color:var(--red)">${ms('warning', 'ms-xs')} Class Trouble Words:</span>
                     ${trouble.map(t => `<span class="app-pill red" style="font-size:11.5px">${escapeHtml(t.word)} (${t.acc}%)</span>`).join('')}
                   </div>
-                  <button class="chip-btn" id="dkProjectTroubleBtn">${ms('cast', 'ms-xs')} Project Trouble Words</button>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    ${openCls.gcCourseId ? `<button class="chip-btn" id="dkGcTroubleAssignBtn">${ms('publish', 'ms-xs')} Assign to Struggling</button>` : ''}
+                    <button class="chip-btn" id="dkProjectTroubleBtn">${ms('cast', 'ms-xs')} Project Trouble Words</button>
+                  </div>
                 </div>
               `
             })()}
@@ -307,6 +312,7 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                   <input class="app-input" id="dkClsWordSearchInp" value="${escapeHtml(dClsWordSearch)}" placeholder="Filter words..." style="width:210px;padding:7px 11px;font-size:13px">
+                  ${openCls.gcCourseId && clsWords.length ? `<button type="button" class="chip-btn" id="dkGcBellRingerBtn" title="Post 1-word warmup question to Google Classroom">${ms('quiz', 'ms-xs')} Warmup Question</button>` : ''}
                   ${filteredClsWords.length ? `<button type="button" class="chip-btn" id="dkCopyClsWordsBtn" title="Copy word list">${ms('content_copy', 'ms-xs')} Copy Words</button>` : ''}
                   <button type="button" class="app-btn p" id="dkOpenAddClsWordModal" style="flex:none;padding:7px 13px;font-size:13px" title="Add Word">${ms('add', 'ms-sm')} Add Word</button>
                 </div>
@@ -420,7 +426,7 @@
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
                 <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} ${escapeHtml(openCls.name)} · Grades</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
-                  ${openCls.gcCourseId && state.districtPlan ? `<button class="chip-btn on" id="dkGcPassbackBtn">${ms('publish', 'ms-xs')} Passback to Classroom</button>` : ''}
+                  ${openCls.gcCourseId ? `<button class="chip-btn on" id="dkGcPassbackBtn">${ms('publish', 'ms-xs')} Classroom Grades</button>` : ''}
                   <button class="chip-btn" id="dkExportCsvBtn">${ms('download', 'ms-xs')} Export CSV</button>
                   <button class="chip-btn" id="dkRefMasteryBtn">${mLoading ? 'Loading…' : 'Refresh'}</button>
                 </div>

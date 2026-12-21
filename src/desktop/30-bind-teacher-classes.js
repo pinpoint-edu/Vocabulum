@@ -6,7 +6,27 @@
   const dkGcResync = shell.querySelector('#dkGcResyncBtn')
   if (dkGcResync) dkGcResync.onclick = () => deps.resyncGoogleClassroomRoster?.(dOpenClassId)
   const dkGcPass = shell.querySelector('#dkGcPassbackBtn')
-  if (dkGcPass) dkGcPass.onclick = () => deps.passbackClassGradesToGoogleClassroom?.(dOpenClassId)
+  if (dkGcPass) dkGcPass.onclick = () => deps.openGcGradesModal?.(dOpenClassId)
+  const dkGcBell = shell.querySelector('#dkGcBellRingerBtn')
+  if (dkGcBell) dkGcBell.onclick = () => deps.openGcBellRingerModal?.(dOpenClassId)
+  const dkGcTrouble = shell.querySelector('#dkGcTroubleAssignBtn')
+  if (dkGcTrouble) dkGcTrouble.onclick = () => {
+    const cls = getTeacherClasses().find(c => c.id === dOpenClassId)
+    const rosterIds = (cls?.roster || []).filter(r => !r.removed && r.userId).map(r => String(r.userId))
+    deps.openGcAssignModal?.(dOpenClassId, { name: `${cls?.name || 'Class'} Trouble Words`, words: [] }, 'trouble', rosterIds)
+  }
+  shell.querySelectorAll('[data-dk-gcset]').forEach(btn => {
+    btn.onclick = () => {
+      const s = (state.customSets || []).find(x => x.id === btn.dataset.dkGcset)
+      if (s) deps.openGcAssignModal?.(dOpenClassId, s, 'set')
+    }
+  })
+  shell.querySelectorAll('[data-dk-gcbook]').forEach(btn => {
+    btn.onclick = () => {
+      const b = getAssignedBooks().find(x => x.id === btn.dataset.dkGcbook)
+      if (b) deps.openGcAssignModal?.(dOpenClassId, b, 'book')
+    }
+  })
   shell.querySelectorAll('[data-dk-opensync]').forEach(btn => {
     btn.onclick = e => { e.stopPropagation(); deps.openClassSyncSheet?.(btn.dataset.dkOpensync) }
   })

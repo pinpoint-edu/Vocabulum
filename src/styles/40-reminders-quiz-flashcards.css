@@ -59,10 +59,11 @@
   letter-spacing: -.02em;
 }
 .rem-time-pill small {
-  font: 600 10px 'Geist Mono', monospace;
+  font: 500 11.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--red);
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  text-transform: none;
+  letter-spacing: .01em;
 }
 .topic-strip {
   display: flex;
@@ -323,9 +324,10 @@
   z-index: 6;
   padding: 5px 11px;
   border-radius: 99px;
-  font: 700 11px 'Geist Mono', monospace;
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  font: 500 12.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
+  text-transform: none;
   pointer-events: none;
   opacity: 0;
 }

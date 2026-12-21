@@ -682,8 +682,9 @@ body.desktop-mode .topic-strip {
   align-items: center;
   gap: 10px;
   color: var(--mute);
-  font: 500 11.5px 'Geist Mono', monospace;
-  text-transform: uppercase;
+  font: 500 12.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  text-transform: none;
   margin: 2px 0;
 }
 .dk-divider::before,

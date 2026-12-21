@@ -402,10 +402,11 @@
   justify-content: space-between;
 }
 .fc-hint {
-  font: 500 11px 'Geist Mono', monospace;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .01em;
+  text-transform: none;
   margin-top: 8px;
 }
 

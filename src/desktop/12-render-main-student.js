@@ -601,7 +601,8 @@
                 <button type="button" class="dk-inline-link" id="dkCurrChangeSchool">${state.profile.school ? 'Change School' : 'Connect School'}</button>
               </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button class="app-btn" id="dkStuAutoJoinGcBtn" style="flex:none;padding:9px 14px">${ms('sync', 'ms-sm')} Sync Classroom</button>
               <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
               <button class="app-btn p" id="dkOpenJoinClassModal" style="flex:none;padding:9px 16px">${ms('add', 'ms-sm')} Join Class</button>
             </div>

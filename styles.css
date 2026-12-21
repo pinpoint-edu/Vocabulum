@@ -218,10 +218,11 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: 0 2px 10px rgba(42, 32, 24, .05);
 }
 .app-eyebrow {
-  font: 500 11px 'Geist Mono', monospace;
-  letter-spacing: .09em;
+  font: 500 12.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
   color: var(--red);
-  text-transform: uppercase;
+  text-transform: none;
 }
 .app-word {
   font: 500 32px 'Libre Baskerville', serif;
@@ -323,9 +324,10 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--mute);
 }
 .root-note b {
-  font: 600 10.5px 'Geist Mono', monospace;
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
+  text-transform: none;
   color: var(--blue);
   margin-right: 6px;
 }
@@ -610,10 +612,11 @@ button, input, select, textarea { font-family: inherit; }
   line-height: 1.05;
 }
 .time-display-btn small {
-  font: 500 11px 'Geist Mono', monospace;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--red);
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .01em;
+  text-transform: none;
 }
 
 .time-inline-box {
@@ -1390,10 +1393,11 @@ button, input, select, textarea { font-family: inherit; }
   justify-content: space-between;
 }
 .fc-hint {
-  font: 500 11px 'Geist Mono', monospace;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  letter-spacing: .01em;
+  text-transform: none;
   margin-top: 8px;
 }
 
@@ -1642,10 +1646,11 @@ button, input, select, textarea { font-family: inherit; }
   letter-spacing: -.02em;
 }
 .rem-time-pill small {
-  font: 600 10px 'Geist Mono', monospace;
+  font: 500 11.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--red);
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  text-transform: none;
+  letter-spacing: .01em;
 }
 .topic-strip {
   display: flex;
@@ -1906,9 +1911,10 @@ button, input, select, textarea { font-family: inherit; }
   z-index: 6;
   padding: 5px 11px;
   border-radius: 99px;
-  font: 700 11px 'Geist Mono', monospace;
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  font: 500 12.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
+  text-transform: none;
   pointer-events: none;
   opacity: 0;
 }
@@ -2809,8 +2815,9 @@ body.desktop-mode .topic-strip {
   align-items: center;
   gap: 10px;
   color: var(--mute);
-  font: 500 11.5px 'Geist Mono', monospace;
-  text-transform: uppercase;
+  font: 500 12.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  text-transform: none;
   margin: 2px 0;
 }
 .dk-divider::before,
@@ -2935,10 +2942,11 @@ body.desktop-mode .topic-strip {
 .prof-stat small {
   display: block;
   margin-top: 3px;
-  font: 500 10.5px 'Geist Mono', monospace;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  text-transform: none;
+  letter-spacing: .01em;
 }
 .prof-info-card {
   background: var(--card);
@@ -2956,10 +2964,11 @@ body.desktop-mode .topic-strip {
   gap: 12px;
 }
 .prof-info-row .k {
-  font: 500 11px 'Geist Mono', monospace;
+  font: 500 12.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: .07em;
+  text-transform: none;
+  letter-spacing: .01em;
   flex: none;
 }
 .prof-info-row .v {
@@ -3030,9 +3039,10 @@ body.desktop-mode .topic-strip {
   overflow: hidden;
 }
 .prof-book-card .bs {
-  font: 500 10px 'Geist Mono', monospace;
+  font: 500 11.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* ---------- Warm Dark Mode (Red Accents matching Dark Wax Seal) ---------- */
@@ -4948,9 +4958,10 @@ body.desktop-mode .sheet.pq-fullscreen {
   gap: 7px;
 }
 .pq-page-tag {
-  font: 600 11px 'Geist Mono', monospace;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
+  text-transform: none;
   color: var(--mute);
   align-self: flex-start;
 }
@@ -5102,11 +5113,12 @@ body.desktop-mode .sheet.pq-fullscreen {
   margin: 10px 4px 8px;
 }
 .dk-side-subhead {
-  font: 700 10.5px 'Geist Mono', monospace;
-  letter-spacing: .08em;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
   color: var(--mute);
   padding: 2px 10px 4px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .mob-set-tabs {
   display: flex;

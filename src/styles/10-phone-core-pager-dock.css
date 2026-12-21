@@ -137,10 +137,11 @@
   box-shadow: 0 2px 10px rgba(42, 32, 24, .05);
 }
 .app-eyebrow {
-  font: 500 11px 'Geist Mono', monospace;
-  letter-spacing: .09em;
+  font: 500 12.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
   color: var(--red);
-  text-transform: uppercase;
+  text-transform: none;
 }
 .app-word {
   font: 500 32px 'Libre Baskerville', serif;
@@ -242,9 +243,10 @@
   color: var(--mute);
 }
 .root-note b {
-  font: 600 10.5px 'Geist Mono', monospace;
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
+  text-transform: none;
   color: var(--blue);
   margin-right: 6px;
 }

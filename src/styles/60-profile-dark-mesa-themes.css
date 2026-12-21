@@ -19,10 +19,11 @@
 .prof-stat small {
   display: block;
   margin-top: 3px;
-  font: 500 10.5px 'Geist Mono', monospace;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  text-transform: none;
+  letter-spacing: .01em;
 }
 .prof-info-card {
   background: var(--card);
@@ -40,10 +41,11 @@
   gap: 12px;
 }
 .prof-info-row .k {
-  font: 500 11px 'Geist Mono', monospace;
+  font: 500 12.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: .07em;
+  text-transform: none;
+  letter-spacing: .01em;
   flex: none;
 }
 .prof-info-row .v {
@@ -114,9 +116,10 @@
   overflow: hidden;
 }
 .prof-book-card .bs {
-  font: 500 10px 'Geist Mono', monospace;
+  font: 500 11.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* ---------- Warm Dark Mode (Red Accents matching Dark Wax Seal) ---------- */

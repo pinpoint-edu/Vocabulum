@@ -176,6 +176,8 @@
   }
   const dkOpenJoin = shell.querySelector('#dkOpenJoinClassModal')
   if (dkOpenJoin) dkOpenJoin.onclick = openQuickJoinClass
+  const dkStuAutoGc = shell.querySelector('#dkStuAutoJoinGcBtn')
+  if (dkStuAutoGc) dkStuAutoGc.onclick = () => deps.syncStudentGoogleClassroom?.()
   const dkJoinDashed = shell.querySelector('#dkJoinDashedBtn')
   if (dkJoinDashed) dkJoinDashed.onclick = openQuickJoinClass
   const dkAssignQuick = shell.querySelector('#dkTeacherAssignQuickBtn')
