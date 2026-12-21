@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.94'
-const APP_BUILD = 'vocabulum-pwa-v234'
+const APP_VERSION = '1.2.95'
+const APP_BUILD = 'vocabulum-pwa-v235'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -28,8 +28,8 @@ try {
   }
 } catch {}
 const APP_ICONS = [
-  { id: 'classic', label: 'Ink' },
   { id: 'mesa', label: 'Mesa' },
+  { id: 'classic', label: 'Ink' },
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' }
 ]
@@ -237,13 +237,13 @@ function getActiveIconId() {
   const resolved = getResolvedTheme()
   if (resolved === 'dark') return 'dark'
   if (resolved === 'mesa') return 'terracotta'
-  return state.appIcon === 'mesa' ? 'mesa' : 'classic'
+  return state.appIcon === 'classic' ? 'classic' : 'mesa'
 }
 function applyTheme() {
   const resolved = getResolvedTheme()
   const doc = document.documentElement
   doc.dataset.theme = resolved
-  doc.dataset.accent = (resolved === 'light' && state.appIcon === 'mesa') ? 'mesa' : 'ink'
+  doc.dataset.accent = (resolved === 'light' && state.appIcon === 'classic') ? 'ink' : 'mesa'
   doc.dataset.dyslexia = state.dyslexiaMode ? '1' : '0'
   doc.dataset.fontScale = String(state.fontScale || 100)
   doc.dataset.highContrast = state.highContrast ? '1' : '0'
@@ -6877,7 +6877,7 @@ function switchRoleWithReload(nextRole) {
   closeOverlay()
   const overlay = document.getElementById('roleReloadOverlay')
   const label = nextRole === 'teacher' ? 'Switching to Teacher UI...' : 'Switching to Student UI...'
-  const iconId = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
+  const iconId = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
   overlay.innerHTML = `
     <img src="assets/logos/icon/${iconId}/vocabulum-${iconId}-512.png?v=153" alt="Vocabulum">
     <svg class="rr-spin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

@@ -6,17 +6,17 @@
   --ink: #2a2018;
   --mute: #6f6350;
   --line: #c8b896;
-  --red: #27445d;
-  --accent-rgb: 39, 68, 93;
+  --red: #8c2f20;
+  --accent-rgb: 140, 47, 32;
   --danger: #9e3123;
   --blue: #27445d;
   --green: #3d6347;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
-:root[data-accent="mesa"] {
-  --red: #8c2f20;
-  --accent-rgb: 140, 47, 32;
+:root[data-accent="ink"] {
+  --red: #27445d;
+  --accent-rgb: 39, 68, 93;
 }
 
 * {

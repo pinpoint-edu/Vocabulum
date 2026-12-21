@@ -102,14 +102,14 @@ function getActiveIconId() {
   const resolved = getResolvedTheme()
   if (resolved === 'dark') return 'dark'
   if (resolved === 'mesa') return 'terracotta'
-  return state.appIcon === 'mesa' ? 'mesa' : 'classic'
+  return state.appIcon === 'classic' ? 'classic' : 'mesa'
 }
 
 function applyTheme() {
   const resolved = getResolvedTheme()
   const iconId = getActiveIconId()
   document.documentElement.setAttribute('data-theme', resolved)
-  document.documentElement.setAttribute('data-accent', (resolved === 'light' && state.appIcon === 'mesa') ? 'mesa' : 'ink')
+  document.documentElement.setAttribute('data-accent', (resolved === 'light' && state.appIcon === 'classic') ? 'ink' : 'mesa')
   const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex

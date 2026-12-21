@@ -244,7 +244,7 @@ function switchRoleWithReload(nextRole) {
   closeOverlay()
   const overlay = document.getElementById('roleReloadOverlay')
   const label = nextRole === 'teacher' ? 'Switching to Teacher UI...' : 'Switching to Student UI...'
-  const iconId = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'classic'
+  const iconId = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
   overlay.innerHTML = `
     <img src="assets/logos/icon/${iconId}/vocabulum-${iconId}-512.png?v=153" alt="Vocabulum">
     <svg class="rr-spin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

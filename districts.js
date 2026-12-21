@@ -24,7 +24,7 @@ function showToast(msg) {
 
 function applyTheme() {
   let pref = 'system'
-  let icon = 'classic'
+  let icon = 'mesa'
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
     if (raw.theme) pref = raw.theme
@@ -33,9 +33,9 @@ function applyTheme() {
   const resolved = pref === 'mesa'
     ? 'mesa'
     : (pref === 'dark' || (pref === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)')?.matches) ? 'dark' : 'light')
-  const activeIcon = resolved === 'dark' ? 'dark' : (resolved === 'mesa' ? 'terracotta' : (icon === 'mesa' ? 'mesa' : 'classic'))
+  const activeIcon = resolved === 'dark' ? 'dark' : (resolved === 'mesa' ? 'terracotta' : (icon === 'classic' ? 'classic' : 'mesa'))
   document.documentElement.setAttribute('data-theme', resolved)
-  document.documentElement.setAttribute('data-accent', (resolved === 'light' && icon === 'mesa') ? 'mesa' : 'ink')
+  document.documentElement.setAttribute('data-accent', (resolved === 'light' && icon === 'classic') ? 'ink' : 'mesa')
   const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex

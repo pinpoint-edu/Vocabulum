@@ -6,13 +6,13 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.94'
-const APP_BUILD = 'vocabulum-pwa-v234'
+const APP_VERSION = '1.2.95'
+const APP_BUILD = 'vocabulum-pwa-v235'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
-  { id: 'classic', label: 'Ink' },
   { id: 'mesa', label: 'Mesa' },
+  { id: 'classic', label: 'Ink' },
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' }
 ]
@@ -115,7 +115,7 @@ function getActiveIconId() {
   const resolved = getResolvedTheme()
   if (resolved === 'dark') return 'dark'
   if (resolved === 'mesa') return 'terracotta'
-  return state.appIcon === 'mesa' ? 'mesa' : 'classic'
+  return state.appIcon === 'classic' ? 'classic' : 'mesa'
 }
 
 function getAppIconUrl(size = 192) {
@@ -150,7 +150,7 @@ function applyAccessibility() {
 function applyTheme() {
   const resolved = getResolvedTheme()
   document.documentElement.setAttribute('data-theme', resolved)
-  document.documentElement.setAttribute('data-accent', (resolved === 'light' && state.appIcon === 'mesa') ? 'mesa' : 'ink')
+  document.documentElement.setAttribute('data-accent', (resolved === 'light' && state.appIcon === 'classic') ? 'ink' : 'mesa')
   const hex = resolved === 'dark' ? '#161310' : (resolved === 'mesa' ? '#8a3122' : '#efe5cf')
   document.documentElement.style.backgroundColor = hex
   document.body.style.backgroundColor = hex

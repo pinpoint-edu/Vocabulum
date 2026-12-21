@@ -399,7 +399,7 @@ const DEFAULT_STATE = {
   role: 'student',
   tab: 'home',
   theme: 'system',
-  appIcon: 'classic',
+  appIcon: 'mesa',
   detailWordId: null,
   activeClass: 'all',
   schoolConnected: false,

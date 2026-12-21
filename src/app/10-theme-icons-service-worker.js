@@ -21,13 +21,13 @@ function getActiveIconId() {
   const resolved = getResolvedTheme()
   if (resolved === 'dark') return 'dark'
   if (resolved === 'mesa') return 'terracotta'
-  return state.appIcon === 'mesa' ? 'mesa' : 'classic'
+  return state.appIcon === 'classic' ? 'classic' : 'mesa'
 }
 function applyTheme() {
   const resolved = getResolvedTheme()
   const doc = document.documentElement
   doc.dataset.theme = resolved
-  doc.dataset.accent = (resolved === 'light' && state.appIcon === 'mesa') ? 'mesa' : 'ink'
+  doc.dataset.accent = (resolved === 'light' && state.appIcon === 'classic') ? 'ink' : 'mesa'
   doc.dataset.dyslexia = state.dyslexiaMode ? '1' : '0'
   doc.dataset.fontScale = String(state.fontScale || 100)
   doc.dataset.highContrast = state.highContrast ? '1' : '0'

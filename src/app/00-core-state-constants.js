@@ -8,8 +8,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.94'
-const APP_BUILD = 'vocabulum-pwa-v234'
+const APP_VERSION = '1.2.95'
+const APP_BUILD = 'vocabulum-pwa-v235'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -27,8 +27,8 @@ try {
   }
 } catch {}
 const APP_ICONS = [
-  { id: 'classic', label: 'Ink' },
   { id: 'mesa', label: 'Mesa' },
+  { id: 'classic', label: 'Ink' },
   { id: 'terracotta', label: 'Terracotta' },
   { id: 'dark', label: 'Dark' }
 ]
