@@ -1053,10 +1053,14 @@ function render() {
     return
   }
 
+  const inboxCnt = (mailData.received || []).length
+  const reportCnt = (reportsData || []).filter(r => r.status !== 'resolved').length
+  const reqCnt = (districtData?.requests || []).filter(r => r.status === 'pending').length
+
   const tabs = status.isPlatformAdmin ? [
-    { id: 'mail', icon: 'mail', label: 'Mail Center' },
-    { id: 'reports', icon: 'flag', label: 'Reports' },
-    { id: 'districts', icon: 'domain', label: 'District Admins' },
+    { id: 'mail', icon: 'mail', label: 'Mail Center', badge: inboxCnt ? `${inboxCnt}` : '' },
+    { id: 'reports', icon: 'flag', label: 'Reports', badge: reportCnt ? `${reportCnt}` : '', accent: reportCnt > 0 },
+    { id: 'districts', icon: 'domain', label: 'District Admins', badge: reqCnt ? `${reqCnt}` : '', accent: reqCnt > 0 },
     { id: 'school', icon: 'account_balance', label: 'School Control' },
     { id: 'admins', icon: 'admin_panel_settings', label: 'Approved Admins' },
     { id: 'dev', icon: 'terminal', label: 'Dev Controls' }
@@ -1085,33 +1089,50 @@ function render() {
   if (isDesk) {
     root.innerHTML = `
       <div class="desktop-shell active">
-        <aside class="dk-sidebar">
+        <aside class="dk-sidebar set-sidebar">
           <div class="dk-brand">
             <a href="${backUrl}" style="display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit;align-items:flex-start">
-              ${getWordmarkHtml(36)}
+              ${getWordmarkHtml(34)}
               <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${status.isPlatformAdmin ? 'Owner Console' : 'School Admin'}</div>
             </a>
           </div>
+          <a class="set-side-back" href="${backUrl}">
+            ${ms('arrow_back', 'ms-xs')}
+            <span>Back to App</span>
+          </a>
           <nav class="dk-nav">
+            <div class="dk-side-subhead">${status.isPlatformAdmin ? 'Platform' : 'School'}</div>
             ${tabs.map(t => `
               <button type="button" class="dk-nav-btn ${activeTab === t.id ? 'on' : ''}" data-atab="${t.id}">
                 ${ms(t.icon, 'ms-sm')}
                 <span class="dk-nav-label" style="flex:1;text-align:left">${t.label}</span>
+                ${t.badge ? `<span class="set-nav-badge ${t.accent ? 'accent' : ''}">${escapeHtml(t.badge)}</span>` : ''}
               </button>
             `).join('')}
-            <div class="dk-side-divider"></div>
-            <a class="dk-nav-btn" href="/settings" style="text-decoration:none">${ms('settings', 'ms-sm')}<span class="dk-nav-label">Settings</span></a>
-            <a class="dk-nav-btn" href="${backUrl}" style="text-decoration:none">${ms('arrow_back', 'ms-sm')}<span class="dk-nav-label">Back to App</span></a>
           </nav>
+          <div class="dk-side-foot">
+            <div class="dk-side-foot-row">
+              <div class="dk-foot-user" title="${escapeHtml(signedInUser.email || '')}">
+                <span class="dk-foot-name">${escapeHtml(status.isPlatformAdmin ? 'Owner Admin' : (status.districtSchool || 'School Admin'))}</span>
+                <span class="dk-foot-handle">${escapeHtml(signedInUser.email || '')}</span>
+              </div>
+              <div class="dk-foot-btns">
+                <a class="dk-foot-sq" href="/settings" title="Settings" aria-label="Settings">${ms('settings', 'ms-sm')}</a>
+              </div>
+            </div>
+          </div>
         </aside>
         <main class="dk-main">
-          <div class="dk-inner">
-            <div class="dk-top">
+          <div class="dk-inner adm-desk-inner dk-nav-enter">
+            <div class="dk-top set-desk-top">
               <div>
-                <div class="app-eyebrow">${status.isPlatformAdmin ? 'PLATFORM ADMIN' : escapeHtml((status.districtSchool || 'SCHOOL ADMIN').toUpperCase())}</div>
+                <div class="app-eyebrow">${status.isPlatformAdmin ? 'Platform Admin' : escapeHtml(status.districtSchool || 'School Admin')}</div>
                 <h1 class="dk-h1">${escapeHtml(tabs.find(t => t.id === activeTab)?.label || 'Console')}</h1>
               </div>
-              <a class="app-btn" href="${backUrl}" style="flex:none;padding:9px 15px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
+              <div style="display:flex;align-items:center;gap:8px">
+                <a class="app-btn" href="/settings" style="flex:none;padding:8px 13px;text-decoration:none">${ms('settings', 'ms-sm')} Settings</a>
+                <a class="app-btn" href="${backUrl}" style="flex:none;padding:8px 14px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
+              </div>
             </div>
             ${bodyHtml}
           </div>
@@ -1128,7 +1149,7 @@ function render() {
       'school-classes': 'Manage codes, joining & classrooms',
       'school-students': 'COPPA/FERPA protected mastery roster',
       admins: 'Platform admin approvals',
-      dev: 'Preview roles, clean tables, purge cache'
+      dev: 'Clean tables, purge cache & inspect'
     }
     const showList = !mobAdminOpen && tabs.length > 1
     const tabLabel = tabs.find(t => t.id === activeTab)?.label || 'Console'
@@ -1136,15 +1157,23 @@ function render() {
       root.innerHTML = `
         <div class="mob-set-shell">
           <div class="mob-set-head">
-            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
-            <div class="app-brand" style="font-size:21px">${status.isPlatformAdmin ? 'Admin Console' : 'School Admin'}</div>
+            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} App</a>
+            <div class="app-brand" style="font-size:20px">${status.isPlatformAdmin ? 'Admin Console' : 'School Admin'}</div>
             <a class="gear-btn" href="/settings" style="width:34px;height:34px;text-decoration:none" aria-label="Settings">${ms('settings', 'ms-sm')}</a>
+          </div>
+          <div class="adm-mob-hero">
+            <span class="mob-set-ic accent" style="width:42px;height:42px;border-radius:13px">${ms('admin_panel_settings', 'ms-md')}</span>
+            <div style="min-width:0;flex:1">
+              <div class="serif" style="font-size:18px;line-height:1.15">${escapeHtml(status.isPlatformAdmin ? 'Platform Admin' : (status.districtSchool || 'School Admin'))}</div>
+              <div class="app-pos" style="font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(signedInUser.email || '')}</div>
+            </div>
           </div>
           <div class="mob-set-group">
             ${tabs.map(t => `
               <button type="button" class="mob-set-row" data-atab="${t.id}">
                 <span class="mob-set-ic">${ms(t.icon, 'ms-sm')}</span>
                 <span class="mob-set-txt"><b>${t.label}</b><small>${escapeHtml(subs[t.id] || '')}</small></span>
+                ${t.badge ? `<span class="set-nav-badge ${t.accent ? 'accent' : ''}">${escapeHtml(t.badge)}</span>` : ''}
                 <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
               </button>
             `).join('')}
@@ -1161,7 +1190,7 @@ function render() {
             <div class="app-brand" style="font-size:19px">${escapeHtml(tabLabel)}</div>
             <span style="width:62px"></span>
           </div>
-          <div class="mob-set-body">${bodyHtml}</div>
+          <div class="mob-set-body dk-nav-enter">${bodyHtml}</div>
         </div>
       `
     }

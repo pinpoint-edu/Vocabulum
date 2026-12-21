@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.4.20'
-const APP_BUILD = 'vocabulum-pwa-v268'
+const APP_VERSION = '1.4.21'
+const APP_BUILD = 'vocabulum-pwa-v269'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -636,24 +636,25 @@ function render() {
     { href: '/app/profile', icon: 'person', label: 'Profile' }
   ]
 
+  const activeRemCount = (state.reminders || []).filter(r => r.enabled).length
   const setTabs = [
     { id: 'account', icon: 'person', label: 'Account' },
     { id: 'auth', icon: 'passkey', label: 'Security' },
     { id: 'personalization', icon: 'palette', label: 'Appearance' },
     { id: 'accessibility', icon: 'accessibility_new', label: 'Accessibility' },
-    { id: 'notifications', icon: 'notifications_active', label: 'Notifications' },
-    { id: 'classes', icon: 'groups', label: 'Offline' },
-    { id: 'about', icon: 'info', label: 'About' }
+    { id: 'notifications', icon: 'notifications_active', label: 'Alerts', badge: activeRemCount ? `${activeRemCount}` : '' },
+    { id: 'classes', icon: 'download', label: 'Offline', badge: offlinePacks.length ? `${offlinePacks.length}` : '' },
+    { id: 'about', icon: 'info', label: 'About', badge: updateAvailable ? 'New' : '' }
   ]
 
   const titles = {
-    account: ['Account', 'Account'],
-    auth: ['Security', 'Security'],
-    personalization: ['Appearance', 'Appearance'],
-    accessibility: ['Accessibility', 'Accessibility'],
-    notifications: ['Notifications', 'Alerts'],
-    classes: ['Offline', 'Offline'],
-    about: ['About', 'About']
+    account: ['Account', 'Account & Profile'],
+    auth: ['Security', 'Sign-In & Security'],
+    personalization: ['Appearance', 'Theme & Study'],
+    accessibility: ['Accessibility', 'Reading & Audio'],
+    notifications: ['Alerts', 'Reminders & Push'],
+    classes: ['Offline', 'Offline Packs'],
+    about: ['About', 'Vocabulum']
   }
   const [eyebrow, title] = titles[activeTab] || titles.account
 
@@ -709,45 +710,60 @@ function render() {
   if (isDesk) {
     root.innerHTML = `
       <div class="desktop-shell active">
-        <aside class="dk-sidebar">
+        <aside class="dk-sidebar set-sidebar">
           <div class="dk-brand">
             <a href="${backUrl}" style="display:flex;flex-direction:column;gap:3px;text-decoration:none;color:inherit;align-items:flex-start">
-              ${getWordmarkHtml(36)}
-              <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">${isTeacher ? 'Teacher Studio' : 'for Desktop'}</div>
+              ${getWordmarkHtml(34)}
+              <div class="app-pos" style="font-size:11px;padding-left:2px;text-align:left">Settings</div>
             </a>
           </div>
+          <a class="set-side-back" href="${backUrl}">
+            ${ms('arrow_back', 'ms-xs')}
+            <span>Back to ${isTeacher ? 'Studio' : 'App'}</span>
+          </a>
           <nav class="dk-nav">
-            ${appLinks.map(l => `
-              <a class="dk-nav-btn" href="${l.href}" style="text-decoration:none">
-                ${ms(l.icon, 'ms-sm')}
-                <span class="dk-nav-label" style="flex:1;text-align:left">${l.label}</span>
-              </a>
-            `).join('')}
-            ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
-              <a class="dk-nav-btn" href="/admin" style="text-decoration:none;color:var(--red)">
-                ${ms('admin_panel_settings', 'ms-sm')}
-                <span class="dk-nav-label" style="flex:1;text-align:left">${adminStatus.isPlatformAdmin ? 'Admin Console' : 'District Console'}</span>
-              </a>
-            ` : ''}
-            <div class="dk-side-divider"></div>
-            <div class="dk-side-subhead">Settings</div>
+            <div class="dk-side-subhead">Preferences</div>
             ${setTabs.map(t => `
               <button type="button" class="dk-nav-btn ${!legalView && activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">
                 ${ms(t.icon, 'ms-sm')}
                 <span class="dk-nav-label" style="flex:1;text-align:left">${t.label}</span>
+                ${t.badge ? `<span class="set-nav-badge ${t.badge === 'New' ? 'accent' : ''}">${escapeHtml(t.badge)}</span>` : ''}
               </button>
             `).join('')}
+            ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
+              <div class="dk-side-divider"></div>
+              <a class="dk-nav-btn" href="/admin" style="text-decoration:none;color:var(--red)">
+                ${ms('admin_panel_settings', 'ms-sm')}
+                <span class="dk-nav-label" style="flex:1;text-align:left">${adminStatus.isPlatformAdmin ? 'Admin Console' : 'School Admin'}</span>
+              </a>
+            ` : ''}
           </nav>
+          <div class="dk-side-foot">
+            <div class="dk-side-foot-row">
+              <div class="dk-foot-user" title="${escapeHtml(getDisplayName())}">
+                <span class="dk-foot-name">${escapeHtml(state.profile.firstName || getDisplayName())}</span>
+                <span class="dk-foot-handle">${escapeHtml(state.profile.username ? `@${state.profile.username}` : (user?.email || 'Local'))}</span>
+              </div>
+              <div class="dk-foot-btns">
+                <a class="dk-foot-sq dk-foot-avatar" href="${backUrl}" title="${escapeHtml(getDisplayName())}">
+                  ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
+                </a>
+              </div>
+            </div>
+          </div>
         </aside>
         <main class="dk-main">
-          <div class="dk-inner">
+          <div class="dk-inner set-desk-inner dk-nav-enter">
             ${!legalView ? `
-              <div class="dk-top">
+              <div class="dk-top set-desk-top">
                 <div>
                   <div class="app-eyebrow">${eyebrow}</div>
                   <h1 class="dk-h1">${title}</h1>
                 </div>
-                <a class="app-btn" href="${backUrl}" style="flex:none;padding:9px 15px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="app-pill" style="font-size:11px">v${APP_VERSION}</span>
+                  <a class="app-btn" href="${backUrl}" style="flex:none;padding:8px 14px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
+                </div>
               </div>
             ` : ''}
             ${bodyHtml}
@@ -758,26 +774,29 @@ function render() {
     `
   } else {
     const themeLabel = (state.theme || 'system').replace(/^./, c => c.toUpperCase())
-    const iconLabel = (APP_ICONS.find(i => i.id === (state.appIcon || 'classic')) || APP_ICONS[0]).label
-    const activeRemCount = (state.reminders || []).filter(r => r.enabled).length
+    const iconLabel = (APP_ICONS.find(i => i.id === (state.appIcon || 'mesa')) || APP_ICONS[0]).label
     const mobAvatar = state.profile.avatar
-      ? `<img src="${escapeHtml(state.profile.avatar)}" alt="" class="set-avatar-img" style="width:46px;height:46px;border-radius:14px">`
-      : `<div class="set-avatar-fallback" style="width:46px;height:46px;border-radius:14px;font-size:16px">${escapeHtml(getInitials())}</div>`
+      ? `<img src="${escapeHtml(state.profile.avatar)}" alt="" class="set-avatar-img" style="width:48px;height:48px;border-radius:15px">`
+      : `<div class="set-avatar-fallback" style="width:48px;height:48px;border-radius:15px;font-size:17px">${escapeHtml(getInitials())}</div>`
+    const roleLbl = adminStatus.isPlatformAdmin ? 'Owner' : (adminStatus.isDistrictAdmin ? 'School Admin' : (isTeacher ? 'Teacher' : 'Student'))
 
     if (!legalView && !mobSection) {
       root.innerHTML = `
         <div class="mob-set-shell">
           <div class="mob-set-head">
-            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back</a>
-            <div class="app-brand" style="font-size:21px">Settings</div>
+            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} App</a>
+            <div class="app-brand" style="font-size:20px">Settings</div>
             <span style="width:54px"></span>
           </div>
 
           <button type="button" class="mob-set-prof-row" data-mob-sec="account">
             ${mobAvatar}
             <div style="min-width:0;flex:1;text-align:left">
-              <div class="serif" style="font-size:18px;line-height:1.15">${escapeHtml(getDisplayName())}</div>
-              <div class="app-pos" style="font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${user ? escapeHtml(user.email || `@${state.profile.username || 'account'}`) : 'Not signed in'}</div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <span class="serif" style="font-size:18px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(getDisplayName())}</span>
+                <span class="app-pill" style="font-size:10px;padding:2px 7px">${escapeHtml(roleLbl)}</span>
+              </div>
+              <div class="app-pos" style="font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${user ? escapeHtml(user.email || `@${state.profile.username || 'account'}`) : 'Not signed in'}</div>
             </div>
             <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
           </button>
@@ -785,8 +804,8 @@ function render() {
           ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
             <div class="mob-set-group">
               <a class="mob-set-row" href="/admin" style="text-decoration:none">
-                <span class="mob-set-ic">${ms('admin_panel_settings', 'ms-sm')}</span>
-                <span class="mob-set-txt"><b>${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'District Console'}</b><small>${adminStatus.isPlatformAdmin ? 'Mail, District Admins & Dev' : escapeHtml(adminStatus.districtSchool || 'School overview')}</small></span>
+                <span class="mob-set-ic accent">${ms('admin_panel_settings', 'ms-sm')}</span>
+                <span class="mob-set-txt"><b>${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'School Admin'}</b><small>${adminStatus.isPlatformAdmin ? 'Mail, Reports, Districts & Dev' : escapeHtml(adminStatus.districtSchool || 'School overview')}</small></span>
                 <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
               </a>
             </div>
@@ -800,7 +819,7 @@ function render() {
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="personalization">
               <span class="mob-set-ic">${ms('palette', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Appearance</b><small>${escapeHtml(themeLabel)} · ${escapeHtml(iconLabel)} icon</small></span>
+              <span class="mob-set-txt"><b>Appearance</b><small>${escapeHtml(iconLabel)} · ${escapeHtml(themeLabel)}</small></span>
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="accessibility">
@@ -810,12 +829,14 @@ function render() {
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="notifications">
               <span class="mob-set-ic">${ms('notifications_active', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Alerts</b><small>${activeRemCount} active · Push ${escapeHtml(perm)}</small></span>
+              <span class="mob-set-txt"><b>Alerts</b><small>Push ${escapeHtml(perm)}</small></span>
+              ${activeRemCount ? `<span class="set-nav-badge">${activeRemCount}</span>` : ''}
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="classes">
-              <span class="mob-set-ic">${ms('groups', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Offline</b><small>${offlinePacks.length} offline pack${offlinePacks.length === 1 ? '' : 's'}</small></span>
+              <span class="mob-set-ic">${ms('download', 'ms-sm')}</span>
+              <span class="mob-set-txt"><b>Offline</b><small>Saved audio &amp; sets</small></span>
+              ${offlinePacks.length ? `<span class="set-nav-badge">${offlinePacks.length}</span>` : ''}
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
           </div>
@@ -824,6 +845,7 @@ function render() {
             <button type="button" class="mob-set-row" data-mob-sec="about">
               <span class="mob-set-ic">${ms('info', 'ms-sm')}</span>
               <span class="mob-set-txt"><b>About</b><small>Vocabulum v${APP_VERSION}</small></span>
+              ${updateAvailable ? `<span class="set-nav-badge accent">Update</span>` : ''}
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
           </div>
@@ -835,10 +857,10 @@ function render() {
         <div class="mob-set-shell">
           <div class="mob-set-head">
             <button type="button" class="detail-back" id="mobSetBackList" style="margin:0">${ms('arrow_back', 'ms-sm')} Settings</button>
-            <div class="app-brand" style="font-size:19px">${legalView ? (legalView === 'terms' ? 'Terms' : (legalView === 'about' ? 'About Us' : 'Privacy')) : escapeHtml(title)}</div>
+            <div class="app-brand" style="font-size:19px">${legalView ? (legalView === 'terms' ? 'Terms' : (legalView === 'about' ? 'About Us' : 'Privacy')) : escapeHtml(eyebrow)}</div>
             <span style="width:62px"></span>
           </div>
-          <div class="mob-set-body">${bodyHtml}${legalFooterHtml}</div>
+          <div class="mob-set-body dk-nav-enter">${bodyHtml}${legalFooterHtml}</div>
         </div>
       `
     }
