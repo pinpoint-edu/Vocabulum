@@ -1999,23 +1999,6 @@ function render() {
                 <div class="app-pos">Create your first class with <b>+ Add Class</b> above (or import from Google Classroom inside Add Class).</div>
               </div>
             `}
-            <div class="dk-flat-panel">
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} Live Class Mastery</div>
-                <div style="display:flex;gap:6px">
-                  ${mRows.length ? `<button class="chip-btn" id="dkExportCsvBtn">${ms('download', 'ms-xs')} CSV</button>` : ''}
-                  <button class="chip-btn" id="dkRefMasteryBtn">${mLoading ? 'Loading…' : 'Refresh'}</button>
-                </div>
-              </div>
-              ${!authed ? `<div class="app-pos">Sign in to view real student retention stats from Supabase.</div>`
-                : mRows.length ? mRows.slice(0, 10).map(r => `
-                  <div class="about-row">
-                    <span><b>${escapeHtml(r.word)}</b> <small style="color:var(--mute)">(${r.students} student${r.students === 1 ? '' : 's'} · ${r.attempts} tries)</small></span>
-                    <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered · ${r.missPct}% missed</span>
-                  </div>
-                `).join('')
-                : `<div class="app-pos">Click Refresh once students complete quizzes to see real class mastery stats.</div>`}
-            </div>
           </div>
         `
       }

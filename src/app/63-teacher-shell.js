@@ -269,23 +269,6 @@ function renderTeacherShell() {
             }).join('')}
           </div>
         ` : `<div class="app-card" style="text-align:center;color:var(--mute);padding:24px">No classes yet. Tap <b>Add Class</b> above to create your first classroom.</div>`}
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-          <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('insights', 'ms-xs')} Class Mastery Analytics</div>
-          <div style="display:flex;gap:6px">
-            ${tMasteryRows.length ? `<button class="chip-btn" id="tExportCsvBtn">CSV</button>` : ''}
-            <button class="chip-btn" id="tRefreshMasteryBtn">${tMasteryLoading ? 'Loading…' : 'Refresh'}</button>
-          </div>
-        </div>
-        <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-          ${!isLoggedIn() ? `<div class="app-pos">Sign in via Settings to view live student mastery across your classes.</div>`
-            : tMasteryRows.length ? tMasteryRows.slice(0, 6).map(r => `
-              <div class="about-row">
-                <span><b>${escapeHtml(r.word)}</b> <small style="color:var(--mute)">(${r.attempts} tries)</small></span>
-                <span class="mono" style="color:${r.masteryPct >= 70 ? 'var(--green)' : 'var(--red)'}">${r.masteryPct}% mastered</span>
-              </div>
-            `).join('')
-            : `<div class="app-pos">Signed in &amp; connected. No student quiz attempts recorded yet. Tap Refresh once students practice.</div>`}
-        </div>
       `
     }
   } else if (teacherTab === 'books') {
