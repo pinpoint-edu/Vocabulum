@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.2.99'
-const APP_BUILD = 'vocabulum-pwa-v239'
+const APP_VERSION = '1.3.0'
+const APP_BUILD = 'vocabulum-pwa-v240'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -349,7 +349,7 @@ function renderAuthTab(user) {
 
           <div class="app-card set-card">
             <div class="set-card-head">
-              <div class="app-eyebrow set-label">${ms('devices', 'ms-xs')} Sessions &amp; Shared Devices</div>
+              <div class="app-eyebrow set-label">${ms('devices', 'ms-xs')} Sessions</div>
             </div>
             <div class="set-method-row">
               <div class="set-method-left">
@@ -428,7 +428,7 @@ function renderPersonalizationTab(isDesk, isTeacher, chosenIds) {
     <div class="set-grid-2">
       <div class="set-stack">
         <div class="app-card set-card">
-          <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme &amp; ${isDesk ? 'Website Icon' : 'App Icon'}</div>
+          <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme</div>
           <div class="icon-picker-grid">
             ${APP_ICONS.map(ic => `
               <button type="button" class="icon-opt ${activeIcon === ic.id ? 'on' : ''}" data-set-icon="${ic.id}">
@@ -478,7 +478,7 @@ function renderAccessibilityTab() {
         </div>
 
         <div class="app-card set-card">
-          <div class="app-eyebrow set-label">${ms('accessibility_new', 'ms-xs')} Reading &amp; Visual</div>
+          <div class="app-eyebrow set-label">${ms('accessibility_new', 'ms-xs')} Reading</div>
           <div class="about-row">
             <span><b>Dyslexia-Friendly Reading</b><br><small style="color:var(--mute)">Wider letter &amp; line spacing for easier tracking</small></span>
             <button type="button" class="sq-toggle ${state.dyslexiaMode ? 'on' : ''}" id="setDyslexiaTog" aria-label="Toggle dyslexia-friendly mode"></button>
@@ -495,7 +495,7 @@ function renderAccessibilityTab() {
       </div>
 
       <div class="app-card set-card" style="align-self:start">
-        <div class="app-eyebrow set-label">${ms('record_voice_over', 'ms-xs')} Audio &amp; Speech</div>
+        <div class="app-eyebrow set-label">${ms('record_voice_over', 'ms-xs')} Audio</div>
         <div class="about-row">
           <span><b>Slow Pronunciation (0.75x)</b><br><small style="color:var(--mute)">Speaks words and definitions more slowly</small></span>
           <button type="button" class="sq-toggle ${state.slowAudio ? 'on' : ''}" id="setSlowAudioTog" aria-label="Toggle slow pronunciation"></button>
@@ -545,7 +545,7 @@ function renderClassesTab(isTeacher) {
   return `
     <div class="set-grid-2">
       <div class="app-card set-card">
-        <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School &amp; Role</div>
+        <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School</div>
         <div class="prof-info-row"><span class="k">School</span><span class="v">${escapeHtml(state.profile.school || 'Not connected')}</span></div>
         <div class="prof-info-row"><span class="k">Account Role</span><span class="v" style="text-transform:capitalize">${escapeHtml(state.role || 'student')}</span></div>
         <div class="prof-info-row"><span class="k">${isTeacher ? 'Active Classes' : 'Joined Classes'}</span><span class="v">${isTeacher ? (state.teacherClasses || []).length : joinedCount}</span></div>
@@ -638,22 +638,22 @@ function render() {
 
   const setTabs = [
     { id: 'account', icon: 'person', label: 'Account' },
-    { id: 'auth', icon: 'passkey', label: 'Sign-in & Security' },
-    { id: 'personalization', icon: 'palette', label: 'Personalization' },
+    { id: 'auth', icon: 'passkey', label: 'Security' },
+    { id: 'personalization', icon: 'palette', label: 'Appearance' },
     { id: 'accessibility', icon: 'accessibility_new', label: 'Accessibility' },
     { id: 'notifications', icon: 'notifications_active', label: 'Notifications' },
-    { id: 'classes', icon: 'groups', label: 'Classes & Offline' },
-    { id: 'about', icon: 'info', label: 'About & Legal' }
+    { id: 'classes', icon: 'groups', label: 'Offline' },
+    { id: 'about', icon: 'info', label: 'About' }
   ]
 
   const titles = {
-    account: ['ACCOUNT', 'Account & Profile'],
-    auth: ['SIGN-IN & SECURITY', 'Sign-in Methods'],
-    personalization: ['PERSONALIZATION', 'Appearance'],
-    accessibility: ['ACCESSIBILITY', 'Reading & Audio'],
+    account: ['ACCOUNT', 'Account'],
+    auth: ['SECURITY', 'Security'],
+    personalization: ['APPEARANCE', 'Appearance'],
+    accessibility: ['ACCESSIBILITY', 'Accessibility'],
     notifications: ['NOTIFICATIONS', 'Alerts'],
-    classes: ['CLASSES & OFFLINE', 'School & Downloads'],
-    about: ['ABOUT & LEGAL', 'About']
+    classes: ['OFFLINE', 'Offline'],
+    about: ['ABOUT', 'About']
   }
   const [eyebrow, title] = titles[activeTab] || titles.account
 
@@ -785,7 +785,7 @@ function render() {
           <div class="mob-set-group">
             <button type="button" class="mob-set-row" data-mob-sec="auth">
               <span class="mob-set-ic">${ms('passkey', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Sign-in &amp; Security</b><small>Google, Passkeys, Sessions</small></span>
+              <span class="mob-set-txt"><b>Security</b><small>Google, Passkeys, Sessions</small></span>
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="personalization">
@@ -805,7 +805,7 @@ function render() {
             </button>
             <button type="button" class="mob-set-row" data-mob-sec="classes">
               <span class="mob-set-ic">${ms('groups', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Classes &amp; Offline</b><small>${offlinePacks.length} offline pack${offlinePacks.length === 1 ? '' : 's'}</small></span>
+              <span class="mob-set-txt"><b>Offline</b><small>${offlinePacks.length} offline pack${offlinePacks.length === 1 ? '' : 's'}</small></span>
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
           </div>
@@ -813,7 +813,7 @@ function render() {
           <div class="mob-set-group">
             <button type="button" class="mob-set-row" data-mob-sec="about">
               <span class="mob-set-ic">${ms('info', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>About &amp; Legal</b><small>Vocabulum v${APP_VERSION}</small></span>
+              <span class="mob-set-txt"><b>About</b><small>Vocabulum v${APP_VERSION}</small></span>
               <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
             </button>
           </div>

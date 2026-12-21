@@ -380,7 +380,7 @@
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
           <span class="app-pos" style="font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</span>
-          <button type="button" class="chip-btn" id="dkClsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+          <button type="button" class="chip-btn" id="dkClsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate</button>
         </div>
         <textarea class="app-textarea" id="dkClsWQuote" style="min-height:60px" placeholder="Example sentence or quote from reading..."></textarea>
       </div>
@@ -411,7 +411,7 @@
         const dTxt = (content.querySelector('#dkClsWDef')?.value || '').trim()
         if (!wTxt || !dTxt) return
         const hit = await deps.DB?.peekCachedExample?.(wTxt, dTxt)
-        genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${hit ? 'Use Example' : 'Generate Example'}`
+        genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${hit ? 'Use Example' : 'Generate'}`
       }
       content.querySelector('#dkClsWWord')?.addEventListener('blur', syncLbl)
       content.querySelector('#dkClsWDef')?.addEventListener('blur', syncLbl)
@@ -426,12 +426,12 @@
         const res = await deps.DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pTxt }])
         genBtn.disabled = false
         if (!res?.ok) {
-          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
           return showToast(res?.error || 'Could not generate example')
         }
         const list = res.results[deps.DB.makeExampleKey(wTxt, dTxt)] || []
         if (!list.length) {
-          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
           return showToast('No example returned')
         }
         genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Use Example`

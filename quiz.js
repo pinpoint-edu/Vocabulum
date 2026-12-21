@@ -58,7 +58,7 @@ function openRecallQuiz(wordId) {
 
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <div class="app-eyebrow">Test Recall</div>
+      <div class="app-eyebrow">Recall</div>
       <div style="display:flex;gap:8px;align-items:center">
         <button class="speak-btn" id="quizSpeakBtn" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
         <button class="sheet-icon-btn" id="rqCloseBtn" aria-label="Close"><span class="ic">${ICONS.xmark}</span></button>

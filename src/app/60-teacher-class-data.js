@@ -529,10 +529,10 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">
         <div>
           <div class="app-eyebrow">${editingSet ? 'EDIT STUDY SET' : 'CREATE STUDY SET'}</div>
-          <div class="serif" style="font-size:24px;line-height:1.15">${editingSet ? escapeHtml(draftName || editingSet.name) : 'New Study Set'}</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">${editingSet ? escapeHtml(draftName || editingSet.name) : 'New Set'}</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
-          <button class="app-btn p" id="csSaveTopBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:9px 16px">${ms('check', 'ms-sm')} ${editingSet ? 'Save Changes' : 'Create Set'}</button>
+          <button class="app-btn p" id="csSaveTopBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:9px 16px">${ms('check', 'ms-sm')} ${editingSet ? 'Save' : 'Create Set'}</button>
           <button class="sheet-icon-btn" id="csCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
         </div>
       </div>

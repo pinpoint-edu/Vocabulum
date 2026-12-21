@@ -443,11 +443,11 @@ function render() {
     const chosenIds = Array.isArray(state.profile.interests) ? state.profile.interests : []
     const appIcons = deps.APP_ICONS || []
     const secTitles = {
-      account: ['ACCOUNT', 'Account & Security'],
-      personalization: ['PERSONALIZATION', 'Appearance & Learning'],
-      notifications: ['NOTIFICATIONS', 'Alerts & Reminders'],
-      classes: ['CLASSES & SCHOOL', 'School & Sync'],
-      about: ['ABOUT & LEGAL', 'About Vocabulum']
+      account: ['ACCOUNT', 'Account'],
+      personalization: ['APPEARANCE', 'Appearance'],
+      notifications: ['NOTIFICATIONS', 'Alerts'],
+      classes: ['SCHOOL', 'School'],
+      about: ['ABOUT', 'About']
     }
     const [secEye, secTitle] = secTitles[dSettingsTab] || secTitles.account
 
@@ -521,7 +521,7 @@ function render() {
         <div class="dk-home-grid">
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme &amp; Icon</div>
+              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme</div>
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
                   <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
@@ -571,7 +571,7 @@ function render() {
       ` : dSettingsTab === 'classes' ? `
         <div class="dk-home-grid">
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School &amp; Role</div>
+            <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School</div>
             <div class="prof-info-row"><span class="k">School</span><span class="v">${escapeHtml(state.profile.school || 'Not connected')}</span></div>
             <div class="prof-info-row"><span class="k">Account Role</span><span class="v" style="text-transform:capitalize">${escapeHtml(state.role || 'student')}</span></div>
             <div class="prof-info-row"><span class="k">${isTeacher ? 'Active Classes' : 'Joined Classes'}</span><span class="v">${isTeacher ? getTeacherClasses().length : (state.joinedClasses || []).length}</span></div>
@@ -1251,7 +1251,7 @@ function render() {
                     </div>
                     <div style="display:flex;gap:8px;flex:none">
                       <button class="app-btn" data-dk-declineinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 14px">Decline</button>
-                      <button class="app-btn p" data-dk-acceptinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 16px">${ms('check', 'ms-sm')} Accept &amp; Join</button>
+                      <button class="app-btn p" data-dk-acceptinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 16px">${ms('check', 'ms-sm')} Join</button>
                     </div>
                   </div>
                 `).join('')}
@@ -1540,7 +1540,7 @@ function render() {
                 <button class="${dClassSubTab === 'books' ? 'on' : ''}" data-dk-clstab="books">${ms('library_books', 'ms-xs')} Sets &amp; Books</button>
                 <button class="${dClassSubTab === 'words' ? 'on' : ''}" data-dk-clstab="words">${ms('spellcheck', 'ms-xs')} Add Words</button>
                 <button class="${dClassSubTab === 'students' ? 'on' : ''}" data-dk-clstab="students">${ms('groups', 'ms-xs')} Students (${(openCls.roster || []).filter(r => !r.removed).length})</button>
-                <button class="${dClassSubTab === 'grades' ? 'on' : ''}" data-dk-clstab="grades">${ms('insights', 'ms-xs')} Mastery &amp; Grades</button>
+                <button class="${dClassSubTab === 'grades' ? 'on' : ''}" data-dk-clstab="grades">${ms('insights', 'ms-xs')} Grades</button>
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 ${clsWords.length ? `
@@ -1621,7 +1621,7 @@ function render() {
                         <button class="cls-arrow-btn" data-hscroll-next="dkTClsSetsRow" aria-label="Scroll sets right">${ms('chevron_right', 'ms-sm')}</button>
                       </div>
                     ` : ''}
-                    <button class="app-btn p" id="dkClsCreateSet" style="flex:none;padding:9px 16px">${ms('library_books', 'ms-sm')} Create &amp; Share Set</button>
+                    <button class="app-btn p" id="dkClsCreateSet" style="flex:none;padding:9px 16px">${ms('library_books', 'ms-sm')} Create Set</button>
                   </div>
                 </div>
                 ${visSets.length ? `
@@ -1664,7 +1664,7 @@ function render() {
                       </div>
                     `).join('')}
                   </div>
-                ` : `<div class="app-card" style="color:var(--mute);padding:20px">No sets in this group yet. Click <b>Create &amp; Share Set</b> above to push a study set to students.</div>`}
+                ` : `<div class="app-card" style="color:var(--mute);padding:20px">No sets in this group yet. Click <b>Create Set</b> above to add one.</div>`}
 
                 <div class="cls-hscroll-head" style="margin-top:6px">
                   <div class="app-eyebrow" style="color:var(--mute)">Assigned Books (${visBooks.length})</div>
@@ -1897,7 +1897,7 @@ function render() {
             })()}
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} ${escapeHtml(openCls.name)} · Live Mastery &amp; Grades</div>
+                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} ${escapeHtml(openCls.name)} · Grades</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   ${openCls.gcCourseId && state.districtPlan ? `<button class="chip-btn on" id="dkGcPassbackBtn">${ms('publish', 'ms-xs')} Passback to Classroom</button>` : ''}
                   <button class="chip-btn" id="dkExportCsvBtn">${ms('download', 'ms-xs')} Export CSV</button>
@@ -2096,7 +2096,7 @@ function render() {
                 <div class="app-eyebrow set-label">${ms('menu_book', 'ms-xs')} No Books Assigned Yet</div>
                 <div class="serif" style="font-size:22px">Assign your first class reading</div>
                 <div class="app-pos">Pick a book from the built-in public-domain library or add custom words and quotes for your students.</div>
-                <button class="app-btn p" id="dkEmptyAddBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Browse &amp; Add Book</button>
+                <button class="app-btn p" id="dkEmptyAddBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Add Book</button>
               </div>
             `}
           </div>
@@ -2163,7 +2163,7 @@ function render() {
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             ${dCreateSet.words.length ? `<button type="button" class="app-btn" id="dkCsExportCsvBtn" style="flex:none;padding:9px 14px">${ms('download', 'ms-sm')} Export CSV</button>` : ''}
             <button class="app-btn p" id="dkSaveCreateSet" style="flex:none;padding:9px 18px" ${dCreateSet.busy || !dCreateSet.name.trim() || !dCreateSet.words.length ? 'disabled' : ''}>
-              ${ms('check_circle', 'ms-sm')} Create &amp; Share Set (${dCreateSet.words.length})
+              ${ms('check_circle', 'ms-sm')} Create Set (${dCreateSet.words.length})
             </button>
           </div>
         </div>
@@ -2261,7 +2261,7 @@ function render() {
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
                     <span class="app-pos" style="font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</span>
-                    <button type="button" class="chip-btn" id="dkCsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+                    <button type="button" class="chip-btn" id="dkCsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate</button>
                   </div>
                   <input class="app-input" id="dkCsQuoteInp" placeholder="Optional example sentence..." value="${escapeHtml(dCreateSet.quoteInp)}">
                 </div>
@@ -2419,7 +2419,7 @@ function render() {
               </div>
 
               <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
-                <div class="app-eyebrow set-label">${ms('search', 'ms-xs')} Quick Cover &amp; Title Lookup</div>
+                <div class="app-eyebrow set-label">${ms('search', 'ms-xs')} Book Lookup</div>
                 <input class="app-input" id="dkCbLookupInp" placeholder="Search for a book cover and title..." value="${escapeHtml(dCreateBook.lookupQ)}">
                 ${dCreateBook.lookupBusy ? `<div class="app-pos" style="font-size:12px"><span class="search-dots">Searching</span></div>` : ''}
                 ${dCreateBook.lookupRes.length ? `
@@ -2773,7 +2773,7 @@ function render() {
           <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
             ${ms('settings', 'ms-sm')}
           </button>
-          <button class="dk-foot-sq dk-foot-avatar" id="dkSideAccountBtn" title="${escapeHtml(getDisplayName())}" data-tip="Account &amp; Switch" aria-label="Account menu">
+          <button class="dk-foot-sq dk-foot-avatar" id="dkSideAccountBtn" title="${escapeHtml(getDisplayName())}" data-tip="Account" aria-label="Account menu">
             ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
           </button>
         </div>
@@ -4118,12 +4118,12 @@ function render() {
       const res = await deps.DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pTxt }])
       dkCsGenExBtn.disabled = false
       if (!res?.ok) {
-        dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+        dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
         return showToast(res?.error || 'Could not generate example')
       }
       const list = res.results[deps.DB.makeExampleKey(wTxt, dTxt)] || []
       if (!list.length) {
-        dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+        dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
         return showToast('No example returned')
       }
       dCreateSet.quoteInp = list[0]
@@ -4605,7 +4605,7 @@ function render() {
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
           <span class="app-pos" style="font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</span>
-          <button type="button" class="chip-btn" id="dkClsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+          <button type="button" class="chip-btn" id="dkClsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate</button>
         </div>
         <textarea class="app-textarea" id="dkClsWQuote" style="min-height:60px" placeholder="Example sentence or quote from reading..."></textarea>
       </div>
@@ -4636,7 +4636,7 @@ function render() {
         const dTxt = (content.querySelector('#dkClsWDef')?.value || '').trim()
         if (!wTxt || !dTxt) return
         const hit = await deps.DB?.peekCachedExample?.(wTxt, dTxt)
-        genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${hit ? 'Use Example' : 'Generate Example'}`
+        genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${hit ? 'Use Example' : 'Generate'}`
       }
       content.querySelector('#dkClsWWord')?.addEventListener('blur', syncLbl)
       content.querySelector('#dkClsWDef')?.addEventListener('blur', syncLbl)
@@ -4651,12 +4651,12 @@ function render() {
         const res = await deps.DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pTxt }])
         genBtn.disabled = false
         if (!res?.ok) {
-          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
           return showToast(res?.error || 'Could not generate example')
         }
         const list = res.results[deps.DB.makeExampleKey(wTxt, dTxt)] || []
         if (!list.length) {
-          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+          genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
           return showToast('No example returned')
         }
         genBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Use Example`
@@ -6009,7 +6009,7 @@ function openCommandPalette() {
     ] : [
       { id: 'act-tcls', group: 'Navigate', icon: 'groups', label: 'Your Classrooms', sub: 'Manage classes & rosters', run: () => { state._deskTeacherTab = 'classes'; saveState(); render() } },
       { id: 'act-tadd', group: 'Navigate', icon: 'add_circle', label: 'Assign Words', sub: 'Pick a book chapter or add words', run: () => { state._deskTeacherTab = 'add'; saveState(); render() } },
-      { id: 'act-tnew', group: 'Actions', icon: 'add', label: 'Add New Class', sub: 'Create manually or import from Google Classroom', run: () => deps.openAddClassWizard?.() }
+      { id: 'act-tnew', group: 'Actions', icon: 'add', label: 'Add Class', sub: 'Create manually or import from Google Classroom', run: () => deps.openAddClassWizard?.() }
     ]),
     { id: 'act-theme', group: 'Actions', icon: 'palette', label: 'Cycle Theme (Ink / Mesa / Terracotta / Dark)', sub: `Current: ${state.appIcon || 'classic'}`, run: () => { const ord = ['classic', 'mesa', 'terracotta', 'dark']; const next = ord[(ord.indexOf(state.appIcon || 'classic') + 1) % ord.length]; if (deps.selectAppIcon) deps.selectAppIcon(next); else { state.appIcon = next; state.theme = next === 'terracotta' ? 'mesa' : (next === 'dark' ? 'dark' : 'light'); saveState(); applyTheme() } render() } },
     { id: 'act-settings', group: 'Navigate', icon: 'settings', label: 'Open Full Settings', sub: 'Account, appearance & sync', run: () => openFullSettings('account') }

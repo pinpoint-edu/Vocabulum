@@ -9,11 +9,11 @@
     const chosenIds = Array.isArray(state.profile.interests) ? state.profile.interests : []
     const appIcons = deps.APP_ICONS || []
     const secTitles = {
-      account: ['ACCOUNT', 'Account & Security'],
-      personalization: ['PERSONALIZATION', 'Appearance & Learning'],
-      notifications: ['NOTIFICATIONS', 'Alerts & Reminders'],
-      classes: ['CLASSES & SCHOOL', 'School & Sync'],
-      about: ['ABOUT & LEGAL', 'About Vocabulum']
+      account: ['ACCOUNT', 'Account'],
+      personalization: ['APPEARANCE', 'Appearance'],
+      notifications: ['NOTIFICATIONS', 'Alerts'],
+      classes: ['SCHOOL', 'School'],
+      about: ['ABOUT', 'About']
     }
     const [secEye, secTitle] = secTitles[dSettingsTab] || secTitles.account
 
@@ -87,7 +87,7 @@
         <div class="dk-home-grid">
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme &amp; Icon</div>
+              <div class="app-eyebrow set-label">${ms('palette', 'ms-xs')} Theme</div>
               <div class="icon-picker-grid">
                 ${appIcons.map(ic => `
                   <button class="icon-opt ${(state.appIcon || 'mesa') === ic.id ? 'on' : ''}" data-dk-seticon="${ic.id}">
@@ -137,7 +137,7 @@
       ` : dSettingsTab === 'classes' ? `
         <div class="dk-home-grid">
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School &amp; Role</div>
+            <div class="app-eyebrow set-label">${ms('account_balance', 'ms-xs')} School</div>
             <div class="prof-info-row"><span class="k">School</span><span class="v">${escapeHtml(state.profile.school || 'Not connected')}</span></div>
             <div class="prof-info-row"><span class="k">Account Role</span><span class="v" style="text-transform:capitalize">${escapeHtml(state.role || 'student')}</span></div>
             <div class="prof-info-row"><span class="k">${isTeacher ? 'Active Classes' : 'Joined Classes'}</span><span class="v">${isTeacher ? getTeacherClasses().length : (state.joinedClasses || []).length}</span></div>

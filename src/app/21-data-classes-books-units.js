@@ -583,7 +583,7 @@ function openClassInviteModal(invite) {
     </div>
     <div class="app-btns" style="margin-top:4px">
       <button class="app-btn" id="invDeclineBtn" type="button">Decline</button>
-      <button class="app-btn p" id="invAcceptBtn" type="button">${ms('check', 'ms-sm')} Accept &amp; Join</button>
+      <button class="app-btn p" id="invAcceptBtn" type="button">${ms('check', 'ms-sm')} Join</button>
     </div>
   `
   sheet.style.transform = ''

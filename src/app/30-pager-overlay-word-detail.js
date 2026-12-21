@@ -101,7 +101,7 @@ function openEditWordModal(wordId) {
         <span class="app-pos">QUOTE / EXAMPLE (OPTIONAL)</span>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           ${origBookQuote ? `<button type="button" class="chip-btn" id="ewRestoreBookQuoteBtn" style="padding:3px 9px;font-size:11.5px;${quoteFromBookDraft ? 'display:none' : ''}">${ms('menu_book', 'ms-xs')} Use Book Quote</button>` : ''}
-          <button type="button" class="chip-btn" id="ewGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+          <button type="button" class="chip-btn" id="ewGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate</button>
           <button type="button" class="chip-btn" id="ewReportExBtn" style="padding:3px 8px;font-size:11.5px;color:var(--red);${(!w.quote || quoteFromBookDraft) ? 'display:none' : ''}" title="Report inappropriate example">${ms('flag', 'ms-xs')} Report</button>
         </div>
       </div>
@@ -113,7 +113,7 @@ function openEditWordModal(wordId) {
     </div>
     <div class="app-btns" style="margin-top:4px">
       <button type="button" class="app-btn" id="ewCancelBtn">Cancel</button>
-      <button type="button" class="app-btn p" id="ewSaveBtn">${ms('check', 'ms-sm')} Save Changes</button>
+      <button type="button" class="app-btn p" id="ewSaveBtn">${ms('check', 'ms-sm')} Save</button>
     </div>
   `
   sheet.style.transform = ''
@@ -141,12 +141,12 @@ function openEditWordModal(wordId) {
     const dTxt = (content.querySelector('#ewDefInp')?.value || '').trim()
     if (!wTxt || !dTxt) {
       ewCachedEx = ''
-      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
       return
     }
     const hit = await DB.peekCachedExample?.(wTxt, dTxt)
     ewCachedEx = hit || ''
-    ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${ewCachedEx ? 'Use Example' : 'Generate Example'}`
+    ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${ewCachedEx ? 'Use Example' : 'Generate'}`
   }
 
   const syncRestoreVisibility = () => {
@@ -215,12 +215,12 @@ function openEditWordModal(wordId) {
     const res = await DB.generateWordExamples([{ word: wTxt, def: dTxt, pos: pTxt }])
     ewGenExBtn.disabled = false
     if (!res.ok) {
-      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
       return showToast(res.error || 'Could not generate example')
     }
     const list = res.results[DB.makeExampleKey(wTxt, dTxt)] || []
     if (!list.length) {
-      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
       return showToast('No example returned')
     }
     ewCachedEx = list[0]
@@ -355,7 +355,7 @@ function renderOverlay() {
       </div>
 
       <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:13px 15px">
-        <div class="app-eyebrow set-label">${ms('edit_note', 'ms-xs')} Study Notes &amp; Roots</div>
+        <div class="app-eyebrow set-label">${ms('edit_note', 'ms-xs')} Study Notes</div>
         <input class="note-inline-inp" id="detailWordNoteInp" maxlength="140" placeholder="Add a personal memory note (shows on flashcards)..." value="${escapeHtml(state.wordNotes?.[w.id] || '')}">
         ${Array.isArray(w.synonyms) && w.synonyms.length ? `<div class="app-syn" style="margin:0;padding-top:6px;border-top:1px solid var(--line)"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>` : ''}
         ${wMeta.root ? `<div class="root-note" style="margin:0;padding-top:6px"><b>Origin</b>${escapeHtml(wMeta.root)}</div>` : ''}
@@ -377,7 +377,7 @@ function renderOverlay() {
       <div class="app-btns" style="margin-top:2px">
         ${canPrev ? `<button class="app-btn" id="detailPrevBtn">Prev</button>` : ''}
         <button class="app-btn ${saved ? 'saved' : ''}" data-action="toggle-save" data-id="${w.id}">${saved ? 'Saved ✓' : 'Save'}</button>
-        <button class="app-btn p" data-action="quiz" data-id="${w.id}">Test Recall</button>
+        <button class="app-btn p" data-action="quiz" data-id="${w.id}">Recall</button>
         ${canNext ? `<button class="app-btn" id="detailNextBtn">Next</button>` : ''}
       </div>
     `

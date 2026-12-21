@@ -239,8 +239,7 @@ function openSettingsSheet() {
 
       <div class="dk-modal-col" style="justify-content:space-between">
         <div style="display:flex;flex-direction:column;gap:8px">
-          <div class="app-pos set-label">${ms('settings', 'ms-xs')} ACCOUNT &amp; PREFERENCES</div>
-          <div class="app-pos" style="font-size:12.5px;line-height:1.45">Manage your profile, interests, reminders, accessibility, security, and offline packs in Settings.</div>
+          <div class="app-pos set-label">${ms('settings', 'ms-xs')} SETTINGS</div>
           <button class="app-btn p" id="qsOpenFullBtn" style="width:100%">${ms('settings', 'ms-sm')} All Settings →</button>
         </div>
         ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `

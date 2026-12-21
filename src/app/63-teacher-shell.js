@@ -316,7 +316,7 @@ function renderTeacherShell() {
           </div>
         </div>
       </div>
-      <button class="app-btn p" id="tMobCreateSetBtn" style="width:100%">${ms('library_books', 'ms-sm')} Create &amp; Share Study Set</button>
+      <button class="app-btn p" id="tMobCreateSetBtn" style="width:100%">${ms('library_books', 'ms-sm')} Create Set</button>
       ${sharedSets.length ? `
         <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('library_books', 'ms-xs')} Shared Sets (${sharedSets.length})</div>
         <div class="app-list">
@@ -538,8 +538,8 @@ function renderTeacherShell() {
             ` : ''}
           </div>
           <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-            <div class="app-eyebrow set-label">${ms('cleaning_services', 'ms-xs')} Cache &amp; Reload</div>
-            <button type="button" class="app-btn" id="mobAdmPurgeBtn">${ms('refresh', 'ms-xs')} Purge Cache &amp; Reload</button>
+            <div class="app-eyebrow set-label">${ms('cleaning_services', 'ms-xs')} Cache</div>
+            <button type="button" class="app-btn" id="mobAdmPurgeBtn">${ms('refresh', 'ms-xs')} Clear Cache</button>
           </div>
         `
       } else if (curSec === 'mail') {
@@ -892,7 +892,7 @@ function renderTeacherShell() {
       <textarea class="app-textarea" id="mobCwDef" style="min-height:64px" placeholder="Definition (auto-fills if blank)..."></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span class="app-pos" style="font-size:11.5px">EXAMPLE (OPTIONAL)</span>
-        <button type="button" class="chip-btn" id="mobCwGenEx" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+        <button type="button" class="chip-btn" id="mobCwGenEx" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate</button>
       </div>
       <textarea class="app-textarea" id="mobCwQuote" style="min-height:56px" placeholder="Example sentence..."></textarea>
       <div class="app-btns" style="margin-top:2px">

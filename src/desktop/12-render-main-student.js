@@ -619,7 +619,7 @@
                     </div>
                     <div style="display:flex;gap:8px;flex:none">
                       <button class="app-btn" data-dk-declineinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 14px">Decline</button>
-                      <button class="app-btn p" data-dk-acceptinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 16px">${ms('check', 'ms-sm')} Accept &amp; Join</button>
+                      <button class="app-btn p" data-dk-acceptinv="${escapeHtml(inv.id)}" style="flex:none;padding:8px 16px">${ms('check', 'ms-sm')} Join</button>
                     </div>
                   </div>
                 `).join('')}

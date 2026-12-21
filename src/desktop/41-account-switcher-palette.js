@@ -190,7 +190,7 @@ function openCommandPalette() {
     ] : [
       { id: 'act-tcls', group: 'Navigate', icon: 'groups', label: 'Your Classrooms', sub: 'Manage classes & rosters', run: () => { state._deskTeacherTab = 'classes'; saveState(); render() } },
       { id: 'act-tadd', group: 'Navigate', icon: 'add_circle', label: 'Assign Words', sub: 'Pick a book chapter or add words', run: () => { state._deskTeacherTab = 'add'; saveState(); render() } },
-      { id: 'act-tnew', group: 'Actions', icon: 'add', label: 'Add New Class', sub: 'Create manually or import from Google Classroom', run: () => deps.openAddClassWizard?.() }
+      { id: 'act-tnew', group: 'Actions', icon: 'add', label: 'Add Class', sub: 'Create manually or import from Google Classroom', run: () => deps.openAddClassWizard?.() }
     ]),
     { id: 'act-theme', group: 'Actions', icon: 'palette', label: 'Cycle Theme (Ink / Mesa / Terracotta / Dark)', sub: `Current: ${state.appIcon || 'classic'}`, run: () => { const ord = ['classic', 'mesa', 'terracotta', 'dark']; const next = ord[(ord.indexOf(state.appIcon || 'classic') + 1) % ord.length]; if (deps.selectAppIcon) deps.selectAppIcon(next); else { state.appIcon = next; state.theme = next === 'terracotta' ? 'mesa' : (next === 'dark' ? 'dark' : 'light'); saveState(); applyTheme() } render() } },
     { id: 'act-settings', group: 'Navigate', icon: 'settings', label: 'Open Full Settings', sub: 'Account, appearance & sync', run: () => openFullSettings('account') }

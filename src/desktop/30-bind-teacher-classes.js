@@ -349,12 +349,12 @@
       const res = await deps.DB?.generateWordExamples?.([{ word: wTxt, def: dTxt, pos: pTxt }])
       dkCsGenExBtn.disabled = false
       if (!res?.ok) {
-        dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+        dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
         return showToast(res?.error || 'Could not generate example')
       }
       const list = res.results[deps.DB.makeExampleKey(wTxt, dTxt)] || []
       if (!list.length) {
-        dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+        dkCsGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
         return showToast('No example returned')
       }
       dCreateSet.quoteInp = list[0]

@@ -406,7 +406,7 @@ function openEditClassModal(classId) {
           </div>
           <div class="app-btns" style="margin-top:auto">
             <button type="button" class="app-btn" id="ecCancelBtn">Cancel</button>
-            <button type="button" class="app-btn p" id="ecSaveBtn">${ms('check', 'ms-sm')} Save Class</button>
+            <button type="button" class="app-btn p" id="ecSaveBtn">${ms('check', 'ms-sm')} Save</button>
           </div>
         </div>
       </div>

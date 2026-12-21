@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.99'
-const APP_BUILD = 'vocabulum-pwa-v239'
+const APP_VERSION = '1.3.0'
+const APP_BUILD = 'vocabulum-pwa-v240'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -1696,7 +1696,7 @@ function openClassInviteModal(invite) {
     </div>
     <div class="app-btns" style="margin-top:4px">
       <button class="app-btn" id="invDeclineBtn" type="button">Decline</button>
-      <button class="app-btn p" id="invAcceptBtn" type="button">${ms('check', 'ms-sm')} Accept &amp; Join</button>
+      <button class="app-btn p" id="invAcceptBtn" type="button">${ms('check', 'ms-sm')} Join</button>
     </div>
   `
   sheet.style.transform = ''
@@ -2086,7 +2086,7 @@ function openEditWordModal(wordId) {
         <span class="app-pos">QUOTE / EXAMPLE (OPTIONAL)</span>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           ${origBookQuote ? `<button type="button" class="chip-btn" id="ewRestoreBookQuoteBtn" style="padding:3px 9px;font-size:11.5px;${quoteFromBookDraft ? 'display:none' : ''}">${ms('menu_book', 'ms-xs')} Use Book Quote</button>` : ''}
-          <button type="button" class="chip-btn" id="ewGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+          <button type="button" class="chip-btn" id="ewGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate</button>
           <button type="button" class="chip-btn" id="ewReportExBtn" style="padding:3px 8px;font-size:11.5px;color:var(--red);${(!w.quote || quoteFromBookDraft) ? 'display:none' : ''}" title="Report inappropriate example">${ms('flag', 'ms-xs')} Report</button>
         </div>
       </div>
@@ -2098,7 +2098,7 @@ function openEditWordModal(wordId) {
     </div>
     <div class="app-btns" style="margin-top:4px">
       <button type="button" class="app-btn" id="ewCancelBtn">Cancel</button>
-      <button type="button" class="app-btn p" id="ewSaveBtn">${ms('check', 'ms-sm')} Save Changes</button>
+      <button type="button" class="app-btn p" id="ewSaveBtn">${ms('check', 'ms-sm')} Save</button>
     </div>
   `
   sheet.style.transform = ''
@@ -2126,12 +2126,12 @@ function openEditWordModal(wordId) {
     const dTxt = (content.querySelector('#ewDefInp')?.value || '').trim()
     if (!wTxt || !dTxt) {
       ewCachedEx = ''
-      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
       return
     }
     const hit = await DB.peekCachedExample?.(wTxt, dTxt)
     ewCachedEx = hit || ''
-    ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${ewCachedEx ? 'Use Example' : 'Generate Example'}`
+    ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} ${ewCachedEx ? 'Use Example' : 'Generate'}`
   }
 
   const syncRestoreVisibility = () => {
@@ -2200,12 +2200,12 @@ function openEditWordModal(wordId) {
     const res = await DB.generateWordExamples([{ word: wTxt, def: dTxt, pos: pTxt }])
     ewGenExBtn.disabled = false
     if (!res.ok) {
-      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
       return showToast(res.error || 'Could not generate example')
     }
     const list = res.results[DB.makeExampleKey(wTxt, dTxt)] || []
     if (!list.length) {
-      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate Example`
+      ewGenExBtn.innerHTML = `${ms('format_quote', 'ms-xs')} Generate`
       return showToast('No example returned')
     }
     ewCachedEx = list[0]
@@ -2340,7 +2340,7 @@ function renderOverlay() {
       </div>
 
       <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:13px 15px">
-        <div class="app-eyebrow set-label">${ms('edit_note', 'ms-xs')} Study Notes &amp; Roots</div>
+        <div class="app-eyebrow set-label">${ms('edit_note', 'ms-xs')} Study Notes</div>
         <input class="note-inline-inp" id="detailWordNoteInp" maxlength="140" placeholder="Add a personal memory note (shows on flashcards)..." value="${escapeHtml(state.wordNotes?.[w.id] || '')}">
         ${Array.isArray(w.synonyms) && w.synonyms.length ? `<div class="app-syn" style="margin:0;padding-top:6px;border-top:1px solid var(--line)"><b>Synonyms:</b> ${escapeHtml(w.synonyms.join(', '))}</div>` : ''}
         ${wMeta.root ? `<div class="root-note" style="margin:0;padding-top:6px"><b>Origin</b>${escapeHtml(wMeta.root)}</div>` : ''}
@@ -2362,7 +2362,7 @@ function renderOverlay() {
       <div class="app-btns" style="margin-top:2px">
         ${canPrev ? `<button class="app-btn" id="detailPrevBtn">Prev</button>` : ''}
         <button class="app-btn ${saved ? 'saved' : ''}" data-action="toggle-save" data-id="${w.id}">${saved ? 'Saved ✓' : 'Save'}</button>
-        <button class="app-btn p" data-action="quiz" data-id="${w.id}">Test Recall</button>
+        <button class="app-btn p" data-action="quiz" data-id="${w.id}">Recall</button>
         ${canNext ? `<button class="app-btn" id="detailNextBtn">Next</button>` : ''}
       </div>
     `
@@ -3356,8 +3356,7 @@ function openSettingsSheet() {
 
       <div class="dk-modal-col" style="justify-content:space-between">
         <div style="display:flex;flex-direction:column;gap:8px">
-          <div class="app-pos set-label">${ms('settings', 'ms-xs')} ACCOUNT &amp; PREFERENCES</div>
-          <div class="app-pos" style="font-size:12.5px;line-height:1.45">Manage your profile, interests, reminders, accessibility, security, and offline packs in Settings.</div>
+          <div class="app-pos set-label">${ms('settings', 'ms-xs')} SETTINGS</div>
           <button class="app-btn p" id="qsOpenFullBtn" style="width:100%">${ms('settings', 'ms-sm')} All Settings →</button>
         </div>
         ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
@@ -5620,10 +5619,10 @@ function openCreateSetModal(defaultClassId = '', editSetId = '') {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">
         <div>
           <div class="app-eyebrow">${editingSet ? 'EDIT STUDY SET' : 'CREATE STUDY SET'}</div>
-          <div class="serif" style="font-size:24px;line-height:1.15">${editingSet ? escapeHtml(draftName || editingSet.name) : 'New Study Set'}</div>
+          <div class="serif" style="font-size:24px;line-height:1.15">${editingSet ? escapeHtml(draftName || editingSet.name) : 'New Set'}</div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
-          <button class="app-btn p" id="csSaveTopBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:9px 16px">${ms('check', 'ms-sm')} ${editingSet ? 'Save Changes' : 'Create Set'}</button>
+          <button class="app-btn p" id="csSaveTopBtn" type="button" ${busyMsg ? 'disabled' : ''} style="flex:none;padding:9px 16px">${ms('check', 'ms-sm')} ${editingSet ? 'Save' : 'Create Set'}</button>
           <button class="sheet-icon-btn" id="csCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
         </div>
       </div>
@@ -6530,7 +6529,7 @@ function openEditClassModal(classId) {
           </div>
           <div class="app-btns" style="margin-top:auto">
             <button type="button" class="app-btn" id="ecCancelBtn">Cancel</button>
-            <button type="button" class="app-btn p" id="ecSaveBtn">${ms('check', 'ms-sm')} Save Class</button>
+            <button type="button" class="app-btn p" id="ecSaveBtn">${ms('check', 'ms-sm')} Save</button>
           </div>
         </div>
       </div>
@@ -7211,7 +7210,7 @@ function renderTeacherShell() {
           </div>
         </div>
       </div>
-      <button class="app-btn p" id="tMobCreateSetBtn" style="width:100%">${ms('library_books', 'ms-sm')} Create &amp; Share Study Set</button>
+      <button class="app-btn p" id="tMobCreateSetBtn" style="width:100%">${ms('library_books', 'ms-sm')} Create Set</button>
       ${sharedSets.length ? `
         <div class="app-eyebrow set-label" style="color:var(--mute)">${ms('library_books', 'ms-xs')} Shared Sets (${sharedSets.length})</div>
         <div class="app-list">
@@ -7433,8 +7432,8 @@ function renderTeacherShell() {
             ` : ''}
           </div>
           <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
-            <div class="app-eyebrow set-label">${ms('cleaning_services', 'ms-xs')} Cache &amp; Reload</div>
-            <button type="button" class="app-btn" id="mobAdmPurgeBtn">${ms('refresh', 'ms-xs')} Purge Cache &amp; Reload</button>
+            <div class="app-eyebrow set-label">${ms('cleaning_services', 'ms-xs')} Cache</div>
+            <button type="button" class="app-btn" id="mobAdmPurgeBtn">${ms('refresh', 'ms-xs')} Clear Cache</button>
           </div>
         `
       } else if (curSec === 'mail') {
@@ -7787,7 +7786,7 @@ function renderTeacherShell() {
       <textarea class="app-textarea" id="mobCwDef" style="min-height:64px" placeholder="Definition (auto-fills if blank)..."></textarea>
       <div style="display:flex;justify-content:space-between;align-items:center">
         <span class="app-pos" style="font-size:11.5px">EXAMPLE (OPTIONAL)</span>
-        <button type="button" class="chip-btn" id="mobCwGenEx" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+        <button type="button" class="chip-btn" id="mobCwGenEx" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate</button>
       </div>
       <textarea class="app-textarea" id="mobCwQuote" style="min-height:56px" placeholder="Example sentence..."></textarea>
       <div class="app-btns" style="margin-top:2px">

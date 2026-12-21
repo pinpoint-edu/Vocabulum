@@ -61,7 +61,7 @@
                 <button class="${dClassSubTab === 'books' ? 'on' : ''}" data-dk-clstab="books">${ms('library_books', 'ms-xs')} Sets &amp; Books</button>
                 <button class="${dClassSubTab === 'words' ? 'on' : ''}" data-dk-clstab="words">${ms('spellcheck', 'ms-xs')} Add Words</button>
                 <button class="${dClassSubTab === 'students' ? 'on' : ''}" data-dk-clstab="students">${ms('groups', 'ms-xs')} Students (${(openCls.roster || []).filter(r => !r.removed).length})</button>
-                <button class="${dClassSubTab === 'grades' ? 'on' : ''}" data-dk-clstab="grades">${ms('insights', 'ms-xs')} Mastery &amp; Grades</button>
+                <button class="${dClassSubTab === 'grades' ? 'on' : ''}" data-dk-clstab="grades">${ms('insights', 'ms-xs')} Grades</button>
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 ${clsWords.length ? `
@@ -142,7 +142,7 @@
                         <button class="cls-arrow-btn" data-hscroll-next="dkTClsSetsRow" aria-label="Scroll sets right">${ms('chevron_right', 'ms-sm')}</button>
                       </div>
                     ` : ''}
-                    <button class="app-btn p" id="dkClsCreateSet" style="flex:none;padding:9px 16px">${ms('library_books', 'ms-sm')} Create &amp; Share Set</button>
+                    <button class="app-btn p" id="dkClsCreateSet" style="flex:none;padding:9px 16px">${ms('library_books', 'ms-sm')} Create Set</button>
                   </div>
                 </div>
                 ${visSets.length ? `
@@ -185,7 +185,7 @@
                       </div>
                     `).join('')}
                   </div>
-                ` : `<div class="app-card" style="color:var(--mute);padding:20px">No sets in this group yet. Click <b>Create &amp; Share Set</b> above to push a study set to students.</div>`}
+                ` : `<div class="app-card" style="color:var(--mute);padding:20px">No sets in this group yet. Click <b>Create Set</b> above to add one.</div>`}
 
                 <div class="cls-hscroll-head" style="margin-top:6px">
                   <div class="app-eyebrow" style="color:var(--mute)">Assigned Books (${visBooks.length})</div>
@@ -418,7 +418,7 @@
             })()}
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} ${escapeHtml(openCls.name)} · Live Mastery &amp; Grades</div>
+                <div class="app-eyebrow set-label">${ms('insights', 'ms-xs')} ${escapeHtml(openCls.name)} · Grades</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   ${openCls.gcCourseId && state.districtPlan ? `<button class="chip-btn on" id="dkGcPassbackBtn">${ms('publish', 'ms-xs')} Passback to Classroom</button>` : ''}
                   <button class="chip-btn" id="dkExportCsvBtn">${ms('download', 'ms-xs')} Export CSV</button>
@@ -617,7 +617,7 @@
                 <div class="app-eyebrow set-label">${ms('menu_book', 'ms-xs')} No Books Assigned Yet</div>
                 <div class="serif" style="font-size:22px">Assign your first class reading</div>
                 <div class="app-pos">Pick a book from the built-in public-domain library or add custom words and quotes for your students.</div>
-                <button class="app-btn p" id="dkEmptyAddBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Browse &amp; Add Book</button>
+                <button class="app-btn p" id="dkEmptyAddBook" style="flex:none;padding:9px 16px">${ms('add_circle', 'ms-sm')} Add Book</button>
               </div>
             `}
           </div>
@@ -684,7 +684,7 @@
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             ${dCreateSet.words.length ? `<button type="button" class="app-btn" id="dkCsExportCsvBtn" style="flex:none;padding:9px 14px">${ms('download', 'ms-sm')} Export CSV</button>` : ''}
             <button class="app-btn p" id="dkSaveCreateSet" style="flex:none;padding:9px 18px" ${dCreateSet.busy || !dCreateSet.name.trim() || !dCreateSet.words.length ? 'disabled' : ''}>
-              ${ms('check_circle', 'ms-sm')} Create &amp; Share Set (${dCreateSet.words.length})
+              ${ms('check_circle', 'ms-sm')} Create Set (${dCreateSet.words.length})
             </button>
           </div>
         </div>
@@ -782,7 +782,7 @@
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
                     <span class="app-pos" style="font-size:11.5px">EXAMPLE / QUOTE (OPTIONAL)</span>
-                    <button type="button" class="chip-btn" id="dkCsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate Example</button>
+                    <button type="button" class="chip-btn" id="dkCsGenExBtn" style="padding:3px 9px;font-size:11.5px">${ms('format_quote', 'ms-xs')} Generate</button>
                   </div>
                   <input class="app-input" id="dkCsQuoteInp" placeholder="Optional example sentence..." value="${escapeHtml(dCreateSet.quoteInp)}">
                 </div>
@@ -940,7 +940,7 @@
               </div>
 
               <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
-                <div class="app-eyebrow set-label">${ms('search', 'ms-xs')} Quick Cover &amp; Title Lookup</div>
+                <div class="app-eyebrow set-label">${ms('search', 'ms-xs')} Book Lookup</div>
                 <input class="app-input" id="dkCbLookupInp" placeholder="Search for a book cover and title..." value="${escapeHtml(dCreateBook.lookupQ)}">
                 ${dCreateBook.lookupBusy ? `<div class="app-pos" style="font-size:12px"><span class="search-dots">Searching</span></div>` : ''}
                 ${dCreateBook.lookupRes.length ? `
