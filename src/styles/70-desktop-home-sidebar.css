@@ -115,13 +115,13 @@
 }
 .pre-feat-row b {
   display: block;
-  font: 600 13.5px/1.25 'Geist', sans-serif;
+  font: 600 13.5px/1.25 'Instrument Sans', sans-serif;
   color: var(--ink);
   margin-bottom: 2px;
 }
 .pre-feat-row small {
   display: block;
-  font: 400 12px/1.35 'Geist', sans-serif;
+  font: 400 12px/1.35 'Instrument Sans', sans-serif;
   color: var(--mute);
 }
 .pre-intro-actions {
@@ -133,7 +133,7 @@
   background: none;
   border: 0;
   color: var(--mute);
-  font: 600 13px 'Geist', sans-serif;
+  font: 600 13px 'Instrument Sans', sans-serif;
   padding: 6px;
   cursor: pointer;
   text-align: center;
@@ -175,7 +175,7 @@
   border: 0;
   padding: 2px 4px;
   color: var(--mute);
-  font: 500 12px 'Geist', sans-serif;
+  font: 500 12px 'Instrument Sans', sans-serif;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -213,7 +213,7 @@
   gap: 2px;
 }
 .dk-prof-stat b {
-  font: 600 26px/1 'Libre Baskerville', Georgia, serif;
+  font: 600 26px/1 'Fraunces', Georgia, serif;
   color: var(--ink);
 }
 .dk-prof-stat small {
@@ -378,7 +378,7 @@
   grid-column: 1 / -1;
 }
 .legal-doc h2 {
-  font: 600 17px/1.3 'Libre Baskerville', Georgia, serif;
+  font: 600 17px/1.3 'Fraunces', Georgia, serif;
   margin: 0;
   color: var(--ink);
   display: flex;
@@ -486,7 +486,7 @@
   transform: translateY(-50%) translateX(-4px);
   background: var(--ink);
   color: var(--paper);
-  font: 600 12px/1 'Geist', sans-serif;
+  font: 600 12px/1 'Instrument Sans', sans-serif;
   padding: 7px 11px;
   border-radius: 9px;
   white-space: nowrap;
@@ -529,7 +529,7 @@
 }
 .dk-stat-tile b {
   display: block;
-  font: 600 18px/1.15 'Libre Baskerville', Georgia, serif;
+  font: 600 18px/1.15 'Fraunces', Georgia, serif;
   color: var(--ink);
 }
 .dk-stat-tile small {
@@ -575,7 +575,7 @@
   border: 1px solid rgba(var(--accent-rgb), .34);
   background: rgba(var(--accent-rgb), .09);
   color: var(--ink);
-  font: 500 13.5px 'Geist', sans-serif;
+  font: 500 13.5px 'Instrument Sans', sans-serif;
   cursor: pointer;
   transition: transform .12s ease, background .16s ease;
 }
@@ -589,7 +589,7 @@
 }
 .due-review-bar b { color: var(--ink); font-weight: 600; }
 .dk-kbd-hint {
-  font: 500 11.5px 'Geist', sans-serif;
+  font: 500 11.5px 'Instrument Sans', sans-serif;
   color: var(--mute);
   padding-top: 6px;
   border-top: 1px solid var(--line);
@@ -600,7 +600,7 @@
   border-radius: 5px;
   border: 1px solid var(--line);
   background: var(--inset);
-  font: 600 10.5px 'Geist Mono', monospace;
+  font: 600 10.5px 'IBM Plex Mono', monospace;
   color: var(--ink);
 }
 

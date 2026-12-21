@@ -131,7 +131,7 @@
   border: 1px solid rgba(255, 255, 255, .3);
   background: rgba(255, 255, 255, .14);
   color: #fff;
-  font: 600 12px 'Geist', sans-serif;
+  font: 600 12px 'Instrument Sans', sans-serif;
   cursor: pointer;
   margin-bottom: 4px;
 }
@@ -259,7 +259,7 @@
   border: 1px solid var(--line);
   background: var(--inset);
   color: var(--ink);
-  font: 600 13px 'Geist', sans-serif;
+  font: 600 13px 'Instrument Sans', sans-serif;
   cursor: pointer;
   transition: all .12s ease;
 }
@@ -288,7 +288,7 @@
   border: 1px solid var(--line);
   background: var(--inset);
   color: var(--ink);
-  font: 600 12.5px 'Geist', sans-serif;
+  font: 600 12.5px 'Instrument Sans', sans-serif;
   cursor: pointer;
   transition: all .12s ease;
 }
@@ -317,7 +317,7 @@
   border: 1px solid rgba(255, 255, 255, .22);
   background: rgba(255, 255, 255, .12);
   color: rgba(255, 255, 255, .92);
-  font: 600 13px 'Geist', sans-serif;
+  font: 600 13px 'Instrument Sans', sans-serif;
   cursor: pointer;
 }
 .dk-gc-tabs button.on {
@@ -333,7 +333,7 @@
   border-radius: 10px;
   background: rgba(0, 0, 0, .2);
   color: rgba(255, 255, 255, .88);
-  font: 600 11.5px 'Geist', sans-serif;
+  font: 600 11.5px 'Instrument Sans', sans-serif;
 }
 
 /* ---------- Fullscreen Smartboard Join Code Overlay ---------- */
@@ -444,21 +444,21 @@
   min-width: 0;
 }
 .quote-book-attr-title {
-  font: 600 12.5px/1.2 'Geist', sans-serif;
+  font: 600 12.5px/1.2 'Instrument Sans', sans-serif;
   color: var(--ink);
 }
 .sb-ex-card .quote-book-attr-title {
   font-size: 14.5px;
 }
 .quote-book-attr-loc {
-  font: 500 11.5px/1.2 'Geist Mono', monospace;
+  font: 500 11.5px/1.2 'IBM Plex Mono', monospace;
   color: var(--mute);
 }
 .sb-ex-card .quote-book-attr-loc {
   font-size: 13px;
 }
 .dk-code-fs-val {
-  font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: clamp(78px, 14.5vw, 190px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -477,7 +477,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px 26px;
-  font: 500 18px/1.4 'Geist', sans-serif;
+  font: 500 18px/1.4 'Instrument Sans', sans-serif;
   color: var(--mute);
 }
 .dk-code-fs-steps b {
@@ -560,7 +560,7 @@
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
-  font: 600 11.5px 'Geist', sans-serif;
+  font: 600 11.5px 'Instrument Sans', sans-serif;
   color: var(--mute);
   min-width: 0;
 }
@@ -620,7 +620,7 @@
   flex: none;
 }
 .saved-coll-name {
-  font: 600 15px/1.2 'Libre Baskerville', Georgia, serif;
+  font: 600 15px/1.2 'Fraunces', Georgia, serif;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -647,7 +647,7 @@
   border: 1px solid var(--line);
   background: var(--inset);
   color: var(--ink);
-  font: 600 12px/1 'Geist', sans-serif;
+  font: 600 12px/1 'Instrument Sans', sans-serif;
   flex: none;
 }
 .saved-coll-fade {
@@ -666,7 +666,7 @@
   border: 1px solid var(--red);
   background: var(--red);
   color: #f7f0de;
-  font: 600 12.5px 'Geist', sans-serif;
+  font: 600 12.5px 'Instrument Sans', sans-serif;
   cursor: pointer;
 }
 .saved-coll-open:hover { filter: brightness(1.06); }
@@ -753,7 +753,7 @@ body.desktop-mode textarea:focus-visible {
   color: var(--ink);
   font-size: 12px;
 }
-.root-chip b { color: var(--red); font-family: 'Geist Mono', monospace; font-size: 11.5px; }
+.root-chip b { color: var(--red); font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; }
 .trouble-card {
   border-color: rgba(var(--accent-rgb), .45);
   background: linear-gradient(180deg, rgba(var(--accent-rgb), .08) 0%, var(--card) 100%);

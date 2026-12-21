@@ -61,7 +61,7 @@
   min-height: 36px;
 }
 .app-brand {
-  font: 500 28px 'Libre Baskerville', serif;
+  font: 500 28px 'Fraunces', serif;
   letter-spacing: -.015em;
   line-height: 1.1;
   transition: opacity .24s ease, max-width .28s cubic-bezier(.22, 1, .36, 1), margin .28s ease;
@@ -85,7 +85,7 @@
   align-items: center;
 }
 .app-pill {
-  font: 500 11px 'Geist Mono', monospace;
+  font: 500 11px 'IBM Plex Mono', monospace;
   padding: 5px 10px;
   border-radius: 99px;
   background: #e2d5b4;
@@ -170,13 +170,13 @@
   mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
 }
 .app-word {
-  font: 500 32px 'Libre Baskerville', serif;
+  font: 500 32px 'Fraunces', serif;
   line-height: 1.12;
   letter-spacing: -.015em;
   margin: 2px 0;
 }
 .app-pos {
-  font: 500 12.5px 'Geist Mono', monospace;
+  font: 500 12.5px 'IBM Plex Mono', monospace;
   color: var(--mute);
 }
 .app-def {
@@ -258,7 +258,7 @@
   color: var(--ink);
   margin: 10px 0;
 }
-.quote-box i { font-family: 'Libre Baskerville', serif; font-style: italic; }
+.quote-box i { font-family: 'Fraunces', serif; font-style: italic; }
 
 .root-note {
   margin-top: 10px;
@@ -321,10 +321,13 @@
   cursor: pointer;
 }
 .app-item:active { background: #efe4c8; }
-.app-item .w { font: 500 18px 'Libre Baskerville', serif; }
+.app-item .w {
+  font: 500 18px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 45, 'opsz' 24;
+}
 .app-item .s { font-size: 13px; color: var(--mute); margin-top: 2px; line-height: 1.35; }
 .app-item .tag {
-  font: 500 11px 'Geist Mono', monospace;
+  font: 500 11px 'IBM Plex Mono', monospace;
   color: var(--red);
   letter-spacing: .05em;
   white-space: nowrap;
@@ -387,7 +390,7 @@
 .app-seg button.on { background: var(--ink); color: var(--card); }
 
 .chip-btn {
-  font: 500 12px 'Geist Mono', monospace;
+  font: 500 12px 'IBM Plex Mono', monospace;
   padding: 5px 10px;
   border-radius: 10px;
   background: var(--inset);

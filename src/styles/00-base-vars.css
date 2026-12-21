@@ -43,14 +43,18 @@ html, body {
   height: 100%;
   background: var(--paper);
   color: var(--ink);
-  font-family: -apple-system, BlinkMacSystemFont, 'Geist', sans-serif;
+  font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
 }
 
 button, input, select, textarea { font-family: inherit; }
-.serif { font-family: 'Libre Baskerville', serif; font-weight: 500; }
-.mono { font-family: 'Geist Mono', monospace; }
+.serif {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+  font-variation-settings: 'SOFT' 60, 'opsz' 36;
+}
+.mono { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
 .ic { display: inline-flex; align-items: center; justify-content: center; height: 1em; }
 .ic svg { height: 100%; width: auto; display: block; }
 

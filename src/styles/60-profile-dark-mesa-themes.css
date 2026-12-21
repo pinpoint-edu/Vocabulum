@@ -13,7 +13,7 @@
 }
 .prof-stat b {
   display: block;
-  font: 500 22px 'Libre Baskerville', serif;
+  font: 500 22px 'Fraunces', serif;
   line-height: 1.1;
 }
 .prof-stat small {
@@ -322,7 +322,7 @@
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--ink);
-  font: 600 12.5px 'Geist', sans-serif;
+  font: 600 12.5px 'Instrument Sans', sans-serif;
   cursor: pointer;
   transition: transform .12s ease, background .18s ease;
 }
@@ -361,7 +361,7 @@
   border: 1px solid rgba(var(--accent-rgb), .35);
   background: rgba(var(--accent-rgb), .09);
   color: var(--red);
-  font: 600 12.5px 'Geist', sans-serif;
+  font: 600 12.5px 'Instrument Sans', sans-serif;
   cursor: pointer;
   flex: none;
   transition: transform .12s ease, background .18s ease, border-color .18s ease;
@@ -389,7 +389,7 @@
   border: 1px dashed var(--line);
   background: var(--inset);
   color: var(--mute);
-  font: 600 11.5px 'Geist', sans-serif;
+  font: 600 11.5px 'Instrument Sans', sans-serif;
   align-self: flex-start;
 }
 

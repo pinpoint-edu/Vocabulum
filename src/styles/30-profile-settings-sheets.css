@@ -120,7 +120,7 @@
 }
 .at-input-wrap:focus-within { border-color: var(--red); }
 .at-input-wrap span {
-  font: 600 15px 'Geist Mono', monospace;
+  font: 600 15px 'IBM Plex Mono', monospace;
   color: var(--mute);
 }
 .at-input-wrap input {
@@ -236,7 +236,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 700 16px 'Geist Mono', monospace;
+  font: 700 16px 'IBM Plex Mono', monospace;
   flex: none;
   position: relative;
 }
@@ -301,14 +301,14 @@
   flex: none;
 }
 .coll-title {
-  font: 600 13.5px 'Geist', sans-serif;
+  font: 600 13.5px 'Instrument Sans', sans-serif;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .coll-count {
-  font: 500 11px 'Geist Mono', monospace;
+  font: 500 11px 'IBM Plex Mono', monospace;
   color: var(--mute);
 }
 
@@ -347,7 +347,7 @@
   transition: transform .14s ease, border-color .15s ease, background .15s ease;
 }
 .mode-card:active { transform: scale(.96); border-color: var(--red); background: #f2e5ca; }
-.mode-card .mc-title { font: 500 20px 'Libre Baskerville', serif; }
+.mode-card .mc-title { font: 500 20px 'Fraunces', serif; }
 .mode-card .mc-sub { font-size: 12.5px; color: var(--mute); line-height: 1.35; }
 
 .prac-stage {
@@ -544,7 +544,7 @@
   overflow: hidden;
 }
 .saved-row .w {
-  font: 500 15.5px 'Libre Baskerville', serif;
+  font: 500 15.5px 'Fraunces', serif;
   white-space: nowrap;
 }
 .saved-row .s {

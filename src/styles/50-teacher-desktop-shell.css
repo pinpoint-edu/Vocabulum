@@ -57,7 +57,7 @@
   border: 0;
   background: transparent;
   color: var(--mute);
-  font: 600 10.5px 'Geist', sans-serif;
+  font: 600 10.5px 'Instrument Sans', sans-serif;
   cursor: pointer;
   transition: color .2s ease;
   user-select: none;
@@ -196,7 +196,7 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 14px 15px;
-  font: 400 14.5px/1.75 'Libre Baskerville', serif;
+  font: 400 14.5px/1.75 'Fraunces', serif;
   color: var(--ink);
   display: flex;
   flex-direction: column;
@@ -206,7 +206,7 @@
   margin: 0;
 }
 .cr-pnum {
-  font: 600 10px 'Geist Mono', monospace;
+  font: 600 10px 'IBM Plex Mono', monospace;
   color: var(--mute);
   margin-right: 6px;
   opacity: .8;
@@ -309,7 +309,7 @@ body.desktop-mode .desktop-shell.active {
   border: 0;
   background: transparent;
   color: var(--mute);
-  font: 600 14px 'Geist', sans-serif;
+  font: 600 14px 'Instrument Sans', sans-serif;
   cursor: pointer;
   transition: background .16s ease, color .16s ease;
 }
@@ -326,7 +326,7 @@ body.desktop-mode .desktop-shell.active {
   color: #f7f0de;
 }
 .dk-badge {
-  font: 600 11px 'Geist Mono', monospace;
+  font: 600 11px 'IBM Plex Mono', monospace;
   padding: 2px 7px;
   border-radius: 99px;
   background: var(--inset);
@@ -362,7 +362,7 @@ body.desktop-mode .desktop-shell.active {
 }
 .dk-h1 {
   margin: 2px 0 0;
-  font: 500 32px 'Libre Baskerville', serif;
+  font: 500 32px 'Fraunces', serif;
   letter-spacing: -.015em;
   line-height: 1.12;
 }
@@ -627,7 +627,7 @@ body.desktop-mode .topic-strip {
 }
 .dk-land-h1 {
   margin: 0;
-  font: 500 46px/1.1 'Libre Baskerville', serif;
+  font: 500 46px/1.1 'Fraunces', serif;
   letter-spacing: -.02em;
 }
 .dk-land-sub {
@@ -698,7 +698,7 @@ body.desktop-mode .topic-strip {
   border: 0;
   background: transparent;
   color: var(--mute);
-  font: 600 13px 'Geist', sans-serif;
+  font: 600 13px 'Instrument Sans', sans-serif;
   padding: 6px 0 0;
   cursor: pointer;
   text-align: center;
@@ -726,7 +726,7 @@ body.desktop-mode .topic-strip {
   display: flex;
   align-items: center;
   gap: 8px;
-  font: 600 13.5px 'Geist', sans-serif;
+  font: 600 13.5px 'Instrument Sans', sans-serif;
   color: var(--mute);
 }
 .dk-ob-step.on { color: var(--ink); }
@@ -739,7 +739,7 @@ body.desktop-mode .topic-strip {
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 600 12px 'Geist Mono', monospace;
+  font: 600 12px 'IBM Plex Mono', monospace;
 }
 .dk-ob-step.on .dk-ob-num {
   background: var(--red);
