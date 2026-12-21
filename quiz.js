@@ -395,7 +395,7 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
   }
 
   let advancing = false
-  const advance = gotIt => {
+  const advance = (gotIt, fast = false) => {
     if (advancing) return
     advancing = true
     cleanupWin()
@@ -407,9 +407,10 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
       renderSavedPane()
     }
     dragShell.classList.remove('dragging')
-    dragShell.style.transform = `translateX(${gotIt ? 150 : -150}px) scale(.86)`
+    if (fast) dragShell.classList.add('motion-blur-x')
+    dragShell.style.transform = `translateX(${gotIt ? 150 : -150}px) skewX(${gotIt ? -4 : 4}deg) scale(.9)`
     dragShell.style.opacity = '0'
-    setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0)), 210)
+    setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0)), fast ? 115 : 210)
   }
 
   let sx = 0, sy = 0, dx = 0, active = false, moved = false, lastTouchTs = 0
@@ -484,10 +485,10 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
       card.classList.toggle('flipped')
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
-      advance(false)
+      advance(false, Boolean(e.repeat))
     } else if (e.key === 'ArrowRight') {
       e.preventDefault()
-      advance(true)
+      advance(true, Boolean(e.repeat))
     }
   })
 }

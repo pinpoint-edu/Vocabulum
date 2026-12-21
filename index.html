@@ -23,7 +23,7 @@
 try{var s=JSON.parse(localStorage.getItem('vocabulum_pwa_v2')||'{}');if(s.theme&&s.theme!=='system')document.documentElement.setAttribute('data-theme',s.theme);document.documentElement.setAttribute('data-accent',s.appIcon==='classic'?'ink':'mesa');}catch(e){}
 </script>
 <style>
-#appBootSplash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#efe5cf;color:#6f6350;font-family:-apple-system,BlinkMacSystemFont,'Geist',sans-serif;transition:opacity .22s ease,visibility .22s ease}
+#appBootSplash{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#efe5cf;color:#6f6350;font-family:'Instrument Sans',-apple-system,BlinkMacSystemFont,sans-serif;transition:opacity .22s ease,visibility .22s ease}
 html[data-theme="dark"] #appBootSplash{background:#161310;color:#b8ad9c}
 html[data-theme="mesa"] #appBootSplash{background:#8a3122;color:#eed5c7}
 @media(prefers-color-scheme:dark){html:not([data-theme="light"]):not([data-theme="mesa"]) #appBootSplash{background:#161310;color:#b8ad9c}}
@@ -41,6 +41,17 @@ html[data-theme="dark"] #appBootSplash .boot-wm-dark,html[data-theme="mesa"] #ap
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
+  <defs>
+    <filter id="vMotionBlurX" x="-15%" y="0%" width="130%" height="100%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="11 0" />
+    </filter>
+    <filter id="vMotionBlurXSoft" x="-10%" y="0%" width="120%" height="100%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="4 0" />
+    </filter>
+  </defs>
+</svg>
 
 <div id="appBootSplash" aria-hidden="true">
   <img class="boot-wm boot-wm-light" src="/assets/logos/wordmark/mesa/vocabulum-wordmark-mesa-light.svg" alt="Vocabulum">
