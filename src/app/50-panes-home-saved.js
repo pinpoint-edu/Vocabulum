@@ -289,11 +289,6 @@ function openManageCollectionsSheet(allCollNames) {
         <button class="${savedCollSort === 'az' ? 'on' : ''}" data-csort="az">A – Z</button>
       </div>
     </div>
-
-    <div class="app-btns" style="margin-top:2px">
-      <button class="app-btn" id="mngExpandBtn">Expand All</button>
-      <button class="app-btn" id="mngCollapseBtn">Collapse All</button>
-    </div>
   `
   sheet.style.transform = ''
   document.getElementById('sheetBackdrop').classList.add('open')
@@ -313,16 +308,6 @@ function openManageCollectionsSheet(allCollNames) {
       openManageCollectionsSheet(allCollNames)
     }
   })
-  content.querySelector('#mngExpandBtn').onclick = () => {
-    collapsedColls.clear()
-    renderSavedPane()
-    closeSheet()
-  }
-  content.querySelector('#mngCollapseBtn').onclick = () => {
-    collapsedColls = new Set(allCollNames)
-    renderSavedPane()
-    closeSheet()
-  }
 }
 
 function renderSavedPane() {

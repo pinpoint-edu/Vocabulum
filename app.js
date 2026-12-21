@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.93'
-const APP_BUILD = 'vocabulum-pwa-v233'
+const APP_VERSION = '1.2.94'
+const APP_BUILD = 'vocabulum-pwa-v234'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -4298,11 +4298,6 @@ function openManageCollectionsSheet(allCollNames) {
         <button class="${savedCollSort === 'az' ? 'on' : ''}" data-csort="az">A – Z</button>
       </div>
     </div>
-
-    <div class="app-btns" style="margin-top:2px">
-      <button class="app-btn" id="mngExpandBtn">Expand All</button>
-      <button class="app-btn" id="mngCollapseBtn">Collapse All</button>
-    </div>
   `
   sheet.style.transform = ''
   document.getElementById('sheetBackdrop').classList.add('open')
@@ -4322,16 +4317,6 @@ function openManageCollectionsSheet(allCollNames) {
       openManageCollectionsSheet(allCollNames)
     }
   })
-  content.querySelector('#mngExpandBtn').onclick = () => {
-    collapsedColls.clear()
-    renderSavedPane()
-    closeSheet()
-  }
-  content.querySelector('#mngCollapseBtn').onclick = () => {
-    collapsedColls = new Set(allCollNames)
-    renderSavedPane()
-    closeSheet()
-  }
 }
 
 function renderSavedPane() {
@@ -4843,18 +4828,20 @@ function renderCurriculumPane() {
     </div>
 
     ${(() => {
-      const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK.slice(0, 6) : []
+      const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK.slice(0, 8) : []
       return pack.length ? `
-        <div class="app-eyebrow set-label" style="color:var(--mute);margin-top:4px">${ms('local_library', 'ms-xs')} Built-In Classics Library</div>
-        <div class="cls-hscroll-row">
+        <div class="app-eyebrow set-label" style="color:var(--mute);margin-top:4px">${ms('local_library', 'ms-xs')} Library</div>
+        <div class="app-list" style="gap:7px">
           ${pack.map(b => `
-            <button class="dk-lib-card" data-phone-libbook="${escapeHtml(b.id)}" style="flex:0 0 215px">
-              <img src="${escapeHtml(b.cover)}" alt="" loading="lazy">
-              <div style="min-width:0;flex:1">
-                <div class="app-eyebrow" style="font-size:10px">${escapeHtml(b.subject || 'Classic')}</div>
-                <div class="serif" style="font-size:14.5px;line-height:1.2;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
-                <div class="app-pos" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
+            <button type="button" class="app-item" data-phone-libbook="${escapeHtml(b.id)}" style="padding:8px 11px;gap:10px;text-align:left;color:var(--ink)">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+                <img src="${escapeHtml(b.cover)}" alt="" loading="lazy" style="width:28px;height:40px;object-fit:cover;border-radius:5px;border:1px solid var(--line);flex:none">
+                <div style="min-width:0;flex:1">
+                  <div class="serif" style="font-size:14px;line-height:1.2;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
+                  <div class="app-pos" style="font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
+                </div>
               </div>
+              <span style="color:var(--mute);flex:none">${ms('chevron_right', 'ms-sm')}</span>
             </button>
           `).join('')}
         </div>

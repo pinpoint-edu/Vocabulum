@@ -308,18 +308,20 @@ function renderCurriculumPane() {
     </div>
 
     ${(() => {
-      const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK.slice(0, 6) : []
+      const pack = Array.isArray(BOOKS?.PUBLIC_DOMAIN_PACK) ? BOOKS.PUBLIC_DOMAIN_PACK.slice(0, 8) : []
       return pack.length ? `
-        <div class="app-eyebrow set-label" style="color:var(--mute);margin-top:4px">${ms('local_library', 'ms-xs')} Built-In Classics Library</div>
-        <div class="cls-hscroll-row">
+        <div class="app-eyebrow set-label" style="color:var(--mute);margin-top:4px">${ms('local_library', 'ms-xs')} Library</div>
+        <div class="app-list" style="gap:7px">
           ${pack.map(b => `
-            <button class="dk-lib-card" data-phone-libbook="${escapeHtml(b.id)}" style="flex:0 0 215px">
-              <img src="${escapeHtml(b.cover)}" alt="" loading="lazy">
-              <div style="min-width:0;flex:1">
-                <div class="app-eyebrow" style="font-size:10px">${escapeHtml(b.subject || 'Classic')}</div>
-                <div class="serif" style="font-size:14.5px;line-height:1.2;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
-                <div class="app-pos" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
+            <button type="button" class="app-item" data-phone-libbook="${escapeHtml(b.id)}" style="padding:8px 11px;gap:10px;text-align:left;color:var(--ink)">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+                <img src="${escapeHtml(b.cover)}" alt="" loading="lazy" style="width:28px;height:40px;object-fit:cover;border-radius:5px;border:1px solid var(--line);flex:none">
+                <div style="min-width:0;flex:1">
+                  <div class="serif" style="font-size:14px;line-height:1.2;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.title)}</div>
+                  <div class="app-pos" style="font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(b.author)}</div>
+                </div>
               </div>
+              <span style="color:var(--mute);flex:none">${ms('chevron_right', 'ms-sm')}</span>
             </button>
           `).join('')}
         </div>

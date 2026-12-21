@@ -1028,7 +1028,7 @@ function render() {
                     <div class="serif" style="font-size:24px;line-height:1.2">Your teacher hasn't posted any sets or books yet</div>
                     <div class="app-pos" style="max-width:440px;line-height:1.5">Sets, reading units, and vocabulary from ${escapeHtml(openStuCls.teacherName || 'your teacher')} will appear here as soon as they're assigned.</div>
                     <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;justify-content:center">
-                      <button class="app-btn" id="dkClsBrowseLib" style="flex:none;padding:9px 16px">${ms('local_library', 'ms-sm')} Browse Classics Library</button>
+                      <button class="app-btn" id="dkClsBrowseLib" style="flex:none;padding:9px 16px">${ms('local_library', 'ms-sm')} Browse Library</button>
                       <button class="app-btn p" id="dkClsPracSaved" style="flex:none;padding:9px 16px">${ms('style', 'ms-sm')} Practice Saved Words</button>
                     </div>
                   </div>
@@ -1302,7 +1302,7 @@ function render() {
                 <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
                     <div>
-                      <div class="app-eyebrow set-label">${ms('local_library', 'ms-xs')} Built-In Classics Library (${pack.length} Books)</div>
+                      <div class="app-eyebrow set-label">${ms('local_library', 'ms-xs')} Library (${pack.length} Books)</div>
                       <div class="app-pos" style="font-size:12.5px;margin-top:2px">Click any classic to preview vocabulary straight from the text.</div>
                     </div>
                     <button class="chip-btn" id="dkToggleLibBtn">${dLibExpanded ? 'Show Less' : `View All ${pack.length}`}</button>
