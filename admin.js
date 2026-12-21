@@ -434,6 +434,7 @@ function renderMailTab() {
 }
 
 function renderDistrictsTab() {
+  const activeAdmins = districtAdmins.filter(d => d.active)
   return `
     <div class="set-grid-2">
       <div class="app-card set-card">
@@ -449,33 +450,48 @@ function renderDistrictsTab() {
         </label>
         <label class="set-field">
           <span>Assigned Password (8+ chars)</span>
-          <div style="display:flex;gap:8px">
-            <input class="app-input" id="admDistPass" placeholder="Password" value="${escapeHtml(genPassword(12))}">
-            <button type="button" class="app-btn" id="admGenPassBtn" style="flex:none;padding:0 12px">${ms('casino', 'ms-sm')}</button>
+          <div style="display:flex;gap:8px;align-items:stretch">
+            <input class="app-input" id="admDistPass" placeholder="Password" value="${escapeHtml(genPassword(12))}" style="flex:1;min-width:0">
+            <button type="button" class="app-btn" id="admGenPassBtn" style="flex:none;padding:0 12px" title="Generate random password">${ms('casino', 'ms-sm')}</button>
           </div>
         </label>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="admDistSendEmail" checked>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;line-height:1.35">
+          <input type="checkbox" id="admDistSendEmail" checked style="flex:none">
           <span>Email credentials from districts@v.demopendium.org</span>
         </label>
         <button type="button" class="app-btn p" id="admCreateDistBtn" style="align-self:flex-start;padding:10px 18px">${ms('verified_user', 'ms-sm')} Approve District Admin</button>
       </div>
 
       <div class="app-card set-card">
-        <div class="app-eyebrow set-label">${ms('domain', 'ms-xs')} Approved District Admins (${districtAdmins.filter(d => d.active).length})</div>
-        ${districtAdmins.length ? `
+        <div class="set-card-head">
+          <div class="app-eyebrow set-label">${ms('domain', 'ms-xs')} Approved District Admins</div>
+          <span class="app-pill" style="font-size:11px;font-weight:600">${activeAdmins.length} Active</span>
+        </div>
+        ${activeAdmins.length ? `
           <div class="set-pk-list">
-            ${districtAdmins.map(d => `
-              <div class="set-method-row">
-                <div style="min-width:0">
-                  <div style="font-weight:600;font-size:13.5px">${escapeHtml(d.school_name)} ${!d.active ? '<span class="app-pill red" style="font-size:10px">Revoked</span>' : ''}</div>
-                  <div class="app-pos" style="font-size:12px">${escapeHtml(d.email)} · Approved ${new Date(d.created_at).toLocaleDateString()}</div>
+            ${activeAdmins.map(d => {
+              const schools = String(d.school_name || '').split('||').map(s => s.trim()).filter(Boolean)
+              const primarySchool = schools[0] || 'Unnamed School'
+              const extraSchools = schools.slice(1)
+              const approvedDate = d.created_at ? new Date(d.created_at).toLocaleDateString() : ''
+              return `
+                <div class="set-method-row" style="align-items:center;gap:12px">
+                  <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:3px">
+                    <div style="font-weight:600;font-size:14px;line-height:1.3;word-break:break-word">${escapeHtml(primarySchool)}</div>
+                    ${extraSchools.length ? `
+                      <div style="display:flex;gap:5px;flex-wrap:wrap;margin:1px 0">
+                        ${extraSchools.map(s => `<span class="app-pill" style="font-size:10.5px;padding:2px 7px">${escapeHtml(s)}</span>`).join('')}
+                      </div>
+                    ` : ''}
+                    <div class="app-pos" style="font-size:12px;line-height:1.35;overflow-wrap:anywhere">${escapeHtml(d.email)}</div>
+                    ${approvedDate ? `<div class="app-pos" style="font-size:11px;opacity:.8">Approved ${escapeHtml(approvedDate)}</div>` : ''}
+                  </div>
+                  <button type="button" class="app-btn" data-revoke-da="${escapeHtml(d.id)}" style="flex:none;white-space:nowrap;padding:7px 12px;font-size:12px;color:var(--red)">Revoke</button>
                 </div>
-                ${d.active ? `<button type="button" class="app-btn" data-revoke-da="${escapeHtml(d.id)}" style="flex:none;padding:6px 11px;font-size:12px;color:var(--red)">Revoke</button>` : ''}
-              </div>
-            `).join('')}
+              `
+            }).join('')}
           </div>
-        ` : `<div class="app-pos">No district admins provisioned yet.</div>`}
+        ` : `<div class="app-pos" style="padding:8px 0">No active district admins provisioned yet.</div>`}
       </div>
     </div>
   `

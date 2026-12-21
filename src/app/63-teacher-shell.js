@@ -592,16 +592,22 @@ function renderTeacherShell() {
           </div>
         ` : `<div class="app-card"><div class="app-pos">No reported examples right now.</div></div>`
       } else if (curSec === 'districts') {
-        const dList = mobAdm.districts || []
+        const dList = (mobAdm.districts || []).filter(d => d.active)
         secHtml = `
           <div class="app-card" style="display:flex;flex-direction:column;gap:8px">
             <div class="app-eyebrow">Approved District Admins (${dList.length})</div>
-            ${dList.length ? dList.map(d => `
-              <div class="about-row">
-                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${escapeHtml(d.school_name || d.email)}</b><br><small>${escapeHtml(d.email)}</small></span>
-                ${d.active ? `<button type="button" class="chip-btn" data-mob-revda="${escapeHtml(d.id)}" style="color:var(--red)">Revoke</button>` : `<span class="app-pos">Revoked</span>`}
-              </div>
-            `).join('') : `<div class="app-pos">No district admins yet.</div>`}
+            ${dList.length ? dList.map(d => {
+              const schLabel = String(d.school_name || '').split('||').map(s => s.trim()).filter(Boolean).join(', ')
+              return `
+                <div class="about-row" style="align-items:center;gap:10px">
+                  <div style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px">
+                    <div style="font-weight:600;font-size:13.5px;line-height:1.3;word-break:break-word">${escapeHtml(schLabel || d.email)}</div>
+                    <div class="app-pos" style="font-size:11.5px;overflow-wrap:anywhere">${escapeHtml(d.email)}</div>
+                  </div>
+                  <button type="button" class="chip-btn" data-mob-revda="${escapeHtml(d.id)}" style="color:var(--red);flex:none">Revoke</button>
+                </div>
+              `
+            }).join('') : `<div class="app-pos">No active district admins yet.</div>`}
             <a class="app-btn" href="/admin" style="text-decoration:none;margin-top:4px">${ms('open_in_new', 'ms-xs')} Provision in Full Admin</a>
           </div>
         `

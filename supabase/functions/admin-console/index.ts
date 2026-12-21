@@ -462,7 +462,7 @@ Deno.serve(async req => {
   }
 
   if (action === 'list-district-admins') {
-    const { data } = await admin.from('district_admins').select('*').order('created_at', { ascending: false })
+    const { data } = await admin.from('district_admins').select('*').eq('active', true).order('created_at', { ascending: false })
     return json({ districtAdmins: data || [] })
   }
 
