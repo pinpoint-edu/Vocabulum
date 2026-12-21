@@ -234,7 +234,7 @@
   shell.querySelectorAll('[data-dk-remtog]').forEach(btn => {
     btn.onclick = () => {
       const r = state.reminders.find(x => x.id === btn.dataset.dkRemtog)
-      if (r) { r.enabled = !r.enabled; saveState(); render() }
+      if (r) { r.enabled = !r.enabled; btn.classList.toggle('on', r.enabled); saveState() }
     }
   })
   shell.querySelectorAll('[data-dk-wsort]').forEach(btn => {

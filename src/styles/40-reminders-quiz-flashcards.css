@@ -199,9 +199,10 @@
   border: 1px solid var(--line);
   background: #dfd3b5;
   padding: 0;
+  overflow: hidden;
   cursor: pointer;
   flex: none;
-  transition: background .22s var(--ease-in-out), border-color .22s var(--ease-in-out), transform .18s var(--ease-spring);
+  transition: background .2s var(--ease-in-out), border-color .2s var(--ease-in-out);
 }
 .sq-toggle::after {
   content: '';
@@ -214,11 +215,11 @@
   background: var(--card);
   box-shadow: 0 1px 3px rgba(42, 32, 24, .22);
   transform: translateX(0);
-  transition: transform .26s var(--ease-spring), width .16s var(--ease-in-out), background .2s var(--ease-in-out);
+  transition: transform .22s cubic-bezier(.34, 1.18, .64, 1), width .14s var(--ease-in-out), background .2s var(--ease-in-out);
 }
 .sq-toggle:active::after,
 .qs-row:active .sq-toggle::after {
-  width: 24px;
+  width: 22px;
 }
 .sq-toggle.on {
   background: var(--red);
@@ -229,8 +230,8 @@
 }
 .sq-toggle.on:active::after,
 .qs-row:active .sq-toggle.on::after {
-  transform: translateX(14px);
-  width: 24px;
+  transform: translateX(16px);
+  width: 22px;
 }
 
 /* First-time swipe-to-delete finger demo animation */

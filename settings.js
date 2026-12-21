@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.4.18'
-const APP_BUILD = 'vocabulum-pwa-v266'
+const APP_VERSION = '1.4.19'
+const APP_BUILD = 'vocabulum-pwa-v267'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -1116,13 +1116,13 @@ function bindEvents(root) {
     btn.onclick = () => { state.fontScale = Number(btn.dataset.setScale || 100); saveState(); render() }
   })
   const dys = root.querySelector('#setDyslexiaTog')
-  if (dys) dys.onclick = () => { state.dyslexiaMode = !state.dyslexiaMode; saveState(); render() }
+  if (dys) dys.onclick = () => { state.dyslexiaMode = !state.dyslexiaMode; dys.classList.toggle('on', state.dyslexiaMode); saveState(); applyAccessibility() }
   const hc = root.querySelector('#setContrastTog')
-  if (hc) hc.onclick = () => { state.highContrast = !state.highContrast; saveState(); render() }
+  if (hc) hc.onclick = () => { state.highContrast = !state.highContrast; hc.classList.toggle('on', state.highContrast); saveState(); applyAccessibility() }
   const rm = root.querySelector('#setMotionTog')
-  if (rm) rm.onclick = () => { state.reducedMotion = !state.reducedMotion; saveState(); render() }
+  if (rm) rm.onclick = () => { state.reducedMotion = !state.reducedMotion; rm.classList.toggle('on', state.reducedMotion); saveState(); applyAccessibility() }
   const sa = root.querySelector('#setSlowAudioTog')
-  if (sa) sa.onclick = () => { state.slowAudio = !state.slowAudio; saveState(); render() }
+  if (sa) sa.onclick = () => { state.slowAudio = !state.slowAudio; sa.classList.toggle('on', state.slowAudio); saveState() }
 
   // Notifications tab
   root.querySelectorAll('[data-set-remtog]').forEach(btn => {
@@ -1130,9 +1130,14 @@ function bindEvents(root) {
       const r = (state.reminders || []).find(x => x.id === btn.dataset.setRemtog)
       if (r) {
         r.enabled = !r.enabled
+        btn.classList.toggle('on', r.enabled)
         saveState()
         navigator.serviceWorker?.ready?.then(reg => DB?.schedulePushSync?.(reg, state.reminders)).catch(() => {})
-        render()
+        const head = btn.closest('.set-card')?.querySelector('.set-card-head .app-eyebrow')
+        if (head) {
+          const activeCnt = (state.reminders || []).filter(x => x.enabled).length
+          head.innerHTML = `${ms('notifications_active', 'ms-xs')} Daily Reminders (${activeCnt} Active)`
+        }
       }
     }
   })
