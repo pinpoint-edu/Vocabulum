@@ -5276,12 +5276,12 @@ function renderDesktopEntry(shell) {
       <div class="dk-home-page">
         <div class="dk-land-body">
           <div class="dk-land-hero">
-            <div class="app-eyebrow" style="color:var(--red)">FREE FOR STUDENTS &amp; TEACHERS</div>
-            <h1 class="dk-land-h1">Advanced English, defined in words you already know.</h1>
-            <p class="dk-land-sub">Daily vocabulary tailored to your classes, books, and interests. Zero ads, zero student paywalls, and built for both iPhone and Desktop.</p>
+            <div class="app-eyebrow" style="color:var(--red)">PRE-RELEASE DEMO · AD-FREE</div>
+            <h1 class="dk-land-h1">Daily vocabulary for school and independent study.</h1>
+            <p class="dk-land-sub">Words from your classes, books, and topics. Flashcards, quizzes, and on-device audio on iPhone and desktop.</p>
             <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
-              <a href="/login" class="app-btn p" id="dkHeroStart" style="flex:none;padding:12px 24px;text-decoration:none">${ms('rocket_launch', 'ms-sm')} Get Started Free</a>
-              <a href="/login" class="app-btn" id="dkHeroLogin" style="flex:none;padding:12px 22px;text-decoration:none">${ms('login', 'ms-sm')} Sign In</a>
+              <a href="/login" class="app-btn p" id="dkHeroStart" style="flex:none;padding:12px 24px;text-decoration:none">${ms('login', 'ms-sm')} Get Started</a>
+              <a href="/login" class="app-btn" id="dkHeroLogin" style="flex:none;padding:12px 22px;text-decoration:none">Sign In</a>
             </div>
           </div>
 
@@ -5295,33 +5295,31 @@ function renderDesktopEntry(shell) {
               <span class="app-pos">adj. · /soo-per-SIL-ee-us/</span>
             </div>
             <div style="font-size:15px;line-height:1.5;margin:8px 0">Behaving or looking as though one thinks one is superior to others.</div>
-            <div class="app-syn" style="font-size:14px"><b>Simpler synonyms:</b> arrogant, snobby, stuck-up, patronizing</div>
+            <div class="app-syn" style="font-size:14px"><b>Synonyms:</b> arrogant, snobby, stuck-up, patronizing</div>
           </div>
         </div>
 
         <div class="dk-plan-grid">
           <div class="app-card dk-plan-card">
-            <div class="app-eyebrow" style="color:var(--green)">ALWAYS FREE</div>
-            <div class="serif" style="font-size:24px;margin:2px 0">Students &amp; Teachers</div>
-            <div class="app-pos" style="line-height:1.5">Everything you expect in a study app, without ads or paywalls.</div>
+            <div class="app-eyebrow" style="color:var(--green)">FREE</div>
+            <div class="serif" style="font-size:24px;margin:2px 0">Students, Teachers &amp; Individuals</div>
             <ul class="dk-plan-list">
-              <li>${ms('check_circle', 'ms-xs')} Daily words matched to your grade &amp; interests</li>
-              <li>${ms('check_circle', 'ms-xs')} 24 full-text classics + chapter reader</li>
-              <li>${ms('check_circle', 'ms-xs')} Flashcards, recall quizzes &amp; iOS lock-screen reminders</li>
-              <li>${ms('check_circle', 'ms-xs')} 6-character class join codes for teachers</li>
+              <li>${ms('check_circle', 'ms-xs')} Daily words by level and topic</li>
+              <li>${ms('check_circle', 'ms-xs')} 24 public-domain books + chapter reader</li>
+              <li>${ms('check_circle', 'ms-xs')} Flashcards, recall, dictation, and reminders</li>
+              <li>${ms('check_circle', 'ms-xs')} Class join codes, sets, and print quizzes</li>
             </ul>
           </div>
           <div class="app-card dk-plan-card district">
-            <div class="app-eyebrow" style="color:var(--red)">FOR SCHOOLS &amp; DISTRICTS</div>
-            <div class="serif" style="font-size:24px;margin:2px 0">District Plan</div>
-            <div class="app-pos" style="line-height:1.5">Built for entire school districts syncing curriculum across classrooms.</div>
+            <div class="app-eyebrow" style="color:var(--red)">SCHOOLS &amp; DISTRICTS (DEMO)</div>
+            <div class="serif" style="font-size:24px;margin:2px 0">School Admin</div>
             <ul class="dk-plan-list">
-              <li>${ms('sync', 'ms-xs')} Multi-class book syncing across synced periods</li>
-              <li>${ms('insights', 'ms-xs')} District-wide mastery &amp; retention analytics</li>
-              <li>${ms('menu_book', 'ms-xs')} Shared curriculum books &amp; department pacing</li>
-              <li>${ms('verified', 'ms-xs')} Priority onboarding &amp; school directory sync</li>
+              <li>${ms('sync', 'ms-xs')} Multi-school roster and class controls</li>
+              <li>${ms('insights', 'ms-xs')} School-wide mastery stats (minor emails redacted)</li>
+              <li>${ms('menu_book', 'ms-xs')} Shared books and Google Classroom import</li>
+              <li>${ms('verified', 'ms-xs')} Pre-release demo (no paid contracts yet)</li>
             </ul>
-            <a href="/districts" class="app-btn p" style="text-decoration:none;margin-top:auto;align-self:flex-start;padding:10px 18px">${ms('mail', 'ms-sm')} Contact Us</a>
+            <a href="/districts" class="app-btn p" style="text-decoration:none;margin-top:auto;align-self:flex-start;padding:10px 18px">${ms('mail', 'ms-sm')} Contact</a>
           </div>
         </div>
       </div>
@@ -5330,9 +5328,8 @@ function renderDesktopEntry(shell) {
     bodyContent = `
       <div class="dk-login-wrap">
         <div class="app-card dk-auth-card" style="max-width:440px;width:100%">
-          <div class="app-eyebrow" style="color:var(--red)">WELCOME BACK</div>
-          <div class="serif" style="font-size:30px;line-height:1.15">Sign in to Vocabulum</div>
-          <div class="app-pos" style="line-height:1.45">Sync your saved words, classes, and reminders across iPhone and Desktop.</div>
+          <div class="app-eyebrow" style="color:var(--red)">SIGN IN</div>
+          <div class="serif" style="font-size:30px;line-height:1.15">Vocabulum</div>
           <button class="app-btn" id="dkEntGoogleBtn" style="width:100%;padding:12px 14px;font-weight:600">
             <svg viewBox="0 0 24 24" width="17" height="17" style="flex:none"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.8c2.2-2.1 3.6-5.1 3.6-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.8-3c-1.1.7-2.5 1.2-4.2 1.2-3.2 0-6-2.2-7-5.1H1.1v3.1C3.1 21.3 7.2 24 12 24z"/><path fill="#FBBC05" d="M5 14.1c-.2-.7-.4-1.4-.4-2.1s.1-1.4.4-2.1V6.8H1.1C.4 8.3 0 10.1 0 12s.4 3.7 1.1 5.2L5 14.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.2 0 3.1 2.7 1.1 6.8L5 9.9c1-3 3.8-5.1 7-5.1z"/></svg>
             Continue with Google

@@ -29,22 +29,22 @@ function renderOnboarding() {
           <div class="pre-feat-row">
             <span class="pre-feat-ic">${ms('volunteer_activism', 'ms-sm')}</span>
             <div>
-              <b>100% Free for Students &amp; Teachers</b>
-              <small>Daily words, class books, quizzes &amp; reminders with zero ads or paywalls.</small>
+              <b>Free &amp; Ad-Free</b>
+              <small>Daily words, class books, quizzes, and reminders.</small>
             </div>
           </div>
           <div class="pre-feat-row">
             <span class="pre-feat-ic">${ms('auto_stories', 'ms-sm')}</span>
             <div>
-              <b>Tailored to Class &amp; Life</b>
-              <small>Learn from the books you read in school or the topics you care about.</small>
+              <b>School &amp; Individual</b>
+              <small>Join a class or study independently.</small>
             </div>
           </div>
           <div class="pre-feat-row">
             <span class="pre-feat-ic">${ms('domain', 'ms-sm')}</span>
             <div>
-              <b>District Plan for Schools</b>
-              <small>Multi-class book syncing &amp; admin tools for districts. <a href="/districts" style="color:var(--red);font-weight:600;text-decoration:none">Contact Us →</a></small>
+              <b>Schools (Demo)</b>
+              <small>Admin console &amp; roster tools. <a href="/districts" style="color:var(--red);font-weight:600;text-decoration:none">Contact →</a></small>
             </div>
           </div>
         </div>
@@ -57,11 +57,13 @@ function renderOnboarding() {
           <button class="app-btn p" id="preEmailBtn" style="width:100%;padding:13px 14px">${ms('mail', 'ms-sm')} Continue with Email</button>
           ${DB?.isPasskeySupported?.() ? `<button class="app-btn" id="prePasskeyBtn" style="width:100%;padding:11px 14px;font-weight:600">${ms('fingerprint', 'ms-sm')} Sign in with Passkey</button>` : ''}
           <div class="pre-legal-links">
-            <a href="/admin/login" style="color:var(--red);font-weight:600;text-decoration:none">Admin Sign In</a>
+            <a href="/admin/login" style="color:var(--red);font-weight:600;text-decoration:none">Admin</a>
             <span>·</span>
-            <button type="button" id="prePrivacyBtn">Privacy Policy</button>
+            <button type="button" id="prePrivacyBtn">Privacy</button>
             <span>·</span>
-            <button type="button" id="preTermsBtn">Terms of Service</button>
+            <button type="button" id="preTermsBtn">Terms</button>
+            <span>·</span>
+            <button type="button" id="preAboutBtn">About</button>
           </div>
         </div>
 
@@ -129,6 +131,8 @@ function renderOnboarding() {
     if (prePriv) prePriv.onclick = () => openLegalSheet('privacy', false)
     const preTerms = el.querySelector('#preTermsBtn')
     if (preTerms) preTerms.onclick = () => openLegalSheet('terms', false)
+    const preAbout = el.querySelector('#preAboutBtn')
+    if (preAbout) preAbout.onclick = () => openLegalSheet('about', false)
     if (preEmailModalOpen) {
       el.querySelector('#preEmailClose').onclick = () => { preEmailModalOpen = false; preOtpEmail = ''; clearInterval(preOtpTimer); preOtpCooldown = 0; renderOnboarding() }
       el.querySelector('#preEmailModalBd').onclick = e => {

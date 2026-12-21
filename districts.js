@@ -65,46 +65,45 @@ function render() {
 
       <main style="padding:24px 0 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;align-items:start">
         <div style="display:flex;flex-direction:column;gap:16px">
-          <div class="app-eyebrow" style="color:var(--red)">FOR SCHOOLS &amp; DISTRICTS</div>
-          <h1 class="serif" style="margin:0;font-size:clamp(30px,4.2vw,44px);line-height:1.12">Built for classrooms, approved for districts.</h1>
-          <p class="app-pos" style="font-size:15px;line-height:1.6;margin:0">
-            Vocabulum is always free for individual teachers and students. When an entire school or district wants shared curriculum syncing, Google Classroom roster import, and an approval-only District Admin Console, we work directly with your team.
+          <div class="app-eyebrow" style="color:var(--red)">SCHOOLS &amp; DISTRICTS · PRE-RELEASE DEMO</div>
+          <h1 class="serif" style="margin:0;font-size:clamp(30px,4.2vw,42px);line-height:1.12">School &amp; District Inquiries</h1>
+          <p class="app-pos" style="font-size:14.5px;line-height:1.55;margin:0">
+            Vocabulum is currently a pre-release demo. We do not sign paid contracts or DPAs/NDPAs yet, but schools can test the platform or reach out for future rollout.
           </p>
 
-          <div class="app-card set-card" style="gap:12px">
-            <div class="app-eyebrow set-label">${ms('verified_user', 'ms-xs')} Included in the District Plan</div>
+          <div class="app-card set-card" style="gap:10px">
+            <div class="app-eyebrow set-label">${ms('verified_user', 'ms-xs')} Capabilities</div>
             <ul class="dk-plan-list" style="margin:0">
-              <li>${ms('admin_panel_settings', 'ms-xs')} Dedicated approval-only District Administrator Console</li>
-              <li>${ms('sync', 'ms-xs')} Multi-class book syncing &amp; full-text curriculum reader</li>
-              <li>${ms('download', 'ms-xs')} 1-click Google Classroom roster &amp; course import</li>
-              <li>${ms('accessibility_new', 'ms-xs')} IEP/504 Accessibility (Dyslexia mode, text scale, 0.75x audio)</li>
-              <li>${ms('shield', 'ms-xs')} COPPA, FERPA &amp; California SOPIPA/AB 1584 ready (zero ads, SDPC NDPA available)</li>
-              <li>${ms('lock', 'ms-xs')} Shared Chromebook auto-lock, Passkeys &amp; Class Join Locks</li>
+              <li>${ms('admin_panel_settings', 'ms-xs')} Approval-only School Admin Console (multi-school)</li>
+              <li>${ms('sync', 'ms-xs')} Class book syncing &amp; full-text reader</li>
+              <li>${ms('download', 'ms-xs')} Google Classroom course &amp; roster import</li>
+              <li>${ms('accessibility_new', 'ms-xs')} Dyslexia font, text scale, 0.75x audio, IEP/504 print</li>
+              <li>${ms('shield', 'ms-xs')} Ad-free, minor emails redacted on admin rosters</li>
+              <li>${ms('lock', 'ms-xs')} Passkeys &amp; Class Join Locks</li>
             </ul>
           </div>
 
           <div class="app-pos" style="font-size:13px;line-height:1.5">
-            Prefer email directly? Write to <b>districts@v.demopendium.org</b> anytime.
+            Direct email: <b>districts@v.demopendium.org</b>
           </div>
         </div>
 
         <div class="app-card set-card" style="padding:24px">
           ${submitted ? `
             <div style="display:flex;flex-direction:column;gap:12px;padding:12px 0">
-              <div class="app-eyebrow" style="color:var(--green)">${ms('check_circle', 'ms-xs')} INQUIRY RECEIVED</div>
-              <div class="serif" style="font-size:26px;line-height:1.15">Thanks for reaching out!</div>
-              <div class="app-pos" style="font-size:14.5px;line-height:1.55">
-                We've received your request for <b>${escapeHtml(submittedSchool)}</b> and sent a confirmation to your email. We'll follow up shortly with district onboarding details and pricing.
+              <div class="app-eyebrow" style="color:var(--green)">${ms('check_circle', 'ms-xs')} RECEIVED</div>
+              <div class="serif" style="font-size:24px;line-height:1.15">Inquiry Sent</div>
+              <div class="app-pos" style="font-size:14px;line-height:1.5">
+                Logged for <b>${escapeHtml(submittedSchool)}</b>. A confirmation email was sent.
               </div>
               <div style="display:flex;gap:10px;margin-top:6px;flex-wrap:wrap">
-                <a href="/" class="app-btn p" style="text-decoration:none;flex:none;padding:10px 18px">Back to Home</a>
+                <a href="/" class="app-btn p" style="text-decoration:none;flex:none;padding:10px 18px">Home</a>
                 <button type="button" class="app-btn" id="distAnotherBtn" style="flex:none;padding:10px 16px">Send Another</button>
               </div>
             </div>
           ` : `
-            <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} Contact Us</div>
-            <div class="serif" style="font-size:24px;line-height:1.15">Request District Access</div>
-            <div class="app-pos" style="font-size:13px;line-height:1.45">Tell us about your school or district and we'll get right back to you.</div>
+            <div class="app-eyebrow set-label">${ms('mail', 'ms-xs')} Contact</div>
+            <div class="serif" style="font-size:24px;line-height:1.15">Request School Access</div>
 
             <form id="distContactForm" style="display:flex;flex-direction:column;gap:11px;margin-top:4px">
               <input type="text" id="distHoneypot" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;opacity:0" aria-hidden="true">
@@ -149,7 +148,7 @@ function render() {
       </main>
 
       <footer class="dk-land-footer">
-        <span>© 2026 Vocabulum · COPPA, FERPA &amp; California Privacy Ready</span>
+        <span>© 2026 Vocabulum · Pre-Release Demo</span>
         <div style="display:flex;gap:16px">
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
