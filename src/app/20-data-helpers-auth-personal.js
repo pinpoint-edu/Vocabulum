@@ -136,7 +136,6 @@ function pauseStreakNow() {
   const info = getStreakPauseInfo()
   if (info.active) { showToast('Streak is already paused'); return false }
   if (info.remainingDays <= 0) { showToast('No pause days left in your 7-day bank'); return false }
-  if (cur <= 0) { showToast('Build at least a 1-day streak before pausing'); return false }
   const now = Date.now()
   state.streakPause = {
     active: true,
@@ -147,6 +146,7 @@ function pauseStreakNow() {
     prevLastDate: state.streak?.lastDate || ''
   }
   saveState()
+  if (DB?.getUser?.()) DB.pushUserState?.(state)
   renderAll()
   showToast(`Streak paused (${info.remainingDays}d bank available)`)
   return true
@@ -177,6 +177,7 @@ function resumeStreakPause(silent = false) {
     lastDate: burned === 0 ? (prevLastDate || yestKey) : yestKey
   }
   saveState()
+  if (DB?.getUser?.()) DB.pushUserState?.(state)
   if (!silent) {
     renderAll()
     showToast(`Streak resumed at ${resumedCount} day${resumedCount === 1 ? '' : 's'}`)
@@ -408,7 +409,7 @@ function openStreakPauseModal() {
         <button type="button" class="app-btn" id="spCancelBtn">Close</button>
         ${info.active
           ? `<button type="button" class="app-btn p" id="spResumeBtn">${ms('play_arrow', 'ms-sm')} Resume Streak</button>`
-          : `<button type="button" class="app-btn p" id="spStartBtn" ${info.remainingDays <= 0 || cur <= 0 ? 'disabled' : ''}>${ms('pause_circle', 'ms-sm')} Pause Streak</button>`}
+          : `<button type="button" class="app-btn p" id="spStartBtn" ${info.remainingDays <= 0 ? 'disabled' : ''}>${ms('pause_circle', 'ms-sm')} Pause Streak</button>`}
       </div>
     `
     content.querySelector('#spCloseBtn').onclick = closeSheet

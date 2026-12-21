@@ -503,7 +503,7 @@ function renderProfilePane() {
     <div class="prof-stats">
       <div class="prof-stat">${ms('bookmark', 'ms-sm')}<b>${state.savedIds.length}</b><small>Saved</small></div>
       <div class="prof-stat">${ms('verified', 'ms-sm')}<b>${state.recalledIds.length}</b><small>Mastered</small></div>
-      <div class="prof-stat">${ms('local_fire_department', 'ms-sm')}<b>${getStreakCount()}d</b><small>Streak</small></div>
+      <button type="button" class="prof-stat" id="phoneStreakPauseBtn" style="cursor:pointer;color:inherit;font:inherit">${ms(getStreakPauseInfo().active ? 'pause_circle' : 'local_fire_department', 'ms-sm')}<b>${getStreakCount()}d</b><small>${getStreakPauseInfo().active ? 'Paused' : 'Streak'}</small></button>
     </div>
 
     <div class="prof-info-card">
@@ -542,6 +542,8 @@ function renderProfilePane() {
     ` : ''}
   `
 
+  const pStreakBtn = pane.querySelector('#phoneStreakPauseBtn')
+  if (pStreakBtn) pStreakBtn.onclick = () => openStreakPauseModal()
   const pCalBtn = pane.querySelector('#phoneCalibBtn')
   if (pCalBtn) pCalBtn.onclick = () => openLevelCalibrationModal()
   pane.querySelector('#editProfileBtn').onclick = openEditProfileSheet

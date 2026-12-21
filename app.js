@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.2.95'
-const APP_BUILD = 'vocabulum-pwa-v235'
+const APP_VERSION = '1.2.96'
+const APP_BUILD = 'vocabulum-pwa-v236'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -708,7 +708,6 @@ function pauseStreakNow() {
   const info = getStreakPauseInfo()
   if (info.active) { showToast('Streak is already paused'); return false }
   if (info.remainingDays <= 0) { showToast('No pause days left in your 7-day bank'); return false }
-  if (cur <= 0) { showToast('Build at least a 1-day streak before pausing'); return false }
   const now = Date.now()
   state.streakPause = {
     active: true,
@@ -719,6 +718,7 @@ function pauseStreakNow() {
     prevLastDate: state.streak?.lastDate || ''
   }
   saveState()
+  if (DB?.getUser?.()) DB.pushUserState?.(state)
   renderAll()
   showToast(`Streak paused (${info.remainingDays}d bank available)`)
   return true
@@ -749,6 +749,7 @@ function resumeStreakPause(silent = false) {
     lastDate: burned === 0 ? (prevLastDate || yestKey) : yestKey
   }
   saveState()
+  if (DB?.getUser?.()) DB.pushUserState?.(state)
   if (!silent) {
     renderAll()
     showToast(`Streak resumed at ${resumedCount} day${resumedCount === 1 ? '' : 's'}`)
@@ -980,7 +981,7 @@ function openStreakPauseModal() {
         <button type="button" class="app-btn" id="spCancelBtn">Close</button>
         ${info.active
           ? `<button type="button" class="app-btn p" id="spResumeBtn">${ms('play_arrow', 'ms-sm')} Resume Streak</button>`
-          : `<button type="button" class="app-btn p" id="spStartBtn" ${info.remainingDays <= 0 || cur <= 0 ? 'disabled' : ''}>${ms('pause_circle', 'ms-sm')} Pause Streak</button>`}
+          : `<button type="button" class="app-btn p" id="spStartBtn" ${info.remainingDays <= 0 ? 'disabled' : ''}>${ms('pause_circle', 'ms-sm')} Pause Streak</button>`}
       </div>
     `
     content.querySelector('#spCloseBtn').onclick = closeSheet
@@ -5023,7 +5024,7 @@ function renderProfilePane() {
     <div class="prof-stats">
       <div class="prof-stat">${ms('bookmark', 'ms-sm')}<b>${state.savedIds.length}</b><small>Saved</small></div>
       <div class="prof-stat">${ms('verified', 'ms-sm')}<b>${state.recalledIds.length}</b><small>Mastered</small></div>
-      <div class="prof-stat">${ms('local_fire_department', 'ms-sm')}<b>${getStreakCount()}d</b><small>Streak</small></div>
+      <button type="button" class="prof-stat" id="phoneStreakPauseBtn" style="cursor:pointer;color:inherit;font:inherit">${ms(getStreakPauseInfo().active ? 'pause_circle' : 'local_fire_department', 'ms-sm')}<b>${getStreakCount()}d</b><small>${getStreakPauseInfo().active ? 'Paused' : 'Streak'}</small></button>
     </div>
 
     <div class="prof-info-card">
@@ -5062,6 +5063,8 @@ function renderProfilePane() {
     ` : ''}
   `
 
+  const pStreakBtn = pane.querySelector('#phoneStreakPauseBtn')
+  if (pStreakBtn) pStreakBtn.onclick = () => openStreakPauseModal()
   const pCalBtn = pane.querySelector('#phoneCalibBtn')
   if (pCalBtn) pCalBtn.onclick = () => openLevelCalibrationModal()
   pane.querySelector('#editProfileBtn').onclick = openEditProfileSheet
