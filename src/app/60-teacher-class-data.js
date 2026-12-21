@@ -112,6 +112,10 @@ async function addStudentToClassByEmail(classId, rawIdentifier, rawName = '') {
   }
   saveState()
   syncPublishedTeacherClasses([cls])
+  if (cls.gcCourseId && GC?.inviteStudentToCourse) {
+    const gcTok = DB?.getGoogleToken?.()
+    if (gcTok) GC.inviteStudentToCourse(gcTok, cls.gcCourseId, email).catch(() => {})
+  }
   DB?.sendClassInvitePush?.({
     email,
     classId: DB.getRemoteClassId ? DB.getRemoteClassId(cls.id) : cls.id,
@@ -128,10 +132,17 @@ function removeStudentFromClass(classId, emailOrId) {
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (!cls || !Array.isArray(cls.roster)) return
   const target = String(emailOrId || '').toLowerCase()
+  let removedEntry = null
   cls.roster = cls.roster.map(r => {
     const match = String(r.email || '').toLowerCase() === target || String(r.userId || '').toLowerCase() === target
+    if (match) removedEntry = r
     return match ? { ...r, removed: true } : r
   })
+  if (cls.gcCourseId && removedEntry && GC?.removeStudentFromCourse) {
+    const gcTok = DB?.getGoogleToken?.()
+    const gcTarget = removedEntry.userId || removedEntry.email
+    if (gcTok && gcTarget) GC.removeStudentFromCourse(gcTok, cls.gcCourseId, gcTarget).catch(() => {})
+  }
   saveState()
   syncPublishedTeacherClasses([cls])
   renderAll()

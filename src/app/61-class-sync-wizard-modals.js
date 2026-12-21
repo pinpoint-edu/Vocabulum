@@ -180,9 +180,12 @@ function openAddClassWizard() {
             </div>
           ` : `<div class="app-pos">You can link classes anytime once you have more than one class.</div>`}
         ` : `
-          <div class="district-lock-pill" style="margin:6px 0">${ms('lock', 'ms-xs')} Direct multi-class book syncing is part of the District Plan.</div>
-          <div class="app-pos">You're all set to create <b>${escapeHtml(draft.name || 'your class')}</b> on the Free Teacher Plan.</div>
+          <div class="app-pos">You're all set to create <b>${escapeHtml(draft.name || 'your class')}</b>.</div>
         `}
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--paper-2);cursor:pointer;margin-top:4px">
+          <input type="checkbox" id="wizCreateGcChk" ${draft.createInGc ? 'checked' : ''} style="flex:none">
+          <span>Also create this class in Google Classroom</span>
+        </label>
       `
     }
 
@@ -257,8 +260,10 @@ function openAddClassWizard() {
         renderWiz()
       }
     })
+    const wizGcChk = content.querySelector('#wizCreateGcChk')
+    if (wizGcChk) wizGcChk.onchange = e => { draft.createInGc = Boolean(e.target.checked); saveClsDraft() }
     content.querySelector('#wizBackBtn').onclick = () => { if (step > 0) { step--; renderWiz() } }
-    content.querySelector('#wizNextBtn').onclick = () => {
+    content.querySelector('#wizNextBtn').onclick = async () => {
       if (step === 0) {
         if (!draft.name.trim()) { showToast('Enter a class name first'); return }
         step = 1; renderWiz(); return
@@ -277,6 +282,27 @@ function openAddClassWizard() {
         joinCode: DB?.makeJoinCode() || 'CLS101',
         units: [{ id: 'unit-general', name: 'General', active: true }],
         syncedWith: state.districtPlan ? [...draft.linkedIds] : []
+      }
+      if (draft.createInGc && GC?.createCourse) {
+        const token = DB?.getGoogleToken?.()
+        if (token) {
+          const gcRes = await GC.createCourse(token, {
+            name: newCls.name,
+            section: newCls.period,
+            room: newCls.room,
+            descriptionHeading: newCls.subject
+          })
+          if (gcRes?.ok && gcRes.course?.id) {
+            newCls.gcCourseId = gcRes.course.id
+            newCls.gcLink = gcRes.course.alternateLink || ''
+            if (gcRes.course.enrollmentCode) newCls.joinCode = gcRes.course.enrollmentCode.toUpperCase()
+            newCls.gcSyncedAt = Date.now()
+          } else if (gcRes?.error) {
+            showToast(`Created locally (Google Classroom: ${gcRes.error})`)
+          }
+        } else {
+          showToast('Created locally (connect Google Classroom to sync)')
+        }
       }
       const nextList = [...getTeacherClasses(), newCls]
       if (state.districtPlan && draft.linkedIds.length) {

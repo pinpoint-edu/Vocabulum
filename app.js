@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.0'
-const APP_BUILD = 'vocabulum-pwa-v248'
+const APP_VERSION = '1.4.1'
+const APP_BUILD = 'vocabulum-pwa-v249'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -5295,6 +5295,10 @@ async function addStudentToClassByEmail(classId, rawIdentifier, rawName = '') {
   }
   saveState()
   syncPublishedTeacherClasses([cls])
+  if (cls.gcCourseId && GC?.inviteStudentToCourse) {
+    const gcTok = DB?.getGoogleToken?.()
+    if (gcTok) GC.inviteStudentToCourse(gcTok, cls.gcCourseId, email).catch(() => {})
+  }
   DB?.sendClassInvitePush?.({
     email,
     classId: DB.getRemoteClassId ? DB.getRemoteClassId(cls.id) : cls.id,
@@ -5311,10 +5315,17 @@ function removeStudentFromClass(classId, emailOrId) {
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (!cls || !Array.isArray(cls.roster)) return
   const target = String(emailOrId || '').toLowerCase()
+  let removedEntry = null
   cls.roster = cls.roster.map(r => {
     const match = String(r.email || '').toLowerCase() === target || String(r.userId || '').toLowerCase() === target
+    if (match) removedEntry = r
     return match ? { ...r, removed: true } : r
   })
+  if (cls.gcCourseId && removedEntry && GC?.removeStudentFromCourse) {
+    const gcTok = DB?.getGoogleToken?.()
+    const gcTarget = removedEntry.userId || removedEntry.email
+    if (gcTok && gcTarget) GC.removeStudentFromCourse(gcTok, cls.gcCourseId, gcTarget).catch(() => {})
+  }
   saveState()
   syncPublishedTeacherClasses([cls])
   renderAll()
@@ -6396,9 +6407,12 @@ function openAddClassWizard() {
             </div>
           ` : `<div class="app-pos">You can link classes anytime once you have more than one class.</div>`}
         ` : `
-          <div class="district-lock-pill" style="margin:6px 0">${ms('lock', 'ms-xs')} Direct multi-class book syncing is part of the District Plan.</div>
-          <div class="app-pos">You're all set to create <b>${escapeHtml(draft.name || 'your class')}</b> on the Free Teacher Plan.</div>
+          <div class="app-pos">You're all set to create <b>${escapeHtml(draft.name || 'your class')}</b>.</div>
         `}
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--paper-2);cursor:pointer;margin-top:4px">
+          <input type="checkbox" id="wizCreateGcChk" ${draft.createInGc ? 'checked' : ''} style="flex:none">
+          <span>Also create this class in Google Classroom</span>
+        </label>
       `
     }
 
@@ -6473,8 +6487,10 @@ function openAddClassWizard() {
         renderWiz()
       }
     })
+    const wizGcChk = content.querySelector('#wizCreateGcChk')
+    if (wizGcChk) wizGcChk.onchange = e => { draft.createInGc = Boolean(e.target.checked); saveClsDraft() }
     content.querySelector('#wizBackBtn').onclick = () => { if (step > 0) { step--; renderWiz() } }
-    content.querySelector('#wizNextBtn').onclick = () => {
+    content.querySelector('#wizNextBtn').onclick = async () => {
       if (step === 0) {
         if (!draft.name.trim()) { showToast('Enter a class name first'); return }
         step = 1; renderWiz(); return
@@ -6493,6 +6509,27 @@ function openAddClassWizard() {
         joinCode: DB?.makeJoinCode() || 'CLS101',
         units: [{ id: 'unit-general', name: 'General', active: true }],
         syncedWith: state.districtPlan ? [...draft.linkedIds] : []
+      }
+      if (draft.createInGc && GC?.createCourse) {
+        const token = DB?.getGoogleToken?.()
+        if (token) {
+          const gcRes = await GC.createCourse(token, {
+            name: newCls.name,
+            section: newCls.period,
+            room: newCls.room,
+            descriptionHeading: newCls.subject
+          })
+          if (gcRes?.ok && gcRes.course?.id) {
+            newCls.gcCourseId = gcRes.course.id
+            newCls.gcLink = gcRes.course.alternateLink || ''
+            if (gcRes.course.enrollmentCode) newCls.joinCode = gcRes.course.enrollmentCode.toUpperCase()
+            newCls.gcSyncedAt = Date.now()
+          } else if (gcRes?.error) {
+            showToast(`Created locally (Google Classroom: ${gcRes.error})`)
+          }
+        } else {
+          showToast('Created locally (connect Google Classroom to sync)')
+        }
       }
       const nextList = [...getTeacherClasses(), newCls]
       if (state.districtPlan && draft.linkedIds.length) {
@@ -9454,6 +9491,50 @@ function initGestures() {
   })
 }
 
+// Dynamic scroll edge fades for vertical & horizontal scroll containers
+function initScrollEdgeFades() {
+  const SEL = '.app-list, .school-results, .cls-hscroll-row, .cls-units-bar, .cls-words-big-list, .rem-list, .set-pk-list, .gm-list, .saved-row, [style*="overflow-y:auto"], [style*="overflow-y: auto"], [style*="overflow-x:auto"], [style*="overflow-x: auto"]'
+  const updateEl = el => {
+    if (!el || !el.isConnected) return
+    const vOver = el.scrollHeight - el.clientHeight > 6
+    const hOver = el.scrollWidth - el.clientWidth > 6
+    if (vOver) {
+      el.dataset.fadeT = el.scrollTop > 4 ? '1' : '0'
+      el.dataset.fadeB = (el.scrollTop + el.clientHeight < el.scrollHeight - 4) ? '1' : '0'
+    } else {
+      delete el.dataset.fadeT
+      delete el.dataset.fadeB
+    }
+    if (hOver && !vOver) {
+      el.dataset.fadeL = el.scrollLeft > 4 ? '1' : '0'
+      el.dataset.fadeR = (el.scrollLeft + el.clientWidth < el.scrollWidth - 4) ? '1' : '0'
+    } else {
+      delete el.dataset.fadeL
+      delete el.dataset.fadeR
+    }
+  }
+  const scan = () => {
+    if (typeof document === 'undefined' || !document.body) return
+    document.querySelectorAll(SEL).forEach(el => {
+      if (!el._fadeBound) {
+        el._fadeBound = true
+        el.addEventListener('scroll', () => updateEl(el), { passive: true })
+      }
+      updateEl(el)
+    })
+  }
+  let raf = 0
+  const sched = () => {
+    if (raf) return
+    raf = requestAnimationFrame(() => { raf = 0; scan() })
+  }
+  scan()
+  window.addEventListener('resize', sched, { passive: true })
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(sched).observe(document.body, { childList: true, subtree: true })
+  }
+}
+
 /* ---------- Modal Backdrops & Global Clicks ---------- */
 document.getElementById('sheetBackdrop').onclick = e => {
   if (e.target.id === 'sheetBackdrop') closeSheet()
@@ -10123,6 +10204,7 @@ async function init() {
 
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
+  initScrollEdgeFades()
 
   // Shared Device Mode idle auto-lock watcher
   let lastUserActionAt = Date.now()

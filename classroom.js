@@ -250,11 +250,54 @@ async function passbackGrades(token, courseId, courseWorkId, gradeByUserId = {},
   return { ok: true, updated, returned, total: subs.length }
 }
 
+// 20. Create a Google Classroom Course from Vocabulum (requires classroom.courses)
+async function createCourse(token, { name, section = '', room = '', descriptionHeading = '' } = {}) {
+  const payload = {
+    name: String(name || 'Untitled Class').trim(),
+    ownerId: 'me',
+    courseState: 'ACTIVE'
+  }
+  if (section) payload.section = String(section).trim()
+  if (room) payload.room = String(room).trim()
+  if (descriptionHeading) payload.descriptionHeading = String(descriptionHeading).trim()
+  const res = await gcFetch('/courses', token, { method: 'POST', body: payload })
+  if (res.error) return res
+  return { ok: true, course: mapCourse(res.data || {}) }
+}
+
+// 21a. Invite Student to Google Classroom Course (requires classroom.rosters)
+async function inviteStudentToCourse(token, courseId, email) {
+  const clean = String(email || '').trim().toLowerCase()
+  if (!clean || !clean.includes('@')) return { error: 'Valid student email required' }
+  const res = await gcFetch('/invitations', token, {
+    method: 'POST',
+    body: { courseId: String(courseId), userId: clean, role: 'STUDENT' }
+  })
+  if (res.error) return res
+  return { ok: true, invitation: res.data }
+}
+
+// 21b. Remove Student from Google Classroom Course (requires classroom.rosters)
+async function removeStudentFromCourse(token, courseId, userIdOrEmail) {
+  const target = String(userIdOrEmail || '').trim()
+  if (!target) return { error: 'Missing student identifier' }
+  const res = await gcFetch(
+    `/courses/${encodeURIComponent(courseId)}/students/${encodeURIComponent(target)}`,
+    token,
+    { method: 'DELETE' }
+  )
+  if (res.error) return res
+  return { ok: true }
+}
+
 window.VOCABULUM_CLASSROOM = {
   fetchTeacherCourses,
   fetchStudentCourses,
   fetchCourseTeachers,
   fetchCourseRoster,
+  createCourse,
+  inviteStudentToCourse,
+  removeStudentFromCourse,
   postAssignment,
   postMultiClassAssignment,
   updateAssignment,

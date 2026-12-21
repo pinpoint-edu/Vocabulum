@@ -384,3 +384,47 @@ function initGestures() {
   })
 }
 
+// Dynamic scroll edge fades for vertical & horizontal scroll containers
+function initScrollEdgeFades() {
+  const SEL = '.app-list, .school-results, .cls-hscroll-row, .cls-units-bar, .cls-words-big-list, .rem-list, .set-pk-list, .gm-list, .saved-row, [style*="overflow-y:auto"], [style*="overflow-y: auto"], [style*="overflow-x:auto"], [style*="overflow-x: auto"]'
+  const updateEl = el => {
+    if (!el || !el.isConnected) return
+    const vOver = el.scrollHeight - el.clientHeight > 6
+    const hOver = el.scrollWidth - el.clientWidth > 6
+    if (vOver) {
+      el.dataset.fadeT = el.scrollTop > 4 ? '1' : '0'
+      el.dataset.fadeB = (el.scrollTop + el.clientHeight < el.scrollHeight - 4) ? '1' : '0'
+    } else {
+      delete el.dataset.fadeT
+      delete el.dataset.fadeB
+    }
+    if (hOver && !vOver) {
+      el.dataset.fadeL = el.scrollLeft > 4 ? '1' : '0'
+      el.dataset.fadeR = (el.scrollLeft + el.clientWidth < el.scrollWidth - 4) ? '1' : '0'
+    } else {
+      delete el.dataset.fadeL
+      delete el.dataset.fadeR
+    }
+  }
+  const scan = () => {
+    if (typeof document === 'undefined' || !document.body) return
+    document.querySelectorAll(SEL).forEach(el => {
+      if (!el._fadeBound) {
+        el._fadeBound = true
+        el.addEventListener('scroll', () => updateEl(el), { passive: true })
+      }
+      updateEl(el)
+    })
+  }
+  let raf = 0
+  const sched = () => {
+    if (raf) return
+    raf = requestAnimationFrame(() => { raf = 0; scan() })
+  }
+  scan()
+  window.addEventListener('resize', sched, { passive: true })
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(sched).observe(document.body, { childList: true, subtree: true })
+  }
+}
+

@@ -224,6 +224,32 @@ button, input, select, textarea { font-family: inherit; }
   color: var(--red);
   text-transform: none;
 }
+
+/* Dynamic theme-aware scroll edge fades (mask-image adapts to any theme/bg) */
+[data-fade-t="1"][data-fade-b="1"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+}
+[data-fade-t="1"]:not([data-fade-b="1"]) {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 100%);
+}
+[data-fade-b="1"]:not([data-fade-t="1"]) {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 22px), transparent 100%);
+}
+[data-fade-l="1"][data-fade-r="1"] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+}
+[data-fade-l="1"]:not([data-fade-r="1"]) {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 100%);
+}
+[data-fade-r="1"]:not([data-fade-l="1"]) {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 24px), transparent 100%);
+}
 .app-word {
   font: 500 32px 'Libre Baskerville', serif;
   line-height: 1.12;

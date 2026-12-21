@@ -317,6 +317,7 @@ async function init() {
 
   checkScheduledReminders()
   setInterval(checkScheduledReminders, 1000)
+  initScrollEdgeFades()
 
   // Shared Device Mode idle auto-lock watcher
   let lastUserActionAt = Date.now()
