@@ -1121,20 +1121,24 @@ function render() {
             </div>
           </div>
         </aside>
-        <main class="dk-main">
-          <div class="dk-inner adm-desk-inner dk-nav-enter">
-            <div class="dk-top set-desk-top">
-              <div>
-                <div class="app-eyebrow">${status.isPlatformAdmin ? 'Platform Admin' : escapeHtml(status.districtSchool || 'School Admin')}</div>
-                <h1 class="dk-h1">${escapeHtml(tabs.find(t => t.id === activeTab)?.label || 'Console')}</h1>
+        <main class="dk-main ${activeTab === 'mail' ? 'adm-mail-full' : ''}">
+          ${activeTab === 'mail' ? `
+            <div class="adm-mail-stage">${bodyHtml}</div>
+          ` : `
+            <div class="dk-inner adm-desk-inner dk-nav-enter">
+              <div class="dk-top set-desk-top">
+                <div>
+                  <div class="app-eyebrow">${status.isPlatformAdmin ? 'Platform Admin' : escapeHtml(status.districtSchool || 'School Admin')}</div>
+                  <h1 class="dk-h1">${escapeHtml(tabs.find(t => t.id === activeTab)?.label || 'Console')}</h1>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <a class="app-btn" href="/settings" style="flex:none;padding:8px 13px;text-decoration:none">${ms('settings', 'ms-sm')} Settings</a>
+                  <a class="app-btn" href="${backUrl}" style="flex:none;padding:8px 14px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
+                </div>
               </div>
-              <div style="display:flex;align-items:center;gap:8px">
-                <a class="app-btn" href="/settings" style="flex:none;padding:8px 13px;text-decoration:none">${ms('settings', 'ms-sm')} Settings</a>
-                <a class="app-btn" href="${backUrl}" style="flex:none;padding:8px 14px;text-decoration:none">${ms('arrow_back', 'ms-sm')} Back to App</a>
-              </div>
+              ${bodyHtml}
             </div>
-            ${bodyHtml}
-          </div>
+          `}
         </main>
       </div>
     `
