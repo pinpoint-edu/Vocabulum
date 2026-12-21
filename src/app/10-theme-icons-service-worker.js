@@ -85,7 +85,7 @@ applyTheme()
 
 /* ---------- Icons ---------- */
 function ms(name, cls = '') {
-  return `<span class="ms ${cls}" aria-hidden="true">${name}</span>`
+  return `<span class="ms ${cls}" data-ic="${name}" aria-hidden="true">${name}</span>`
 }
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V21h6.5v-6.5h5V21H21V10.5L12 3Z"/></svg>',

@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.12'
-const APP_BUILD = 'vocabulum-pwa-v260'
+const APP_VERSION = '1.4.13'
+const APP_BUILD = 'vocabulum-pwa-v261'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -301,7 +301,7 @@ applyTheme()
 
 /* ---------- Icons ---------- */
 function ms(name, cls = '') {
-  return `<span class="ms ${cls}" aria-hidden="true">${name}</span>`
+  return `<span class="ms ${cls}" data-ic="${name}" aria-hidden="true">${name}</span>`
 }
 const ICONS = {
   home: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 3 10.5V21h6.5v-6.5h5V21H21V10.5L12 3Z"/></svg>',
@@ -10625,6 +10625,14 @@ function initCustomDropdowns() {
     openMenu = menu
   })
   document.addEventListener('click', e => {
+    const spinBtn = e.target.closest('button, a')
+    const spinIc = spinBtn?.querySelector('[data-ic="refresh"], [data-ic="sync"], [data-ic="replay"], [data-ic="system_update"]')
+    if (spinIc) {
+      spinIc.classList.remove('ic-spin-once')
+      void spinIc.offsetWidth
+      spinIc.classList.add('ic-spin-once')
+      setTimeout(() => spinIc.classList.remove('ic-spin-once'), 520)
+    }
     if (!e.target.closest('.cls-dots-wrap')) {
       document.querySelectorAll('.cls-dots-menu.open').forEach(m => m.classList.remove('open'))
     }

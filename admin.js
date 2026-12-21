@@ -65,7 +65,7 @@ function pushSchoolAudit(actionText) {
 }
 
 function ms(name, cls = '') {
-  return `<span class="material-symbols-rounded ${cls}" aria-hidden="true">${name}</span>`
+  return `<span class="material-symbols-rounded ${cls}" data-ic="${name}" aria-hidden="true">${name}</span>`
 }
 
 function escapeHtml(s) {

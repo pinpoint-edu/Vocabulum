@@ -539,6 +539,14 @@ function initCustomDropdowns() {
     openMenu = menu
   })
   document.addEventListener('click', e => {
+    const spinBtn = e.target.closest('button, a')
+    const spinIc = spinBtn?.querySelector('[data-ic="refresh"], [data-ic="sync"], [data-ic="replay"], [data-ic="system_update"]')
+    if (spinIc) {
+      spinIc.classList.remove('ic-spin-once')
+      void spinIc.offsetWidth
+      spinIc.classList.add('ic-spin-once')
+      setTimeout(() => spinIc.classList.remove('ic-spin-once'), 520)
+    }
     if (!e.target.closest('.cls-dots-wrap')) {
       document.querySelectorAll('.cls-dots-menu.open').forEach(m => m.classList.remove('open'))
     }

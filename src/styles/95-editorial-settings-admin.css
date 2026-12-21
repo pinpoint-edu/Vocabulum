@@ -406,10 +406,14 @@
   filter: url(#vMotionBlurX);
 }
 
-/* Interactive Icon & Hover Micro-Animations */
+/* Platform-Wide Interactive Icon & Hover Micro-Animations (All 145+ Icons) */
 @keyframes vSpin360 {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+@keyframes vSpinCCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
 }
 @keyframes vBellRing {
   0%, 100% { transform: rotate(0deg); }
@@ -423,81 +427,181 @@
   55% { transform: scale(1.22); }
   100% { transform: scale(1); }
 }
+@keyframes vTrashWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-12deg) translateY(-1px); }
+  60% { transform: rotate(10deg) translateY(-1px); }
+  85% { transform: rotate(-5deg); }
+}
+@keyframes vGavelTap {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-22deg); }
+  68% { transform: rotate(12deg); }
+}
+@keyframes vDiceShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-18deg) scale(1.1); }
+  60% { transform: rotate(18deg) scale(1.1); }
+}
+@keyframes vSwapX {
+  0%, 100% { transform: translateX(0); }
+  35% { transform: translateX(3px); }
+  70% { transform: translateX(-2px); }
+}
+@keyframes vSoundPulse {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  70% { transform: scale(.96); }
+}
+@keyframes vPencilTilt {
+  0%, 100% { transform: rotate(0deg) translate(0, 0); }
+  35% { transform: rotate(-14deg) translate(-1px, -1px); }
+  70% { transform: rotate(8deg) translate(1px, 0); }
+}
+@keyframes vSparklePop {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  45% { transform: scale(1.2) rotate(14deg); }
+}
+@keyframes vFlameFlicker {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  35% { transform: scale(1.06, 1.15) rotate(-5deg); }
+  70% { transform: scale(.96, 1.1) rotate(5deg); }
+}
+@keyframes vAlertPulse {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.14) rotate(-6deg); }
+  65% { transform: scale(1.14) rotate(6deg); }
+}
 
-/* Shuffle & Sync spin on click + anticipatory hover nudge */
-#dkRefreshBtn .ms,
-#qsSyncBtn .ms {
-  transition: transform .24s var(--ease-spring);
+/* Base transition & universal spring-pop fallback for EVERY icon in interactive controls */
+.ms[data-ic],
+.material-symbols-rounded[data-ic] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transform-origin: center;
-}
-#dkRefreshBtn:hover .ms,
-#qsSyncBtn:hover .ms {
-  transform: rotate(45deg);
-}
-#dkRefreshBtn.spinning .ms {
-  animation: vSpin360 .48s var(--ease-in-out);
-}
-#qsSyncBtn.spinning .ms {
-  animation: vSpin360 .75s var(--ease-linear) infinite;
-}
-
-/* Create '+' icon rotate on hover */
-#dkCreateBtn .ms:first-child {
-  transition: transform .24s var(--ease-spring);
-  transform-origin: center;
-}
-#dkCreateBtn:hover .ms:first-child {
-  transform: rotate(90deg);
-}
-
-/* Settings gear spin on hover */
-#dkSettingsBtn .ms,
-#qsOpenFullBtn .ms {
-  transition: transform .34s var(--ease-in-out);
-  transform-origin: center;
-}
-#dkSettingsBtn:hover .ms,
-#qsOpenFullBtn:hover .ms {
-  transform: rotate(72deg);
-}
-
-/* Reminders bell gentle ring on hover */
-#dkRemindersBtn .ms {
-  transform-origin: top center;
-}
-#dkRemindersBtn:hover .ms {
-  animation: vBellRing .48s var(--ease-in-out);
-}
-
-/* Keyboard Shortcuts '?' icon spring tilt on hover */
-#dkKbdHelpBtn .ms {
   transition: transform .22s var(--ease-spring);
 }
-#dkKbdHelpBtn:hover .ms {
-  transform: scale(1.15) rotate(-10deg);
+:is(button, a, [role="button"], .qs-row, .acct-pop-opt, .dk-flat-row, .dock-btn):hover :is(.ms, .material-symbols-rounded)[data-ic] {
+  transform: scale(1.14);
 }
 
-/* Save / Bookmark pop & hover lift */
-[data-dk-save] .ms {
-  transition: transform .22s var(--ease-spring);
-}
-[data-dk-save]:hover .ms {
-  transform: translateY(-1.5px) scale(1.1);
-}
-[data-dk-save].saved .ms {
-  animation: vBookmarkPop .3s var(--ease-spring);
-}
+/* 1. Spin / Rotate icons (refresh, sync, replay, settings, hourglass, add, close, shuffle/casino) */
+:is(button, a):hover [data-ic="refresh"],
+:is(button, a):hover [data-ic="sync"],
+:is(button, a):hover [data-ic="system_update"] { transform: rotate(45deg); }
+#dkRefreshBtn.spinning [data-ic="refresh"],
+[data-ic="refresh"].ic-spin-once,
+[data-ic="sync"].ic-spin-once,
+[data-ic="system_update"].ic-spin-once { animation: vSpin360 .48s var(--ease-in-out); }
+#qsSyncBtn.spinning [data-ic="sync"] { animation: vSpin360 .75s var(--ease-linear) infinite; }
+:is(button, a):hover [data-ic="replay"] { transform: rotate(-45deg); }
+[data-ic="replay"].ic-spin-once { animation: vSpinCCW .46s var(--ease-in-out); }
+[data-ic="settings"] { transition: transform .34s var(--ease-in-out); }
+:is(button, a):hover [data-ic="settings"] { transform: rotate(72deg); }
+[data-ic="hourglass_top"] { transition: transform .36s var(--ease-in-out); }
+:is(button, a):hover [data-ic="hourglass_top"] { transform: rotate(180deg); }
+:is(button, a):hover [data-ic="add"],
+:is(button, a):hover [data-ic="add_circle"],
+:is(button, a):hover [data-ic="add_circle_outline"],
+:is(button, a):hover [data-ic="playlist_add"],
+:is(button, a):hover [data-ic="domain_add"] { transform: rotate(90deg) scale(1.08); }
+:is(button, a):hover [data-ic="close"] { transform: rotate(90deg); }
+:is(button, a):hover [data-ic="shuffle"],
+:is(button, a):hover [data-ic="casino"] { animation: vDiceShake .42s var(--ease-in-out); }
 
-/* Split Prev/Next arrow directional nudge on hover */
-.dk-nav-half .ms {
-  transition: transform .22s var(--ease-spring);
-}
-.dk-nav-half.prev:hover .ms {
-  transform: translateX(-3px);
-}
-.dk-nav-half.next:hover .ms {
-  transform: translateX(3px);
-}
+/* 2. Directional Nudge icons (arrows, chevrons, login/logout, send, download/upload, panels) */
+:is(button, a):hover [data-ic="arrow_forward"],
+:is(button, a):hover [data-ic="chevron_right"],
+:is(button, a):hover [data-ic="forward"],
+:is(button, a):hover [data-ic="subdirectory_arrow_right"],
+:is(button, a):hover [data-ic="login"],
+:is(button, a):hover [data-ic="left_panel_open"] { transform: translateX(3px); }
+:is(button, a):hover [data-ic="arrow_back"],
+:is(button, a):hover [data-ic="chevron_left"],
+:is(button, a):hover [data-ic="reply"],
+:is(button, a):hover [data-ic="logout"],
+:is(button, a):hover [data-ic="left_panel_close"] { transform: translateX(-3px); }
+:is(button, a):hover [data-ic="open_in_new"] { transform: translate(2px, -2px); }
+:is(button, a):hover [data-ic="send"],
+:is(button, a):hover [data-ic="publish"] { transform: translate(3px, -2px) rotate(-8deg); }
+:is(button, a):hover [data-ic="download"],
+:is(button, a):hover [data-ic="file_download"] { transform: translateY(2.5px); }
+:is(button, a):hover [data-ic="upload"],
+:is(button, a):hover [data-ic="upload_file"] { transform: translateY(-2.5px); }
+:is(button, a):hover [data-ic="expand_more"] { transform: translateY(2px); }
+:is(button, a):hover [data-ic="expand_less"] { transform: translateY(-2px); }
+.cls-dots-wrap:has(.cls-dots-menu.open) > button [data-ic="expand_more"] { transform: rotate(180deg) !important; }
+:is(button, a):hover [data-ic="swap_horiz"],
+:is(button, a):hover [data-ic="drive_file_move"] { animation: vSwapX .38s var(--ease-in-out); }
+
+/* 3. Ring, Wiggle, Tilt & Alert icons (bell, delete, gavel, broom, flame, key, lock, mail, flag) */
+[data-ic="notifications"],
+[data-ic="notifications_active"] { transform-origin: top center; }
+:is(button, a):hover [data-ic="notifications"],
+:is(button, a):hover [data-ic="notifications_active"] { animation: vBellRing .48s var(--ease-in-out); }
+:is(button, a):hover [data-ic="delete"],
+:is(button, a):hover [data-ic="delete_forever"],
+:is(button, a):hover [data-ic="delete_outline"],
+:is(button, a):hover [data-ic="delete_sweep"] { animation: vTrashWiggle .4s var(--ease-in-out); }
+:is(button, a):hover [data-ic="gavel"] { animation: vGavelTap .42s var(--ease-in-out); }
+:is(button, a):hover [data-ic="cleaning_services"] { transform: rotate(-18deg) translateX(-1px); }
+:is(button, a):hover [data-ic="warning"],
+:is(button, a):hover [data-ic="gpp_bad"] { animation: vAlertPulse .42s var(--ease-in-out); }
+:is(button, a):hover [data-ic="flag"] { transform: rotate(-10deg) translateY(-1px); }
+:is(button, a):hover [data-ic="local_fire_department"] { animation: vFlameFlicker .46s var(--ease-in-out); }
+:is(button, a):hover [data-ic="key"],
+:is(button, a):hover [data-ic="passkey"],
+:is(button, a):hover [data-ic="lock_reset"] { transform: rotate(-22deg) scale(1.08); }
+:is(button, a):hover [data-ic="lock"],
+:is(button, a):hover [data-ic="lock_open"] { transform: translateY(-2px) rotate(-6deg); }
+:is(button, a):hover [data-ic="mail"],
+:is(button, a):hover [data-ic="mark_email_read"],
+:is(button, a):hover [data-ic="mark_email_unread"],
+:is(button, a):hover [data-ic="inbox"] { transform: rotate(-8deg) translateY(-1.5px); }
+
+/* 4. Audio, Voice & Playback icons */
+:is(button, a):hover [data-ic="volume_up"],
+:is(button, a):hover [data-ic="volume_off"],
+:is(button, a):hover [data-ic="record_voice_over"],
+:is(button, a):hover [data-ic="hearing"] { animation: vSoundPulse .4s var(--ease-in-out); }
+:is(button, a):hover [data-ic="play_arrow"],
+:is(button, a):hover [data-ic="play_circle"] { transform: translateX(1.5px) scale(1.12); }
+:is(button, a):hover [data-ic="pause"],
+:is(button, a):hover [data-ic="pause_circle"] { transform: scale(.92, 1.1); }
+:is(button, a):hover [data-ic="slow_motion_video"],
+:is(button, a):hover [data-ic="speed"],
+:is(button, a):hover [data-ic="schedule"],
+:is(button, a):hover [data-ic="history"] { transform: rotate(-18deg) scale(1.08); }
+
+/* 5. Editorial, Books, Magic, Bookmark, Search & Utility icons */
+:is(button, a):hover [data-ic="edit"],
+:is(button, a):hover [data-ic="edit_note"] { animation: vPencilTilt .42s var(--ease-in-out); }
+:is(button, a):hover [data-ic="auto_awesome"],
+:is(button, a):hover [data-ic="lightbulb"] { animation: vSparklePop .42s var(--ease-spring); }
+:is(button, a):hover [data-ic="bookmark"],
+:is(button, a):hover [data-ic="bookmark_added"] { transform: translateY(-2px) scale(1.12); }
+[data-dk-save].saved [data-ic="bookmark_added"] { animation: vBookmarkPop .3s var(--ease-spring); }
+:is(button, a):hover [data-ic="search"],
+:is(button, a):hover [data-ic="find_in_page"] { transform: scale(1.14) rotate(-12deg); }
+:is(button, a):hover [data-ic="menu_book"],
+:is(button, a):hover [data-ic="auto_stories"],
+:is(button, a):hover [data-ic="library_books"],
+:is(button, a):hover [data-ic="local_library"] { transform: scale(1.1) rotate(-4deg) translateY(-1px); }
+:is(button, a):hover [data-ic="content_copy"] { transform: translate(1.5px, -1.5px) scale(1.08); }
+:is(button, a):hover [data-ic="print"],
+:is(button, a):hover [data-ic="receipt_long"],
+:is(button, a):hover [data-ic="picture_as_pdf"] { transform: translateY(-2px) scale(1.08); }
+:is(button, a):hover [data-ic="photo_camera"] { transform: scale(1.12) rotate(-6deg); }
+:is(button, a):hover [data-ic="link"] { transform: rotate(-20deg) scale(1.1); }
+:is(button, a):hover [data-ic="pin"] { transform: rotate(-18deg) translateY(1px); }
+:is(button, a):hover [data-ic="palette"],
+:is(button, a):hover [data-ic="style"],
+:is(button, a):hover [data-ic="interests"] { transform: rotate(-14deg) scale(1.12); }
+:is(button, a):hover [data-ic="help_outline"],
+:is(button, a):hover [data-ic="info"] { transform: scale(1.15) rotate(-10deg); }
+:is(button, a):hover [data-ic="fullscreen"] { transform: scale(1.18); }
+:is(button, a):hover [data-ic="more_vert"] { transform: scaleY(1.16); }
 
 /* Speaker button tactile spring */
 .speak-btn {
@@ -530,12 +634,6 @@
 .icon-sq-btn:active,
 .dk-foot-sq:active {
   transform: scale(.96);
-}
-.dk-nav-btn .ms {
-  transition: transform .22s var(--ease-spring);
-}
-.dk-nav-btn:hover .ms {
-  transform: scale(1.14);
 }
 .dk-flat-row {
   transition: transform .18s var(--ease-out), background .15s var(--ease-in-out), border-color .15s var(--ease-in-out);
