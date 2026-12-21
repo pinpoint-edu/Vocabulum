@@ -226,10 +226,7 @@ function renderTeacherShell() {
               <div class="app-brand" style="font-size:25px;line-height:1.1">Classes</div>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="gear-btn" id="tOpenNotifBtn" aria-label="Notifications &amp; Reminders"><span class="ic">${ICONS.bell}</span></button>
-            <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
-          </div>
+          <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
         </div>
         <div class="app-btns" style="margin-top:0">
           <button class="app-btn p" id="tOpenAddClassWiz">${ms('add_circle', 'ms-sm')} Add Class</button>
@@ -507,10 +504,7 @@ function renderTeacherShell() {
               <div class="app-brand" style="font-size:25px;line-height:1.1">Admin Console</div>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px">
-            <button class="gear-btn" id="tOpenNotifBtn" aria-label="Notifications &amp; Reminders"><span class="ic">${ICONS.bell}</span></button>
-            <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
-          </div>
+          <button class="gear-btn" id="tOpenSettingsBtn" aria-label="Settings"><span class="ic">${ICONS.gear}</span></button>
         </div>
         <div class="mob-set-group">
           ${admSecs.map(s => `
@@ -717,8 +711,6 @@ function renderTeacherShell() {
     </nav>
   `
 
-  const tNotifBtn = shell.querySelector('#tOpenNotifBtn')
-  if (tNotifBtn) tNotifBtn.onclick = () => openRemindersModal()
   const tSetBtn = shell.querySelector('#tOpenSettingsBtn')
   if (tSetBtn) tSetBtn.onclick = openSettingsSheet
 
