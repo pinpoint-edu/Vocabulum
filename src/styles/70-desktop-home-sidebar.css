@@ -401,7 +401,7 @@
 
 /* ---------- Collapsible Desktop Sidebar + Hover Logo Toggle + Tooltips ---------- */
 .dk-sidebar {
-  transition: width .22s cubic-bezier(.22, 1, .36, 1), padding .22s ease;
+  transition: width .24s var(--ease-in-out), padding .24s var(--ease-in-out);
   overflow: visible;
   z-index: 10;
 }

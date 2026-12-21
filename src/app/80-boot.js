@@ -450,12 +450,48 @@ async function init() {
   })
 }
 
-/* ---------- Custom Editorial Dropdowns for Non-iPhone Devices ---------- */
+/* ---------- Custom Editorial Dropdowns & Even Chevron Styling ---------- */
+function enhanceSelectChevrons(root = document) {
+  if (!root || typeof root.querySelectorAll !== 'function') return
+  root.querySelectorAll('select.app-select').forEach(sel => {
+    if (sel.parentElement?.classList?.contains('v-sel-wrap')) return
+    const wrap = document.createElement('span')
+    wrap.className = 'v-sel-wrap'
+    if (sel.style.width) { wrap.style.width = sel.style.width; sel.style.width = '100%' }
+    if (sel.style.minWidth) { wrap.style.minWidth = sel.style.minWidth }
+    if (sel.style.flex) { wrap.style.flex = sel.style.flex; sel.style.flex = '' }
+    sel.parentNode.insertBefore(wrap, sel)
+    wrap.appendChild(sel)
+    const chev = document.createElement('span')
+    chev.className = 'ic v-sel-chev'
+    chev.setAttribute('aria-hidden', 'true')
+    chev.innerHTML = ICONS.chevDown
+    wrap.appendChild(chev)
+    sel.addEventListener('focus', () => { if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) wrap.classList.add('dd-open') })
+    sel.addEventListener('blur', () => wrap.classList.remove('dd-open'))
+    sel.addEventListener('change', () => wrap.classList.remove('dd-open'))
+  })
+}
+
 function initCustomDropdowns() {
+  enhanceSelectChevrons(document)
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    let raf = 0
+    const mo = new MutationObserver(() => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        if (typeof document !== 'undefined' && document.body) enhanceSelectChevrons(document)
+      })
+    })
+    mo.observe(document.body, { childList: true, subtree: true })
+  }
   if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) return
   let openMenu = null
+  let openAnchor = null
   const closeMenu = () => {
     if (openMenu) { openMenu.remove(); openMenu = null }
+    if (openAnchor) { openAnchor.classList.remove('dd-open'); openAnchor = null }
   }
   document.addEventListener('mousedown', e => {
     const sel = e.target.closest('select.class-select-native, select.app-select')
@@ -467,7 +503,9 @@ function initCustomDropdowns() {
     if (openMenu && openMenu._sel === sel) { closeMenu(); return }
     closeMenu()
 
-    const anchor = sel.closest('.class-wrap') || sel
+    const anchor = sel.closest('.class-wrap') || sel.closest('.v-sel-wrap') || sel
+    anchor.classList.add('dd-open')
+    openAnchor = anchor
     const rect = anchor.getBoundingClientRect()
     const menu = document.createElement('div')
     menu.className = 'v-dd-menu'

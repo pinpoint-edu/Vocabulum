@@ -726,7 +726,14 @@
   gap: 2px;
   max-height: 280px;
   overflow-y: auto;
-  animation: vDdIn .13s cubic-bezier(.22, 1, .36, 1);
+  animation: vDdIn .16s var(--ease-out);
+}
+.cls-dots-wrap > button .ms:last-child {
+  transition: transform .26s var(--ease-in-out);
+  transform-origin: center;
+}
+.cls-dots-wrap:has(.cls-dots-menu.open) > button .ms:last-child {
+  transform: rotate(180deg);
 }
 
 /* Keyboard focus polish, Word Roots, Trouble Words, Shake Alert & Printable Quiz */

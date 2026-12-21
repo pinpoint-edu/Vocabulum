@@ -213,6 +213,13 @@ function openSettingsSheet() {
   sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
   bd.classList.remove('fullscreen-mode')
 
+  const isTeacher = state.role === 'teacher'
+  const isDesk = document.body.classList.contains('desktop-mode')
+  const activeRems = (state.reminders || []).filter(r => r.enabled).length
+  const pauseInfo = !isTeacher ? getStreakPauseInfo() : null
+  const voiceInfo = typeof getVoiceStatus === 'function' ? getVoiceStatus() : { ready: false }
+  const signedIn = Boolean(DB?.getUser?.())
+
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
@@ -222,7 +229,7 @@ function openSettingsSheet() {
       <button class="sheet-icon-btn confirm" id="qsCloseBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
-    <div class="dk-modal-2col">
+    <div class="dk-modal-2col qs-layout">
       <div class="dk-modal-col">
         <div>
           <div class="app-pos set-label" style="margin-bottom:8px">${ms('palette', 'ms-xs')} THEME</div>
@@ -237,16 +244,46 @@ function openSettingsSheet() {
         </div>
       </div>
 
-      <div class="dk-modal-col" style="justify-content:space-between">
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <div class="app-pos set-label">${ms('settings', 'ms-xs')} SETTINGS</div>
-          <button class="app-btn p" id="qsOpenFullBtn" style="width:100%">${ms('settings', 'ms-sm')} All Settings →</button>
-        </div>
-        ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
-          <div style="padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
-            <a class="app-btn" href="${adminStatus.isPlatformAdmin ? '/admin' : '/school-admin'}" style="width:100%;text-decoration:none;color:var(--red);border-color:var(--red)">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'School Admin Console'}</a>
+      <div class="dk-modal-col qs-controls-col">
+        <div class="qs-section">
+          <div class="app-pos set-label">${ms('tune', 'ms-xs')} QUICK CONTROLS</div>
+          <div class="qs-list">
+            <button type="button" class="qs-row" id="qsSlowToggle">
+              <span class="qs-row-l">${ms('slow_motion_video', 'ms-sm')} <span><b>Slow Audio</b><small>0.75x pronunciation speed</small></span></span>
+              <span class="qs-switch ${state.slowAudio ? 'on' : ''}" aria-hidden="true"><i></i></span>
+            </button>
+            <button type="button" class="qs-row" id="qsVoiceBtn">
+              <span class="qs-row-l">${ms('record_voice_over', 'ms-sm')} <span><b>Neural Voice</b><small>${voiceInfo.ready ? 'Piper ready · tap to test' : 'Tap to test or download'}</small></span></span>
+              <span class="qs-pill ${voiceInfo.ready ? 'ok' : ''}">${voiceInfo.ready ? 'Ready' : 'Test'}</span>
+            </button>
+            ${!isTeacher ? `
+              <button type="button" class="qs-row" id="qsRemBtn">
+                <span class="qs-row-l">${ms('notifications_active', 'ms-sm')} <span><b>Daily Reminders</b><small>${activeRems ? `${activeRems} active per day` : 'Off'}</small></span></span>
+                <span class="qs-pill">${activeRems ? `${activeRems}x` : 'Set'}</span>
+              </button>
+              <button type="button" class="qs-row" id="qsStreakPauseBtn">
+                <span class="qs-row-l">${ms(pauseInfo?.active ? 'play_circle' : 'pause_circle', 'ms-sm')} <span><b>${pauseInfo?.active ? 'Resume Streak' : 'Pause Streak'}</b><small>${pauseInfo?.active ? 'Paused · tap to resume' : `${pauseInfo?.remainingDays ?? 7}d pause bank left`}</small></span></span>
+                <span class="qs-switch ${pauseInfo?.active ? 'on' : ''}" aria-hidden="true"><i></i></span>
+              </button>
+            ` : ''}
+            ${isDesk && !isTeacher ? `
+              <button type="button" class="qs-row" id="qsKbdBtn">
+                <span class="qs-row-l">${ms('keyboard', 'ms-sm')} <span><b>Keyboard Shortcuts</b><small>Arrows, Space, Alt</small></span></span>
+                <span class="qs-pill">View</span>
+              </button>
+            ` : ''}
           </div>
-        ` : ''}
+        </div>
+
+        <div class="qs-footer">
+          <div class="app-btns" style="gap:8px">
+            ${signedIn ? `<button type="button" class="app-btn" id="qsSyncBtn">${ms('sync', 'ms-sm')} Sync</button>` : ''}
+            <button type="button" class="app-btn p" id="qsOpenFullBtn">${ms('settings', 'ms-sm')} All Settings</button>
+          </div>
+          ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
+            <a class="app-btn" href="${adminStatus.isPlatformAdmin ? '/admin' : '/school-admin'}" style="width:100%;text-decoration:none;color:var(--red);border-color:var(--red)">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'School Admin Console'}</a>
+          ` : ''}
+        </div>
       </div>
     </div>
   `
@@ -257,6 +294,45 @@ function openSettingsSheet() {
   content.querySelectorAll('[data-qs-icon]').forEach(btn => {
     btn.onclick = () => { selectAppIcon(btn.dataset.qsIcon); renderAll(); openSettingsSheet() }
   })
+  content.querySelector('#qsSlowToggle').onclick = () => {
+    state.slowAudio = !state.slowAudio
+    window.VOCABULUM_AUDIO?.setSlowMode?.(state.slowAudio)
+    saveState()
+    renderAll()
+    openSettingsSheet()
+    showToast(state.slowAudio ? 'Slow audio (0.75x) on' : 'Normal audio speed')
+  }
+  content.querySelector('#qsVoiceBtn').onclick = () => {
+    speakWord('Eloquent', content.querySelector('#qsVoiceBtn'))
+  }
+  const qsRem = content.querySelector('#qsRemBtn')
+  if (qsRem) qsRem.onclick = () => {
+    returnToSettings = true
+    openRemindersModal()
+  }
+  const qsPause = content.querySelector('#qsStreakPauseBtn')
+  if (qsPause) qsPause.onclick = () => {
+    if (getStreakPauseInfo().active) resumeStreakPause()
+    else pauseStreakNow()
+    openSettingsSheet()
+  }
+  const qsKbd = content.querySelector('#qsKbdBtn')
+  if (qsKbd) qsKbd.onclick = () => {
+    closeSheet()
+    document.getElementById('dkKbdHelpBtn')?.click()
+  }
+  const qsSync = content.querySelector('#qsSyncBtn')
+  if (qsSync) qsSync.onclick = async () => {
+    qsSync.disabled = true
+    try {
+      await DB?.pushUserState?.(state)
+      showToast('Synced to cloud')
+    } catch {
+      showToast('Sync failed')
+    } finally {
+      if (qsSync.isConnected) qsSync.disabled = false
+    }
+  }
   content.querySelector('#qsOpenFullBtn').onclick = () => {
     closeSheet()
     saveState()

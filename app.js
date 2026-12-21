@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.10'
-const APP_BUILD = 'vocabulum-pwa-v258'
+const APP_VERSION = '1.4.11'
+const APP_BUILD = 'vocabulum-pwa-v259'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -3330,6 +3330,13 @@ function openSettingsSheet() {
   sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
   bd.classList.remove('fullscreen-mode')
 
+  const isTeacher = state.role === 'teacher'
+  const isDesk = document.body.classList.contains('desktop-mode')
+  const activeRems = (state.reminders || []).filter(r => r.enabled).length
+  const pauseInfo = !isTeacher ? getStreakPauseInfo() : null
+  const voiceInfo = typeof getVoiceStatus === 'function' ? getVoiceStatus() : { ready: false }
+  const signedIn = Boolean(DB?.getUser?.())
+
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
@@ -3339,7 +3346,7 @@ function openSettingsSheet() {
       <button class="sheet-icon-btn confirm" id="qsCloseBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
     </div>
 
-    <div class="dk-modal-2col">
+    <div class="dk-modal-2col qs-layout">
       <div class="dk-modal-col">
         <div>
           <div class="app-pos set-label" style="margin-bottom:8px">${ms('palette', 'ms-xs')} THEME</div>
@@ -3354,16 +3361,46 @@ function openSettingsSheet() {
         </div>
       </div>
 
-      <div class="dk-modal-col" style="justify-content:space-between">
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <div class="app-pos set-label">${ms('settings', 'ms-xs')} SETTINGS</div>
-          <button class="app-btn p" id="qsOpenFullBtn" style="width:100%">${ms('settings', 'ms-sm')} All Settings →</button>
-        </div>
-        ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
-          <div style="padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
-            <a class="app-btn" href="${adminStatus.isPlatformAdmin ? '/admin' : '/school-admin'}" style="width:100%;text-decoration:none;color:var(--red);border-color:var(--red)">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'School Admin Console'}</a>
+      <div class="dk-modal-col qs-controls-col">
+        <div class="qs-section">
+          <div class="app-pos set-label">${ms('tune', 'ms-xs')} QUICK CONTROLS</div>
+          <div class="qs-list">
+            <button type="button" class="qs-row" id="qsSlowToggle">
+              <span class="qs-row-l">${ms('slow_motion_video', 'ms-sm')} <span><b>Slow Audio</b><small>0.75x pronunciation speed</small></span></span>
+              <span class="qs-switch ${state.slowAudio ? 'on' : ''}" aria-hidden="true"><i></i></span>
+            </button>
+            <button type="button" class="qs-row" id="qsVoiceBtn">
+              <span class="qs-row-l">${ms('record_voice_over', 'ms-sm')} <span><b>Neural Voice</b><small>${voiceInfo.ready ? 'Piper ready · tap to test' : 'Tap to test or download'}</small></span></span>
+              <span class="qs-pill ${voiceInfo.ready ? 'ok' : ''}">${voiceInfo.ready ? 'Ready' : 'Test'}</span>
+            </button>
+            ${!isTeacher ? `
+              <button type="button" class="qs-row" id="qsRemBtn">
+                <span class="qs-row-l">${ms('notifications_active', 'ms-sm')} <span><b>Daily Reminders</b><small>${activeRems ? `${activeRems} active per day` : 'Off'}</small></span></span>
+                <span class="qs-pill">${activeRems ? `${activeRems}x` : 'Set'}</span>
+              </button>
+              <button type="button" class="qs-row" id="qsStreakPauseBtn">
+                <span class="qs-row-l">${ms(pauseInfo?.active ? 'play_circle' : 'pause_circle', 'ms-sm')} <span><b>${pauseInfo?.active ? 'Resume Streak' : 'Pause Streak'}</b><small>${pauseInfo?.active ? 'Paused · tap to resume' : `${pauseInfo?.remainingDays ?? 7}d pause bank left`}</small></span></span>
+                <span class="qs-switch ${pauseInfo?.active ? 'on' : ''}" aria-hidden="true"><i></i></span>
+              </button>
+            ` : ''}
+            ${isDesk && !isTeacher ? `
+              <button type="button" class="qs-row" id="qsKbdBtn">
+                <span class="qs-row-l">${ms('keyboard', 'ms-sm')} <span><b>Keyboard Shortcuts</b><small>Arrows, Space, Alt</small></span></span>
+                <span class="qs-pill">View</span>
+              </button>
+            ` : ''}
           </div>
-        ` : ''}
+        </div>
+
+        <div class="qs-footer">
+          <div class="app-btns" style="gap:8px">
+            ${signedIn ? `<button type="button" class="app-btn" id="qsSyncBtn">${ms('sync', 'ms-sm')} Sync</button>` : ''}
+            <button type="button" class="app-btn p" id="qsOpenFullBtn">${ms('settings', 'ms-sm')} All Settings</button>
+          </div>
+          ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
+            <a class="app-btn" href="${adminStatus.isPlatformAdmin ? '/admin' : '/school-admin'}" style="width:100%;text-decoration:none;color:var(--red);border-color:var(--red)">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'School Admin Console'}</a>
+          ` : ''}
+        </div>
       </div>
     </div>
   `
@@ -3374,6 +3411,45 @@ function openSettingsSheet() {
   content.querySelectorAll('[data-qs-icon]').forEach(btn => {
     btn.onclick = () => { selectAppIcon(btn.dataset.qsIcon); renderAll(); openSettingsSheet() }
   })
+  content.querySelector('#qsSlowToggle').onclick = () => {
+    state.slowAudio = !state.slowAudio
+    window.VOCABULUM_AUDIO?.setSlowMode?.(state.slowAudio)
+    saveState()
+    renderAll()
+    openSettingsSheet()
+    showToast(state.slowAudio ? 'Slow audio (0.75x) on' : 'Normal audio speed')
+  }
+  content.querySelector('#qsVoiceBtn').onclick = () => {
+    speakWord('Eloquent', content.querySelector('#qsVoiceBtn'))
+  }
+  const qsRem = content.querySelector('#qsRemBtn')
+  if (qsRem) qsRem.onclick = () => {
+    returnToSettings = true
+    openRemindersModal()
+  }
+  const qsPause = content.querySelector('#qsStreakPauseBtn')
+  if (qsPause) qsPause.onclick = () => {
+    if (getStreakPauseInfo().active) resumeStreakPause()
+    else pauseStreakNow()
+    openSettingsSheet()
+  }
+  const qsKbd = content.querySelector('#qsKbdBtn')
+  if (qsKbd) qsKbd.onclick = () => {
+    closeSheet()
+    document.getElementById('dkKbdHelpBtn')?.click()
+  }
+  const qsSync = content.querySelector('#qsSyncBtn')
+  if (qsSync) qsSync.onclick = async () => {
+    qsSync.disabled = true
+    try {
+      await DB?.pushUserState?.(state)
+      showToast('Synced to cloud')
+    } catch {
+      showToast('Sync failed')
+    } finally {
+      if (qsSync.isConnected) qsSync.disabled = false
+    }
+  }
   content.querySelector('#qsOpenFullBtn').onclick = () => {
     closeSheet()
     saveState()
@@ -10456,12 +10532,48 @@ async function init() {
   })
 }
 
-/* ---------- Custom Editorial Dropdowns for Non-iPhone Devices ---------- */
+/* ---------- Custom Editorial Dropdowns & Even Chevron Styling ---------- */
+function enhanceSelectChevrons(root = document) {
+  if (!root || typeof root.querySelectorAll !== 'function') return
+  root.querySelectorAll('select.app-select').forEach(sel => {
+    if (sel.parentElement?.classList?.contains('v-sel-wrap')) return
+    const wrap = document.createElement('span')
+    wrap.className = 'v-sel-wrap'
+    if (sel.style.width) { wrap.style.width = sel.style.width; sel.style.width = '100%' }
+    if (sel.style.minWidth) { wrap.style.minWidth = sel.style.minWidth }
+    if (sel.style.flex) { wrap.style.flex = sel.style.flex; sel.style.flex = '' }
+    sel.parentNode.insertBefore(wrap, sel)
+    wrap.appendChild(sel)
+    const chev = document.createElement('span')
+    chev.className = 'ic v-sel-chev'
+    chev.setAttribute('aria-hidden', 'true')
+    chev.innerHTML = ICONS.chevDown
+    wrap.appendChild(chev)
+    sel.addEventListener('focus', () => { if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) wrap.classList.add('dd-open') })
+    sel.addEventListener('blur', () => wrap.classList.remove('dd-open'))
+    sel.addEventListener('change', () => wrap.classList.remove('dd-open'))
+  })
+}
+
 function initCustomDropdowns() {
+  enhanceSelectChevrons(document)
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    let raf = 0
+    const mo = new MutationObserver(() => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        if (typeof document !== 'undefined' && document.body) enhanceSelectChevrons(document)
+      })
+    })
+    mo.observe(document.body, { childList: true, subtree: true })
+  }
   if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) return
   let openMenu = null
+  let openAnchor = null
   const closeMenu = () => {
     if (openMenu) { openMenu.remove(); openMenu = null }
+    if (openAnchor) { openAnchor.classList.remove('dd-open'); openAnchor = null }
   }
   document.addEventListener('mousedown', e => {
     const sel = e.target.closest('select.class-select-native, select.app-select')
@@ -10473,7 +10585,9 @@ function initCustomDropdowns() {
     if (openMenu && openMenu._sel === sel) { closeMenu(); return }
     closeMenu()
 
-    const anchor = sel.closest('.class-wrap') || sel
+    const anchor = sel.closest('.class-wrap') || sel.closest('.v-sel-wrap') || sel
+    anchor.classList.add('dd-open')
+    openAnchor = anchor
     const rect = anchor.getBoundingClientRect()
     const menu = document.createElement('div')
     menu.className = 'v-dd-menu'

@@ -6048,10 +6048,28 @@ function openAccountSwitcherPopover(anchorBtn) {
   menu.id = 'acctPopMenu'
   menu.className = 'acct-pop-menu'
 
+  const positionPop = () => {
+    if (!anchorBtn || !menu.isConnected) return
+    const r = anchorBtn.getBoundingClientRect()
+    const mRect = menu.getBoundingClientRect()
+    const left = Math.max(12, Math.min(window.innerWidth - mRect.width - 12, r.left))
+    const spaceAbove = r.top - 10
+    const spaceBelow = window.innerHeight - r.bottom - 10
+    menu.style.left = `${left}px`
+    if (spaceAbove >= mRect.height || spaceAbove >= spaceBelow) {
+      menu.style.top = 'auto'
+      menu.style.bottom = `${Math.max(12, window.innerHeight - r.top + 10)}px`
+    } else {
+      menu.style.bottom = 'auto'
+      menu.style.top = `${Math.min(window.innerHeight - mRect.height - 12, r.bottom + 10)}px`
+    }
+  }
+
   const closePop = () => {
     menu.remove()
     document.removeEventListener('mousedown', onOutside)
     document.removeEventListener('keydown', onEsc)
+    window.removeEventListener('resize', positionPop)
   }
   const onOutside = e => {
     if (!menu.contains(e.target) && (!anchorBtn || !anchorBtn.contains(e.target))) closePop()
@@ -6095,6 +6113,7 @@ function openAccountSwitcherPopover(anchorBtn) {
         e.stopPropagation()
         DB?.forgetKnownAccount?.(btn.dataset.forgetAcct)
         renderPop()
+        requestAnimationFrame(positionPop)
       }
     })
     menu.querySelectorAll('[data-sw-acct]').forEach(row => {
@@ -6185,14 +6204,8 @@ function openAccountSwitcherPopover(anchorBtn) {
 
   renderPop()
   document.body.appendChild(menu)
-  if (anchorBtn) {
-    const r = anchorBtn.getBoundingClientRect()
-    const mRect = menu.getBoundingClientRect()
-    const left = Math.max(12, Math.min(window.innerWidth - mRect.width - 12, r.left))
-    const top = Math.max(12, r.top - mRect.height - 10)
-    menu.style.left = `${left}px`
-    menu.style.top = `${top}px`
-  }
+  positionPop()
+  window.addEventListener('resize', positionPop)
   setTimeout(() => {
     document.addEventListener('mousedown', onOutside)
     document.addEventListener('keydown', onEsc)

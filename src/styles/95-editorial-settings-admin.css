@@ -244,7 +244,7 @@
   cursor: pointer;
   overflow: hidden;
   box-shadow: 0 2px 0 var(--line), 0 4px 10px rgba(0, 0, 0, .05);
-  transition: transform .14s cubic-bezier(.22, 1, .36, 1), box-shadow .14s ease, border-color .14s ease;
+  transition: transform .2s var(--ease-spring), box-shadow .16s var(--ease-in-out), border-color .16s var(--ease-in-out);
 }
 .read-card-btn .rcb-base,
 .read-card-btn .rcb-fill {
@@ -260,7 +260,7 @@
   background: var(--red);
   color: #fdfaf2;
   clip-path: inset(0 calc(100% - var(--read-prog, 0%)) 0 0);
-  transition: clip-path .3s cubic-bezier(.22, 1, .36, 1);
+  transition: clip-path .22s var(--ease-linear);
   pointer-events: none;
 }
 .read-card-btn:hover {
@@ -305,7 +305,7 @@
   padding: 0 12px;
   cursor: pointer;
   overflow: hidden;
-  transition: flex .28s cubic-bezier(.22, 1, .36, 1), max-width .28s cubic-bezier(.22, 1, .36, 1), opacity .22s ease, padding .28s cubic-bezier(.22, 1, .36, 1), background .14s ease, transform .12s ease;
+  transition: flex .28s var(--ease-in-out), max-width .28s var(--ease-in-out), opacity .2s var(--ease-linear), padding .28s var(--ease-in-out), background .14s var(--ease-linear), transform .18s var(--ease-spring);
 }
 .dk-nav-half:hover {
   background: var(--paper-2);
@@ -368,13 +368,13 @@
   100% { opacity: 1; filter: none; transform: translateX(0) skewX(0); }
 }
 .dk-nav-enter {
-  animation: vFadeUp .2s cubic-bezier(.22, 1, .36, 1) both;
+  animation: vFadeUp .2s var(--ease-out) both;
 }
 .dk-hero-card.word-slide-next {
-  animation: vSlideNext .24s cubic-bezier(.22, 1, .36, 1) both;
+  animation: vSlideNext .24s var(--ease-out) both;
 }
 .dk-hero-card.word-slide-prev {
-  animation: vSlidePrev .24s cubic-bezier(.22, 1, .36, 1) both;
+  animation: vSlidePrev .24s var(--ease-out) both;
 }
 .dk-hero-card.word-blur-next {
   overflow-x: hidden;
@@ -759,7 +759,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  animation: fadeUp .14s ease;
+  transform-origin: bottom left;
+  animation: fadeUp .2s var(--ease-spring);
 }
 .acct-pop-head {
   display: flex;
