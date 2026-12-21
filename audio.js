@@ -495,17 +495,65 @@ function speakWord(word, btn) {
   })()
 }
 
-function readCardAloud(wordObj, btn) {
+function expandPosForSpeech(rawPos) {
+  const clean = String(rawPos || '').trim().toLowerCase().replace(/\.+$/, '')
+  const map = {
+    adj: 'adjective',
+    adjective: 'adjective',
+    n: 'noun',
+    noun: 'noun',
+    v: 'verb',
+    verb: 'verb',
+    adv: 'adverb',
+    adverb: 'adverb',
+    prep: 'preposition',
+    preposition: 'preposition',
+    conj: 'conjunction',
+    conjunction: 'conjunction',
+    pron: 'pronoun',
+    pronoun: 'pronoun',
+    interj: 'interjection',
+    interjection: 'interjection',
+    det: 'determiner',
+    determiner: 'determiner'
+  }
+  return map[clean] || String(rawPos || '').replace(/\.+$/, '').trim()
+}
+
+async function readCardAloud(wordObj, btn) {
   if (!wordObj) return
+  const spokenPos = expandPosForSpeech(wordObj.pos)
+  const ex = String(wordObj.quote || wordObj.example || '').trim()
   const parts = [
-    wordObj.word || '',
-    wordObj.pos ? `${wordObj.pos}.` : '',
+    wordObj.word ? `${wordObj.word}.` : '',
+    spokenPos ? `${spokenPos}.` : '',
     wordObj.def || '',
-    wordObj.example ? `Example: ${wordObj.example}` : ''
+    ex ? `Example: ${ex}` : ''
   ].filter(Boolean)
   const text = parts.join(' ')
   if (!text) return
   stopAllAudio()
+  getAudioCtx()
+  if (btn) btn.classList.add('speaking')
+  try {
+    const sess = piperSession || await getPiperSession(false)
+    if (sess) {
+      const wavBlob = await sess.predict(text)
+      if (wavBlob) {
+        const ab = await wavBlob.arrayBuffer()
+        const ctx = getAudioCtx()
+        if (ctx) {
+          try {
+            const decoded = await ctx.decodeAudioData(ab.slice(0))
+            const ok = await playAudioBuffer(decoded, btn)
+            if (ok) return
+          } catch {}
+        }
+        const ok = await playBlobViaHtmlAudio(wavBlob, btn)
+        if (ok) return
+      }
+    }
+  } catch {}
   speakSystem(text, btn)
 }
 

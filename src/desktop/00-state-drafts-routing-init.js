@@ -358,23 +358,34 @@ function init(d) {
     }
     const st = deps.getState()
     if (!isDesktopAuthed() || !st.onboarded || st.role === 'teacher' || (st.tab || 'home') !== 'home') return
+    if (e.key === 'Alt') {
+      window._dkAltSolo = true
+      return
+    }
+    if (e.altKey) window._dkAltSolo = false
     if (e.key === 'ArrowRight') {
       e.preventDefault()
       document.getElementById('dkNextWordBtn')?.click()
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
-      const feed = deps.getFeedWords()
-      if (!feed.length) return
-      const curIdx = feed.findIndex(w => w.id === activeDetailId)
-      const prevIdx = curIdx > 0 ? curIdx - 1 : feed.length - 1
-      activeDetailId = feed[prevIdx].id
-      render()
+      document.getElementById('dkPrevWordBtn')?.click()
     } else if (e.key === 's' || e.key === 'S') {
       e.preventDefault()
       document.querySelector('[data-dk-save]')?.click()
     } else if (e.key === ' ') {
       e.preventDefault()
       document.querySelector('.dk-hero-card [data-dk-speak]')?.click()
+    }
+  })
+  window.addEventListener('keyup', e => {
+    if (e.key === 'Alt' && window._dkAltSolo) {
+      window._dkAltSolo = false
+      const tag = (e.target?.tagName || '').toUpperCase()
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return
+      const st = deps.getState()
+      if (!isDesktopAuthed() || !st.onboarded || st.role === 'teacher') return
+      const saveBtn = document.querySelector('#overlayView.open [data-action="save"], [data-dk-save]')
+      if (saveBtn) { e.preventDefault(); saveBtn.click() }
     }
   })
   syncModeVisibility()

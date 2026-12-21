@@ -66,6 +66,8 @@
   }
   const dkSideAcct = shell.querySelector('#dkSideAccountBtn')
   if (dkSideAcct) dkSideAcct.onclick = e => { e.stopPropagation(); openAccountSwitcherPopover(dkSideAcct) }
+  const dkSideUser = shell.querySelector('#dkSideUserInfoBtn')
+  if (dkSideUser) dkSideUser.onclick = e => { e.stopPropagation(); openAccountSwitcherPopover(dkSideAcct || dkSideUser) }
   const dkSetOut = shell.querySelector('#dkSetSignOutBtn')
   if (dkSetOut) dkSetOut.onclick = async () => {
     await deps.DB?.signOut?.()

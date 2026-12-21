@@ -359,23 +359,34 @@ function init(d) {
     }
     const st = deps.getState()
     if (!isDesktopAuthed() || !st.onboarded || st.role === 'teacher' || (st.tab || 'home') !== 'home') return
+    if (e.key === 'Alt') {
+      window._dkAltSolo = true
+      return
+    }
+    if (e.altKey) window._dkAltSolo = false
     if (e.key === 'ArrowRight') {
       e.preventDefault()
       document.getElementById('dkNextWordBtn')?.click()
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
-      const feed = deps.getFeedWords()
-      if (!feed.length) return
-      const curIdx = feed.findIndex(w => w.id === activeDetailId)
-      const prevIdx = curIdx > 0 ? curIdx - 1 : feed.length - 1
-      activeDetailId = feed[prevIdx].id
-      render()
+      document.getElementById('dkPrevWordBtn')?.click()
     } else if (e.key === 's' || e.key === 'S') {
       e.preventDefault()
       document.querySelector('[data-dk-save]')?.click()
     } else if (e.key === ' ') {
       e.preventDefault()
       document.querySelector('.dk-hero-card [data-dk-speak]')?.click()
+    }
+  })
+  window.addEventListener('keyup', e => {
+    if (e.key === 'Alt' && window._dkAltSolo) {
+      window._dkAltSolo = false
+      const tag = (e.target?.tagName || '').toUpperCase()
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return
+      const st = deps.getState()
+      if (!isDesktopAuthed() || !st.onboarded || st.role === 'teacher') return
+      const saveBtn = document.querySelector('#overlayView.open [data-action="save"], [data-dk-save]')
+      if (saveBtn) { e.preventDefault(); saveBtn.click() }
     }
   })
   syncModeVisibility()
@@ -708,8 +719,20 @@ function render() {
                 </div>
               </div>
               <div class="dk-hero-top-actions">
-                <button class="app-btn ${saved ? 'saved' : 'p'}" data-dk-save="${mainW.id}" style="flex:none;padding:8px 14px">${ms(saved ? 'bookmark_added' : 'bookmark', 'ms-sm')} ${saved ? 'Saved' : 'Save'}</button>
-                <button class="app-btn" id="dkNextWordBtn" style="flex:none;padding:8px 14px">${ms('arrow_forward', 'ms-sm')} Next</button>
+                <button class="app-btn ${saved ? 'saved' : 'p'}" data-dk-save="${mainW.id}" title="Save word (Alt or S)" style="flex:none;padding:8px 14px">${ms(saved ? 'bookmark_added' : 'bookmark', 'ms-sm')} ${saved ? 'Saved' : 'Save'}</button>
+                ${(() => {
+                  const feedIdx = Math.max(0, feed.findIndex(w => w.id === mainW.id))
+                  if (feed.length <= 1) return ''
+                  const atStart = feedIdx === 0
+                  const atEnd = feedIdx >= feed.length - 1
+                  return `
+                    <div class="dk-nav-split ${atStart ? 'at-start' : ''} ${atEnd ? 'at-end' : ''}">
+                      <button type="button" class="dk-nav-half prev" id="dkPrevWordBtn" title="Previous word (←)" aria-label="Previous word">${ms('arrow_back', 'ms-sm')}</button>
+                      <span class="dk-nav-sep"></span>
+                      <button type="button" class="dk-nav-half next" id="dkNextWordBtn" title="Next word (→)" aria-label="Next word">${ms('arrow_forward', 'ms-sm')}</button>
+                    </div>
+                  `
+                })()}
                 <button class="icon-sq-btn" id="dkRemindersBtn" title="Daily Reminders (${activeRems}x / day)" aria-label="Daily Reminders">${ms('notifications_active', 'ms-sm')}</button>
                 <button class="icon-sq-btn" id="dkKbdHelpBtn" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">${ms('help_outline', 'ms-sm')}</button>
               </div>
@@ -722,8 +745,8 @@ function render() {
                 <span class="app-pill ${isMastered ? '' : 'red'}" style="font-size:11px;padding:3px 9px">${isMastered ? 'Mastered' : 'Learning'}</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex:none">
-                <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:5px 9px;font-size:11.5px;font-weight:700">0.75x</button>
-                <button class="chip-btn" id="dkReadCardBtn" title="Read whole card aloud" style="padding:5px 9px;font-size:11.5px">${ms('record_voice_over', 'ms-xs')} Read</button>
+                <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:6px 10px;font-size:11.5px;font-weight:700">0.75x</button>
+                <button class="read-card-btn" id="dkReadCardBtn" title="Read whole card aloud with neural voice">${ms('record_voice_over', 'ms-xs')} Read</button>
                 <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
               </div>
             </div>
@@ -2764,12 +2787,18 @@ function render() {
 
       <div class="dk-side-foot">
         <div class="dk-side-foot-row">
-          <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
-            ${ms('settings', 'ms-sm')}
+          <button type="button" class="dk-foot-user" id="dkSideUserInfoBtn" title="${escapeHtml(getDisplayName())}">
+            <span class="dk-foot-name">${escapeHtml(state.profile.firstName || getDisplayName())}</span>
+            ${state.profile.username ? `<span class="dk-foot-handle">@${escapeHtml(state.profile.username)}</span>` : ''}
           </button>
-          <button class="dk-foot-sq dk-foot-avatar" id="dkSideAccountBtn" title="${escapeHtml(getDisplayName())}" data-tip="Account" aria-label="Account menu">
-            ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
-          </button>
+          <div class="dk-foot-btns">
+            <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
+              ${ms('settings', 'ms-sm')}
+            </button>
+            <button class="dk-foot-sq dk-foot-avatar" id="dkSideAccountBtn" title="${escapeHtml(getDisplayName())}" data-tip="Account" aria-label="Account menu">
+              ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
+            </button>
+          </div>
         </div>
       </div>
     </aside>
@@ -2869,6 +2898,8 @@ function render() {
   }
   const dkSideAcct = shell.querySelector('#dkSideAccountBtn')
   if (dkSideAcct) dkSideAcct.onclick = e => { e.stopPropagation(); openAccountSwitcherPopover(dkSideAcct) }
+  const dkSideUser = shell.querySelector('#dkSideUserInfoBtn')
+  if (dkSideUser) dkSideUser.onclick = e => { e.stopPropagation(); openAccountSwitcherPopover(dkSideAcct || dkSideUser) }
   const dkSetOut = shell.querySelector('#dkSetSignOutBtn')
   if (dkSetOut) dkSetOut.onclick = async () => {
     await deps.DB?.signOut?.()
@@ -3090,7 +3121,7 @@ function render() {
       </div>
       <div class="about-row"><span>Command Palette</span><span class="mono">⌘K / Ctrl+K</span></div>
       <div class="about-row"><span>Next / Previous Word</span><span class="mono">→ / ←</span></div>
-      <div class="about-row"><span>Save Current Word</span><span class="mono">S</span></div>
+      <div class="about-row"><span>Save Current Word</span><span class="mono">Alt / S</span></div>
       <div class="about-row"><span>Pronounce / Flip Flashcard</span><span class="mono">Space</span></div>
       <div class="about-row"><span>Grade Flashcard</span><span class="mono">← / →</span></div>
       <div class="about-row"><span>Pick Quiz Answer</span><span class="mono">1 · 2 · 3 · 4</span></div>
@@ -3640,13 +3671,23 @@ function render() {
     const ids = getFeedWords().slice(0, 12).map(w => w.id)
     if (ids.length) openMixedQuiz(ids, "Today's Words", 0, 0)
   }
+  const dkPrev = shell.querySelector('#dkPrevWordBtn')
+  if (dkPrev) dkPrev.onclick = () => {
+    const feed = getFeedWords()
+    if (!feed.length) return
+    const curIdx = feed.findIndex(w => w.id === activeDetailId)
+    if (curIdx <= 0) return
+    activeDetailId = feed[curIdx - 1].id
+    render()
+  }
   const dkNext = shell.querySelector('#dkNextWordBtn')
   if (dkNext) dkNext.onclick = () => {
     const feed = getFeedWords()
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
-    const nextIdx = curIdx >= 0 ? (curIdx + 1) % feed.length : (feed.length > 1 ? 1 : 0)
-    activeDetailId = feed[nextIdx].id
+    const idx = curIdx >= 0 ? curIdx : 0
+    if (idx >= feed.length - 1) return
+    activeDetailId = feed[idx + 1].id
     render()
   }
   const dkSS = shell.querySelector('#dkSavedSearch')

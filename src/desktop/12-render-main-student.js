@@ -68,8 +68,20 @@
                 </div>
               </div>
               <div class="dk-hero-top-actions">
-                <button class="app-btn ${saved ? 'saved' : 'p'}" data-dk-save="${mainW.id}" style="flex:none;padding:8px 14px">${ms(saved ? 'bookmark_added' : 'bookmark', 'ms-sm')} ${saved ? 'Saved' : 'Save'}</button>
-                <button class="app-btn" id="dkNextWordBtn" style="flex:none;padding:8px 14px">${ms('arrow_forward', 'ms-sm')} Next</button>
+                <button class="app-btn ${saved ? 'saved' : 'p'}" data-dk-save="${mainW.id}" title="Save word (Alt or S)" style="flex:none;padding:8px 14px">${ms(saved ? 'bookmark_added' : 'bookmark', 'ms-sm')} ${saved ? 'Saved' : 'Save'}</button>
+                ${(() => {
+                  const feedIdx = Math.max(0, feed.findIndex(w => w.id === mainW.id))
+                  if (feed.length <= 1) return ''
+                  const atStart = feedIdx === 0
+                  const atEnd = feedIdx >= feed.length - 1
+                  return `
+                    <div class="dk-nav-split ${atStart ? 'at-start' : ''} ${atEnd ? 'at-end' : ''}">
+                      <button type="button" class="dk-nav-half prev" id="dkPrevWordBtn" title="Previous word (←)" aria-label="Previous word">${ms('arrow_back', 'ms-sm')}</button>
+                      <span class="dk-nav-sep"></span>
+                      <button type="button" class="dk-nav-half next" id="dkNextWordBtn" title="Next word (→)" aria-label="Next word">${ms('arrow_forward', 'ms-sm')}</button>
+                    </div>
+                  `
+                })()}
                 <button class="icon-sq-btn" id="dkRemindersBtn" title="Daily Reminders (${activeRems}x / day)" aria-label="Daily Reminders">${ms('notifications_active', 'ms-sm')}</button>
                 <button class="icon-sq-btn" id="dkKbdHelpBtn" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">${ms('help_outline', 'ms-sm')}</button>
               </div>
@@ -82,8 +94,8 @@
                 <span class="app-pill ${isMastered ? '' : 'red'}" style="font-size:11px;padding:3px 9px">${isMastered ? 'Mastered' : 'Learning'}</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex:none">
-                <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:5px 9px;font-size:11.5px;font-weight:700">0.75x</button>
-                <button class="chip-btn" id="dkReadCardBtn" title="Read whole card aloud" style="padding:5px 9px;font-size:11.5px">${ms('record_voice_over', 'ms-xs')} Read</button>
+                <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:6px 10px;font-size:11.5px;font-weight:700">0.75x</button>
+                <button class="read-card-btn" id="dkReadCardBtn" title="Read whole card aloud with neural voice">${ms('record_voice_over', 'ms-xs')} Read</button>
                 <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
               </div>
             </div>

@@ -226,13 +226,23 @@
     const ids = getFeedWords().slice(0, 12).map(w => w.id)
     if (ids.length) openMixedQuiz(ids, "Today's Words", 0, 0)
   }
+  const dkPrev = shell.querySelector('#dkPrevWordBtn')
+  if (dkPrev) dkPrev.onclick = () => {
+    const feed = getFeedWords()
+    if (!feed.length) return
+    const curIdx = feed.findIndex(w => w.id === activeDetailId)
+    if (curIdx <= 0) return
+    activeDetailId = feed[curIdx - 1].id
+    render()
+  }
   const dkNext = shell.querySelector('#dkNextWordBtn')
   if (dkNext) dkNext.onclick = () => {
     const feed = getFeedWords()
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
-    const nextIdx = curIdx >= 0 ? (curIdx + 1) % feed.length : (feed.length > 1 ? 1 : 0)
-    activeDetailId = feed[nextIdx].id
+    const idx = curIdx >= 0 ? curIdx : 0
+    if (idx >= feed.length - 1) return
+    activeDetailId = feed[idx + 1].id
     render()
   }
   const dkSS = shell.querySelector('#dkSavedSearch')

@@ -96,12 +96,18 @@
 
       <div class="dk-side-foot">
         <div class="dk-side-foot-row">
-          <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
-            ${ms('settings', 'ms-sm')}
+          <button type="button" class="dk-foot-user" id="dkSideUserInfoBtn" title="${escapeHtml(getDisplayName())}">
+            <span class="dk-foot-name">${escapeHtml(state.profile.firstName || getDisplayName())}</span>
+            ${state.profile.username ? `<span class="dk-foot-handle">@${escapeHtml(state.profile.username)}</span>` : ''}
           </button>
-          <button class="dk-foot-sq dk-foot-avatar" id="dkSideAccountBtn" title="${escapeHtml(getDisplayName())}" data-tip="Account" aria-label="Account menu">
-            ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
-          </button>
+          <div class="dk-foot-btns">
+            <button class="dk-foot-sq ${inSettings ? 'on' : ''}" id="dkSettingsBtn" title="Settings" data-tip="Settings" aria-label="Settings">
+              ${ms('settings', 'ms-sm')}
+            </button>
+            <button class="dk-foot-sq dk-foot-avatar" id="dkSideAccountBtn" title="${escapeHtml(getDisplayName())}" data-tip="Account" aria-label="Account menu">
+              ${state.profile.avatar ? `<img src="${escapeHtml(state.profile.avatar)}" alt="">` : ms('person', 'ms-sm')}
+            </button>
+          </div>
         </div>
       </div>
     </aside>

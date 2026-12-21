@@ -37,7 +37,7 @@
       </div>
       <div class="about-row"><span>Command Palette</span><span class="mono">⌘K / Ctrl+K</span></div>
       <div class="about-row"><span>Next / Previous Word</span><span class="mono">→ / ←</span></div>
-      <div class="about-row"><span>Save Current Word</span><span class="mono">S</span></div>
+      <div class="about-row"><span>Save Current Word</span><span class="mono">Alt / S</span></div>
       <div class="about-row"><span>Pronounce / Flip Flashcard</span><span class="mono">Space</span></div>
       <div class="about-row"><span>Grade Flashcard</span><span class="mono">← / →</span></div>
       <div class="about-row"><span>Pick Quiz Answer</span><span class="mono">1 · 2 · 3 · 4</span></div>
