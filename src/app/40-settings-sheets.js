@@ -250,7 +250,7 @@ function openSettingsSheet() {
           <div class="qs-list">
             <button type="button" class="qs-row" id="qsSlowToggle">
               <span class="qs-row-l">${ms('slow_motion_video', 'ms-sm')} <span><b>Slow Audio</b><small>0.75x pronunciation speed</small></span></span>
-              <span class="qs-switch ${state.slowAudio ? 'on' : ''}" aria-hidden="true"><i></i></span>
+              <span class="sq-toggle ${state.slowAudio ? 'on' : ''}" aria-hidden="true"></span>
             </button>
             <button type="button" class="qs-row" id="qsVoiceBtn">
               <span class="qs-row-l">${ms('record_voice_over', 'ms-sm')} <span><b>Neural Voice</b><small>${voiceInfo.ready ? 'Piper ready · tap to test' : 'Tap to test or download'}</small></span></span>
@@ -263,7 +263,7 @@ function openSettingsSheet() {
               </button>
               <button type="button" class="qs-row" id="qsStreakPauseBtn">
                 <span class="qs-row-l">${ms(pauseInfo?.active ? 'play_circle' : 'pause_circle', 'ms-sm')} <span><b>${pauseInfo?.active ? 'Resume Streak' : 'Pause Streak'}</b><small>${pauseInfo?.active ? 'Paused · tap to resume' : `${pauseInfo?.remainingDays ?? 7}d pause bank left`}</small></span></span>
-                <span class="qs-switch ${pauseInfo?.active ? 'on' : ''}" aria-hidden="true"><i></i></span>
+                <span class="sq-toggle ${pauseInfo?.active ? 'on' : ''}" aria-hidden="true"></span>
               </button>
             ` : ''}
             ${isDesk && !isTeacher ? `
@@ -294,12 +294,12 @@ function openSettingsSheet() {
   content.querySelectorAll('[data-qs-icon]').forEach(btn => {
     btn.onclick = () => { selectAppIcon(btn.dataset.qsIcon); renderAll(); openSettingsSheet() }
   })
-  content.querySelector('#qsSlowToggle').onclick = () => {
+  content.querySelector('#qsSlowToggle').onclick = e => {
     state.slowAudio = !state.slowAudio
     window.VOCABULUM_AUDIO?.setSlowMode?.(state.slowAudio)
     saveState()
+    e.currentTarget.querySelector('.sq-toggle')?.classList.toggle('on', state.slowAudio)
     renderAll()
-    openSettingsSheet()
     showToast(state.slowAudio ? 'Slow audio (0.75x) on' : 'Normal audio speed')
   }
   content.querySelector('#qsVoiceBtn').onclick = () => {
@@ -311,10 +311,19 @@ function openSettingsSheet() {
     openRemindersModal()
   }
   const qsPause = content.querySelector('#qsStreakPauseBtn')
-  if (qsPause) qsPause.onclick = () => {
-    if (getStreakPauseInfo().active) resumeStreakPause()
-    else pauseStreakNow()
-    openSettingsSheet()
+  if (qsPause) qsPause.onclick = e => {
+    const wasActive = getStreakPauseInfo().active
+    const ok = wasActive ? resumeStreakPause() : pauseStreakNow()
+    if (!ok) return
+    const nextInfo = getStreakPauseInfo()
+    const row = e.currentTarget
+    row.querySelector('.sq-toggle')?.classList.toggle('on', Boolean(nextInfo.active))
+    const b = row.querySelector('b')
+    const sm = row.querySelector('small')
+    const ic = row.querySelector('[data-ic]')
+    if (b) b.textContent = nextInfo.active ? 'Resume Streak' : 'Pause Streak'
+    if (sm) sm.textContent = nextInfo.active ? 'Paused · tap to resume' : `${nextInfo.remainingDays ?? 7}d pause bank left`
+    if (ic) { ic.textContent = nextInfo.active ? 'play_circle' : 'pause_circle'; ic.dataset.ic = nextInfo.active ? 'play_circle' : 'pause_circle' }
   }
   const qsKbd = content.querySelector('#qsKbdBtn')
   if (qsKbd) qsKbd.onclick = () => {

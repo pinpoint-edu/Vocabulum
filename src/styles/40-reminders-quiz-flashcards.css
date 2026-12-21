@@ -189,9 +189,10 @@
 }
 .detail-card-swipe.dragging { transition: none; }
 
-/* Squircle Toggle Switch */
+/* Universal Squircle Toggle Switch (used everywhere across Settings, Quick Settings & Modals) */
 .sq-toggle {
   position: relative;
+  display: inline-block;
   width: 44px;
   height: 26px;
   border-radius: 10px;
@@ -200,7 +201,7 @@
   padding: 0;
   cursor: pointer;
   flex: none;
-  transition: background .2s ease, border-color .2s ease;
+  transition: background .22s var(--ease-in-out), border-color .22s var(--ease-in-out), transform .18s var(--ease-spring);
 }
 .sq-toggle::after {
   content: '';
@@ -212,7 +213,12 @@
   border-radius: 7px;
   background: var(--card);
   box-shadow: 0 1px 3px rgba(42, 32, 24, .22);
-  transition: transform .22s cubic-bezier(.22, 1, .36, 1);
+  transform: translateX(0);
+  transition: transform .26s var(--ease-spring), width .16s var(--ease-in-out), background .2s var(--ease-in-out);
+}
+.sq-toggle:active::after,
+.qs-row:active .sq-toggle::after {
+  width: 24px;
 }
 .sq-toggle.on {
   background: var(--red);
@@ -220,6 +226,11 @@
 }
 .sq-toggle.on::after {
   transform: translateX(18px);
+}
+.sq-toggle.on:active::after,
+.qs-row:active .sq-toggle.on::after {
+  transform: translateX(14px);
+  width: 24px;
 }
 
 /* First-time swipe-to-delete finger demo animation */
@@ -557,32 +568,6 @@ body.desktop-mode .qs-icon-grid .icon-opt img {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.qs-switch {
-  width: 40px;
-  height: 23px;
-  border-radius: 99px;
-  background: var(--line);
-  padding: 2.5px;
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  transition: background .22s var(--ease-in-out);
-}
-.qs-switch i {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--card);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .2);
-  transform: translateX(0);
-  transition: transform .26s var(--ease-spring);
-}
-.qs-switch.on {
-  background: var(--red);
-}
-.qs-switch.on i {
-  transform: translateX(17px);
 }
 .qs-pill {
   padding: 3px 9px;
