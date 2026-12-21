@@ -89,6 +89,17 @@ Deno.serve(async req => {
   const isOwner = callerEmail === OWNER_EMAIL
   const isPlatformAdmin = isOwner || Boolean(paRow)
   const isDistrictAdmin = Boolean(daRow)
+  const parseSchools = (raw: unknown): string[] =>
+    String(raw || '')
+      .split('||')
+      .map(s => s.trim())
+      .filter(Boolean)
+  const managedSchools = parseSchools(daRow?.school_name)
+  const canManageSchool = (schoolName: string) => {
+    if (isPlatformAdmin) return true
+    if (!isDistrictAdmin || !schoolName) return false
+    return managedSchools.some(s => s.toLowerCase() === schoolName.trim().toLowerCase())
+  }
 
   let body: Record<string, unknown> = {}
   try { body = await req.json() } catch { return json({ error: 'Invalid JSON' }, 400) }
@@ -99,18 +110,71 @@ Deno.serve(async req => {
       isOwner,
       isPlatformAdmin,
       isDistrictAdmin,
-      districtSchool: daRow?.school_name || '',
+      districtSchool: managedSchools[0] || '',
+      managedSchools,
       planTier: daRow?.plan_tier || ''
     })
+  }
+
+  if (action === 'district-add-school') {
+    if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
+    const newSchool = String(body.schoolName || '').trim().replace(/\|\|/g, '').slice(0, 140)
+    if (!newSchool) return json({ error: 'Enter a school name.' }, 400)
+    if (daRow) {
+      const next = managedSchools.some(s => s.toLowerCase() === newSchool.toLowerCase())
+        ? managedSchools
+        : [...managedSchools, newSchool]
+      const { error } = await admin
+        .from('district_admins')
+        .update({ school_name: next.join(' || ') })
+        .eq('id', daRow.id)
+      if (error) return json({ error: error.message }, 500)
+      return json({ ok: true, managedSchools: next, activeSchool: newSchool })
+    }
+    return json({ ok: true, managedSchools: [newSchool], activeSchool: newSchool })
+  }
+
+  if (action === 'district-remove-school') {
+    if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
+    const targetSchool = String(body.schoolName || '').trim()
+    if (!daRow) return json({ error: 'No district admin record found.' }, 400)
+    const next = managedSchools.filter(s => s.toLowerCase() !== targetSchool.toLowerCase())
+    if (!next.length) return json({ error: 'You must keep at least one managed school.' }, 400)
+    const { error } = await admin
+      .from('district_admins')
+      .update({ school_name: next.join(' || ') })
+      .eq('id', daRow.id)
+    if (error) return json({ error: error.message }, 500)
+    return json({ ok: true, managedSchools: next, activeSchool: next[0] })
   }
 
   // District / School Admin scoped overview (also accessible to Platform Admins for any school)
   if (action === 'district-overview') {
     if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
-    const school = isPlatformAdmin && body.school ? String(body.school).trim() : (daRow?.school_name || '')
+    const reqSchool = String(body.school || '').trim()
+    let school = ''
+    if (isPlatformAdmin) {
+      school = reqSchool || managedSchools[0] || ''
+    } else if (reqSchool && canManageSchool(reqSchool)) {
+      school = reqSchool
+    } else {
+      school = managedSchools[0] || ''
+    }
+    let availableSchools: string[] = managedSchools
+    if (isPlatformAdmin) {
+      const { data: clsSchools } = await admin.from('classes').select('school')
+      const set = new Set<string>(managedSchools)
+      for (const r of (clsSchools || [])) {
+        const s = String(r.school || '').trim()
+        if (s) set.add(s)
+      }
+      availableSchools = Array.from(set).sort((a, b) => a.localeCompare(b))
+      if (!school && availableSchools.length) school = availableSchools[0]
+    }
     if (!school) {
       return json({
         school: '',
+        managedSchools: availableSchools,
         classes: [],
         teachers: [],
         students: [],
@@ -267,6 +331,7 @@ Deno.serve(async req => {
 
     return json({
       school,
+      managedSchools: availableSchools,
       classes: clsList.map(c => {
         const tProf = c.teacher_id ? profileMap.get(c.teacher_id) : null
         return {
@@ -302,8 +367,8 @@ Deno.serve(async req => {
     if (!classId) return json({ error: 'Missing classId' }, 400)
     const { data: cls } = await admin.from('classes').select('id, school').eq('id', classId).maybeSingle()
     if (!cls) return json({ error: 'Class not found' }, 404)
-    if (!isPlatformAdmin && (cls.school || '').toLowerCase() !== (daRow?.school_name || '').toLowerCase()) {
-      return json({ error: 'Class is outside your district.' }, 403)
+    if (!canManageSchool(cls.school || '')) {
+      return json({ error: 'Class is outside your managed schools.' }, 403)
     }
     const { error } = await admin.from('classes').update({ join_locked: locked }).eq('id', classId)
     if (error) return json({ error: error.message }, 500)
@@ -312,9 +377,9 @@ Deno.serve(async req => {
 
   if (action === 'district-lock-all') {
     if (!isDistrictAdmin && !isPlatformAdmin) return json({ error: 'Forbidden' }, 403)
-    const school = isPlatformAdmin && body.school ? String(body.school).trim() : (daRow?.school_name || '')
+    const school = String(body.school || '').trim() || managedSchools[0] || ''
     const locked = Boolean(body.locked)
-    if (!school) return json({ error: 'Missing school name.' }, 400)
+    if (!school || !canManageSchool(school)) return json({ error: 'School is outside your managed schools.' }, 403)
     const { error } = await admin.from('classes').update({ join_locked: locked }).ilike('school', school)
     if (error) return json({ error: error.message }, 500)
     return json({ ok: true, join_locked: locked })
@@ -326,8 +391,8 @@ Deno.serve(async req => {
     if (!classId) return json({ error: 'Missing classId' }, 400)
     const { data: cls } = await admin.from('classes').select('id, school').eq('id', classId).maybeSingle()
     if (!cls) return json({ error: 'Class not found' }, 404)
-    if (!isPlatformAdmin && (cls.school || '').toLowerCase() !== (daRow?.school_name || '').toLowerCase()) {
-      return json({ error: 'Class is outside your district.' }, 403)
+    if (!canManageSchool(cls.school || '')) {
+      return json({ error: 'Class is outside your managed schools.' }, 403)
     }
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     const bytes = crypto.getRandomValues(new Uint8Array(6))
@@ -343,8 +408,8 @@ Deno.serve(async req => {
     if (!classId) return json({ error: 'Missing classId' }, 400)
     const { data: cls } = await admin.from('classes').select('id, school').eq('id', classId).maybeSingle()
     if (!cls) return json({ error: 'Class not found' }, 404)
-    if (!isPlatformAdmin && (cls.school || '').toLowerCase() !== (daRow?.school_name || '').toLowerCase()) {
-      return json({ error: 'Class is outside your district.' }, 403)
+    if (!canManageSchool(cls.school || '')) {
+      return json({ error: 'Class is outside your managed schools.' }, 403)
     }
     try { await admin.from('word_progress').delete().eq('class_id', classId) } catch {}
     try { await admin.from('class_memberships').delete().eq('class_id', classId) } catch {}
@@ -360,8 +425,8 @@ Deno.serve(async req => {
     if (!classId || !studentId) return json({ error: 'Missing classId or studentId' }, 400)
     const { data: cls } = await admin.from('classes').select('id, school').eq('id', classId).maybeSingle()
     if (!cls) return json({ error: 'Class not found' }, 404)
-    if (!isPlatformAdmin && (cls.school || '').toLowerCase() !== (daRow?.school_name || '').toLowerCase()) {
-      return json({ error: 'Class is outside your district.' }, 403)
+    if (!canManageSchool(cls.school || '')) {
+      return json({ error: 'Class is outside your managed schools.' }, 403)
     }
     const { error } = await admin.from('class_memberships').delete().eq('class_id', classId).eq('user_id', studentId)
     if (error) return json({ error: error.message }, 500)

@@ -490,7 +490,7 @@ function renderTeacherShell() {
       { id: 'districts', icon: 'domain', label: 'District Admins', sub: 'Approve & revoke school admins' },
       { id: 'school', icon: 'account_balance', label: 'School Control', sub: 'Inspect schools & lock joining' },
       { id: 'admins', icon: 'admin_panel_settings', label: 'Approved Admins', sub: 'Platform admin emails' },
-      { id: 'dev', icon: 'terminal', label: 'Dev Controls', sub: 'Switch UI, clean tables, purge cache' }
+      { id: 'dev', icon: 'terminal', label: 'Dev Controls', sub: 'Clean tables & purge cache' }
     ] : [
       { id: 'school', icon: 'account_balance', label: 'District Control', sub: adminStatus.districtSchool || 'School overview' }
     ]
@@ -530,13 +530,6 @@ function renderTeacherShell() {
         const cr = mobAdm.cleanRes
         const r = cr?.report || {}
         secHtml = `
-          <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Role &amp; Plan Preview</div>
-            <div class="app-btns" style="margin-top:0">
-              <button type="button" class="app-btn p" id="mobAdmRoleBtn">${ms('school', 'ms-xs')} Student UI</button>
-              <button type="button" class="app-btn ${state.districtPlan ? 'saved' : ''}" id="mobAdmDistBtn">District: ${state.districtPlan ? 'ON' : 'OFF'}</button>
-            </div>
-          </div>
           <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
             <div class="app-eyebrow set-label">${ms('database', 'ms-xs')} Clean Data Tables</div>
             <div class="app-pos" style="font-size:12px;line-height:1.4">Purges orphaned classes, dead progress, stale profile items, expired challenges, and empty cache rows.</div>
@@ -797,16 +790,6 @@ function renderTeacherShell() {
   if (mobAdmBack) mobAdmBack.onclick = () => { mobAdm.sec = ''; renderTeacherShell() }
   const mobAdmRef = shell.querySelector('#mobAdmRefBtn')
   if (mobAdmRef) mobAdmRef.onclick = () => loadMobAdminSection(mobAdm.sec || 'school')
-  const mobAdmRole = shell.querySelector('#mobAdmRoleBtn')
-  if (mobAdmRole) mobAdmRole.onclick = () => switchRoleWithReload('student')
-  const mobAdmDist = shell.querySelector('#mobAdmDistBtn')
-  if (mobAdmDist) mobAdmDist.onclick = () => {
-    state.districtPlan = !state.districtPlan
-    saveState()
-    if (DB?.getUser?.()) DB.pushUserState(state).catch(() => {})
-    renderTeacherShell()
-    showToast(`District Plan: ${state.districtPlan ? 'ON' : 'OFF'}`)
-  }
   const runMobDbClean = async dryRun => {
     const res = await DB?.callAdminConsole?.({ action: 'clean-data-tables', dryRun })
     if (res?.error) return showToast(res.error)

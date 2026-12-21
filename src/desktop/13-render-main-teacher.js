@@ -307,6 +307,7 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                   <input class="app-input" id="dkClsWordSearchInp" value="${escapeHtml(dClsWordSearch)}" placeholder="Filter words..." style="width:210px;padding:7px 11px;font-size:13px">
+                  ${filteredClsWords.length ? `<button type="button" class="chip-btn" id="dkCopyClsWordsBtn" title="Copy word list">${ms('content_copy', 'ms-xs')} Copy Words</button>` : ''}
                   <button type="button" class="app-btn p" id="dkOpenAddClsWordModal" style="flex:none;padding:7px 13px;font-size:13px" title="Add Word">${ms('add', 'ms-sm')} Add Word</button>
                 </div>
               </div>

@@ -206,12 +206,6 @@ async function deleteMyAccountFlow() {
 }
 
 function openSettingsSheet() {
-  const isDesk = document.body.classList.contains('desktop-mode')
-  if (!isDesk) {
-    saveState()
-    window.location.href = '/settings'
-    return
-  }
   const sheet = document.getElementById('sheet')
   const bd = document.getElementById('sheetBackdrop')
   const content = document.getElementById('sheetContent')
@@ -251,9 +245,6 @@ function openSettingsSheet() {
         </div>
         ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
           <div style="padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
-            ${adminStatus.isPlatformAdmin ? `
-              <button type="button" class="app-btn" id="qsSwitchRoleBtn" style="width:100%">${ms(state.role === 'teacher' ? 'school' : 'co_present', 'ms-sm')} Switch to ${state.role === 'teacher' ? 'Student' : 'Teacher'} UI</button>
-            ` : ''}
             <a class="app-btn" href="${adminStatus.isPlatformAdmin ? '/admin' : '/school-admin'}" style="width:100%;text-decoration:none;color:var(--red);border-color:var(--red)">${ms('admin_panel_settings', 'ms-sm')} ${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'School Admin Console'}</a>
           </div>
         ` : ''}
@@ -267,10 +258,6 @@ function openSettingsSheet() {
   content.querySelectorAll('[data-qs-icon]').forEach(btn => {
     btn.onclick = () => { selectAppIcon(btn.dataset.qsIcon); renderAll(); openSettingsSheet() }
   })
-  const qsSwitchRoleBtn = content.querySelector('#qsSwitchRoleBtn')
-  if (qsSwitchRoleBtn) qsSwitchRoleBtn.onclick = () => {
-    switchRoleWithReload(state.role === 'teacher' ? 'student' : 'teacher')
-  }
   content.querySelector('#qsOpenFullBtn').onclick = () => {
     closeSheet()
     saveState()

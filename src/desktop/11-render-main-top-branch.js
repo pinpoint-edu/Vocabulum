@@ -101,7 +101,7 @@
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} Vocabulary Level</div>
               <div class="prof-info-row"><span class="k">Current Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'Intermediate')}</span></div>
-              <button class="app-btn" id="dkSetCalibBtn" style="width:100%">${ms('speed', 'ms-sm')} Take 30-Second Level Check</button>
+              <button class="app-btn" id="dkSetCalibBtn" style="width:100%">${ms('speed', 'ms-sm')} Placement Quiz</button>
             </div>
           </div>
 

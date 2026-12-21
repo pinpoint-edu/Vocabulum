@@ -518,7 +518,7 @@ function renderProfilePane() {
         <span class="k">${ms('school', 'ms-xs')} Level</span>
         <span class="v">${escapeHtml(state.profile.ageGroup || 'Intermediate')}</span>
       </div>
-      <button class="app-btn" id="phoneCalibBtn" style="width:100%;margin-top:4px">${ms('speed', 'ms-sm')} 30-Second Level Check</button>
+      <button class="app-btn" id="phoneCalibBtn" style="width:100%;margin-top:4px">${ms('speed', 'ms-sm')} Placement Quiz</button>
     </div>
 
     ${classBooks.length ? `

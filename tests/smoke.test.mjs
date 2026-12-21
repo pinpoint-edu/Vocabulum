@@ -231,8 +231,8 @@ test('core smoke flow: login -> create class -> add word -> delete word -> delet
   }
 })
 
-test('phone role switch: teacher -> student updates state, hides teacher shell, and pushes to DB', async () => {
-  const { dom, window, document, mockDb } = await bootApp('/login')
+test('phone quick settings: opens bottom sheet and switches theme icon', async () => {
+  const { dom, window, document } = await bootApp('/login')
   try {
     // Sign in as teacher
     document.querySelector('#dkEntEmail').value = 'teacher@example.edu'
@@ -240,30 +240,24 @@ test('phone role switch: teacher -> student updates state, hides teacher shell, 
     document.querySelector('#dkEntSignIn').click()
     await tick(60)
 
-    // Switch viewport to phone size and switch role via Admin -> Dev Controls
+    // Switch viewport to phone size and open iOS Quick Settings
     Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
     window.dispatchEvent(new window.Event('resize'))
     await tick(30)
 
-    const admTab = document.querySelector('[data-ttab="admin"]')
-    assert.ok(admTab, 'teacher phone Admin tab should render for platform admins')
-    admTab.click()
+    const gearBtn = document.querySelector('#tOpenSettingsBtn')
+    assert.ok(gearBtn, 'teacher phone Quick Settings gear button should render')
+    gearBtn.click()
     await tick(30)
 
-    const devSec = document.querySelector('[data-mob-admsec="dev"]')
-    assert.ok(devSec, 'Admin Dev Controls section should render on phone')
-    devSec.click()
+    const inkBtn = document.querySelector('[data-qs-icon="classic"]')
+    assert.ok(inkBtn, 'Quick Settings sheet should render Ink icon theme option')
+    assert.equal(document.querySelector('#qsSwitchRoleBtn'), null, 'dev role switch button should be removed')
+    inkBtn.click()
     await tick(30)
-
-    const swBtn = document.querySelector('#mobAdmRoleBtn')
-    assert.ok(swBtn, 'Phone Admin Dev Controls should offer Student UI switch')
-    swBtn.click()
-    await tick(650)
 
     const saved = JSON.parse(window.localStorage.getItem('vocabulum_pwa_v2'))
-    assert.equal(saved.role, 'student', 'role should switch to student')
-    assert.equal(document.querySelector('#teacherShell').classList.contains('active'), false, 'teacher shell should hide on phone')
-    assert.ok(mockDb._calls.pushedStates.includes('student'), 'role switch should push student role to DB immediately')
+    assert.equal(saved.appIcon, 'classic', 'tapping Ink icon should update state.appIcon')
   } finally {
     dom.window.close()
   }

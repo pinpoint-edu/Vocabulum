@@ -50,6 +50,11 @@ let schoolSubTab = 'overview' // 'overview' | 'teachers' | 'classes' | 'students
 let schoolFilterQuery = ''
 let schoolTeacherFilter = ''
 let confirmDeleteClassId = ''
+let schoolAddOpen = false
+let schoolAddQuery = ''
+let schoolAddResults = []
+let classStatusFilter = 'all' // 'all' | 'open' | 'locked'
+let studentMasteryFilter = 'all' // 'all' | 'support' | 'ontrack'
 let schoolAuditLog = (() => {
   try { return JSON.parse(localStorage.getItem('vocabulum_school_audit_v1') || '[]') || [] } catch { return [] }
 })()
@@ -150,7 +155,7 @@ async function loadTabData() {
       if (!r?.error) schoolOverview = r
     }
   } else if (status.isDistrictAdmin) {
-    const r = await DB.callAdminConsole({ action: 'district-overview' })
+    const r = await DB.callAdminConsole({ action: 'district-overview', school: schoolLookup || status.districtSchool || '' })
     if (!r?.error) schoolOverview = r
   }
   render()
@@ -556,18 +561,8 @@ function renderReportsTab() {
 }
 
 function renderDevTab() {
-  const isTeacher = state.role === 'teacher'
   return `
     <div class="set-grid-2">
-      <div class="app-card set-card">
-        <div class="app-eyebrow set-label">${ms('terminal', 'ms-xs')} Role &amp; Plan Preview (Admin Only)</div>
-        <div class="app-pos" style="line-height:1.45">Only visible to approved platform admins. Switch your local UI preview or test District Plan features.</div>
-        <div class="app-btns">
-          <button type="button" class="app-btn p" id="admRoleToggle">${ms(isTeacher ? 'school' : 'co_present', 'ms-sm')} Switch to ${isTeacher ? 'Student' : 'Teacher'} UI</button>
-          <button type="button" class="app-btn ${state.districtPlan ? 'saved' : ''}" id="admDistPlanTog">District Plan: ${state.districtPlan ? 'ON' : 'OFF'}</button>
-        </div>
-      </div>
-
       <div class="app-card set-card">
         <div class="app-eyebrow set-label">${ms('database', 'ms-xs')} Clean Data Tables</div>
         <div class="app-pos" style="line-height:1.45">Removes orphaned or dead database records: deleted-class word progress, dead class memberships, stale class books/words/sets in user profiles, expired passkey challenges, orphaned passkeys/push subscriptions, and empty cache rows.</div>
@@ -617,26 +612,66 @@ function renderSchoolView(section) {
   const allLocked = classes.length > 0 && classes.every(c => c.join_locked)
   const q = schoolFilterQuery.trim().toLowerCase()
 
-  const platformBar = status.isPlatformAdmin ? `
+  const managedList = Array.isArray(ov?.managedSchools) && ov.managedSchools.length
+    ? ov.managedSchools
+    : (Array.isArray(status.managedSchools) && status.managedSchools.length ? status.managedSchools : (schoolName && schoolName !== 'No school selected' ? [schoolName] : []))
+
+  const platformBar = `
     <div class="app-card set-card" style="gap:10px">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <input class="app-input" id="admSchoolSearch" placeholder="Inspect school name..." value="${escapeHtml(schoolLookup || ov?.school || '')}" style="flex:1;min-width:200px">
-        <button type="button" class="app-btn p" id="admSchoolLoadBtn" style="flex:none;padding:9px 16px">Load School</button>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div class="app-eyebrow set-label">${ms('domain', 'ms-xs')} ${status.isPlatformAdmin ? 'School Inspector' : `Managed Schools (${managedList.length})`}</div>
+        <button type="button" class="chip-btn ${schoolAddOpen ? 'on' : ''}" id="admToggleAddSchBtn">${ms(schoolAddOpen ? 'close' : 'add', 'ms-xs')} ${schoolAddOpen ? 'Close' : 'Add School'}</button>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        ${[
-          ['overview', 'dashboard', 'Overview'],
-          ['teachers', 'co_present', `Teachers (${teachers.length})`],
-          ['classes', 'groups', `Classes (${classes.length})`],
-          ['students', 'school', `Students (${students.length})`]
-        ].map(([id, ic, lbl]) => `
-          <button type="button" class="chip-btn ${schoolSubTab === id ? 'on' : ''}" data-sch-sub="${id}" style="${schoolSubTab === id ? 'background:var(--accent);color:#fff;border-color:var(--accent)' : ''}">
-            ${ms(ic, 'ms-xs')} ${lbl}
-          </button>
-        `).join('')}
-      </div>
+      ${managedList.length ? `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          ${managedList.map(sName => {
+            const isCur = sName.toLowerCase() === (ov?.school || '').toLowerCase()
+            return `
+              <span style="display:inline-flex;align-items:center;gap:2px">
+                <button type="button" class="chip-btn ${isCur ? 'on' : ''}" data-pick-school="${escapeHtml(sName)}">${ms('account_balance', 'ms-xs')} ${escapeHtml(sName)}</button>
+                ${!status.isPlatformAdmin && managedList.length > 1 ? `<button type="button" class="chip-btn" data-rm-school="${escapeHtml(sName)}" title="Remove school" style="padding:4px 6px;color:var(--mute)">${ms('close', 'ms-xs')}</button>` : ''}
+              </span>
+            `
+          }).join('')}
+        </div>
+      ` : ''}
+      ${schoolAddOpen ? `
+        <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:var(--inset);border:1px solid var(--line)">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input class="app-input" id="admAddSchInp" placeholder="Search national school directory or type custom school..." value="${escapeHtml(schoolAddQuery)}" style="flex:1;min-width:200px">
+            ${schoolAddQuery.trim().length >= 2 ? `<button type="button" class="app-btn p" id="admAddCustomSchBtn" style="flex:none;padding:8px 14px">${ms('add', 'ms-xs')} Add "${escapeHtml(schoolAddQuery.trim().slice(0, 26))}"</button>` : ''}
+          </div>
+          ${schoolAddResults.length ? `
+            <div style="display:flex;flex-direction:column;gap:5px;max-height:200px;overflow-y:auto">
+              ${schoolAddResults.slice(0, 10).map(s => `
+                <button type="button" class="app-item" data-add-found-sch="${escapeHtml(s.name)}" style="text-align:left;padding:8px 11px">
+                  <div style="min-width:0">
+                    <div class="w" style="font-size:13.5px">${escapeHtml(s.name)}</div>
+                    <div class="s" style="font-size:11.5px">${escapeHtml(s.city || '')}</div>
+                  </div>
+                  <span class="chip-btn" style="flex:none">+ Add</span>
+                </button>
+              `).join('')}
+            </div>
+          ` : (schoolAddQuery.trim().length >= 2 ? `<div class="app-pos" style="font-size:12px">Not listed in the directory? Click the button above to add it manually.</div>` : `<div class="app-pos" style="font-size:12px">Type at least 2 characters to search US schools or add a custom school name.</div>`)}
+        </div>
+      ` : ''}
+      ${status.isPlatformAdmin ? `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:1px solid var(--line)">
+          ${[
+            ['overview', 'dashboard', 'Overview'],
+            ['teachers', 'co_present', `Teachers (${teachers.length})`],
+            ['classes', 'groups', `Classes (${classes.length})`],
+            ['students', 'school', `Students (${students.length})`]
+          ].map(([id, ic, lbl]) => `
+            <button type="button" class="chip-btn ${schoolSubTab === id ? 'on' : ''}" data-sch-sub="${id}">
+              ${ms(ic, 'ms-xs')} ${lbl}
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
     </div>
-  ` : ''
+  `
 
   const kpiBar = `
     <div class="set-summary-bar">
@@ -738,6 +773,7 @@ function renderSchoolView(section) {
         <div class="app-card set-card">
           <div class="set-card-head">
             <div class="app-eyebrow set-label">${ms('co_present', 'ms-xs')} School Teachers (${filtered.length})</div>
+            ${teachers.some(t => t.email) ? `<button type="button" class="chip-btn" id="admCopyTeacherEmailsBtn">${ms('mail', 'ms-xs')} Copy Emails</button>` : ''}
           </div>
           <input class="app-input" id="admSchFilterInp" placeholder="Search teachers by name or email..." value="${escapeHtml(schoolFilterQuery)}">
           ${filtered.length ? `
@@ -765,6 +801,8 @@ function renderSchoolView(section) {
   if (section === 'classes') {
     const teacherObj = schoolTeacherFilter ? teachers.find(t => t.user_id === schoolTeacherFilter) : null
     let filtered = schoolTeacherFilter ? classes.filter(c => c.teacher_id === schoolTeacherFilter) : classes
+    if (classStatusFilter === 'open') filtered = filtered.filter(c => !c.join_locked)
+    else if (classStatusFilter === 'locked') filtered = filtered.filter(c => c.join_locked)
     if (q) {
       filtered = filtered.filter(c => `${c.name} ${c.join_code} ${c.teacherName} ${c.subject}`.toLowerCase().includes(q))
     }
@@ -775,7 +813,10 @@ function renderSchoolView(section) {
         <div class="app-card set-card">
           <div class="set-card-head">
             <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} School Classrooms (${filtered.length})</div>
-            ${classes.length ? `<button type="button" class="chip-btn" id="admExportCsvBtn">${ms('download', 'ms-xs')} CSV</button>` : ''}
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${[['all', 'All'], ['open', 'Open'], ['locked', 'Locked']].map(([k, l]) => `<button type="button" class="chip-btn ${classStatusFilter === k ? 'on' : ''}" data-cls-sfilt="${k}">${l}</button>`).join('')}
+              ${classes.length ? `<button type="button" class="chip-btn" id="admExportCsvBtn">${ms('download', 'ms-xs')} CSV</button>` : ''}
+            </div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <input class="app-input" id="admSchFilterInp" placeholder="Search classes, codes, or teachers..." value="${escapeHtml(schoolFilterQuery)}" style="flex:1;min-width:180px">
@@ -829,9 +870,11 @@ function renderSchoolView(section) {
   }
 
   // section === 'students'
-  const filtered = q
+  let filtered = q
     ? students.filter(s => `${s.displayName} ${s.username} ${(s.classNames || []).join(' ')}`.toLowerCase().includes(q))
     : students
+  if (studentMasteryFilter === 'support') filtered = filtered.filter(s => (s.masteryPct || 0) < 60)
+  else if (studentMasteryFilter === 'ontrack') filtered = filtered.filter(s => (s.masteryPct || 0) >= 60)
   return `
     <div class="set-stack">
       ${platformBar}
@@ -845,7 +888,10 @@ function renderSchoolView(section) {
       <div class="app-card set-card">
         <div class="set-card-head">
           <div class="app-eyebrow set-label">${ms('school', 'ms-xs')} Enrolled Students (${filtered.length})</div>
-          ${students.length ? `<button type="button" class="chip-btn" id="admExportStudentsCsvBtn">${ms('download', 'ms-xs')} De-identified CSV</button>` : ''}
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${[['all', 'All'], ['support', 'Needs Support'], ['ontrack', 'On Track']].map(([k, l]) => `<button type="button" class="chip-btn ${studentMasteryFilter === k ? 'on' : ''}" data-stu-mfilt="${k}">${l}</button>`).join('')}
+            ${students.length ? `<button type="button" class="chip-btn" id="admExportStudentsCsvBtn">${ms('download', 'ms-xs')} CSV</button>` : ''}
+          </div>
         </div>
         <input class="app-input" id="admSchFilterInp" placeholder="Search students by name, @username, or class..." value="${escapeHtml(schoolFilterQuery)}">
         ${filtered.length ? `
@@ -1384,28 +1430,6 @@ function bindEvents(root) {
     }
   })
 
-  const roleTog = root.querySelector('#admRoleToggle')
-  if (roleTog) roleTog.onclick = async () => {
-    const nextRole = state.role === 'teacher' ? 'student' : 'teacher'
-    state.role = nextRole
-    roleTog.disabled = true
-    roleTog.textContent = nextRole === 'teacher' ? 'Switching to Teacher...' : 'Switching to Student...'
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
-    if (DB?.getUser?.()) {
-      try { await DB.pushUserState(state) } catch {}
-    }
-    window.location.href = nextRole === 'teacher' ? '/teacher' : '/app'
-  }
-  const distTog = root.querySelector('#admDistPlanTog')
-  if (distTog) distTog.onclick = async () => {
-    state.districtPlan = !state.districtPlan
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch {}
-    if (DB?.getUser?.()) {
-      try { await DB.pushUserState(state) } catch {}
-    }
-    render()
-    showToast(`District Plan: ${state.districtPlan ? 'ON' : 'OFF'}`)
-  }
   const runDbClean = async dryRun => {
     if (cleanDbBusy) return
     cleanDbBusy = true
@@ -1431,6 +1455,104 @@ function bindEvents(root) {
     }
     window.location.replace(`/admin?v=${Date.now()}`)
   }
+
+  const toggleAddSchBtn = root.querySelector('#admToggleAddSchBtn')
+  if (toggleAddSchBtn) toggleAddSchBtn.onclick = () => {
+    schoolAddOpen = !schoolAddOpen
+    if (!schoolAddOpen) { schoolAddQuery = ''; schoolAddResults = [] }
+    render()
+    if (schoolAddOpen) document.getElementById('admAddSchInp')?.focus()
+  }
+  const addSchInp = root.querySelector('#admAddSchInp')
+  if (addSchInp) addSchInp.oninput = async e => {
+    const q = e.target.value
+    const pos = e.target.selectionStart
+    schoolAddQuery = q
+    if (q.trim().length >= 2 && window.VOCABULUM_SCHOOLS?.searchSchools) {
+      try {
+        schoolAddResults = await window.VOCABULUM_SCHOOLS.searchSchools(q.trim())
+      } catch {
+        schoolAddResults = []
+      }
+    } else {
+      schoolAddResults = []
+    }
+    if (schoolAddQuery !== q) return
+    render()
+    const nextInp = document.getElementById('admAddSchInp')
+    if (nextInp) { nextInp.focus(); nextInp.setSelectionRange(pos, pos) }
+  }
+  const commitAddSchool = async rawName => {
+    const name = String(rawName || '').trim()
+    if (name.length < 2) return showToast('Enter a school name')
+    if (status.isPlatformAdmin) {
+      schoolLookup = name
+      schoolAddOpen = false
+      schoolAddQuery = ''
+      schoolAddResults = []
+      schoolFilterQuery = ''
+      schoolTeacherFilter = ''
+      confirmDeleteClassId = ''
+      loadTabData()
+      return
+    }
+    const res = await DB.callAdminConsole({ action: 'district-add-school', schoolName: name })
+    if (res?.error) return showToast(res.error)
+    if (Array.isArray(res?.managedSchools)) status.managedSchools = res.managedSchools
+    schoolLookup = name
+    schoolAddOpen = false
+    schoolAddQuery = ''
+    schoolAddResults = []
+    schoolFilterQuery = ''
+    schoolTeacherFilter = ''
+    confirmDeleteClassId = ''
+    pushSchoolAudit(`Added managed school: ${name}`)
+    showToast(`Added ${name}`)
+    loadTabData()
+  }
+  const addCustomSchBtn = root.querySelector('#admAddCustomSchBtn')
+  if (addCustomSchBtn) addCustomSchBtn.onclick = () => commitAddSchool(schoolAddQuery)
+  root.querySelectorAll('[data-add-found-sch]').forEach(btn => {
+    btn.onclick = () => commitAddSchool(btn.dataset.addFoundSch)
+  })
+  root.querySelectorAll('[data-pick-school]').forEach(btn => {
+    btn.onclick = () => {
+      schoolLookup = btn.dataset.pickSchool || ''
+      schoolFilterQuery = ''
+      schoolTeacherFilter = ''
+      confirmDeleteClassId = ''
+      loadTabData()
+    }
+  })
+  root.querySelectorAll('[data-rm-school]').forEach(btn => {
+    btn.onclick = async () => {
+      const name = btn.dataset.rmSchool || ''
+      if (!name) return
+      btn.disabled = true
+      const res = await DB.callAdminConsole({ action: 'district-remove-school', schoolName: name })
+      if (res?.error) { btn.disabled = false; return showToast(res.error) }
+      if (Array.isArray(res?.managedSchools)) {
+        status.managedSchools = res.managedSchools
+        if (schoolLookup.toLowerCase() === name.toLowerCase()) schoolLookup = res.managedSchools[0] || ''
+      }
+      pushSchoolAudit(`Removed managed school: ${name}`)
+      showToast(`Removed ${name}`)
+      loadTabData()
+    }
+  })
+  const copyEmailsBtn = root.querySelector('#admCopyTeacherEmailsBtn')
+  if (copyEmailsBtn) copyEmailsBtn.onclick = async () => {
+    const emails = (schoolOverview?.teachers || []).map(t => t.email).filter(Boolean)
+    if (!emails.length) return showToast('No teacher emails to copy')
+    try { await navigator.clipboard.writeText(emails.join(', ')) } catch {}
+    showToast(`Copied ${emails.length} teacher email${emails.length === 1 ? '' : 's'}`)
+  }
+  root.querySelectorAll('[data-cls-sfilt]').forEach(btn => {
+    btn.onclick = () => { classStatusFilter = btn.dataset.clsSfilt || 'all'; render() }
+  })
+  root.querySelectorAll('[data-stu-mfilt]').forEach(btn => {
+    btn.onclick = () => { studentMasteryFilter = btn.dataset.stuMfilt || 'all'; render() }
+  })
 
   const loadSchBtn = root.querySelector('#admSchoolLoadBtn')
   if (loadSchBtn) loadSchBtn.onclick = () => {

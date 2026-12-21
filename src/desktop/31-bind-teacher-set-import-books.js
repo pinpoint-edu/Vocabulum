@@ -307,6 +307,19 @@
     const n = document.getElementById('dkClsWordSearchInp')
     if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
   }
+  const dkCopyClsWordsBtn = shell.querySelector('#dkCopyClsWordsBtn')
+  if (dkCopyClsWordsBtn) dkCopyClsWordsBtn.onclick = async () => {
+    const q = dClsWordSearch.trim().toLowerCase()
+    const list = (state.customWords || []).filter(w => {
+      if (w.classId !== dOpenClassId) return false
+      if (!q) return true
+      return String(w.word || '').toLowerCase().includes(q) || String(w.def || '').toLowerCase().includes(q) || String(w.pos || '').toLowerCase().includes(q)
+    })
+    if (!list.length) return showToast('No words to copy')
+    const txt = list.map(w => `${w.word}${w.def ? ` - ${w.def}` : ''}`).join('\n')
+    try { await navigator.clipboard.writeText(txt) } catch {}
+    showToast(`Copied ${list.length} word${list.length === 1 ? '' : 's'} to clipboard`)
+  }
   const openAddClassWordModal = (defaultClsId = '') => {
     const tList = getTeacherClasses()
     if (!tList.length) return showToast('Create a class first')

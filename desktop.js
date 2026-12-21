@@ -535,7 +535,7 @@ function render() {
             <div class="app-card" style="display:flex;flex-direction:column;gap:10px">
               <div class="app-eyebrow set-label">${ms('speed', 'ms-xs')} Vocabulary Level</div>
               <div class="prof-info-row"><span class="k">Current Level</span><span class="v">${escapeHtml(state.profile.ageGroup || 'Intermediate')}</span></div>
-              <button class="app-btn" id="dkSetCalibBtn" style="width:100%">${ms('speed', 'ms-sm')} Take 30-Second Level Check</button>
+              <button class="app-btn" id="dkSetCalibBtn" style="width:100%">${ms('speed', 'ms-sm')} Placement Quiz</button>
             </div>
           </div>
 
@@ -1786,6 +1786,7 @@ function render() {
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                   <input class="app-input" id="dkClsWordSearchInp" value="${escapeHtml(dClsWordSearch)}" placeholder="Filter words..." style="width:210px;padding:7px 11px;font-size:13px">
+                  ${filteredClsWords.length ? `<button type="button" class="chip-btn" id="dkCopyClsWordsBtn" title="Copy word list">${ms('content_copy', 'ms-xs')} Copy Words</button>` : ''}
                   <button type="button" class="app-btn p" id="dkOpenAddClsWordModal" style="flex:none;padding:7px 13px;font-size:13px" title="Add Word">${ms('add', 'ms-sm')} Add Word</button>
                 </div>
               </div>
@@ -4530,6 +4531,19 @@ function render() {
     render()
     const n = document.getElementById('dkClsWordSearchInp')
     if (n) { n.focus(); n.selectionStart = n.selectionEnd = n.value.length }
+  }
+  const dkCopyClsWordsBtn = shell.querySelector('#dkCopyClsWordsBtn')
+  if (dkCopyClsWordsBtn) dkCopyClsWordsBtn.onclick = async () => {
+    const q = dClsWordSearch.trim().toLowerCase()
+    const list = (state.customWords || []).filter(w => {
+      if (w.classId !== dOpenClassId) return false
+      if (!q) return true
+      return String(w.word || '').toLowerCase().includes(q) || String(w.def || '').toLowerCase().includes(q) || String(w.pos || '').toLowerCase().includes(q)
+    })
+    if (!list.length) return showToast('No words to copy')
+    const txt = list.map(w => `${w.word}${w.def ? ` - ${w.def}` : ''}`).join('\n')
+    try { await navigator.clipboard.writeText(txt) } catch {}
+    showToast(`Copied ${list.length} word${list.length === 1 ? '' : 's'} to clipboard`)
   }
   const openAddClassWordModal = (defaultClsId = '') => {
     const tList = getTeacherClasses()
