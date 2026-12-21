@@ -904,9 +904,11 @@ async function signOut() {
 }
 
 async function pushUserState(state) {
+  if (state?.localOnlyGuest || state?.parentConsentPending) return { ok: false, skipped: true }
   const sb = await getClient()
   if (!sb || !currentUser) return { ok: false }
   try {
+    const isConsumer = state.accountOrigin === 'consumer'
     const payload = {
       user_id: currentUser.id,
       email: currentUser.email || '',
@@ -914,9 +916,9 @@ async function pushUserState(state) {
       last_name: state.profile?.lastName || '',
       username: state.profile?.username || '',
       role: state.role || 'student',
-      school: state.profile?.school || '',
-      age_group: state.profile?.ageGroup || 'High School',
-      state_json: state,
+      school: isConsumer ? '' : (state.profile?.school || ''),
+      age_group: state.profile?.ageGroup || 'Intermediate',
+      state_json: { ...state, accountOrigin: isConsumer ? 'consumer' : 'school_managed' },
       updated_at: new Date().toISOString()
     }
     const { error } = await sb.from('user_profiles').upsert(payload, { onConflict: 'user_id' })

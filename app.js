@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.3.0'
-const APP_BUILD = 'vocabulum-pwa-v240'
+const APP_VERSION = '1.3.1'
+const APP_BUILD = 'vocabulum-pwa-v241'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -3744,11 +3744,20 @@ function renderOnboarding() {
     return
   }
 
-  const totalSteps = 5
   const isTeacherRole = state.role === 'teacher'
+  const isIndividual = !isTeacherRole && state.accountOrigin === 'consumer'
+  const totalSteps = isIndividual ? 4 : 5
   const chosen = Array.isArray(state.profile.interests) ? state.profile.interests : []
   const chosenSubjects = Array.isArray(state.profile.subjects) ? state.profile.subjects : []
   const teacherStages = ['Elementary', 'Middle School', 'High School', 'College']
+  if (typeof window._obBirthMonth !== 'string') window._obBirthMonth = ''
+  if (typeof window._obBirthYear !== 'string') window._obBirthYear = ''
+  const nowD = new Date()
+  const obBM = Number(window._obBirthMonth || 0)
+  const obBY = /^\d{4}$/.test(window._obBirthYear.trim()) ? Number(window._obBirthYear) : 0
+  const obAgeReady = obBM >= 1 && obBM <= 12 && obBY >= 1900 && obBY <= nowD.getFullYear()
+  const obAge = obAgeReady ? (nowD.getFullYear() - obBY - (nowD.getMonth() + 1 < obBM ? 1 : 0)) : -1
+  const obUnder13 = isIndividual && obAgeReady && obAge < 13
   let bodyHtml = ''
 
   if (onboardStep === 0) {
@@ -3759,33 +3768,60 @@ function renderOnboarding() {
       </div>
       <div style="display:flex;flex-direction:column;gap:11px">
         <div>
-          <div class="app-pos" style="margin-bottom:5px">I AM A</div>
+          <div class="app-pos" style="margin-bottom:5px">ACCOUNT TYPE</div>
           <div class="app-seg">
-            <button class="${!isTeacherRole ? 'on' : ''}" data-obrole="student">${ms('school', 'ms-xs')}Student</button>
-            <button class="${isTeacherRole ? 'on' : ''}" data-obrole="teacher">${ms('co_present', 'ms-xs')}Teacher</button>
+            <button class="${!isTeacherRole && !isIndividual ? 'on' : ''}" data-obpathway="student">${ms('school', 'ms-xs')}Student</button>
+            <button class="${isTeacherRole ? 'on' : ''}" data-obpathway="teacher">${ms('co_present', 'ms-xs')}Teacher</button>
+            <button class="${isIndividual ? 'on' : ''}" data-obpathway="individual">${ms('person', 'ms-xs')}Individual</button>
           </div>
         </div>
-        <div class="name-row">
-          <div>
-            <div class="app-pos" style="margin-bottom:5px">FIRST NAME</div>
-            <input class="app-input" id="obFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
-          </div>
-          <div>
-            <div class="app-pos" style="margin-bottom:5px">LAST NAME</div>
-            <input class="app-input" id="obLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
-          </div>
-        </div>
-        <div>
-          <div class="app-pos" style="margin-bottom:5px">USERNAME (MAX 14)</div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <div class="at-input-wrap" style="flex:1">
-              <span>@</span>
-              <input id="obUsername" maxlength="14" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+        ${isIndividual ? `
+          <div style="display:flex;gap:8px;align-items:flex-end">
+            <div style="flex:1.2">
+              <div class="app-pos" style="margin-bottom:5px">BIRTH MONTH</div>
+              <select class="app-input" id="obBirthMonth">
+                <option value="">Month</option>
+                ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m, i) => `<option value="${i + 1}" ${window._obBirthMonth === String(i + 1) ? 'selected' : ''}>${m}</option>`).join('')}
+              </select>
             </div>
-            <button class="app-btn" id="obRandUser" style="flex:none;padding:0 12px;height:42px" aria-label="Randomize username">${ms('casino', 'ms-sm')}</button>
+            <div style="flex:1">
+              <div class="app-pos" style="margin-bottom:5px">BIRTH YEAR</div>
+              <input class="app-input" id="obBirthYear" inputmode="numeric" maxlength="4" placeholder="YYYY" value="${escapeHtml(window._obBirthYear)}">
+            </div>
           </div>
-          <div id="obUserStatus" class="app-pos" style="font-size:12px;margin-top:4px;min-height:16px"></div>
-        </div>
+        ` : ''}
+        ${obUnder13 ? `
+          <div class="app-card" style="background:var(--paper-2);display:flex;flex-direction:column;gap:8px;padding:12px">
+            <div class="serif" style="font-size:18px">Parent Permission Needed</div>
+            <div class="app-pos" style="font-size:12.5px;line-height:1.45">Learners under 13 outside of a school need parent permission for an account, or can practice locally with zero data saved.</div>
+            <input class="app-input" id="obParentEmail" type="email" placeholder="Parent or guardian email" value="${escapeHtml(state.parentConsentEmail || '')}">
+            <button type="button" class="app-btn p" id="obReqParentBtn" style="width:100%">Request Consent</button>
+            ${state.parentConsentPending ? `<div class="app-pos" style="color:var(--green);font-size:12px">Consent requested for ${escapeHtml(state.parentConsentEmail)}.</div>` : ''}
+            <button type="button" class="app-btn" id="obLocalOnlyBtn" style="width:100%">Practice Locally (No Account)</button>
+          </div>
+        ` : `
+          <div class="name-row">
+            <div>
+              <div class="app-pos" style="margin-bottom:5px">FIRST NAME</div>
+              <input class="app-input" id="obFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
+            </div>
+            <div>
+              <div class="app-pos" style="margin-bottom:5px">LAST NAME</div>
+              <input class="app-input" id="obLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
+            </div>
+          </div>
+          <div>
+            <div class="app-pos" style="margin-bottom:5px">USERNAME (MAX 14)</div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <div class="at-input-wrap" style="flex:1">
+                <span>@</span>
+                <input id="obUsername" maxlength="14" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+              </div>
+              <button class="app-btn" id="obRandUser" style="flex:none;padding:0 12px;height:42px" aria-label="Randomize username">${ms('casino', 'ms-sm')}</button>
+            </div>
+            <div id="obUserStatus" class="app-pos" style="font-size:12px;margin-top:4px;min-height:16px"></div>
+          </div>
+        `}
       </div>
     `
   } else if (onboardStep === 1) {
@@ -3821,7 +3857,7 @@ function renderOnboarding() {
         `).join('')}
       </div>
     `
-  } else if (onboardStep === 3) {
+  } else if (onboardStep === 3 && !isIndividual) {
     bodyHtml = `
       <div class="serif" style="font-size:28px;line-height:1.15">${isTeacherRole ? 'Where do you teach?' : 'Find your school'}</div>
       <p class="onboard-desc">${isTeacherRole ? 'Connect your school so students can see your school & classroom details.' : 'Connect your school to sync vocabulary with your class books, or skip to use Vocabulum on your own.'}</p>
@@ -3879,7 +3915,7 @@ function renderOnboarding() {
     <div class="onboard-body ${onboardStep === 0 || onboardStep === 2 ? 'top-aligned' : ''} ${stepChanged ? 'slide-swap' : ''}">${bodyHtml}</div>
     <div class="onboard-nav">
       <button class="app-btn" id="obBack">Back</button>
-      <button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : (onboardStep === 3 && !state.profile.school ? 'Skip' : 'Next')}</button>
+      ${!obUnder13 ? `<button class="app-btn p" id="obNext">${onboardStep === totalSteps - 1 ? 'Start' : (!isIndividual && onboardStep === 3 && !state.profile.school ? 'Skip' : 'Next')}</button>` : ''}
     </div>
   `
 
@@ -3933,13 +3969,57 @@ function renderOnboarding() {
   const obPlaceBtn = el.querySelector('#obPlaceQuizBtn')
   if (obPlaceBtn) obPlaceBtn.onclick = () => openLevelCalibrationModal(() => renderOnboarding())
 
-  el.querySelectorAll('[data-obrole]').forEach(btn => {
+  el.querySelectorAll('[data-obpathway]').forEach(btn => {
     btn.onclick = () => {
-      state.role = btn.dataset.obrole
+      const p = btn.dataset.obpathway
+      if (p === 'teacher') {
+        state.role = 'teacher'
+        state.accountOrigin = 'school_managed'
+      } else if (p === 'individual') {
+        state.role = 'student'
+        state.accountOrigin = 'consumer'
+        state.profile.school = ''
+        state.schoolConnected = false
+      } else {
+        state.role = 'student'
+        state.accountOrigin = 'school_managed'
+      }
       saveState()
       renderOnboarding()
     }
   })
+  const obBMel = el.querySelector('#obBirthMonth')
+  if (obBMel) obBMel.onchange = e => { window._obBirthMonth = e.target.value; renderOnboarding() }
+  const obBYel = el.querySelector('#obBirthYear')
+  if (obBYel) obBYel.oninput = e => {
+    window._obBirthYear = e.target.value.replace(/\D/g, '').slice(0, 4)
+    e.target.value = window._obBirthYear
+    if (window._obBirthYear.length === 4 || window._obBirthYear.length === 0) renderOnboarding()
+  }
+  const obReqP = el.querySelector('#obReqParentBtn')
+  if (obReqP) obReqP.onclick = () => {
+    const em = (el.querySelector('#obParentEmail')?.value || '').trim()
+    if (!em || !em.includes('@')) return showToast('Enter a valid parent email')
+    state.parentConsentEmail = em
+    state.parentConsentPending = true
+    saveState(); renderOnboarding()
+    showToast('Consent request saved')
+  }
+  const obLocBtn = el.querySelector('#obLocalOnlyBtn')
+  if (obLocBtn) obLocBtn.onclick = () => {
+    state.role = 'student'
+    state.accountOrigin = 'consumer'
+    state.localOnlyGuest = true
+    state.profile.firstName = ''
+    state.profile.lastName = ''
+    state.profile.username = ''
+    state.profile.school = ''
+    state.onboarded = true
+    saveState()
+    el.classList.remove('open')
+    renderAll()
+    showToast('Practicing locally (no data synced)')
+  }
   el.querySelectorAll('[data-obsubj]').forEach(btn => {
     btn.onclick = () => {
       toggleTeacherSubject(btn.dataset.obsubj)
@@ -3965,7 +4045,7 @@ function renderOnboarding() {
     }
   })
 
-  if (onboardStep === 3) {
+  if (onboardStep === 3 && !isIndividual) {
     bindSchoolPickerHandlers(el, () => renderOnboarding())
   }
   const nBtn = el.querySelector('#obNotifBtn')
@@ -3974,7 +4054,12 @@ function renderOnboarding() {
   el.querySelector('#obBack').onclick = () => {
     if (onboardStep > -1) { onboardStep--; renderOnboarding() }
   }
-  el.querySelector('#obNext').onclick = async () => {
+  const obNextBtn = el.querySelector('#obNext')
+  if (obNextBtn) obNextBtn.onclick = async () => {
+    if (onboardStep === 0 && isIndividual && !obAgeReady) {
+      showToast('Enter your birth month and year')
+      return
+    }
     if (onboardStep === 0 && state.profile.username) {
       const avail = await checkObUser(state.profile.username)
       if (!avail) {

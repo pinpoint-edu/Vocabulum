@@ -78,7 +78,7 @@ function render() {
               <li>${ms('sync', 'ms-xs')} Multi-class book syncing &amp; full-text curriculum reader</li>
               <li>${ms('download', 'ms-xs')} 1-click Google Classroom roster &amp; course import</li>
               <li>${ms('accessibility_new', 'ms-xs')} IEP/504 Accessibility (Dyslexia mode, text scale, 0.75x audio)</li>
-              <li>${ms('shield', 'ms-xs')} FERPA, COPPA &amp; 50-State student privacy compliant (zero ads)</li>
+              <li>${ms('shield', 'ms-xs')} COPPA, FERPA &amp; California SOPIPA/AB 1584 ready (zero ads, SDPC NDPA available)</li>
               <li>${ms('lock', 'ms-xs')} Shared Chromebook auto-lock, Passkeys &amp; Class Join Locks</li>
             </ul>
           </div>
@@ -149,7 +149,7 @@ function render() {
       </main>
 
       <footer class="dk-land-footer">
-        <span>© 2026 Vocabulum · FERPA, COPPA &amp; 50-State Student Privacy Compliant</span>
+        <span>© 2026 Vocabulum · COPPA, FERPA &amp; California Privacy Ready</span>
         <div style="display:flex;gap:16px">
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>

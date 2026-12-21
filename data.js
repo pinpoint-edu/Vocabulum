@@ -397,6 +397,10 @@ const LEVEL_WORDS = {
 const DEFAULT_STATE = {
   onboarded: false,
   role: 'student',
+  accountOrigin: 'school_managed',
+  localOnlyGuest: false,
+  parentConsentPending: false,
+  parentConsentEmail: '',
   tab: 'home',
   theme: 'system',
   appIcon: 'mesa',

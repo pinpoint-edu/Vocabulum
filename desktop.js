@@ -5361,50 +5361,93 @@ function renderDesktopEntry(shell) {
     `
   } else {
     const isTeacherRole = state.role === 'teacher'
-    const steps = isTeacherRole ? ['Profile', 'Level & Subjects', 'Your School'] : ['Profile', 'Level & Interests', 'School']
+    const isIndividual = !isTeacherRole && state.accountOrigin === 'consumer'
+    const steps = isTeacherRole
+      ? ['Profile', 'Level & Subjects', 'School']
+      : (isIndividual ? ['Profile', 'Level & Interests'] : ['Profile', 'Level & Interests', 'School'])
+    const maxStep = steps.length - 1
+    if (dSetupStep > maxStep) dSetupStep = maxStep
     const teacherStages = ['Elementary', 'Middle School', 'High School', 'College']
     const chosenSubjects = Array.isArray(state.profile.subjects) ? state.profile.subjects : []
     const TEACHER_SUBJECTS = deps.TEACHER_SUBJECTS || []
+    const nowD = new Date()
+    const bM = Number(dBirthMonth || 0)
+    const bY = /^\d{4}$/.test(String(dBirthYear || '').trim()) ? Number(dBirthYear) : 0
+    const ageReady = bM >= 1 && bM <= 12 && bY >= 1900 && bY <= nowD.getFullYear()
+    const calcAge = ageReady ? (nowD.getFullYear() - bY - (nowD.getMonth() + 1 < bM ? 1 : 0)) : -1
+    const isUnder13Consumer = isIndividual && ageReady && calcAge < 13
     let stepPanel = ''
     if (dSetupStep === 0) {
       stepPanel = `
         <div class="dk-ob-head">
           <h2 class="serif" style="font-size:32px;margin:0">Tell us about you</h2>
-          <div class="app-pos" style="font-size:14px">Your username is generated automatically from your name (up to 14 letters &amp; numbers).</div>
+          <div class="app-pos" style="font-size:14px">${isIndividual ? 'Individual account (not connected to a school or district).' : 'School account covered by your school or district.'}</div>
         </div>
-        <div class="dk-ob-grid-2">
-          <div style="display:flex;flex-direction:column;gap:14px">
-            <div>
-              <div class="app-pos" style="margin-bottom:6px">ROLE</div>
-              <div class="app-seg">
-                <button class="${state.role !== 'teacher' ? 'on' : ''}" data-dk-role="student">${ms('school', 'ms-xs')}Student</button>
-                <button class="${state.role === 'teacher' ? 'on' : ''}" data-dk-role="teacher">${ms('co_present', 'ms-xs')}Teacher</button>
-              </div>
-            </div>
-            <div class="name-row">
-              <div>
-                <div class="app-pos" style="margin-bottom:6px">FIRST NAME</div>
-                <input class="app-input" id="dkObFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
-              </div>
-              <div>
-                <div class="app-pos" style="margin-bottom:6px">LAST NAME</div>
-                <input class="app-input" id="dkObLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
-              </div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div>
+            <div class="app-pos" style="margin-bottom:6px">ACCOUNT TYPE</div>
+            <div class="app-seg">
+              <button class="${!isTeacherRole && !isIndividual ? 'on' : ''}" data-dk-pathway="student">${ms('school', 'ms-xs')}Student</button>
+              <button class="${isTeacherRole ? 'on' : ''}" data-dk-pathway="teacher">${ms('co_present', 'ms-xs')}Teacher</button>
+              <button class="${isIndividual ? 'on' : ''}" data-dk-pathway="individual">${ms('person', 'ms-xs')}Individual</button>
             </div>
           </div>
-          <div style="display:flex;flex-direction:column;gap:10px;justify-content:flex-end">
-            <div>
-              <div class="app-pos" style="margin-bottom:6px">USERNAME (MAX 14 · ALPHANUMERIC)</div>
-              <div style="display:flex;gap:8px;align-items:center">
-                <div class="at-input-wrap" style="flex:1">
-                  <span>@</span>
-                  <input id="dkObUser" maxlength="14" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+          ${isIndividual ? `
+            <div style="display:flex;gap:10px;max-width:420px;align-items:flex-end">
+              <div style="flex:1.2">
+                <div class="app-pos" style="margin-bottom:6px">BIRTH MONTH</div>
+                <select class="app-input" id="dkObBirthMonth">
+                  <option value="">Month</option>
+                  ${['January','February','March','April','May','June','July','August','September','October','November','December'].map((m, i) => `<option value="${i + 1}" ${String(dBirthMonth) === String(i + 1) ? 'selected' : ''}>${m}</option>`).join('')}
+                </select>
+              </div>
+              <div style="flex:1">
+                <div class="app-pos" style="margin-bottom:6px">BIRTH YEAR</div>
+                <input class="app-input" id="dkObBirthYear" inputmode="numeric" maxlength="4" placeholder="YYYY" value="${escapeHtml(dBirthYear)}">
+              </div>
+            </div>
+          ` : ''}
+          ${isUnder13Consumer ? `
+            <div class="app-card" style="background:var(--paper-2);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px;padding:16px">
+              <div class="serif" style="font-size:20px">Parent or Guardian Permission Needed</div>
+              <div class="app-pos" style="font-size:13px;line-height:1.5">Under COPPA, learners under 13 outside of a school need a parent or guardian's consent before creating an account. You can request consent below or practice locally with zero personal data saved.</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input class="app-input" id="dkParentEmailInp" type="email" placeholder="Parent or guardian email" value="${escapeHtml(state.parentConsentEmail || '')}" style="flex:1;min-width:210px">
+                <button type="button" class="app-btn p" id="dkReqParentBtn" style="flex:none;padding:9px 16px">Request Consent</button>
+              </div>
+              ${state.parentConsentPending ? `<div class="app-pos" style="color:var(--green);font-size:12.5px">Consent request recorded for <b>${escapeHtml(state.parentConsentEmail)}</b>. Cloud sync stays paused until verified.</div>` : ''}
+              <div style="display:flex;align-items:center;gap:10px;padding-top:6px;border-top:1px solid var(--line);flex-wrap:wrap">
+                <button type="button" class="app-btn" id="dkLocalOnlyBtn" style="flex:none;padding:9px 16px">Practice Locally (No Account)</button>
+                <span class="app-pos" style="font-size:12px">Saves progress only on this device. Zero personal data sent.</span>
+              </div>
+            </div>
+          ` : `
+            <div class="dk-ob-grid-2">
+              <div class="name-row">
+                <div>
+                  <div class="app-pos" style="margin-bottom:6px">FIRST NAME</div>
+                  <input class="app-input" id="dkObFirst" placeholder="First" value="${escapeHtml(state.profile.firstName || '')}">
                 </div>
-                <button class="app-btn" id="dkObRandUser" style="flex:none;padding:0 14px;height:44px" title="Randomize username">${ms('casino', 'ms-sm')} Randomize</button>
+                <div>
+                  <div class="app-pos" style="margin-bottom:6px">LAST NAME</div>
+                  <input class="app-input" id="dkObLast" placeholder="Last" value="${escapeHtml(state.profile.lastName || '')}">
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px;justify-content:flex-end">
+                <div>
+                  <div class="app-pos" style="margin-bottom:6px">USERNAME (MAX 14 · ALPHANUMERIC)</div>
+                  <div style="display:flex;gap:8px;align-items:center">
+                    <div class="at-input-wrap" style="flex:1">
+                      <span>@</span>
+                      <input id="dkObUser" maxlength="14" placeholder="username" value="${escapeHtml(state.profile.username || '')}">
+                    </div>
+                    <button class="app-btn" id="dkObRandUser" style="flex:none;padding:0 14px;height:44px" title="Randomize username">${ms('casino', 'ms-sm')} Randomize</button>
+                  </div>
+                </div>
+                <div id="dkObUserStatus" class="app-pos" style="font-size:12px;min-height:16px">First initial + last name + number, or type your own.</div>
               </div>
             </div>
-            <div id="dkObUserStatus" class="app-pos" style="font-size:12px;min-height:16px">First initial + last name + number, or type your own.</div>
-          </div>
+          `}
         </div>
       `
     } else if (dSetupStep === 1) {
@@ -5487,7 +5530,7 @@ function renderDesktopEntry(shell) {
           ${stepPanel}
           <div class="dk-ob-foot">
             <button class="app-btn" id="dkObBack" style="flex:none;padding:11px 22px">${dSetupStep === 0 ? '← Sign In' : 'Back'}</button>
-            <button class="app-btn p" id="dkObNext" style="flex:none;padding:11px 26px">${dSetupStep === 2 ? (state.profile.school ? 'Launch Vocabulum →' : 'Skip & Launch →') : 'Continue →'}</button>
+            ${!isUnder13Consumer ? `<button class="app-btn p" id="dkObNext" style="flex:none;padding:11px 26px">${dSetupStep === maxStep ? (isIndividual || state.profile.school ? 'Launch Vocabulum →' : 'Skip & Launch →') : 'Continue →'}</button>` : ''}
           </div>
         </div>
       </div>
@@ -5507,7 +5550,7 @@ function renderDesktopEntry(shell) {
       </header>
       ${bodyContent}
       <footer class="dk-land-footer">
-        <span>© 2026 Vocabulum · FERPA, COPPA &amp; 50-State Student Privacy Compliant</span>
+        <span>© 2026 Vocabulum · COPPA, FERPA &amp; California Privacy Ready</span>
         <div style="display:flex;gap:16px">
           <a href="/privacy" id="dkFootPrivacy">Privacy Policy</a>
           <a href="/terms" id="dkFootTerms">Terms of Service</a>
@@ -5706,9 +5749,57 @@ function renderDesktopEntry(shell) {
       dEntryMode = 'home'; dForceEntry = false; pushDesktopUrl('/'); render()
     }
   } else {
-    shell.querySelectorAll('[data-dk-role]').forEach(b => {
-      b.onclick = () => { state.role = b.dataset.dkRole; saveState(); render() }
+    shell.querySelectorAll('[data-dk-pathway]').forEach(b => {
+      b.onclick = () => {
+        const p = b.dataset.dkPathway
+        if (p === 'teacher') {
+          state.role = 'teacher'
+          state.accountOrigin = 'school_managed'
+        } else if (p === 'individual') {
+          state.role = 'student'
+          state.accountOrigin = 'consumer'
+          state.profile.school = ''
+          state.schoolConnected = false
+        } else {
+          state.role = 'student'
+          state.accountOrigin = 'school_managed'
+        }
+        saveState(); render()
+      }
     })
+    const bmSel = shell.querySelector('#dkObBirthMonth')
+    if (bmSel) bmSel.onchange = e => { dBirthMonth = e.target.value; render() }
+    const byInp = shell.querySelector('#dkObBirthYear')
+    if (byInp) byInp.oninput = e => {
+      dBirthYear = e.target.value.replace(/\D/g, '').slice(0, 4)
+      e.target.value = dBirthYear
+      if (dBirthYear.length === 4 || dBirthYear.length === 0) render()
+    }
+    const reqParBtn = shell.querySelector('#dkReqParentBtn')
+    if (reqParBtn) reqParBtn.onclick = () => {
+      const em = (shell.querySelector('#dkParentEmailInp')?.value || '').trim()
+      if (!em || !em.includes('@')) return showToast('Enter a valid parent email')
+      state.parentConsentEmail = em
+      state.parentConsentPending = true
+      saveState(); render()
+      showToast('Parental consent request saved')
+    }
+    const localOnlyBtn = shell.querySelector('#dkLocalOnlyBtn')
+    if (localOnlyBtn) localOnlyBtn.onclick = () => {
+      state.role = 'student'
+      state.accountOrigin = 'consumer'
+      state.localOnlyGuest = true
+      state.profile.firstName = ''
+      state.profile.lastName = ''
+      state.profile.username = ''
+      state.profile.school = ''
+      state.onboarded = true
+      dForceEntry = false
+      saveState()
+      pushDesktopUrl('/app')
+      renderAll()
+      showToast('Practicing locally (no data synced)')
+    }
     const uStatus = shell.querySelector('#dkObUserStatus')
     let dkUserTimer = null
     const checkDkUser = async (val) => {
@@ -5796,7 +5887,17 @@ function renderDesktopEntry(shell) {
       if (dSetupStep === 0) { dEntryMode = 'login'; pushDesktopUrl('/login'); render() }
       else { dSetupStep--; render() }
     }
-    shell.querySelector('#dkObNext').onclick = async () => {
+    const dkNextBtn = shell.querySelector('#dkObNext')
+    if (dkNextBtn) dkNextBtn.onclick = async () => {
+      const isInd = state.role !== 'teacher' && state.accountOrigin === 'consumer'
+      const lastStep = isInd ? 1 : 2
+      if (dSetupStep === 0 && isInd) {
+        const m = Number(dBirthMonth || 0)
+        const y = /^\d{4}$/.test(String(dBirthYear || '').trim()) ? Number(dBirthYear) : 0
+        if (m < 1 || m > 12 || y < 1900 || y > new Date().getFullYear()) {
+          return showToast('Enter your birth month and year')
+        }
+      }
       if (dSetupStep === 0 && state.profile.username) {
         const avail = await checkDkUser(state.profile.username)
         if (!avail) {
@@ -5804,11 +5905,11 @@ function renderDesktopEntry(shell) {
           return
         }
       }
-      if (dSetupStep < 2) { dSetupStep++; render() }
+      if (dSetupStep < lastStep) { dSetupStep++; render() }
       else {
         state.onboarded = true; dForceEntry = false; saveState()
         pushDesktopUrl(state.role === 'teacher' ? '/teacher' : '/app')
-        if (DB?.getUser()) DB.pushUserState(state)
+        if (DB?.getUser() && !state.localOnlyGuest && !state.parentConsentPending) DB.pushUserState(state)
         renderAll()
       }
     }
@@ -5816,6 +5917,8 @@ function renderDesktopEntry(shell) {
 }
 
 let dPrefillLoginEmail = ''
+let dBirthMonth = ''
+let dBirthYear = ''
 
 function openAccountSwitcherPopover(anchorBtn) {
   const existing = document.getElementById('acctPopMenu')
