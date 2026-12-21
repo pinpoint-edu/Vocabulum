@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.4.22'
-const APP_BUILD = 'vocabulum-pwa-v270'
+const APP_VERSION = '1.4.23'
+const APP_BUILD = 'vocabulum-pwa-v271'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -599,15 +599,23 @@ function renderAboutTab() {
           </div>
         </div>
 
-        <div class="app-card set-card" style="justify-content:center">
-          <div class="app-eyebrow set-label">${ms('verified', 'ms-xs')} Vocabulum</div>
-          <div class="app-pos" style="line-height:1.5">Free for teachers and students, with zero ads.</div>
+        <div class="app-card set-card">
+          <div class="app-eyebrow set-label">${ms('gavel', 'ms-xs')} Legal</div>
+          <div class="qs-list">
+            <a class="qs-row" href="/privacy" style="text-decoration:none">
+              <span class="qs-row-l">${ms('shield', 'ms-sm')} <span><b>Privacy Policy</b><small>Data handling, COPPA &amp; FERPA</small></span></span>
+              ${ms('chevron_right', 'ms-sm ms-mute')}
+            </a>
+            <a class="qs-row" href="/terms" style="text-decoration:none">
+              <span class="qs-row-l">${ms('gavel', 'ms-sm')} <span><b>Terms of Service</b><small>School &amp; individual terms</small></span></span>
+              ${ms('chevron_right', 'ms-sm ms-mute')}
+            </a>
+            <a class="qs-row" href="/about" style="text-decoration:none">
+              <span class="qs-row-l">${ms('info', 'ms-sm')} <span><b>About Us</b><small>Operator &amp; legal notice</small></span></span>
+              ${ms('chevron_right', 'ms-sm ms-mute')}
+            </a>
+          </div>
         </div>
-      </div>
-
-      <div class="set-about-legal-row">
-        <button type="button" class="app-btn set-legal-sm-btn" data-set-legal="privacy">${ms('shield', 'ms-xs')} Privacy Policy</button>
-        <button type="button" class="app-btn set-legal-sm-btn" data-set-legal="terms">${ms('gavel', 'ms-xs')} Terms of Service</button>
       </div>
     </div>
   `
@@ -617,6 +625,7 @@ function render() {
   applyTheme()
   const root = document.getElementById('settingsPageRoot')
   if (!root) return
+  const prevScroll = !legalView ? (root.querySelector('#setScrollMain')?.scrollTop || 0) : 0
   const isDesk = isDesktopLayout()
   lastIsDesk = isDesk
   document.body.classList.toggle('desktop-mode', isDesk)
@@ -815,6 +824,10 @@ function render() {
   }
 
   bindEvents(root)
+  if (!legalView && prevScroll > 0) {
+    const nextScroller = root.querySelector('#setScrollMain')
+    if (nextScroller) nextScroller.scrollTop = prevScroll
+  }
 }
 
 function setActiveTabHighlight(root, id) {
