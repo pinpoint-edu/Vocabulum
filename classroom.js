@@ -255,7 +255,7 @@ async function createCourse(token, { name, section = '', room = '', descriptionH
   const payload = {
     name: String(name || 'Untitled Class').trim(),
     ownerId: 'me',
-    courseState: 'ACTIVE'
+    courseState: 'PROVISIONED'
   }
   if (section) payload.section = String(section).trim()
   if (room) payload.room = String(room).trim()

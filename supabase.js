@@ -221,7 +221,7 @@ async function connectGoogleClassroom() {
   const sb = await getClient()
   if (!sb) return { error: 'Offline (cannot reach Supabase).' }
   const isVercelPreview = /^getvocabulum-.*\.vercel\.app$/i.test(window.location.hostname)
-  const redirectTo = isVercelPreview ? `${PROD_ORIGIN}/teacher` : (window.location.origin + window.location.pathname)
+  const redirectTo = isVercelPreview ? `${PROD_ORIGIN}/teacher` : `${window.location.origin}/teacher`
   try { sessionStorage.setItem('vocabulum_gc_pending', '1') } catch {}
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google',

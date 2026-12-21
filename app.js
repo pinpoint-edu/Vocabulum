@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.1'
-const APP_BUILD = 'vocabulum-pwa-v249'
+const APP_VERSION = '1.4.2'
+const APP_BUILD = 'vocabulum-pwa-v250'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -6510,25 +6510,38 @@ function openAddClassWizard() {
         units: [{ id: 'unit-general', name: 'General', active: true }],
         syncedWith: state.districtPlan ? [...draft.linkedIds] : []
       }
+      let gcToastMsg = ''
       if (draft.createInGc && GC?.createCourse) {
         const token = DB?.getGoogleToken?.()
-        if (token) {
-          const gcRes = await GC.createCourse(token, {
-            name: newCls.name,
-            section: newCls.period,
-            room: newCls.room,
-            descriptionHeading: newCls.subject
-          })
-          if (gcRes?.ok && gcRes.course?.id) {
-            newCls.gcCourseId = gcRes.course.id
-            newCls.gcLink = gcRes.course.alternateLink || ''
-            if (gcRes.course.enrollmentCode) newCls.joinCode = gcRes.course.enrollmentCode.toUpperCase()
-            newCls.gcSyncedAt = Date.now()
-          } else if (gcRes?.error) {
-            showToast(`Created locally (Google Classroom: ${gcRes.error})`)
-          }
-        } else {
-          showToast('Created locally (connect Google Classroom to sync)')
+        if (!token) {
+          saveClsDraft()
+          showToast('Connecting Google Classroom to create course...')
+          DB?.connectGoogleClassroom?.()
+          return
+        }
+        const nextBtn = content.querySelector('#wizNextBtn')
+        if (nextBtn) { nextBtn.disabled = true; nextBtn.textContent = 'Creating in Classroom...' }
+        const gcRes = await GC.createCourse(token, {
+          name: newCls.name,
+          section: newCls.period,
+          room: newCls.room,
+          descriptionHeading: newCls.subject
+        })
+        if (gcRes?.needsAuth) {
+          DB?.clearGoogleToken?.()
+          saveClsDraft()
+          showToast('Re-authorize Google Classroom to create courses...')
+          DB?.connectGoogleClassroom?.()
+          return
+        }
+        if (gcRes?.ok && gcRes.course?.id) {
+          newCls.gcCourseId = gcRes.course.id
+          newCls.gcLink = gcRes.course.alternateLink || ''
+          if (gcRes.course.enrollmentCode) newCls.joinCode = gcRes.course.enrollmentCode.toUpperCase()
+          newCls.gcSyncedAt = Date.now()
+          gcToastMsg = `Created ${newCls.name} in Vocabulum & Google Classroom`
+        } else if (gcRes?.error) {
+          gcToastMsg = `Created locally (Google Classroom: ${gcRes.error})`
         }
       }
       const nextList = [...getTeacherClasses(), newCls]
@@ -6545,7 +6558,7 @@ function openAddClassWizard() {
       syncPublishedTeacherClasses([newCls])
       closeSheet()
       renderAll()
-      showToast(`Created ${newCls.name}`)
+      showToast(gcToastMsg || `Created ${newCls.name}`)
     }
   }
 
