@@ -1054,8 +1054,8 @@ function render() {
   }
 
   const inboxCnt = (mailData.received || []).length
-  const reportCnt = (reportsData || []).filter(r => r.status !== 'resolved').length
-  const reqCnt = (districtData?.requests || []).filter(r => r.status === 'pending').length
+  const reportCnt = (exampleReports || []).filter(r => r.status !== 'resolved').length
+  const reqCnt = (districtAdmins || []).filter(r => r.status === 'pending').length
 
   const tabs = status.isPlatformAdmin ? [
     { id: 'mail', icon: 'mail', label: 'Mail Center', badge: inboxCnt ? `${inboxCnt}` : '' },

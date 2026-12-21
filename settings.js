@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.4.21'
-const APP_BUILD = 'vocabulum-pwa-v269'
+const APP_VERSION = '1.4.22'
+const APP_BUILD = 'vocabulum-pwa-v270'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -663,7 +663,6 @@ function render() {
     const html = legalView === 'terms'
       ? (LEGAL?.getTermsOfServiceHtml?.() || '')
       : (legalView === 'about' ? (LEGAL?.getAboutUsHtml?.() || '') : (LEGAL?.getPrivacyPolicyHtml?.() || ''))
-    const lTitle = legalView === 'terms' ? 'Terms of Service' : (legalView === 'about' ? 'About Us' : 'Privacy Policy')
     bodyHtml = `
       <div class="dk-top" style="flex-wrap:wrap;gap:10px">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -679,20 +678,28 @@ function render() {
       </div>
       <div style="padding:8px 0 24px">${html}</div>
     `
-  } else if (activeTab === 'account') {
-    bodyHtml = renderAccountTab(user)
-  } else if (activeTab === 'auth') {
-    bodyHtml = renderAuthTab(user)
-  } else if (activeTab === 'personalization') {
-    bodyHtml = renderPersonalizationTab(isDesk, isTeacher, chosenIds)
-  } else if (activeTab === 'accessibility') {
-    bodyHtml = renderAccessibilityTab()
-  } else if (activeTab === 'notifications') {
-    bodyHtml = renderNotificationsTab(perm)
-  } else if (activeTab === 'classes') {
-    bodyHtml = renderClassesTab(isTeacher)
   } else {
-    bodyHtml = renderAboutTab()
+    const sections = [
+      { id: 'account', label: 'Account & Profile', html: renderAccountTab(user) },
+      { id: 'auth', label: 'Sign-In & Security', html: renderAuthTab(user) },
+      { id: 'personalization', label: 'Appearance & Study', html: renderPersonalizationTab(isDesk, isTeacher, chosenIds) },
+      { id: 'accessibility', label: 'Accessibility & Audio', html: renderAccessibilityTab() },
+      { id: 'notifications', label: 'Alerts & Reminders', html: renderNotificationsTab(perm) },
+      { id: 'classes', label: 'Offline Packs', html: renderClassesTab(isTeacher) },
+      { id: 'about', label: 'About Vocabulum', html: renderAboutTab() }
+    ]
+    bodyHtml = `
+      <div class="set-all-sections">
+        ${sections.map((sec, i) => `
+          <section class="set-sec ${i > 0 ? 'has-sep' : ''}" id="setSec-${sec.id}" data-set-sec="${sec.id}">
+            <div class="set-sec-head">
+              <h2 class="serif">${sec.label}</h2>
+            </div>
+            ${sec.html}
+          </section>
+        `).join('')}
+      </div>
+    `
   }
 
   const legalFooterHtml = !legalView ? `
@@ -752,13 +759,13 @@ function render() {
             </div>
           </div>
         </aside>
-        <main class="dk-main">
-          <div class="dk-inner set-desk-inner dk-nav-enter">
+        <main class="dk-main" id="setScrollMain">
+          <div class="dk-inner set-desk-inner">
             ${!legalView ? `
               <div class="dk-top set-desk-top">
                 <div>
-                  <div class="app-eyebrow">${eyebrow}</div>
-                  <h1 class="dk-h1">${title}</h1>
+                  <div class="app-eyebrow">Preferences</div>
+                  <h1 class="dk-h1">Settings</h1>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px">
                   <span class="app-pill" style="font-size:11px">v${APP_VERSION}</span>
@@ -773,94 +780,35 @@ function render() {
       </div>
     `
   } else {
-    const themeLabel = (state.theme || 'system').replace(/^./, c => c.toUpperCase())
-    const iconLabel = (APP_ICONS.find(i => i.id === (state.appIcon || 'mesa')) || APP_ICONS[0]).label
-    const mobAvatar = state.profile.avatar
-      ? `<img src="${escapeHtml(state.profile.avatar)}" alt="" class="set-avatar-img" style="width:48px;height:48px;border-radius:15px">`
-      : `<div class="set-avatar-fallback" style="width:48px;height:48px;border-radius:15px;font-size:17px">${escapeHtml(getInitials())}</div>`
-    const roleLbl = adminStatus.isPlatformAdmin ? 'Owner' : (adminStatus.isDistrictAdmin ? 'School Admin' : (isTeacher ? 'Teacher' : 'Student'))
-
-    if (!legalView && !mobSection) {
+    if (legalView) {
       root.innerHTML = `
-        <div class="mob-set-shell">
+        <div class="mob-set-shell" id="setScrollMain">
           <div class="mob-set-head">
-            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} App</a>
-            <div class="app-brand" style="font-size:20px">Settings</div>
-            <span style="width:54px"></span>
+            <button type="button" class="detail-back" id="mobSetBackList" style="margin:0">${ms('arrow_back', 'ms-sm')} Settings</button>
+            <div class="app-brand" style="font-size:19px">${legalView === 'terms' ? 'Terms' : (legalView === 'about' ? 'About Us' : 'Privacy')}</div>
+            <span style="width:62px"></span>
           </div>
-
-          <button type="button" class="mob-set-prof-row" data-mob-sec="account">
-            ${mobAvatar}
-            <div style="min-width:0;flex:1;text-align:left">
-              <div style="display:flex;align-items:center;gap:6px">
-                <span class="serif" style="font-size:18px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(getDisplayName())}</span>
-                <span class="app-pill" style="font-size:10px;padding:2px 7px">${escapeHtml(roleLbl)}</span>
-              </div>
-              <div class="app-pos" style="font-size:12px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${user ? escapeHtml(user.email || `@${state.profile.username || 'account'}`) : 'Not signed in'}</div>
-            </div>
-            <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
-          </button>
-
-          ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin) ? `
-            <div class="mob-set-group">
-              <a class="mob-set-row" href="/admin" style="text-decoration:none">
-                <span class="mob-set-ic accent">${ms('admin_panel_settings', 'ms-sm')}</span>
-                <span class="mob-set-txt"><b>${adminStatus.isPlatformAdmin ? 'Owner Admin Console' : 'School Admin'}</b><small>${adminStatus.isPlatformAdmin ? 'Mail, Reports, Districts & Dev' : escapeHtml(adminStatus.districtSchool || 'School overview')}</small></span>
-                <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
-              </a>
-            </div>
-          ` : ''}
-
-          <div class="mob-set-group">
-            <button type="button" class="mob-set-row" data-mob-sec="auth">
-              <span class="mob-set-ic">${ms('passkey', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Security</b><small>Google, Passkeys, Sessions</small></span>
-              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
-            </button>
-            <button type="button" class="mob-set-row" data-mob-sec="personalization">
-              <span class="mob-set-ic">${ms('palette', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Appearance</b><small>${escapeHtml(iconLabel)} · ${escapeHtml(themeLabel)}</small></span>
-              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
-            </button>
-            <button type="button" class="mob-set-row" data-mob-sec="accessibility">
-              <span class="mob-set-ic">${ms('accessibility_new', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Accessibility</b><small>Dyslexia, Text size, Slow audio</small></span>
-              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
-            </button>
-            <button type="button" class="mob-set-row" data-mob-sec="notifications">
-              <span class="mob-set-ic">${ms('notifications_active', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Alerts</b><small>Push ${escapeHtml(perm)}</small></span>
-              ${activeRemCount ? `<span class="set-nav-badge">${activeRemCount}</span>` : ''}
-              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
-            </button>
-            <button type="button" class="mob-set-row" data-mob-sec="classes">
-              <span class="mob-set-ic">${ms('download', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>Offline</b><small>Saved audio &amp; sets</small></span>
-              ${offlinePacks.length ? `<span class="set-nav-badge">${offlinePacks.length}</span>` : ''}
-              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
-            </button>
-          </div>
-
-          <div class="mob-set-group">
-            <button type="button" class="mob-set-row" data-mob-sec="about">
-              <span class="mob-set-ic">${ms('info', 'ms-sm')}</span>
-              <span class="mob-set-txt"><b>About</b><small>Vocabulum v${APP_VERSION}</small></span>
-              ${updateAvailable ? `<span class="set-nav-badge accent">Update</span>` : ''}
-              <span class="mob-set-chev">${ms('chevron_right', 'ms-sm')}</span>
-            </button>
-          </div>
-          ${legalFooterHtml}
+          <div class="mob-set-body dk-nav-enter">${bodyHtml}</div>
         </div>
       `
     } else {
       root.innerHTML = `
-        <div class="mob-set-shell">
+        <div class="mob-set-shell" id="setScrollMain">
           <div class="mob-set-head">
-            <button type="button" class="detail-back" id="mobSetBackList" style="margin:0">${ms('arrow_back', 'ms-sm')} Settings</button>
-            <div class="app-brand" style="font-size:19px">${legalView ? (legalView === 'terms' ? 'Terms' : (legalView === 'about' ? 'About Us' : 'Privacy')) : escapeHtml(eyebrow)}</div>
-            <span style="width:62px"></span>
+            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} App</a>
+            <div class="app-brand" style="font-size:20px">Settings</div>
+            ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin)
+              ? `<a class="gear-btn" href="/admin" style="width:34px;height:34px;text-decoration:none;color:var(--red)" aria-label="Admin Console">${ms('admin_panel_settings', 'ms-sm')}</a>`
+              : `<span style="width:54px"></span>`}
           </div>
-          <div class="mob-set-body dk-nav-enter">${bodyHtml}${legalFooterHtml}</div>
+          <div class="mob-set-tabs" id="mobSetTabsBar">
+            ${setTabs.map(t => `
+              <button type="button" class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">
+                ${ms(t.icon, 'ms-xs')} ${t.label}
+              </button>
+            `).join('')}
+          </div>
+          <div class="mob-set-body">${bodyHtml}${legalFooterHtml}</div>
         </div>
       `
     }
@@ -869,31 +817,61 @@ function render() {
   bindEvents(root)
 }
 
+function setActiveTabHighlight(root, id) {
+  activeTab = id
+  root.querySelectorAll('[data-tab]').forEach(btn => {
+    const on = btn.dataset.tab === id
+    btn.classList.toggle('on', on)
+    if (on && btn.closest('#mobSetTabsBar')) {
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
+    }
+  })
+}
+
+function scrollToSettingsSection(root, id, behavior = 'smooth') {
+  const sec = root.querySelector(`#setSec-${id}`)
+  if (!sec) return
+  setActiveTabHighlight(root, id)
+  sec.scrollIntoView({ behavior, block: 'start' })
+}
+
 function bindEvents(root) {
   root.querySelectorAll('[data-tab]').forEach(btn => {
     btn.onclick = () => {
-      legalView = ''
-      activeTab = btn.dataset.tab
-      mobSection = activeTab
-      history.replaceState(null, '', `/settings?tab=${activeTab}`)
-      render()
-      if (activeTab === 'auth' && !authState.loaded) refreshAuthMethods()
+      const id = btn.dataset.tab
+      activeTab = id
+      mobSection = id
+      history.replaceState(null, '', `/settings?tab=${id}`)
+      if (legalView) {
+        legalView = ''
+        render()
+        requestAnimationFrame(() => scrollToSettingsSection(root, id, 'auto'))
+        return
+      }
+      scrollToSettingsSection(root, id, 'smooth')
     }
   })
-  root.querySelectorAll('[data-mob-sec]').forEach(btn => {
-    btn.onclick = () => {
-      legalView = ''
-      mobSection = btn.dataset.mobSec
-      activeTab = mobSection
-      history.replaceState(null, '', `/settings?tab=${activeTab}`)
-      render()
-      if (activeTab === 'auth' && !authState.loaded) refreshAuthMethods()
-    }
-  })
+  const scroller = root.querySelector('#setScrollMain')
+  if (scroller && !legalView) {
+    let spyRaf = 0
+    scroller.addEventListener('scroll', () => {
+      if (spyRaf) return
+      spyRaf = requestAnimationFrame(() => {
+        spyRaf = 0
+        const secs = [...root.querySelectorAll('[data-set-sec]')]
+        if (!secs.length) return
+        const sTop = scroller.getBoundingClientRect().top + 96
+        let current = secs[0].dataset.setSec
+        for (const s of secs) {
+          if (s.getBoundingClientRect().top <= sTop) current = s.dataset.setSec
+        }
+        if (current && current !== activeTab) setActiveTabHighlight(root, current)
+      })
+    }, { passive: true })
+  }
   const mobBack = root.querySelector('#mobSetBackList')
   if (mobBack) mobBack.onclick = () => {
     if (legalView) { legalView = ''; render(); return }
-    mobSection = ''
     history.replaceState(null, '', '/settings')
     render()
   }
@@ -1299,6 +1277,10 @@ function bindEvents(root) {
 async function boot() {
   applyTheme()
   render()
+  if (rawTabParam && VALID_TABS.includes(rawTabParam)) {
+    const r = document.getElementById('settingsPageRoot')
+    if (r) requestAnimationFrame(() => scrollToSettingsSection(r, rawTabParam, 'auto'))
+  }
   if (DB?.initAuth) {
     await DB.initAuth(user => {
       if (user && !authState.loaded) refreshAuthMethods()
