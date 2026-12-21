@@ -329,63 +329,64 @@ function renderMailTab() {
   }
 
   return `
-    <div class="gm-shell">
-      <div class="gm-rail">
-        <button type="button" class="app-btn p gm-compose-cta" id="gmNewMsgBtn">${ms('edit', 'ms-sm')} Compose</button>
-        <div class="gm-folders">
-          <button type="button" class="gm-folder-btn ${mailFolder === 'inbox' ? 'on' : ''}" data-gm-folder="inbox">
-            ${ms('inbox', 'ms-sm')}
-            <span style="flex:1;text-align:left">Inbox</span>
-            <span class="gm-cnt">${receivedList.length}</span>
-          </button>
-          <button type="button" class="gm-folder-btn ${mailFolder === 'sent' ? 'on' : ''}" data-gm-folder="sent">
-            ${ms('send', 'ms-sm')}
-            <span style="flex:1;text-align:left">Sent</span>
-            <span class="gm-cnt">${sentList.length}</span>
-          </button>
-        </div>
-        <div class="gm-rail-note">
-          <div class="app-eyebrow" style="font-size:10px">ADDRESSES</div>
-          <div class="app-pos" style="font-size:11.5px;line-height:1.5;margin-top:4px">
-            wyatt@v.demopendium.org<br>
-            support@v.demopendium.org<br>
-            districts@v.demopendium.org
+    <div class="gm-shell gm-v2">
+      <div class="gm-toolbar">
+        <div class="gm-tb-left">
+          <div class="gm-seg">
+            <button type="button" class="gm-seg-btn ${mailFolder === 'inbox' ? 'on' : ''}" data-gm-folder="inbox">
+              ${ms('inbox', 'ms-xs')}
+              <span>Inbox</span>
+              <span class="gm-cnt">${receivedList.length}</span>
+            </button>
+            <button type="button" class="gm-seg-btn ${mailFolder === 'sent' ? 'on' : ''}" data-gm-folder="sent">
+              ${ms('send', 'ms-xs')}
+              <span>Sent</span>
+              <span class="gm-cnt">${sentList.length}</span>
+            </button>
+          </div>
+          <div class="gm-search-wrap">
+            ${ms('search', 'ms-xs ms-mute')}
+            <input class="gm-search-inp" id="gmSearchInp" placeholder="Search ${mailFolder}..." value="${escapeHtml(mailQuery)}">
           </div>
         </div>
+        <div class="gm-tb-right">
+          <span class="gm-addr-pill" title="wyatt@v.demopendium.org · support@v.demopendium.org · districts@v.demopendium.org">${ms('alternate_email', 'ms-xs')} v.demopendium.org</span>
+          <button type="button" class="icon-sq-btn" id="admRefreshMailBtn" title="Refresh mail" aria-label="Refresh mail">${ms('refresh', 'ms-sm')}</button>
+          <button type="button" class="app-btn p gm-compose-cta" id="gmNewMsgBtn">${ms('edit', 'ms-xs')} Compose</button>
+        </div>
       </div>
 
-      <div class="gm-list-pane">
-        <div class="gm-list-top">
-          <input class="app-input" id="gmSearchInp" placeholder="Search ${mailFolder}..." value="${escapeHtml(mailQuery)}" style="padding:7px 11px;font-size:13px">
-          <button type="button" class="gear-btn" id="admRefreshMailBtn" title="Refresh mail" style="width:34px;height:34px;flex:none">${ms('refresh', 'ms-sm')}</button>
-        </div>
-        <div class="gm-list-scroll">
-          ${activeList.length ? activeList.map(m => {
-            const who = mailFolder === 'inbox' ? getSenderDisplay(m.from) : getSenderDisplay(m.to)
-            const isSel = openMsg?.id === m.id || loadingMsgId === m.id
-            return `
-              <button type="button" class="gm-row ${isSel ? 'on' : ''}" data-gm-open="${escapeHtml(m.id)}" data-gm-kind="${m.kind}">
-                <div class="gm-av sm">${escapeHtml(getEmailInitial(mailFolder === 'inbox' ? m.from : m.to))}</div>
-                <div class="gm-row-body">
-                  <div class="gm-row-top">
-                    <span class="gm-row-who">${mailFolder === 'sent' ? 'To: ' : ''}${escapeHtml(who.name || who.email)}</span>
-                    <span class="gm-row-time">${escapeHtml(formatMailTime(m.created_at))}</span>
+      <div class="gm-split">
+        <div class="gm-list-pane">
+          <div class="gm-list-scroll">
+            ${activeList.length ? activeList.map(m => {
+              const who = mailFolder === 'inbox' ? getSenderDisplay(m.from) : getSenderDisplay(m.to)
+              const isSel = openMsg?.id === m.id || loadingMsgId === m.id
+              return `
+                <button type="button" class="gm-row ${isSel ? 'on' : ''}" data-gm-open="${escapeHtml(m.id)}" data-gm-kind="${m.kind}">
+                  <div class="gm-av sm">${escapeHtml(getEmailInitial(mailFolder === 'inbox' ? m.from : m.to))}</div>
+                  <div class="gm-row-body">
+                    <div class="gm-row-top">
+                      <span class="gm-row-who">${mailFolder === 'sent' ? 'To: ' : ''}${escapeHtml(who.name || who.email)}</span>
+                      <span class="gm-row-time">${escapeHtml(formatMailTime(m.created_at))}</span>
+                    </div>
+                    <div class="gm-row-subj">${escapeHtml(m.subject)}</div>
+                    <div class="gm-row-snip">${escapeHtml(m.snippet || who.email)}</div>
                   </div>
-                  <div class="gm-row-subj">${escapeHtml(m.subject)}</div>
-                  <div class="gm-row-snip">${escapeHtml(m.snippet || who.email)}</div>
-                </div>
-              </button>
-            `
-          }).join('') : `
-            <div class="gm-empty" style="padding:36px 16px">
-              <div style="font-size:13px">${mailFolder === 'inbox' ? 'Your inbox is empty.' : 'No sent emails yet.'}</div>
-            </div>
-          `}
+                </button>
+              `
+            }).join('') : `
+              <div class="gm-empty" style="padding:48px 20px">
+                <div style="font-size:26px;opacity:.4">${ms(mailFolder === 'inbox' ? 'inbox' : 'send')}</div>
+                <div style="font-size:13px;font-weight:600;color:var(--ink)">${mailFolder === 'inbox' ? 'Inbox is clear' : 'No sent emails yet'}</div>
+              </div>
+            `}
+          </div>
         </div>
-      </div>
 
-      <div class="gm-read-pane">
-        ${renderReader()}
+        <div class="gm-read-pane">
+          ${renderReader()}
+        </div>
       </div>
     </div>
 
@@ -533,46 +534,44 @@ function renderReportsTab() {
   const openReps = exampleReports.filter(r => r.status === 'open')
   const closedReps = exampleReports.filter(r => r.status !== 'open')
   return `
-    <div class="dk-top">
-      <div>
-        <div class="app-eyebrow">Content Moderation</div>
-        <h1 class="dk-h1">Example Reports</h1>
-      </div>
-      <button type="button" class="app-btn" id="admRefReportsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
-    </div>
-    <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-      <div class="app-eyebrow set-label">${ms('flag', 'ms-xs')} Open Reports (${openReps.length})</div>
-      ${openReps.length ? openReps.map(r => `
-        <div style="border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--inset);display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
-            <div class="serif" style="font-size:18px">${escapeHtml(r.word)}</div>
-            <div class="app-pos" style="font-size:11.5px">${escapeHtml(r.reporter_email || 'Anonymous')} · ${new Date(r.created_at).toLocaleString()}</div>
-          </div>
-          ${r.def ? `<div class="app-pos" style="font-size:12.5px"><b>Def:</b> ${escapeHtml(r.def)}</div>` : ''}
-          <div class="quote-box" style="margin:2px 0"><i>"${escapeHtml(r.example_text)}"</i></div>
-          ${r.reason ? `<div class="app-pos" style="font-size:12.5px;color:var(--red)"><b>Reason:</b> ${escapeHtml(r.reason)}</div>` : ''}
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
-            <button type="button" class="app-btn p" data-rep-act="clear_cache" data-rep-id="${escapeHtml(r.id)}" style="flex:none;padding:7px 12px;font-size:12.5px">${ms('delete_sweep', 'ms-xs')} Remove from Cache</button>
-            <button type="button" class="app-btn" data-rep-act="replace" data-rep-id="${escapeHtml(r.id)}" style="flex:none;padding:7px 12px;font-size:12.5px">${ms('edit', 'ms-xs')} Replace Example</button>
-            <button type="button" class="chip-btn" data-rep-act="dismissed" data-rep-id="${escapeHtml(r.id)}" style="padding:7px 12px;font-size:12.5px">Dismiss</button>
-          </div>
+    <div class="set-stack">
+      <div class="app-card set-card">
+        <div class="set-card-head">
+          <div class="app-eyebrow set-label">${ms('flag', 'ms-xs')} Open Reports (${openReps.length})</div>
+          <button type="button" class="app-btn" id="admRefReportsBtn" style="flex:none;padding:7px 12px;font-size:12.5px">${ms('refresh', 'ms-xs')} Refresh</button>
         </div>
-      `).join('') : `<div class="app-pos" style="padding:12px 0">No open example reports.</div>`}
-    </div>
-    ${closedReps.length ? `
-      <div class="app-card" style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
-        <div class="app-eyebrow">Recently Handled (${closedReps.length})</div>
-        ${closedReps.slice(0, 15).map(r => `
-          <div class="about-row">
-            <div style="min-width:0">
-              <div style="font-weight:600;font-size:13.5px">${escapeHtml(r.word)} <span class="app-pill" style="font-size:10px;margin-left:4px">${escapeHtml(r.status)}</span></div>
-              <div class="app-pos" style="font-size:12px">"${escapeHtml(r.example_text)}"</div>
+        ${openReps.length ? openReps.map(r => `
+          <div style="border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:var(--inset);display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+              <div class="serif" style="font-size:18px">${escapeHtml(r.word)}</div>
+              <div class="app-pos" style="font-size:11.5px">${escapeHtml(r.reporter_email || 'Anonymous')} · ${new Date(r.created_at).toLocaleString()}</div>
             </div>
-            <span class="app-pos" style="font-size:11px;flex:none">${new Date(r.created_at).toLocaleDateString()}</span>
+            ${r.def ? `<div class="app-pos" style="font-size:12.5px"><b>Def:</b> ${escapeHtml(r.def)}</div>` : ''}
+            <div class="quote-box" style="margin:2px 0"><i>"${escapeHtml(r.example_text)}"</i></div>
+            ${r.reason ? `<div class="app-pos" style="font-size:12.5px;color:var(--red)"><b>Reason:</b> ${escapeHtml(r.reason)}</div>` : ''}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">
+              <button type="button" class="app-btn p" data-rep-act="clear_cache" data-rep-id="${escapeHtml(r.id)}" style="flex:none;padding:7px 12px;font-size:12.5px">${ms('delete_sweep', 'ms-xs')} Remove from Cache</button>
+              <button type="button" class="app-btn" data-rep-act="replace" data-rep-id="${escapeHtml(r.id)}" style="flex:none;padding:7px 12px;font-size:12.5px">${ms('edit', 'ms-xs')} Replace Example</button>
+              <button type="button" class="chip-btn" data-rep-act="dismissed" data-rep-id="${escapeHtml(r.id)}" style="padding:7px 12px;font-size:12.5px">Dismiss</button>
+            </div>
           </div>
-        `).join('')}
+        `).join('') : `<div class="app-pos" style="padding:8px 0">No open example reports.</div>`}
       </div>
-    ` : ''}
+      ${closedReps.length ? `
+        <div class="app-card set-card">
+          <div class="app-eyebrow">Recently Handled (${closedReps.length})</div>
+          ${closedReps.slice(0, 15).map(r => `
+            <div class="about-row">
+              <div style="min-width:0">
+                <div style="font-weight:600;font-size:13.5px">${escapeHtml(r.word)} <span class="app-pill" style="font-size:10px;margin-left:4px">${escapeHtml(r.status)}</span></div>
+                <div class="app-pos" style="font-size:12px">"${escapeHtml(r.example_text)}"</div>
+              </div>
+              <span class="app-pos" style="font-size:11px;flex:none">${new Date(r.created_at).toLocaleDateString()}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
   `
 }
 
