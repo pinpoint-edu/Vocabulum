@@ -5715,6 +5715,14 @@ body.desktop-mode .sheet.pq-fullscreen {
   from { opacity: 0; transform: translateX(-22px); }
   to { opacity: 1; transform: translateX(0); }
 }
+@keyframes vBlurNext {
+  0% { opacity: .45; filter: blur(5px); transform: translateX(28px) scaleX(1.02); }
+  100% { opacity: 1; filter: blur(0); transform: translateX(0) scaleX(1); }
+}
+@keyframes vBlurPrev {
+  0% { opacity: .45; filter: blur(5px); transform: translateX(-28px) scaleX(1.02); }
+  100% { opacity: 1; filter: blur(0); transform: translateX(0) scaleX(1); }
+}
 .dk-nav-enter {
   animation: vFadeUp .2s cubic-bezier(.22, 1, .36, 1) both;
 }
@@ -5723,6 +5731,79 @@ body.desktop-mode .sheet.pq-fullscreen {
 }
 .dk-hero-card.word-slide-prev {
   animation: vSlidePrev .24s cubic-bezier(.22, 1, .36, 1) both;
+}
+.dk-hero-card.word-blur-next {
+  animation: vBlurNext .13s ease-out both;
+}
+.dk-hero-card.word-blur-prev {
+  animation: vBlurPrev .13s ease-out both;
+}
+
+/* Keyboard Shortcuts Keycap UI */
+.kbd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.kbd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+}
+.kbd-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.kbd-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--red);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.kbd-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.kbd-cap {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2.5px;
+  background: var(--card);
+  color: var(--ink);
+  font: 600 11.5px/1 'IBM Plex Mono', monospace;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+.kbd-cap.wide {
+  padding: 0 12px;
+}
+.kbd-plus, .kbd-or {
+  font-size: 11px;
+  color: var(--mute);
+  padding: 0 1px;
 }
 .app-btn, .chip-btn, .icon-sq-btn, .dk-foot-sq, .speak-btn, .dk-nav-btn {
   transition: transform .14s cubic-bezier(.22, 1, .36, 1), background .15s ease, border-color .15s ease, box-shadow .16s ease, color .15s ease;

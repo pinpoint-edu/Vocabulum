@@ -232,7 +232,8 @@
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     if (curIdx <= 0) return
-    dWordAnimDir = 'prev'
+    dWordAnimDir = window._dkArrowRepeat ? 'blur-prev' : 'prev'
+    window._dkArrowRepeat = false
     activeDetailId = feed[curIdx - 1].id
     render()
   }
@@ -243,7 +244,8 @@
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     const idx = curIdx >= 0 ? curIdx : 0
     if (idx >= feed.length - 1) return
-    dWordAnimDir = 'next'
+    dWordAnimDir = window._dkArrowRepeat ? 'blur-next' : 'next'
+    window._dkArrowRepeat = false
     activeDetailId = feed[idx + 1].id
     render()
   }

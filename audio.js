@@ -1,5 +1,5 @@
 ;(() => {
-const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v2'
+const CUSTOM_AUDIO_CACHE = 'vocabulum-piper-audio-v3'
 const PIPER_MODEL_CACHE = 'vocabulum-piper-model-v1'
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '')
 const PIPER_VOICE_ID = IS_IOS ? 'en_US-lessac-low' : 'en_US-lessac-medium'
@@ -20,9 +20,24 @@ let piperLoading = null
 let piperStatus = 'Idle'
 let toastFn = () => {}
 let slowMode = false
+let readCardState = { wordId: '', phase: 'idle', prog: 0 }
+
+function getReadCardState() {
+  return { ...readCardState }
+}
+
+function formatSingleWordForPiper(text) {
+  const clean = String(text || '').trim()
+  if (!clean) return ''
+  return /[.!?]$/.test(clean) ? clean : `${clean}.`
+}
 
 function setSlowMode(on) {
   slowMode = Boolean(on)
+  try {
+    if (activeHtmlAudio) activeHtmlAudio.playbackRate = slowMode ? 0.75 : 1.0
+    if (activeSourceNode && activeSourceNode.playbackRate) activeSourceNode.playbackRate.value = slowMode ? 0.75 : 1.0
+  } catch {}
 }
 
 // Pre-warm iOS speechSynthesis voice list
@@ -406,7 +421,7 @@ async function generateWordAudio(word, { playNow = false, btn = null, showProgre
   const session = await getPiperSession(showProgress)
   if (session) {
     try {
-      const wavBlob = await session.predict(clean)
+      const wavBlob = await session.predict(formatSingleWordForPiper(clean))
       const buf = await savePiperAudio(slug, wavBlob)
       if (buf) {
         if (playNow) await playAudioBuffer(buf, btn)
@@ -464,7 +479,7 @@ function speakWord(word, btn) {
   if (!piperSession && !cachedPiperSlugs.has(slug)) {
     speakSystem(clean, btn)
     getPiperSession(false).then(s => {
-      if (s) s.predict(clean).then(b => savePiperAudio(slug, b)).catch(() => {})
+      if (s) s.predict(formatSingleWordForPiper(clean)).then(b => savePiperAudio(slug, b)).catch(() => {})
     })
     return
   }
@@ -480,7 +495,7 @@ function speakWord(word, btn) {
     }
     if (piperSession) {
       try {
-        const wavBlob = await piperSession.predict(clean)
+        const wavBlob = await piperSession.predict(formatSingleWordForPiper(clean))
         const buf = await savePiperAudio(slug, wavBlob)
         if (buf) {
           const ok = await playAudioBuffer(buf, btn)
@@ -555,25 +570,30 @@ async function readCardAloud(wordObj, btn) {
 
   stopAllAudio()
   const ctx = getAudioCtx()
-  const setProg = pct => {
-    if (!btn) return
-    btn.style.setProperty('--read-prog', `${Math.max(0, Math.min(100, Math.round(pct)))}%`)
+  const wid = String(wordObj.id || wordObj.word || '')
+  const liveBtn = () => (btn && btn.isConnected) ? btn : document.getElementById('dkReadCardBtn')
+  const syncBtn = () => {
+    const b = liveBtn()
+    if (!b) return
+    b.classList.toggle('loading', readCardState.phase === 'loading')
+    b.classList.toggle('speaking', readCardState.phase === 'speaking')
+    b.style.setProperty('--read-prog', `${readCardState.prog}%`)
+  }
+  const setProg = (pct, phase = readCardState.phase) => {
+    readCardState = { wordId: wid, phase, prog: Math.max(0, Math.min(100, Math.round(pct))) }
+    syncBtn()
   }
   const clearBtn = () => {
-    if (!btn) return
-    btn.classList.remove('loading', 'speaking')
-    btn.style.setProperty('--read-prog', '0%')
+    readCardState = { wordId: '', phase: 'idle', prog: 0 }
+    syncBtn()
   }
 
-  if (btn) {
-    btn.classList.add('loading')
-    setProg(12)
-  }
+  setProg(12, 'loading')
 
   try {
     const sess = piperSession || await getPiperSession(false)
     if (sess && ctx) {
-      setProg(22)
+      setProg(22, 'loading')
       const decodedSegs = []
       for (let i = 0; i < segments.length; i++) {
         const wavBlob = await sess.predict(segments[i])
@@ -584,21 +604,20 @@ async function readCardAloud(wordObj, btn) {
             decodedSegs.push(dec)
           } catch {}
         }
-        setProg(22 + ((i + 1) / segments.length) * 76)
+        setProg(22 + ((i + 1) / segments.length) * 76, 'loading')
       }
       const combined = concatBuffersWithPause(ctx, decodedSegs, 0.42)
       if (combined) {
-        setProg(100)
-        if (btn) { btn.classList.remove('loading'); btn.classList.add('speaking') }
-        const ok = await playAudioBuffer(combined, btn)
+        setProg(100, 'speaking')
+        const ok = await playAudioBuffer(combined, liveBtn())
         clearBtn()
         if (ok) return
       }
     }
   } catch {}
 
-  if (btn) { btn.classList.remove('loading'); setProg(100) }
-  speakSystem(segments.join(' ... '), btn)
+  setProg(100, 'speaking')
+  speakSystem(segments.join(' ... '), liveBtn())
   setTimeout(clearBtn, Math.max(3800, segments.join(' ').length * 80))
 }
 
@@ -607,6 +626,7 @@ window.VOCABULUM_AUDIO = {
   PIPER_MODEL_CACHE,
   configure,
   setSlowMode,
+  getReadCardState,
   getVoiceStatus,
   stopAllAudio,
   loadCachedPiperIndex,

@@ -58,7 +58,7 @@
         ` : ''}
 
         <div class="dk-home-grid">
-          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : '') })()}">
+          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'blur-next' ? 'word-blur-next' : (d === 'blur-prev' ? 'word-blur-prev' : (d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : ''))) })()}">
             <div class="dk-hero-top">
               <div class="src-row" style="min-width:0;flex:1">
                 ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
@@ -95,10 +95,16 @@
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex:none">
                 <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:6px 10px;font-size:11.5px;font-weight:700">0.75x</button>
-                <button class="read-card-btn" id="dkReadCardBtn" title="Read whole card aloud">
-                  <span class="rcb-base">${ms('record_voice_over', 'ms-xs')} Read</span>
-                  <span class="rcb-fill" aria-hidden="true">${ms('record_voice_over', 'ms-xs')} Read</span>
-                </button>
+                ${(() => {
+                  const rcs = window.VOCABULUM_AUDIO?.getReadCardState?.()
+                  const activeR = rcs && rcs.phase !== 'idle' && (rcs.wordId === String(mainW.id) || rcs.wordId === String(mainW.word))
+                  return `
+                    <button class="read-card-btn ${activeR ? rcs.phase : ''}" id="dkReadCardBtn" style="--read-prog:${activeR ? rcs.prog : 0}%" title="Read whole card aloud">
+                      <span class="rcb-base">${ms('record_voice_over', 'ms-xs')} Read</span>
+                      <span class="rcb-fill" aria-hidden="true">${ms('record_voice_over', 'ms-xs')} Read</span>
+                    </button>
+                  `
+                })()}
                 <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
               </div>
             </div>

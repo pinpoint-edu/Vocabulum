@@ -367,9 +367,11 @@ function init(d) {
     if (e.altKey) window._dkAltSolo = false
     if (e.key === 'ArrowRight') {
       e.preventDefault()
+      window._dkArrowRepeat = Boolean(e.repeat)
       document.getElementById('dkNextWordBtn')?.click()
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
+      window._dkArrowRepeat = Boolean(e.repeat)
       document.getElementById('dkPrevWordBtn')?.click()
     } else if (e.key === 's' || e.key === 'S') {
       e.preventDefault()

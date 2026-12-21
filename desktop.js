@@ -368,9 +368,11 @@ function init(d) {
     if (e.altKey) window._dkAltSolo = false
     if (e.key === 'ArrowRight') {
       e.preventDefault()
+      window._dkArrowRepeat = Boolean(e.repeat)
       document.getElementById('dkNextWordBtn')?.click()
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
+      window._dkArrowRepeat = Boolean(e.repeat)
       document.getElementById('dkPrevWordBtn')?.click()
     } else if (e.key === 's' || e.key === 'S') {
       e.preventDefault()
@@ -711,7 +713,7 @@ function render() {
         ` : ''}
 
         <div class="dk-home-grid">
-          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : '') })()}">
+          <div class="app-card dk-hero-card ${(() => { const d = dWordAnimDir; dWordAnimDir = ''; return d === 'blur-next' ? 'word-blur-next' : (d === 'blur-prev' ? 'word-blur-prev' : (d === 'next' ? 'word-slide-next' : (d === 'prev' ? 'word-slide-prev' : ''))) })()}">
             <div class="dk-hero-top">
               <div class="src-row" style="min-width:0;flex:1">
                 ${cover ? `<img class="src-cover" src="${cover}" alt="">` : ''}
@@ -748,10 +750,16 @@ function render() {
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex:none">
                 <button class="chip-btn ${state.slowAudio ? 'on' : ''}" id="dkSlowAudioBtn" title="Slow pronunciation (0.75x)" style="padding:6px 10px;font-size:11.5px;font-weight:700">0.75x</button>
-                <button class="read-card-btn" id="dkReadCardBtn" title="Read whole card aloud">
-                  <span class="rcb-base">${ms('record_voice_over', 'ms-xs')} Read</span>
-                  <span class="rcb-fill" aria-hidden="true">${ms('record_voice_over', 'ms-xs')} Read</span>
-                </button>
+                ${(() => {
+                  const rcs = window.VOCABULUM_AUDIO?.getReadCardState?.()
+                  const activeR = rcs && rcs.phase !== 'idle' && (rcs.wordId === String(mainW.id) || rcs.wordId === String(mainW.word))
+                  return `
+                    <button class="read-card-btn ${activeR ? rcs.phase : ''}" id="dkReadCardBtn" style="--read-prog:${activeR ? rcs.prog : 0}%" title="Read whole card aloud">
+                      <span class="rcb-base">${ms('record_voice_over', 'ms-xs')} Read</span>
+                      <span class="rcb-fill" aria-hidden="true">${ms('record_voice_over', 'ms-xs')} Read</span>
+                    </button>
+                  `
+                })()}
                 <button class="speak-btn" data-dk-speak="${escapeHtml(mainW.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
               </div>
             </div>
@@ -3124,15 +3132,38 @@ function render() {
     bd.classList.remove('fullscreen-mode')
     ct.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center">
-        <div class="serif" style="font-size:22px">Keyboard Shortcuts</div>
+        <div>
+          <div class="app-eyebrow">Controls</div>
+          <div class="serif" style="font-size:23px;line-height:1.15">Keyboard Shortcuts</div>
+        </div>
         <button class="sheet-icon-btn" id="kbdHelpClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
       </div>
-      <div class="about-row"><span>Command Palette</span><span class="mono">⌘K / Ctrl+K</span></div>
-      <div class="about-row"><span>Next / Previous Word</span><span class="mono">→ / ←</span></div>
-      <div class="about-row"><span>Save Current Word</span><span class="mono">Alt / S</span></div>
-      <div class="about-row"><span>Pronounce / Flip Flashcard</span><span class="mono">Space</span></div>
-      <div class="about-row"><span>Grade Flashcard</span><span class="mono">← / →</span></div>
-      <div class="about-row"><span>Pick Quiz Answer</span><span class="mono">1 · 2 · 3 · 4</span></div>
+      <div class="kbd-list">
+        <div class="kbd-row">
+          <span class="kbd-lbl"><span class="kbd-ic">${ms('search', 'ms-sm')}</span>Command Palette</span>
+          <span class="kbd-keys"><kbd class="kbd-cap">⌘</kbd><span class="kbd-plus">+</span><kbd class="kbd-cap">K</kbd><span class="kbd-or">/</span><kbd class="kbd-cap">Ctrl</kbd><span class="kbd-plus">+</span><kbd class="kbd-cap">K</kbd></span>
+        </div>
+        <div class="kbd-row">
+          <span class="kbd-lbl"><span class="kbd-ic">${ms('swap_horiz', 'ms-sm')}</span>Previous / Next Word</span>
+          <span class="kbd-keys"><kbd class="kbd-cap">${ms('arrow_back', 'ms-xs')}</kbd><kbd class="kbd-cap">${ms('arrow_forward', 'ms-xs')}</kbd></span>
+        </div>
+        <div class="kbd-row">
+          <span class="kbd-lbl"><span class="kbd-ic">${ms('bookmark', 'ms-sm')}</span>Save Current Word</span>
+          <span class="kbd-keys"><kbd class="kbd-cap">Alt</kbd><span class="kbd-or">or</span><kbd class="kbd-cap">S</kbd></span>
+        </div>
+        <div class="kbd-row">
+          <span class="kbd-lbl"><span class="kbd-ic">${ms('volume_up', 'ms-sm')}</span>Pronounce / Flip Card</span>
+          <span class="kbd-keys"><kbd class="kbd-cap wide">Space</kbd></span>
+        </div>
+        <div class="kbd-row">
+          <span class="kbd-lbl"><span class="kbd-ic">${ms('style', 'ms-sm')}</span>Grade Flashcard</span>
+          <span class="kbd-keys"><kbd class="kbd-cap">${ms('arrow_back', 'ms-xs')}</kbd><kbd class="kbd-cap">${ms('arrow_forward', 'ms-xs')}</kbd></span>
+        </div>
+        <div class="kbd-row">
+          <span class="kbd-lbl"><span class="kbd-ic">${ms('quiz', 'ms-sm')}</span>Pick Quiz Answer</span>
+          <span class="kbd-keys"><kbd class="kbd-cap">1</kbd><kbd class="kbd-cap">2</kbd><kbd class="kbd-cap">3</kbd><kbd class="kbd-cap">4</kbd></span>
+        </div>
+      </div>
     `
     ct.querySelector('#kbdHelpClose').onclick = () => bd.classList.remove('open')
     sh.style.transform = ''
@@ -3685,7 +3716,8 @@ function render() {
     if (!feed.length) return
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     if (curIdx <= 0) return
-    dWordAnimDir = 'prev'
+    dWordAnimDir = window._dkArrowRepeat ? 'blur-prev' : 'prev'
+    window._dkArrowRepeat = false
     activeDetailId = feed[curIdx - 1].id
     render()
   }
@@ -3696,7 +3728,8 @@ function render() {
     const curIdx = feed.findIndex(w => w.id === activeDetailId)
     const idx = curIdx >= 0 ? curIdx : 0
     if (idx >= feed.length - 1) return
-    dWordAnimDir = 'next'
+    dWordAnimDir = window._dkArrowRepeat ? 'blur-next' : 'next'
+    window._dkArrowRepeat = false
     activeDetailId = feed[idx + 1].id
     render()
   }
