@@ -12,16 +12,16 @@ const BOUNDARY_HTML = `
   <div class="legal-grid">
     <div class="legal-box">
       <div class="legal-box-head">
-        <span class="legal-box-title">School</span>
-        <span class="legal-tag red">school_managed</span>
+        <span class="legal-box-title">School Account</span>
+        <span class="legal-tag red">SCHOOL</span>
       </div>
-      <div class="legal-kv"><b>Consent:</b> School / District</div>
+      <div class="legal-kv"><b>Consent:</b> School or District</div>
       <div class="legal-kv"><b>Scope:</b> FERPA, COPPA, CA SOPIPA, AB 1584. Educational use only.</div>
     </div>
     <div class="legal-box">
       <div class="legal-box-head">
         <span class="legal-box-title">Individual (13+)</span>
-        <span class="legal-tag">consumer</span>
+        <span class="legal-tag">PERSONAL</span>
       </div>
       <div class="legal-kv"><b>Consent:</b> User</div>
       <div class="legal-kv"><b>Scope:</b> Consumer terms and CA CCPA/CPRA. No FERPA.</div>
@@ -29,9 +29,9 @@ const BOUNDARY_HTML = `
     <div class="legal-box">
       <div class="legal-box-head">
         <span class="legal-box-title">Individual (Under 13)</span>
-        <span class="legal-tag">consumer</span>
+        <span class="legal-tag">PARENTAL</span>
       </div>
-      <div class="legal-kv"><b>Consent:</b> Parent / Guardian</div>
+      <div class="legal-kv"><b>Consent:</b> Parent or Guardian</div>
       <div class="legal-kv"><b>Scope:</b> Cloud signup blocked without parental consent. Local-only mode stores zero server data.</div>
     </div>
   </div>
@@ -43,7 +43,6 @@ function getPrivacyPolicyHtml() {
       <div class="legal-doc-head">
         <div class="legal-meta-row">
           <span class="legal-tag">EFFECTIVE ${EFFECTIVE_DATE}</span>
-          <span class="legal-tag">v.demopendium.org/privacy</span>
         </div>
         <h1 class="serif">Privacy Policy</h1>
       </div>
@@ -52,7 +51,7 @@ function getPrivacyPolicyHtml() {
 
       <div class="legal-sections">
         <section class="legal-sec">
-          <h2>1. School Accounts <span class="legal-tag red">school_managed</span></h2>
+          <h2>1. School Accounts <span class="legal-tag red">SCHOOL</span></h2>
           <ul>
             <li>Operates as a FERPA School Official under school or district control.</li>
             <li>Schools authorize under-13 student accounts strictly for educational use (COPPA).</li>
@@ -63,7 +62,7 @@ function getPrivacyPolicyHtml() {
         </section>
 
         <section class="legal-sec">
-          <h2>2. Individual Accounts <span class="legal-tag">consumer</span></h2>
+          <h2>2. Individual Accounts <span class="legal-tag">PERSONAL</span></h2>
           <ul>
             <li>Requires neutral birth month and year entry.</li>
             <li>Under 13: cloud account blocked without Verifiable Parental Consent; local-only mode sends zero data.</li>
@@ -115,7 +114,6 @@ function getTermsOfServiceHtml() {
       <div class="legal-doc-head">
         <div class="legal-meta-row">
           <span class="legal-tag">EFFECTIVE ${EFFECTIVE_DATE}</span>
-          <span class="legal-tag">v.demopendium.org/terms</span>
         </div>
         <h1 class="serif">Terms of Service</h1>
       </div>
@@ -133,7 +131,7 @@ function getTermsOfServiceHtml() {
         </section>
 
         <section class="legal-sec">
-          <h2>2. School Accounts <span class="legal-tag red">school_managed</span></h2>
+          <h2>2. School Accounts <span class="legal-tag red">SCHOOL</span></h2>
           <ul>
             <li>Teachers and admins confirm school authority before inviting students.</li>
             <li>Educational use only.</li>
@@ -142,7 +140,7 @@ function getTermsOfServiceHtml() {
         </section>
 
         <section class="legal-sec">
-          <h2>3. Individual Accounts <span class="legal-tag">consumer</span></h2>
+          <h2>3. Individual Accounts <span class="legal-tag">PERSONAL</span></h2>
           <ul>
             <li>Age 13+, or under 13 with parental consent or local-only mode.</li>
             <li>Not covered by FERPA or school policies.</li>
@@ -163,7 +161,6 @@ function getTermsOfServiceHtml() {
             <li><b>Public Domain / DMCA:</b> Built-in classics are U.S. public domain. Copyright notices: <b>privacy@v.demopendium.org</b>.</li>
             <li><b>As Is:</b> Provided "as is" without warranties. No liability for indirect or consequential damages, including outages or demo data loss, to the maximum extent permitted by California and federal law.</li>
             <li><b>Termination:</b> Delete your account anytime in Settings. Violating accounts may be suspended.</li>
-            <li><b>Contact:</b> <b>privacy@v.demopendium.org</b>.</li>
           </ul>
         </section>
       </div>
@@ -178,7 +175,6 @@ function getAboutUsHtml() {
         <div class="legal-meta-row">
           <span class="legal-tag">LEGAL NOTICE</span>
           <span class="legal-tag">EFFECTIVE ${EFFECTIVE_DATE}</span>
-          <span class="legal-tag">v.demopendium.org/about</span>
         </div>
         <h1 class="serif">About Us</h1>
       </div>
@@ -215,7 +211,6 @@ function getAboutUsHtml() {
           <ul>
             <li><b>Legal &amp; Privacy:</b> <b>privacy@v.demopendium.org</b></li>
             <li><b>Districts:</b> <b>districts@v.demopendium.org</b></li>
-            <li><b>URL:</b> <b>https://v.demopendium.org</b></li>
           </ul>
         </section>
       </div>
@@ -228,26 +223,25 @@ function buildFormalPdfDoc(which) {
   if (which === 'privacy' || which === 'all') {
     sections.push({
       title: 'PRIVACY POLICY',
-      url: 'https://v.demopendium.org/privacy',
       body: `
         <div class="notice"><strong>PRE-RELEASE DEMO:</strong> Active development demo. No binding contracts, DPAs, or NDPAs are executed until full launch.</div>
-        <h3>I. ACCOUNT BOUNDARY</h3>
+        <h3>I. ACCOUNT TYPES</h3>
         <table>
-          <thead><tr><th>Pathway</th><th>Tag</th><th>Consent</th><th>Rules</th></tr></thead>
+          <thead><tr><th>Account Type</th><th>Who Consents</th><th>Governing Rules</th></tr></thead>
           <tbody>
-            <tr><td>School</td><td>school_managed</td><td>School / District</td><td>FERPA, COPPA, CA SOPIPA, AB 1584. Educational use only.</td></tr>
-            <tr><td>Individual (13+)</td><td>consumer</td><td>User</td><td>Consumer terms, CA CCPA/CPRA. No FERPA.</td></tr>
-            <tr><td>Individual (&lt;13)</td><td>consumer</td><td>Parent / Guardian</td><td>Cloud blocked until VPC; local-only sends zero data.</td></tr>
+            <tr><td><strong>School Account</strong></td><td>School or District</td><td>FERPA, COPPA, CA SOPIPA, AB 1584. Educational use only.</td></tr>
+            <tr><td><strong>Individual (13+)</strong></td><td>User</td><td>Consumer terms and CA CCPA/CPRA. FERPA does not apply.</td></tr>
+            <tr><td><strong>Individual (Under 13)</strong></td><td>Parent or Guardian</td><td>Cloud account blocked until parental consent; local-only mode stores zero server data.</td></tr>
           </tbody>
         </table>
-        <h3>II. SCHOOL ACCOUNTS (school_managed)</h3>
+        <h3>II. SCHOOL ACCOUNTS</h3>
         <ol>
           <li>FERPA School Official under school or district control.</li>
           <li>Schools authorize under-13 accounts strictly for educational use (COPPA).</li>
           <li>Student records belong to the district (CA SOPIPA / AB 1584): no ads, selling, profiling, or AI training.</li>
           <li>Never auto-merged with personal accounts. No public profiles or messaging. Admin rosters redact student emails and notes.</li>
         </ol>
-        <h3>III. INDIVIDUAL ACCOUNTS (consumer)</h3>
+        <h3>III. INDIVIDUAL ACCOUNTS</h3>
         <ol>
           <li>Neutral birth month/year screen required.</li>
           <li>Under 13: cloud account blocked without Verifiable Parental Consent; local-only mode stores zero server data.</li>
@@ -272,13 +266,12 @@ function buildFormalPdfDoc(which) {
   if (which === 'terms' || which === 'all') {
     sections.push({
       title: 'TERMS OF SERVICE',
-      url: 'https://v.demopendium.org/terms',
       body: `
         <div class="notice"><strong>PRE-RELEASE DEMO:</strong> Active development demo. No binding contracts, DPAs, or NDPAs are executed until full launch.</div>
         <h3>I. DEMO STATUS</h3>
         <ol>
           <li>Pre-release demo; features and availability may change without notice.</li>
-          <li>School accounts (<code>school_managed</code>) are educational only. Individual accounts (<code>consumer</code>) are not covered by FERPA.</li>
+          <li>School accounts are educational only. Individual accounts are not covered by FERPA.</li>
         </ol>
         <h3>II. AUTHORITY &amp; ELIGIBILITY</h3>
         <ol>
@@ -290,29 +283,28 @@ function buildFormalPdfDoc(which) {
         <ol>
           <li>Teachers own uploaded lists/PDFs and confirm rights to use them.</li>
           <li>No offensive usernames, join-code spam, false reports, or bypassing security/locks.</li>
-          <li>Built-in classics are U.S. public domain. DMCA: privacy@v.demopendium.org.</li>
+          <li>Built-in classics are U.S. public domain. DMCA notices: privacy@v.demopendium.org.</li>
         </ol>
         <h3>IV. DISCLAIMER &amp; LIABILITY</h3>
         <p>PROVIDED "AS IS" WITHOUT WARRANTIES. NO LIABILITY FOR INDIRECT OR CONSEQUENTIAL DAMAGES, INCLUDING OUTAGES OR DEMO DATA LOSS, TO THE MAXIMUM EXTENT PERMITTED BY CALIFORNIA AND FEDERAL LAW.</p>
-        <h3>V. TERMINATION &amp; CONTACT</h3>
-        <p>Delete account anytime in Settings. Violating accounts may be suspended. Contact: privacy@v.demopendium.org.</p>
+        <h3>V. TERMINATION</h3>
+        <p>Delete account anytime in Settings. Violating accounts may be suspended.</p>
       `
     })
   }
   if (which === 'about' || which === 'all') {
     sections.push({
       title: 'LEGAL NOTICE - ABOUT US',
-      url: 'https://v.demopendium.org/about',
       body: `
         <div class="notice"><strong>PRE-RELEASE DEMO:</strong> Independent project in active development. Not a commercial service; no binding contracts signed.</div>
         <h3>I. PLATFORM</h3>
-        <p>Vocabulum (https://v.demopendium.org) is an independent, ad-free web application for vocabulary study and classroom word management.</p>
+        <p>Vocabulum is an independent, ad-free web application for vocabulary study and classroom word management.</p>
         <h3>II. STATUS</h3>
         <p>Pre-release demo. No paid plans, district orders, or signed contracts/DPAs during demo status.</p>
         <h3>III. OPERATION</h3>
         <p>Built and maintained by an independent student developer. Legal and contracting matters requiring an adult signatory are overseen by a parent/legal guardian. No corporate entity is formed during demo status.</p>
         <h3>IV. CONTACT</h3>
-        <p>Legal/Privacy: privacy@v.demopendium.org | Districts: districts@v.demopendium.org | https://v.demopendium.org</p>
+        <p>Legal &amp; Privacy: privacy@v.demopendium.org &nbsp;|&nbsp; Districts: districts@v.demopendium.org</p>
       `
     })
   }
@@ -359,7 +351,6 @@ function downloadLegalPdf(which = 'privacy') {
   table { width: 100%; border-collapse: collapse; margin: 5pt 0 9pt; font-size: 9.5pt; }
   th, td { border: 0.75pt solid #444; padding: 4pt 6pt; text-align: left; vertical-align: top; }
   th { background: #efefef; font-weight: 700; }
-  code { font-family: "Courier New", monospace; font-size: 9.5pt; }
   .ftr { margin-top: 14pt; padding-top: 5pt; border-top: 0.5pt solid #999; font-size: 8.5pt; color: #555; display: flex; justify-content: space-between; }
 </style>
 </head>
@@ -369,12 +360,12 @@ function downloadLegalPdf(which = 'privacy') {
       <div class="hdr">
         <div class="org">Vocabulum · v.demopendium.org</div>
         <h1>${s.title}</h1>
-        <div class="meta">Effective: ${EFFECTIVE_DATE} | Pre-Release Demo | ${s.url}</div>
+        <div class="meta">Effective: ${EFFECTIVE_DATE} &nbsp;|&nbsp; Status: Pre-Release Demo</div>
       </div>
       ${s.body}
       <div class="ftr">
-        <span>Vocabulum (${s.title})</span>
-        <span>${EFFECTIVE_DATE} · privacy@v.demopendium.org</span>
+        <span>Vocabulum · ${s.title}</span>
+        <span>Effective ${EFFECTIVE_DATE}</span>
       </div>
     </div>
   `).join('')}
