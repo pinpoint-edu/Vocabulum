@@ -324,11 +324,11 @@ function downloadLegalPdf(which = 'privacy') {
 <meta charset="utf-8">
 <title>${docTitle}</title>
 <style>
-  @page { size: letter; margin: 0.85in 0.9in; }
+  @page { size: letter; margin: 0.55in 0.65in; }
   body {
     font-family: "Times New Roman", Georgia, serif;
-    font-size: 11pt;
-    line-height: 1.42;
+    font-size: 9.8pt;
+    line-height: 1.32;
     color: #111;
     margin: 0;
   }
@@ -336,22 +336,22 @@ function downloadLegalPdf(which = 'privacy') {
   .doc-page:last-child { page-break-after: auto; }
   .hdr {
     text-align: center;
-    border-bottom: 1.5pt solid #111;
-    padding-bottom: 8pt;
-    margin-bottom: 12pt;
+    border-bottom: 1.25pt solid #111;
+    padding-bottom: 5pt;
+    margin-bottom: 8pt;
   }
-  .hdr .org { font-size: 9pt; letter-spacing: 1.5pt; text-transform: uppercase; color: #444; }
-  .hdr h1 { font-size: 15pt; letter-spacing: 0.6pt; margin: 3pt 0; font-weight: 700; }
-  .hdr .meta { font-size: 9pt; color: #333; }
-  .notice { border: 0.75pt solid #222; padding: 6pt 9pt; margin: 0 0 10pt; font-size: 9.5pt; background: #f7f7f7; }
-  h3 { font-size: 10.5pt; font-weight: 700; margin: 11pt 0 4pt; text-transform: uppercase; border-bottom: 0.5pt solid #bbb; padding-bottom: 2pt; }
-  p { margin: 0 0 7pt; }
-  ol { margin: 0 0 7pt; padding-left: 18pt; }
-  li { margin-bottom: 3pt; }
-  table { width: 100%; border-collapse: collapse; margin: 5pt 0 9pt; font-size: 9.5pt; }
-  th, td { border: 0.75pt solid #444; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  .hdr .org { font-size: 8.5pt; letter-spacing: 1.4pt; text-transform: uppercase; color: #444; }
+  .hdr h1 { font-size: 13.5pt; letter-spacing: 0.5pt; margin: 2pt 0; font-weight: 700; }
+  .hdr .meta { font-size: 8.5pt; color: #333; }
+  .notice { border: 0.75pt solid #222; padding: 4.5pt 7pt; margin: 0 0 7pt; font-size: 9pt; background: #f7f7f7; }
+  h3 { font-size: 9.8pt; font-weight: 700; margin: 8pt 0 3pt; text-transform: uppercase; border-bottom: 0.5pt solid #bbb; padding-bottom: 1.5pt; }
+  p { margin: 0 0 5pt; }
+  ol { margin: 0 0 5pt; padding-left: 16pt; }
+  li { margin-bottom: 2pt; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 7pt; font-size: 9pt; }
+  th, td { border: 0.6pt solid #444; padding: 3pt 5pt; text-align: left; vertical-align: top; }
   th { background: #efefef; font-weight: 700; }
-  .ftr { margin-top: 14pt; padding-top: 5pt; border-top: 0.5pt solid #999; font-size: 8.5pt; color: #555; display: flex; justify-content: space-between; }
+  .ftr { margin-top: 10pt; padding-top: 4pt; border-top: 0.5pt solid #999; font-size: 8pt; color: #555; display: flex; justify-content: space-between; }
 </style>
 </head>
 <body>
