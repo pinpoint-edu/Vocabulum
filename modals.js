@@ -40,7 +40,7 @@ function openLevelCalibrationModal(onComplete) {
       if (typeof onComplete === 'function') onComplete(tier)
       content.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div class="app-eyebrow">PLACEMENT COMPLETE</div>
+          <div class="app-eyebrow">Placement Complete</div>
           <button class="sheet-icon-btn confirm" id="calDoneBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
         </div>
         <div class="serif" style="font-size:28px;line-height:1.15">Placed at: ${escapeHtml(tier)}</div>
@@ -418,7 +418,7 @@ function printVocabQuiz(defaultTitle, words) {
         <div class="pq-workspace">
           <aside class="pq-sidebar">
             <div class="pq-section-card">
-              <div class="app-eyebrow">FORMAT</div>
+              <div class="app-eyebrow">Format</div>
               <div class="app-seg">
                 <button type="button" class="${opts.format === 'quiz' ? 'on' : ''}" data-pq-fmt="quiz">${ms('quiz', 'ms-xs')} Quiz</button>
                 <button type="button" class="${opts.format === 'guide' ? 'on' : ''}" data-pq-fmt="guide">${ms('menu_book', 'ms-xs')} Study Guide</button>
@@ -426,7 +426,7 @@ function printVocabQuiz(defaultTitle, words) {
             </div>
 
             <div class="pq-section-card">
-              <div class="app-eyebrow">PAPER DETAILS</div>
+              <div class="app-eyebrow">Paper Details</div>
               <div>
                 <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">TITLE</div>
                 <input class="app-input" id="pqTitleInp" value="${escapeHtml(opts.title)}" placeholder="Paper title">
@@ -446,7 +446,7 @@ function printVocabQuiz(defaultTitle, words) {
 
             ${opts.format === 'quiz' ? `
               <div class="pq-section-card">
-                <div class="app-eyebrow">QUESTION TYPES</div>
+                <div class="app-eyebrow">Question Types</div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                   ${[
                     ['matching', 'Matching / Bank'],
@@ -460,7 +460,7 @@ function printVocabQuiz(defaultTitle, words) {
               </div>
 
               <div class="pq-section-card">
-                <div class="app-eyebrow">OPTIONS</div>
+                <div class="app-eyebrow">Options</div>
                 <div style="display:flex;gap:7px;flex-wrap:wrap">
                   <button type="button" class="chip-btn ${opts.wordBank ? 'on' : ''}" id="pqBankTog">${ms('list_alt', 'ms-xs')} Word Bank</button>
                   <button type="button" class="chip-btn ${opts.shuffle ? 'on' : ''}" id="pqShufTog">${ms('shuffle', 'ms-xs')} Shuffle</button>
@@ -471,7 +471,7 @@ function printVocabQuiz(defaultTitle, words) {
               </div>
             ` : `
               <div class="pq-section-card">
-                <div class="app-eyebrow">OPTIONS</div>
+                <div class="app-eyebrow">Options</div>
                 <div style="display:flex;gap:7px;flex-wrap:wrap">
                   <button type="button" class="chip-btn ${opts.shuffle ? 'on' : ''}" id="pqShufTog">${ms('shuffle', 'ms-xs')} Shuffle Order</button>
                 </div>

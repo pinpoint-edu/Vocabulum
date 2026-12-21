@@ -22,7 +22,7 @@ function render() {
     getIndependentLabel, getScheduledSlotLabel, isSaved, toggleSave, schoolAbbrev,
     openSettingsSheet, openEditProfileSheet, openRemindersModal, openInterestsSheet,
     openRecallQuiz, openFlashcards, openMixedQuiz, openPracticeMenu, openOverlay,
-    speakWord, generateWordAudio, switchRoleWithReload, applyTheme,
+    speakWord, generateWordAudio, applyTheme,
     INTEREST_OPTIONS, ICONS, ms, escapeHtml, showToast, BOOKS
   } = deps
 

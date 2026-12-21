@@ -195,7 +195,7 @@ function openMfaChallengeModal(onVerified) {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
-        <div class="app-eyebrow">TWO-FACTOR AUTHENTICATION</div>
+        <div class="app-eyebrow">Two-Factor Auth</div>
         <div class="serif" style="font-size:24px;line-height:1.15">Authenticator Code</div>
       </div>
       <button class="sheet-icon-btn" id="mfaChClose" aria-label="Cancel"><span class="ic">${ICONS.close}</span></button>
@@ -280,7 +280,7 @@ function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
       content.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div>
-            <div class="app-eyebrow">ACCOUNT RECOVERY</div>
+            <div class="app-eyebrow">Account Recovery</div>
             <div class="serif" style="font-size:24px;line-height:1.15">Reset Password</div>
           </div>
           <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -310,7 +310,7 @@ function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
       content.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div>
-            <div class="app-eyebrow">VERIFY CODE</div>
+            <div class="app-eyebrow">Verify Code</div>
             <div class="serif" style="font-size:24px;line-height:1.15">Enter Reset Code</div>
           </div>
           <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -347,7 +347,7 @@ function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
       content.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div>
-            <div class="app-eyebrow">PASSWORD RECOVERY</div>
+            <div class="app-eyebrow">Password Recovery</div>
             <div class="serif" style="font-size:24px;line-height:1.15">Set New Password</div>
           </div>
           <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -392,7 +392,7 @@ function openStreakPauseModal() {
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">STREAK PAUSE</div>
+          <div class="app-eyebrow">Streak Pause</div>
           <div class="serif" style="font-size:24px;line-height:1.15">${info.active ? 'Streak is Paused' : 'Pause Your Streak'}</div>
         </div>
         <button class="sheet-icon-btn" id="spCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>

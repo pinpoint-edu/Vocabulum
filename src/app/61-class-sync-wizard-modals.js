@@ -385,7 +385,7 @@ function openEditClassModal(classId) {
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">EDIT CLASSROOM</div>
+          <div class="app-eyebrow">Edit Classroom</div>
           <div class="serif" style="font-size:24px;line-height:1.15">${escapeHtml(cls.name)}</div>
         </div>
         <button class="sheet-icon-btn" id="ecCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>

@@ -69,7 +69,6 @@ async function init() {
     openOverlay,
     speakWord,
     generateWordAudio,
-    switchRoleWithReload,
     applyTheme,
     selectAppIcon,
     cleanUsername,
@@ -207,7 +206,7 @@ async function init() {
           content.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
               <div>
-                <div class="app-eyebrow">SHARED VOCABULARY SET</div>
+                <div class="app-eyebrow">Shared Vocabulary Set</div>
                 <div class="serif" style="font-size:23px;line-height:1.15">${escapeHtml(decoded.n)}</div>
               </div>
               <button type="button" class="sheet-icon-btn" id="impSetClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>

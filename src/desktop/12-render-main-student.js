@@ -254,7 +254,7 @@
                   </div>
                 `).join('')}
               </div>
-            ` : `<div class="dk-empty-box" style="padding:36px"><div class="app-eyebrow">NO SAVED WORDS YET</div><div class="app-pos">Save words from Home or Classes, or click <b>+ Look Up Word</b> above to add any English word.</div></div>`}
+            ` : `<div class="dk-empty-box" style="padding:36px"><div class="app-eyebrow">No Saved Words Yet</div><div class="app-pos">Save words from Home or Classes, or click <b>+ Look Up Word</b> above to add any English word.</div></div>`}
 
             ${filtered.length ? `
               ${(() => {
@@ -603,7 +603,6 @@
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <button class="app-btn" id="dkStuAutoJoinGcBtn" style="flex:none;padding:9px 14px">${ms('sync', 'ms-sm')} Sync Classroom</button>
-              <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
               <button class="app-btn p" id="dkOpenJoinClassModal" style="flex:none;padding:9px 16px">${ms('add', 'ms-sm')} Join Class</button>
             </div>
           </div>

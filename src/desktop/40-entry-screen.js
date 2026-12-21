@@ -62,7 +62,6 @@ function renderDesktopEntry(shell) {
             <p class="dk-land-sub">Words from your classes, books, and topics. Flashcards, quizzes, and on-device audio on iPhone and desktop.</p>
             <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
               <a href="/login" class="app-btn p" id="dkHeroStart" style="flex:none;padding:12px 24px;text-decoration:none">${ms('login', 'ms-sm')} Get Started</a>
-              <a href="/login" class="app-btn" id="dkHeroLogin" style="flex:none;padding:12px 22px;text-decoration:none">Sign In</a>
             </div>
           </div>
 

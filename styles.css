@@ -3561,9 +3561,9 @@ body.desktop-mode .topic-strip {
   color: var(--ink);
 }
 .dk-prof-stat small {
-  font: 600 11.5px 'Geist', sans-serif;
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
   color: var(--mute);
 }
 
@@ -3878,10 +3878,10 @@ body.desktop-mode .topic-strip {
 }
 .dk-stat-tile small {
   display: block;
-  font: 600 11px/1.2 'Geist', sans-serif;
+  font: 500 12px/1.2 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: .04em;
+  letter-spacing: .01em;
   margin-top: 2px;
 }
 .dk-hero-top {
@@ -5831,9 +5831,9 @@ body.desktop-mode .sheet.pq-fullscreen {
   margin: 4px 6px;
 }
 .acct-pop-lbl {
-  font: 700 10.5px 'Geist', sans-serif;
-  letter-spacing: .07em;
-  text-transform: uppercase;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
   color: var(--mute);
   padding: 4px 8px 2px;
 }
@@ -6577,10 +6577,10 @@ body.desktop-mode .sheet.pq-fullscreen {
   border-radius: 7px;
   background: var(--inset);
   border: 1px solid var(--line);
-  font: 600 11px 'Geist', sans-serif;
+  font: 500 11.5px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: .04em;
+  letter-spacing: .01em;
 }
 .shared-set-due {
   font-size: 11.5px;

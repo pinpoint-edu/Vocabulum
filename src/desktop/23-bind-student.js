@@ -62,7 +62,7 @@
     ct.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center">
         <div>
-          <div class="app-eyebrow">DICTIONARY LOOKUP</div>
+          <div class="app-eyebrow">Dictionary Lookup</div>
           <div class="serif" style="font-size:22px">Look Up &amp; Save Word</div>
         </div>
         <button class="sheet-icon-btn" id="qlClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -105,7 +105,7 @@
     ct.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center">
         <div>
-          <div class="app-eyebrow">STUDENT CLASSROOM</div>
+          <div class="app-eyebrow">Student Classroom</div>
           <div class="serif" style="font-size:22px">Join a Class</div>
         </div>
         <button class="sheet-icon-btn" id="qjClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -327,7 +327,7 @@
     ct.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">CLASS INFORMATION</div>
+          <div class="app-eyebrow">Class Information</div>
           <div class="serif" style="font-size:24px;line-height:1.15">${escapeHtml(cls.name)}</div>
         </div>
         <button class="sheet-icon-btn" id="clsInfoClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>

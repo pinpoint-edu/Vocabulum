@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.4'
-const APP_BUILD = 'vocabulum-pwa-v252'
+const APP_VERSION = '1.4.5'
+const APP_BUILD = 'vocabulum-pwa-v253'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -767,7 +767,7 @@ function openMfaChallengeModal(onVerified) {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
-        <div class="app-eyebrow">TWO-FACTOR AUTHENTICATION</div>
+        <div class="app-eyebrow">Two-Factor Auth</div>
         <div class="serif" style="font-size:24px;line-height:1.15">Authenticator Code</div>
       </div>
       <button class="sheet-icon-btn" id="mfaChClose" aria-label="Cancel"><span class="ic">${ICONS.close}</span></button>
@@ -852,7 +852,7 @@ function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
       content.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div>
-            <div class="app-eyebrow">ACCOUNT RECOVERY</div>
+            <div class="app-eyebrow">Account Recovery</div>
             <div class="serif" style="font-size:24px;line-height:1.15">Reset Password</div>
           </div>
           <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -882,7 +882,7 @@ function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
       content.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div>
-            <div class="app-eyebrow">VERIFY CODE</div>
+            <div class="app-eyebrow">Verify Code</div>
             <div class="serif" style="font-size:24px;line-height:1.15">Enter Reset Code</div>
           </div>
           <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -919,7 +919,7 @@ function openForgotPasswordModal(prefillEmail = '', directSetOnly = false) {
       content.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div>
-            <div class="app-eyebrow">PASSWORD RECOVERY</div>
+            <div class="app-eyebrow">Password Recovery</div>
             <div class="serif" style="font-size:24px;line-height:1.15">Set New Password</div>
           </div>
           <button class="sheet-icon-btn" id="fpCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -964,7 +964,7 @@ function openStreakPauseModal() {
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">STREAK PAUSE</div>
+          <div class="app-eyebrow">Streak Pause</div>
           <div class="serif" style="font-size:24px;line-height:1.15">${info.active ? 'Streak is Paused' : 'Pause Your Streak'}</div>
         </div>
         <button class="sheet-icon-btn" id="spCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -2047,7 +2047,7 @@ function openEditWordModal(wordId) {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
-        <div class="app-eyebrow">EDIT CLASS WORD</div>
+        <div class="app-eyebrow">Edit Class Word</div>
         <div class="serif" style="font-size:24px;line-height:1.15">${escapeHtml(w.word)}</div>
       </div>
       <button class="sheet-icon-btn" id="ewCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -3333,7 +3333,7 @@ function openSettingsSheet() {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
-        <div class="app-eyebrow">QUICK SETTINGS</div>
+        <div class="app-eyebrow">Quick Settings</div>
         <div class="serif" style="font-size:24px;line-height:1.15">Quick Settings</div>
       </div>
       <button class="sheet-icon-btn confirm" id="qsCloseBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>
@@ -5482,7 +5482,7 @@ function openCreateWordModal(defaultSetId = '', onCreated = null) {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
-        <div class="app-eyebrow">CREATE</div>
+        <div class="app-eyebrow">Create</div>
         <div class="serif" style="font-size:24px;line-height:1.15">Add Word</div>
       </div>
       <button class="sheet-icon-btn" id="cwCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -6646,7 +6646,7 @@ function openEditClassModal(classId) {
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">EDIT CLASSROOM</div>
+          <div class="app-eyebrow">Edit Classroom</div>
           <div class="serif" style="font-size:24px;line-height:1.15">${escapeHtml(cls.name)}</div>
         </div>
         <button class="sheet-icon-btn" id="ecCloseBtn" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -7555,38 +7555,6 @@ async function postBookToGoogleClassroom(cls, book) {
 async function passbackClassGradesToGoogleClassroom(classId) {
   return openGcGradesModal(classId)
 }
-
-function switchRoleWithReload(nextRole) {
-  returnToSettings = false
-  closeSheet()
-  closeOverlay()
-  const overlay = document.getElementById('roleReloadOverlay')
-  const label = nextRole === 'teacher' ? 'Switching to Teacher UI...' : 'Switching to Student UI...'
-  const iconId = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
-  overlay.innerHTML = `
-    <img src="assets/logos/icon/${iconId}/vocabulum-${iconId}-512.png?v=153" alt="Vocabulum">
-    <svg class="rr-spin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <circle cx="12" cy="3.5" r="2.1" opacity="1"/>
-      <circle cx="18" cy="6" r="2" opacity="0.86"/>
-      <circle cx="20.5" cy="12" r="1.9" opacity="0.72"/>
-      <circle cx="18" cy="18" r="1.8" opacity="0.58"/>
-      <circle cx="12" cy="20.5" r="1.7" opacity="0.44"/>
-      <circle cx="6" cy="18" r="1.6" opacity="0.32"/>
-      <circle cx="3.5" cy="12" r="1.5" opacity="0.22"/>
-      <circle cx="6" cy="6" r="1.4" opacity="0.14"/>
-    </svg>
-    <div class="rr-label">${label}</div>
-  `
-  overlay.classList.add('open')
-  state.role = nextRole
-  if (nextRole === 'teacher') teacherTab = 'classes'
-  saveState()
-  if (DB?.getUser?.()) DB.pushUserState(state).catch(() => {})
-  setTimeout(() => {
-    renderAll()
-    setTimeout(() => overlay.classList.remove('open'), 260)
-  }, 560)
-}
 let mobAdm = { sec: '', busy: false, mail: null, mailFolder: 'inbox', openMail: null, reports: [], districts: [], admins: [], school: null, schoolQ: '', cleanRes: null }
 
 async function loadMobAdminSection(sec) {
@@ -7935,7 +7903,7 @@ function renderTeacherShell() {
     bodyHtml = `
       <div class="app-head">
         <div>
-          <div class="app-eyebrow">TEACHER STUDIO</div>
+          <div class="app-eyebrow">Teacher Studio</div>
           <div class="app-brand" style="font-size:26px">Create</div>
         </div>
       </div>
@@ -8232,7 +8200,7 @@ function renderTeacherShell() {
     bodyHtml = `
       <div class="app-head">
         <div>
-          <div class="app-eyebrow">ASSIGNED VOCABULARY</div>
+          <div class="app-eyebrow">Assigned Vocabulary</div>
           <div class="app-brand" style="font-size:26px">Words</div>
         </div>
       </div>
@@ -8440,7 +8408,7 @@ function renderTeacherShell() {
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">ADD CLASS WORD</div>
+          <div class="app-eyebrow">Add Class Word</div>
           <div class="serif" style="font-size:23px;line-height:1.15">Add Word</div>
         </div>
         <button type="button" class="sheet-icon-btn" id="mobCwClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -8646,11 +8614,6 @@ function renderTeacherShell() {
     deleteTeacherClassById(id)
     renderTeacherShell()
   })
-
-  const expCsvBtn = shell.querySelector('#tExportCsvBtn')
-  if (expCsvBtn) expCsvBtn.onclick = () => exportMasteryCsv(tMasteryRows, 'vocabulum-class-mastery')
-  const refMast = shell.querySelector('#tRefreshMasteryBtn')
-  if (refMast) refMast.onclick = refreshTeacherMastery
 
   // Books tab filter + synced delete
   const filterSel = shell.querySelector('#tFilterClassSel')
@@ -10112,7 +10075,6 @@ async function init() {
     openOverlay,
     speakWord,
     generateWordAudio,
-    switchRoleWithReload,
     applyTheme,
     selectAppIcon,
     cleanUsername,
@@ -10250,7 +10212,7 @@ async function init() {
           content.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
               <div>
-                <div class="app-eyebrow">SHARED VOCABULARY SET</div>
+                <div class="app-eyebrow">Shared Vocabulary Set</div>
                 <div class="serif" style="font-size:23px;line-height:1.15">${escapeHtml(decoded.n)}</div>
               </div>
               <button type="button" class="sheet-icon-btn" id="impSetClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>

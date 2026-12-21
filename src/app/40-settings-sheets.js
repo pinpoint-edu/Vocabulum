@@ -216,7 +216,7 @@ function openSettingsSheet() {
   content.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
       <div>
-        <div class="app-eyebrow">QUICK SETTINGS</div>
+        <div class="app-eyebrow">Quick Settings</div>
         <div class="serif" style="font-size:24px;line-height:1.15">Quick Settings</div>
       </div>
       <button class="sheet-icon-btn confirm" id="qsCloseBtn" aria-label="Done"><span class="ic">${ICONS.checkmark}</span></button>

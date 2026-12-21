@@ -405,7 +405,7 @@ function render() {
     getIndependentLabel, getScheduledSlotLabel, isSaved, toggleSave, schoolAbbrev,
     openSettingsSheet, openEditProfileSheet, openRemindersModal, openInterestsSheet,
     openRecallQuiz, openFlashcards, openMixedQuiz, openPracticeMenu, openOverlay,
-    speakWord, generateWordAudio, switchRoleWithReload, applyTheme,
+    speakWord, generateWordAudio, applyTheme,
     INTEREST_OPTIONS, ICONS, ms, escapeHtml, showToast, BOOKS
   } = deps
 
@@ -894,7 +894,7 @@ function render() {
                   </div>
                 `).join('')}
               </div>
-            ` : `<div class="dk-empty-box" style="padding:36px"><div class="app-eyebrow">NO SAVED WORDS YET</div><div class="app-pos">Save words from Home or Classes, or click <b>+ Look Up Word</b> above to add any English word.</div></div>`}
+            ` : `<div class="dk-empty-box" style="padding:36px"><div class="app-eyebrow">No Saved Words Yet</div><div class="app-pos">Save words from Home or Classes, or click <b>+ Look Up Word</b> above to add any English word.</div></div>`}
 
             ${filtered.length ? `
               ${(() => {
@@ -1243,7 +1243,6 @@ function render() {
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <button class="app-btn" id="dkStuAutoJoinGcBtn" style="flex:none;padding:9px 14px">${ms('sync', 'ms-sm')} Sync Classroom</button>
-              <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
               <button class="app-btn p" id="dkOpenJoinClassModal" style="flex:none;padding:9px 16px">${ms('add', 'ms-sm')} Join Class</button>
             </div>
           </div>
@@ -1834,7 +1833,6 @@ function render() {
                   <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} Class Roster (${(openCls.roster || []).filter(r => !r.removed).length})</div>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                     ${openCls.gcCourseId ? `<button type="button" class="chip-btn" id="dkStuGcSyncBtn">${ms('sync', 'ms-xs')} Sync Classroom</button>` : ''}
-                    <button type="button" class="chip-btn" id="dkRefRosterBtn">${ms('refresh', 'ms-xs')} Refresh</button>
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1948,9 +1946,7 @@ function render() {
               </div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
-              <button class="app-btn" id="dkAddClsBtn" style="flex:none;padding:9px 15px">${ms('add_circle', 'ms-sm')} Add Class</button>
-              <button class="app-btn p" id="dkTeacherAssignQuickBtn" style="flex:none;padding:9px 17px">${ms('menu_book', 'ms-sm')} Assign Words</button>
+              <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:9px 17px">${ms('add_circle', 'ms-sm')} Add Class</button>
             </div>
           </div>
           <div class="dk-home-grid">
@@ -1994,7 +1990,7 @@ function render() {
               </div>
             ` : `
               <div class="dk-empty-box" style="padding:42px 26px;align-items:flex-start">
-                <div class="app-eyebrow">0 CLASSROOMS</div>
+                <div class="app-eyebrow">0 Classrooms</div>
                 <div class="serif" style="font-size:24px">No classrooms yet</div>
                 <div class="app-pos">Create your first class with <b>+ Add Class</b> above (or import from Google Classroom inside Add Class).</div>
               </div>
@@ -2154,7 +2150,7 @@ function render() {
           <div style="display:flex;align-items:center;gap:12px">
             <button class="app-btn" id="dkCancelCreateSet" style="flex:none;padding:8px 12px">${ms('arrow_back', 'ms-sm')} Back</button>
             <div>
-              <div class="app-eyebrow">CUSTOM VOCABULARY SET</div>
+              <div class="app-eyebrow">Custom Vocabulary Set</div>
               <h1 class="dk-h1" style="font-size:26px">Create a Set</h1>
             </div>
           </div>
@@ -2169,7 +2165,7 @@ function render() {
         <div class="dk-simple-picker">
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-              <div class="app-eyebrow">SET DETAILS</div>
+              <div class="app-eyebrow">Set Details</div>
               <div class="name-row">
                 <div>
                   <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">SET TITLE</div>
@@ -2211,7 +2207,7 @@ function render() {
             </div>
 
             <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-              <div class="app-eyebrow">ADD WORDS</div>
+              <div class="app-eyebrow">Add Words</div>
               <div class="cs-mode-tabs">
                 <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'list' ? 'on' : ''}" data-dk-cstab="list">${ms('format_list_bulleted', 'ms-xs')} From List</button>
                 <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'manual' ? 'on' : ''}" data-dk-cstab="manual">${ms('edit_note', 'ms-xs')} Manual</button>
@@ -2383,7 +2379,7 @@ function render() {
           <div style="display:flex;align-items:center;gap:12px">
             <button class="app-btn" id="dkCancelCreateBook" style="flex:none;padding:8px 12px">${ms('arrow_back', 'ms-sm')} Back</button>
             <div>
-              <div class="app-eyebrow">CUSTOM BOOK</div>
+              <div class="app-eyebrow">Custom Book</div>
               <h1 class="dk-h1" style="font-size:26px">Create a Book</h1>
             </div>
           </div>
@@ -2593,7 +2589,7 @@ function render() {
       ` : `
         <div class="dk-top">
           <div>
-            <div class="app-eyebrow">TEACHER STUDIO</div>
+            <div class="app-eyebrow">Teacher Studio</div>
             <h1 class="dk-h1">Create</h1>
           </div>
           <input class="app-input" id="dkBookSearch" placeholder="Search books or authors..." value="${escapeHtml(desktopBookQuery)}" style="width:280px">
@@ -2971,10 +2967,6 @@ function render() {
   }
   const dkHideDev = shell.querySelector('#dkHideDevBtn')
   if (dkHideDev) dkHideDev.onclick = () => { deps.hideDevTools?.(); render() }
-  const dkDevRole = shell.querySelector('#dkDevSwitchRoleBtn')
-  if (dkDevRole) dkDevRole.onclick = () => deps.switchRoleWithReload?.(isTeacher ? 'student' : 'teacher')
-  const dkDevDist = shell.querySelector('#dkDevDistBtn')
-  if (dkDevDist) dkDevDist.onclick = () => { state.districtPlan = !state.districtPlan; saveState(); render() }
 
   // Horizontal scroll arrow bindings (Books & Words rows)
   shell.querySelectorAll('[data-hscroll-prev]').forEach(btn => {
@@ -3123,7 +3115,7 @@ function render() {
     ct.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center">
         <div>
-          <div class="app-eyebrow">DICTIONARY LOOKUP</div>
+          <div class="app-eyebrow">Dictionary Lookup</div>
           <div class="serif" style="font-size:22px">Look Up &amp; Save Word</div>
         </div>
         <button class="sheet-icon-btn" id="qlClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -3166,7 +3158,7 @@ function render() {
     ct.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center">
         <div>
-          <div class="app-eyebrow">STUDENT CLASSROOM</div>
+          <div class="app-eyebrow">Student Classroom</div>
           <div class="serif" style="font-size:22px">Join a Class</div>
         </div>
         <button class="sheet-icon-btn" id="qjClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -3388,7 +3380,7 @@ function render() {
     ct.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">CLASS INFORMATION</div>
+          <div class="app-eyebrow">Class Information</div>
           <div class="serif" style="font-size:24px;line-height:1.15">${escapeHtml(cls.name)}</div>
         </div>
         <button class="sheet-icon-btn" id="clsInfoClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -4579,7 +4571,7 @@ function render() {
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">ADD CLASS WORD</div>
+          <div class="app-eyebrow">Add Class Word</div>
           <div class="serif" style="font-size:23px;line-height:1.15">Add Word</div>
         </div>
         <button type="button" class="sheet-icon-btn" id="dkClsWModalClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -5293,7 +5285,6 @@ function renderDesktopEntry(shell) {
             <p class="dk-land-sub">Words from your classes, books, and topics. Flashcards, quizzes, and on-device audio on iPhone and desktop.</p>
             <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
               <a href="/login" class="app-btn p" id="dkHeroStart" style="flex:none;padding:12px 24px;text-decoration:none">${ms('login', 'ms-sm')} Get Started</a>
-              <a href="/login" class="app-btn" id="dkHeroLogin" style="flex:none;padding:12px 22px;text-decoration:none">Sign In</a>
             </div>
           </div>
 

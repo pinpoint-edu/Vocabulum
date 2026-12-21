@@ -164,8 +164,4 @@
   }
   const dkHideDev = shell.querySelector('#dkHideDevBtn')
   if (dkHideDev) dkHideDev.onclick = () => { deps.hideDevTools?.(); render() }
-  const dkDevRole = shell.querySelector('#dkDevSwitchRoleBtn')
-  if (dkDevRole) dkDevRole.onclick = () => deps.switchRoleWithReload?.(isTeacher ? 'student' : 'teacher')
-  const dkDevDist = shell.querySelector('#dkDevDistBtn')
-  if (dkDevDist) dkDevDist.onclick = () => { state.districtPlan = !state.districtPlan; saveState(); render() }
 

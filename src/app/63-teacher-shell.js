@@ -346,7 +346,7 @@ function renderTeacherShell() {
     bodyHtml = `
       <div class="app-head">
         <div>
-          <div class="app-eyebrow">TEACHER STUDIO</div>
+          <div class="app-eyebrow">Teacher Studio</div>
           <div class="app-brand" style="font-size:26px">Create</div>
         </div>
       </div>
@@ -643,7 +643,7 @@ function renderTeacherShell() {
     bodyHtml = `
       <div class="app-head">
         <div>
-          <div class="app-eyebrow">ASSIGNED VOCABULARY</div>
+          <div class="app-eyebrow">Assigned Vocabulary</div>
           <div class="app-brand" style="font-size:26px">Words</div>
         </div>
       </div>
@@ -851,7 +851,7 @@ function renderTeacherShell() {
     content.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div>
-          <div class="app-eyebrow">ADD CLASS WORD</div>
+          <div class="app-eyebrow">Add Class Word</div>
           <div class="serif" style="font-size:23px;line-height:1.15">Add Word</div>
         </div>
         <button type="button" class="sheet-icon-btn" id="mobCwClose" aria-label="Close"><span class="ic">${ICONS.close}</span></button>
@@ -1057,11 +1057,6 @@ function renderTeacherShell() {
     deleteTeacherClassById(id)
     renderTeacherShell()
   })
-
-  const expCsvBtn = shell.querySelector('#tExportCsvBtn')
-  if (expCsvBtn) expCsvBtn.onclick = () => exportMasteryCsv(tMasteryRows, 'vocabulum-class-mastery')
-  const refMast = shell.querySelector('#tRefreshMasteryBtn')
-  if (refMast) refMast.onclick = refreshTeacherMastery
 
   // Books tab filter + synced delete
   const filterSel = shell.querySelector('#tFilterClassSel')

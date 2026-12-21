@@ -217,9 +217,9 @@
   color: var(--ink);
 }
 .dk-prof-stat small {
-  font: 600 11.5px 'Geist', sans-serif;
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  font: 500 12px 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
+  letter-spacing: .01em;
   color: var(--mute);
 }
 
@@ -534,10 +534,10 @@
 }
 .dk-stat-tile small {
   display: block;
-  font: 600 11px/1.2 'Geist', sans-serif;
+  font: 500 12px/1.2 'Fraunces', Georgia, serif;
+  font-variation-settings: 'SOFT' 100, 'opsz' 24;
   color: var(--mute);
-  text-transform: uppercase;
-  letter-spacing: .04em;
+  letter-spacing: .01em;
   margin-top: 2px;
 }
 .dk-hero-top {

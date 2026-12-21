@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.4.4'
-const APP_BUILD = 'vocabulum-pwa-v252'
+const APP_VERSION = '1.4.5'
+const APP_BUILD = 'vocabulum-pwa-v253'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -647,13 +647,13 @@ function render() {
   ]
 
   const titles = {
-    account: ['ACCOUNT', 'Account'],
-    auth: ['SECURITY', 'Security'],
-    personalization: ['APPEARANCE', 'Appearance'],
-    accessibility: ['ACCESSIBILITY', 'Accessibility'],
-    notifications: ['NOTIFICATIONS', 'Alerts'],
-    classes: ['OFFLINE', 'Offline'],
-    about: ['ABOUT', 'About']
+    account: ['Account', 'Account'],
+    auth: ['Security', 'Security'],
+    personalization: ['Appearance', 'Appearance'],
+    accessibility: ['Accessibility', 'Accessibility'],
+    notifications: ['Notifications', 'Alerts'],
+    classes: ['Offline', 'Offline'],
+    about: ['About', 'About']
   }
   const [eyebrow, title] = titles[activeTab] || titles.account
 

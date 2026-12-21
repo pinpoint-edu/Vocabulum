@@ -346,7 +346,6 @@
                   <div class="app-eyebrow set-label">${ms('groups', 'ms-xs')} Class Roster (${(openCls.roster || []).filter(r => !r.removed).length})</div>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                     ${openCls.gcCourseId ? `<button type="button" class="chip-btn" id="dkStuGcSyncBtn">${ms('sync', 'ms-xs')} Sync Classroom</button>` : ''}
-                    <button type="button" class="chip-btn" id="dkRefRosterBtn">${ms('refresh', 'ms-xs')} Refresh</button>
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -460,9 +459,7 @@
               </div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <button class="app-btn" id="dkRefreshClsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
-              <button class="app-btn" id="dkAddClsBtn" style="flex:none;padding:9px 15px">${ms('add_circle', 'ms-sm')} Add Class</button>
-              <button class="app-btn p" id="dkTeacherAssignQuickBtn" style="flex:none;padding:9px 17px">${ms('menu_book', 'ms-sm')} Assign Words</button>
+              <button class="app-btn p" id="dkAddClsBtn" style="flex:none;padding:9px 17px">${ms('add_circle', 'ms-sm')} Add Class</button>
             </div>
           </div>
           <div class="dk-home-grid">
@@ -506,7 +503,7 @@
               </div>
             ` : `
               <div class="dk-empty-box" style="padding:42px 26px;align-items:flex-start">
-                <div class="app-eyebrow">0 CLASSROOMS</div>
+                <div class="app-eyebrow">0 Classrooms</div>
                 <div class="serif" style="font-size:24px">No classrooms yet</div>
                 <div class="app-pos">Create your first class with <b>+ Add Class</b> above (or import from Google Classroom inside Add Class).</div>
               </div>
@@ -666,7 +663,7 @@
           <div style="display:flex;align-items:center;gap:12px">
             <button class="app-btn" id="dkCancelCreateSet" style="flex:none;padding:8px 12px">${ms('arrow_back', 'ms-sm')} Back</button>
             <div>
-              <div class="app-eyebrow">CUSTOM VOCABULARY SET</div>
+              <div class="app-eyebrow">Custom Vocabulary Set</div>
               <h1 class="dk-h1" style="font-size:26px">Create a Set</h1>
             </div>
           </div>
@@ -681,7 +678,7 @@
         <div class="dk-simple-picker">
           <div style="display:flex;flex-direction:column;gap:14px">
             <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-              <div class="app-eyebrow">SET DETAILS</div>
+              <div class="app-eyebrow">Set Details</div>
               <div class="name-row">
                 <div>
                   <div class="app-pos" style="margin-bottom:5px;font-size:11.5px">SET TITLE</div>
@@ -723,7 +720,7 @@
             </div>
 
             <div class="app-card" style="display:flex;flex-direction:column;gap:12px">
-              <div class="app-eyebrow">ADD WORDS</div>
+              <div class="app-eyebrow">Add Words</div>
               <div class="cs-mode-tabs">
                 <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'list' ? 'on' : ''}" data-dk-cstab="list">${ms('format_list_bulleted', 'ms-xs')} From List</button>
                 <button type="button" class="cs-mode-tab ${dCreateSet.tab === 'manual' ? 'on' : ''}" data-dk-cstab="manual">${ms('edit_note', 'ms-xs')} Manual</button>
@@ -895,7 +892,7 @@
           <div style="display:flex;align-items:center;gap:12px">
             <button class="app-btn" id="dkCancelCreateBook" style="flex:none;padding:8px 12px">${ms('arrow_back', 'ms-sm')} Back</button>
             <div>
-              <div class="app-eyebrow">CUSTOM BOOK</div>
+              <div class="app-eyebrow">Custom Book</div>
               <h1 class="dk-h1" style="font-size:26px">Create a Book</h1>
             </div>
           </div>
@@ -1105,7 +1102,7 @@
       ` : `
         <div class="dk-top">
           <div>
-            <div class="app-eyebrow">TEACHER STUDIO</div>
+            <div class="app-eyebrow">Teacher Studio</div>
             <h1 class="dk-h1">Create</h1>
           </div>
           <input class="app-input" id="dkBookSearch" placeholder="Search books or authors..." value="${escapeHtml(desktopBookQuery)}" style="width:280px">

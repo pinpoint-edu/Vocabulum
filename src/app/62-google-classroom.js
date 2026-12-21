@@ -655,35 +655,3 @@ async function postBookToGoogleClassroom(cls, book) {
 async function passbackClassGradesToGoogleClassroom(classId) {
   return openGcGradesModal(classId)
 }
-
-function switchRoleWithReload(nextRole) {
-  returnToSettings = false
-  closeSheet()
-  closeOverlay()
-  const overlay = document.getElementById('roleReloadOverlay')
-  const label = nextRole === 'teacher' ? 'Switching to Teacher UI...' : 'Switching to Student UI...'
-  const iconId = APP_ICONS.some(i => i.id === state.appIcon) ? state.appIcon : 'mesa'
-  overlay.innerHTML = `
-    <img src="assets/logos/icon/${iconId}/vocabulum-${iconId}-512.png?v=153" alt="Vocabulum">
-    <svg class="rr-spin" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <circle cx="12" cy="3.5" r="2.1" opacity="1"/>
-      <circle cx="18" cy="6" r="2" opacity="0.86"/>
-      <circle cx="20.5" cy="12" r="1.9" opacity="0.72"/>
-      <circle cx="18" cy="18" r="1.8" opacity="0.58"/>
-      <circle cx="12" cy="20.5" r="1.7" opacity="0.44"/>
-      <circle cx="6" cy="18" r="1.6" opacity="0.32"/>
-      <circle cx="3.5" cy="12" r="1.5" opacity="0.22"/>
-      <circle cx="6" cy="6" r="1.4" opacity="0.14"/>
-    </svg>
-    <div class="rr-label">${label}</div>
-  `
-  overlay.classList.add('open')
-  state.role = nextRole
-  if (nextRole === 'teacher') teacherTab = 'classes'
-  saveState()
-  if (DB?.getUser?.()) DB.pushUserState(state).catch(() => {})
-  setTimeout(() => {
-    renderAll()
-    setTimeout(() => overlay.classList.remove('open'), 260)
-  }, 560)
-}

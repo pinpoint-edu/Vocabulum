@@ -535,7 +535,7 @@ function renderReportsTab() {
   return `
     <div class="dk-top">
       <div>
-        <div class="app-eyebrow">CONTENT MODERATION</div>
+        <div class="app-eyebrow">Content Moderation</div>
         <h1 class="dk-h1">Example Reports</h1>
       </div>
       <button type="button" class="app-btn" id="admRefReportsBtn" style="flex:none;padding:9px 14px">${ms('refresh', 'ms-sm')} Refresh</button>
