@@ -65,10 +65,10 @@ function render() {
 
       <main style="padding:24px 0 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;align-items:start">
         <div style="display:flex;flex-direction:column;gap:16px">
-          <div class="app-eyebrow" style="color:var(--red)">SCHOOLS &amp; DISTRICTS · PRE-RELEASE DEMO</div>
+          <div class="app-eyebrow" style="color:var(--red)">SCHOOLS &amp; DISTRICTS</div>
           <h1 class="serif" style="margin:0;font-size:clamp(30px,4.2vw,42px);line-height:1.12">School &amp; District Inquiries</h1>
           <p class="app-pos" style="font-size:14.5px;line-height:1.55;margin:0">
-            Vocabulum is currently a pre-release demo. We do not sign paid contracts or DPAs/NDPAs yet, but schools can test the platform or reach out for future rollout.
+            Vocabulum is currently in beta. We do not sign paid contracts or DPAs/NDPAs yet, but schools can test it or reach out.
           </p>
 
           <div class="app-card set-card" style="gap:10px">
@@ -148,7 +148,7 @@ function render() {
       </main>
 
       <footer class="dk-land-footer">
-        <span>© 2026 Vocabulum · Pre-Release Demo</span>
+        <span>© 2026 Vocabulum</span>
         <div style="display:flex;gap:16px">
           <a href="/privacy">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>

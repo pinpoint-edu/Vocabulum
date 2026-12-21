@@ -57,7 +57,7 @@ function renderDesktopEntry(shell) {
       <div class="dk-home-page">
         <div class="dk-land-body">
           <div class="dk-land-hero">
-            <div class="app-eyebrow" style="color:var(--red)">PRE-RELEASE DEMO · AD-FREE</div>
+            <div class="app-eyebrow" style="color:var(--red)">AD-FREE · BETA</div>
             <h1 class="dk-land-h1">Daily vocabulary for school and independent study.</h1>
             <p class="dk-land-sub">Words from your classes, books, and topics. Flashcards, quizzes, and on-device audio on iPhone and desktop.</p>
             <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
@@ -98,7 +98,7 @@ function renderDesktopEntry(shell) {
               <li>${ms('sync', 'ms-xs')} Multi-school roster and class controls</li>
               <li>${ms('insights', 'ms-xs')} School-wide mastery stats (minor emails redacted)</li>
               <li>${ms('menu_book', 'ms-xs')} Shared books and Google Classroom import</li>
-              <li>${ms('verified', 'ms-xs')} Pre-release demo (no paid contracts yet)</li>
+              <li>${ms('verified', 'ms-xs')} Beta (no paid contracts yet)</li>
             </ul>
             <a href="/districts" class="app-btn p" style="text-decoration:none;margin-top:auto;align-self:flex-start;padding:10px 18px">${ms('mail', 'ms-sm')} Contact</a>
           </div>
@@ -342,7 +342,7 @@ function renderDesktopEntry(shell) {
       </header>
       ${bodyContent}
       <footer class="dk-land-footer">
-        <span>© 2026 Vocabulum · Pre-Release Demo</span>
+        <span>© 2026 Vocabulum</span>
         <div style="display:flex;gap:16px">
           <a href="/privacy" id="dkFootPrivacy">Privacy Policy</a>
           <a href="/terms" id="dkFootTerms">Terms of Service</a>

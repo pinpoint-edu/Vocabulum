@@ -3,8 +3,8 @@ const EFFECTIVE_DATE = 'December 20, 2026'
 
 const DEMO_BANNER_HTML = `
   <div class="legal-demo-bar">
-    <span class="legal-tag red">PRE-RELEASE DEMO</span>
-    <span>Active development demo. No paid contracts, DPAs, or NDPAs are signed until full launch.</span>
+    <span class="legal-tag red">BETA</span>
+    <span>In development. No paid contracts, DPAs, or NDPAs are signed yet.</span>
   </div>
 `
 
@@ -122,11 +122,11 @@ function getTermsOfServiceHtml() {
 
       <div class="legal-sections">
         <section class="legal-sec">
-          <h2>1. Demo Status</h2>
+          <h2>1. Beta Status</h2>
           <ul>
-            <li>Pre-release demo in active development.</li>
-            <li>No binding school contracts, DPAs/NDPAs, or commercial agreements until full launch.</li>
-            <li>Features and availability may change without notice.</li>
+            <li>Vocabulum is currently in beta and still in development.</li>
+            <li>No binding school contracts, DPAs/NDPAs, or paid plans are signed yet.</li>
+            <li>Features and availability may change.</li>
           </ul>
         </section>
 
@@ -192,8 +192,8 @@ function getAboutUsHtml() {
         <section class="legal-sec">
           <h2>2. Status</h2>
           <ul>
-            <li>Pre-release demo in active development.</li>
-            <li>No paid plans, district orders, or signed contracts/DPAs during demo status.</li>
+            <li>Currently in beta and still in development.</li>
+            <li>No paid plans, district orders, or signed contracts/DPAs yet.</li>
           </ul>
         </section>
 
@@ -224,7 +224,7 @@ function buildFormalPdfDoc(which) {
     sections.push({
       title: 'PRIVACY POLICY',
       body: `
-        <div class="notice"><strong>PRE-RELEASE DEMO:</strong> Active development demo. No binding contracts, DPAs, or NDPAs are executed until full launch.</div>
+        <div class="notice"><strong>Beta Notice:</strong> Vocabulum is still in development. No binding contracts, DPAs, or NDPAs are signed yet.</div>
         <h3>I. ACCOUNT TYPES</h3>
         <table>
           <thead><tr><th>Account Type</th><th>Who Consents</th><th>Governing Rules</th></tr></thead>
@@ -267,10 +267,10 @@ function buildFormalPdfDoc(which) {
     sections.push({
       title: 'TERMS OF SERVICE',
       body: `
-        <div class="notice"><strong>PRE-RELEASE DEMO:</strong> Active development demo. No binding contracts, DPAs, or NDPAs are executed until full launch.</div>
-        <h3>I. DEMO STATUS</h3>
+        <div class="notice"><strong>Beta Notice:</strong> Vocabulum is still in development. No binding contracts, DPAs, or NDPAs are signed yet.</div>
+        <h3>I. BETA STATUS</h3>
         <ol>
-          <li>Pre-release demo; features and availability may change without notice.</li>
+          <li>Vocabulum is in beta; features and availability may change.</li>
           <li>School accounts are educational only. Individual accounts are not covered by FERPA.</li>
         </ol>
         <h3>II. AUTHORITY &amp; ELIGIBILITY</h3>
@@ -296,11 +296,11 @@ function buildFormalPdfDoc(which) {
     sections.push({
       title: 'LEGAL NOTICE - ABOUT US',
       body: `
-        <div class="notice"><strong>PRE-RELEASE DEMO:</strong> Independent project in active development. Not a commercial service; no binding contracts signed.</div>
+        <div class="notice"><strong>Beta Notice:</strong> Independent project in development. Not a commercial service; no binding contracts signed yet.</div>
         <h3>I. PLATFORM</h3>
         <p>Vocabulum is an independent, ad-free web application for vocabulary study and classroom word management.</p>
         <h3>II. STATUS</h3>
-        <p>Pre-release demo. No paid plans, district orders, or signed contracts/DPAs during demo status.</p>
+        <p>Currently in beta. No paid plans, district orders, or signed contracts/DPAs yet.</p>
         <h3>III. OPERATION</h3>
         <p>Built and maintained by an independent student developer. Legal and contracting matters requiring an adult signatory are overseen by a parent/legal guardian. No corporate entity is formed during demo status.</p>
         <h3>IV. CONTACT</h3>
@@ -360,7 +360,7 @@ function downloadLegalPdf(which = 'privacy') {
       <div class="hdr">
         <div class="org">Vocabulum · v.demopendium.org</div>
         <h1>${s.title}</h1>
-        <div class="meta">Effective: ${EFFECTIVE_DATE} &nbsp;|&nbsp; Status: Pre-Release Demo</div>
+        <div class="meta">Effective ${EFFECTIVE_DATE}</div>
       </div>
       ${s.body}
       <div class="ftr">
