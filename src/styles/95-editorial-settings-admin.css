@@ -475,7 +475,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transform-origin: center;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  text-align: center;
+  transform-origin: 50% 50%;
   transition: transform .22s var(--ease-spring);
 }
 :is(button, a, [role="button"], .qs-row, .acct-pop-opt, .dk-flat-row, .dock-btn):hover :is(.ms, .material-symbols-rounded)[data-ic] {
@@ -597,7 +601,7 @@
 :is(button, a):hover [data-ic="help_outline"],
 :is(button, a):hover [data-ic="info"] { transform: scale(1.15) rotate(-10deg); }
 :is(button, a):hover [data-ic="fullscreen"] { transform: scale(1.18); }
-:is(button, a):hover [data-ic="more_vert"] { transform: scaleY(1.16); }
+:is(button, a):hover [data-ic="more_vert"] { transform: scale(1.16); }
 
 /* Speaker button tactile spring & high-contrast active accent states */
 .speak-btn {

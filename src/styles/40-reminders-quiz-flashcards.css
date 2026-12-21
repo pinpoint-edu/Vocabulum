@@ -428,6 +428,9 @@
   font-style: normal;
   font-size: 18px;
   line-height: 1;
+  width: 1em;
+  height: 1em;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -436,6 +439,8 @@
   flex: none;
   font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
 }
+.ms-lg { font-size: 26px; }
+.ms-md { font-size: 24px; }
 .ms-sm { font-size: 16px; }
 .ms-xs { font-size: 14px; }
 .ms-mute { color: var(--mute); }

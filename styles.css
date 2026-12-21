@@ -2115,6 +2115,9 @@ button, input, select, textarea { font-family: inherit; }
   font-style: normal;
   font-size: 18px;
   line-height: 1;
+  width: 1em;
+  height: 1em;
+  text-align: center;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2123,6 +2126,8 @@ button, input, select, textarea { font-family: inherit; }
   flex: none;
   font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
 }
+.ms-lg { font-size: 26px; }
+.ms-md { font-size: 24px; }
 .ms-sm { font-size: 16px; }
 .ms-xs { font-size: 14px; }
 .ms-mute { color: var(--mute); }
@@ -5399,6 +5404,7 @@ body.desktop-mode .sheet.pq-fullscreen {
 .cls-dots-btn {
   width: 32px;
   height: 32px;
+  padding: 0;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--card);
@@ -5413,12 +5419,14 @@ body.desktop-mode .sheet.pq-fullscreen {
   background: rgba(0, 0, 0, .18);
   color: #fff;
 }
+.cls-dots-btn.on-dark .ms { font-size: 21px; }
 .cls-dots-btn.on-dark:hover { background: rgba(0, 0, 0, .32); }
 .cls-dots-btn.banner-match {
   width: 48px;
   height: 48px;
   border-radius: 14px;
 }
+.cls-dots-btn.banner-match .ms { font-size: 26px; }
 .cls-dots-btn.unit-dots-btn {
   width: 22px;
   height: 22px;
@@ -6029,7 +6037,11 @@ body.desktop-mode .sheet.pq-fullscreen {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transform-origin: center;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  text-align: center;
+  transform-origin: 50% 50%;
   transition: transform .22s var(--ease-spring);
 }
 :is(button, a, [role="button"], .qs-row, .acct-pop-opt, .dk-flat-row, .dock-btn):hover :is(.ms, .material-symbols-rounded)[data-ic] {
@@ -6151,7 +6163,7 @@ body.desktop-mode .sheet.pq-fullscreen {
 :is(button, a):hover [data-ic="help_outline"],
 :is(button, a):hover [data-ic="info"] { transform: scale(1.15) rotate(-10deg); }
 :is(button, a):hover [data-ic="fullscreen"] { transform: scale(1.18); }
-:is(button, a):hover [data-ic="more_vert"] { transform: scaleY(1.16); }
+:is(button, a):hover [data-ic="more_vert"] { transform: scale(1.16); }
 
 /* Speaker button tactile spring & high-contrast active accent states */
 .speak-btn {
