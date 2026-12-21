@@ -21,6 +21,25 @@ function banner(t, files) {
 }
 
 let bad = 0
+
+// Keep version/build in lockstep with version.json across app, settings, sw, and package.json
+const verMeta = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'))
+const VER_SYNC = [
+  { file: 'src/app/00-core-state-constants.js', repl: s => s.replace(/const APP_VERSION = '[^']*'/, `const APP_VERSION = '${verMeta.version}'`).replace(/const APP_BUILD = '[^']*'/, `const APP_BUILD = '${verMeta.build}'`) },
+  { file: 'settings.js', repl: s => s.replace(/const APP_VERSION = '[^']*'/, `const APP_VERSION = '${verMeta.version}'`).replace(/const APP_BUILD = '[^']*'/, `const APP_BUILD = '${verMeta.build}'`) },
+  { file: 'sw.js', repl: s => s.replace(/const CACHE_NAME = '[^']*'/, `const CACHE_NAME = '${verMeta.build}'`) },
+  { file: 'package.json', repl: s => s.replace(/"version":\s*"[^"]*"/, `"version": "${verMeta.version}"`) }
+]
+for (const vs of VER_SYNC) {
+  const p = path.join(root, vs.file)
+  const cur = fs.readFileSync(p, 'utf8')
+  const next = vs.repl(cur)
+  if (cur !== next) {
+    if (checkOnly) { console.error(`STALE VERSION: ${vs.file} does not match version.json (${verMeta.version} / ${verMeta.build})`); bad++ }
+    else { fs.writeFileSync(p, next); console.log(`synced version -> ${vs.file} (${verMeta.version} / ${verMeta.build})`) }
+  }
+}
+
 for (const t of TARGETS) {
   const dir = path.join(root, t.dir)
   const files = fs.readdirSync(dir).filter(f => f.endsWith(t.ext)).sort()
