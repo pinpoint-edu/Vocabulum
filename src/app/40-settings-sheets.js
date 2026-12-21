@@ -324,13 +324,17 @@ function openSettingsSheet() {
   const qsSync = content.querySelector('#qsSyncBtn')
   if (qsSync) qsSync.onclick = async () => {
     qsSync.disabled = true
+    qsSync.classList.add('spinning')
     try {
       await DB?.pushUserState?.(state)
       showToast('Synced to cloud')
     } catch {
       showToast('Sync failed')
     } finally {
-      if (qsSync.isConnected) qsSync.disabled = false
+      if (qsSync.isConnected) {
+        qsSync.disabled = false
+        qsSync.classList.remove('spinning')
+      }
     }
   }
   content.querySelector('#qsOpenFullBtn').onclick = () => {

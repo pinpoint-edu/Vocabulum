@@ -2,7 +2,7 @@
   const dkCls = shell.querySelector('#dkClassSelect')
   if (dkCls) dkCls.onchange = e => { state.activeClass = e.target.value; activeDetailId = null; saveState(); renderAll() }
   const dkRef = shell.querySelector('#dkRefreshBtn')
-  if (dkRef) dkRef.onclick = () => { deps.bumpFeedShift(); activeDetailId = null; renderAll(); showToast('Words refreshed') }
+  if (dkRef) dkRef.onclick = () => { window._dkSpinShuffle = true; deps.bumpFeedShift(); activeDetailId = null; renderAll(); showToast('Words refreshed') }
   const dkCreateBtn = shell.querySelector('#dkCreateBtn')
   const dkCreateMenu = shell.querySelector('#dkCreateMenu')
   if (dkCreateBtn && dkCreateMenu) {

@@ -694,7 +694,7 @@ function render() {
                 <option value="ind" ${cls === 'ind' ? 'selected' : ''}>Independent</option>
               </select>
             </div>
-            <button class="app-btn" id="dkRefreshBtn" style="flex:none;padding:8px 14px">${ms('refresh', 'ms-sm')} Shuffle</button>
+            <button class="app-btn ${(() => { const sp = window._dkSpinShuffle; window._dkSpinShuffle = false; return sp ? 'spinning' : '' })()}" id="dkRefreshBtn" style="flex:none;padding:8px 14px">${ms('refresh', 'ms-sm')} Shuffle</button>
             <div class="cls-dots-wrap">
               <button class="app-btn p" id="dkCreateBtn" style="flex:none;padding:8px 14px">${ms('add', 'ms-sm')} Create ${ms('expand_more', 'ms-xs')}</button>
               <div class="cls-dots-menu" id="dkCreateMenu">
@@ -3102,7 +3102,7 @@ function render() {
   const dkCls = shell.querySelector('#dkClassSelect')
   if (dkCls) dkCls.onchange = e => { state.activeClass = e.target.value; activeDetailId = null; saveState(); renderAll() }
   const dkRef = shell.querySelector('#dkRefreshBtn')
-  if (dkRef) dkRef.onclick = () => { deps.bumpFeedShift(); activeDetailId = null; renderAll(); showToast('Words refreshed') }
+  if (dkRef) dkRef.onclick = () => { window._dkSpinShuffle = true; deps.bumpFeedShift(); activeDetailId = null; renderAll(); showToast('Words refreshed') }
   const dkCreateBtn = shell.querySelector('#dkCreateBtn')
   const dkCreateMenu = shell.querySelector('#dkCreateMenu')
   if (dkCreateBtn && dkCreateMenu) {
