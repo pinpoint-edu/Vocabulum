@@ -555,9 +555,15 @@ body.desktop-mode .sheet.pq-fullscreen {
   border-radius: 12px;
   padding: 5px;
   box-shadow: 0 12px 30px rgba(20, 15, 10, .24);
-  display: none;
+  display: flex;
   flex-direction: column;
   z-index: 60;
+  transform-origin: top right;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(.95);
+  transition: opacity .14s var(--ease-in), transform .14s var(--ease-in), visibility .14s var(--ease-in);
 }
 .cls-dots-menu.translucent {
   background: rgba(247, 240, 222, .78);
@@ -583,12 +589,15 @@ body.desktop-mode .sheet.pq-fullscreen {
   left: 0;
   right: auto;
   min-width: 168px;
+  transform-origin: top left;
 }
 .cls-dots-menu.open {
-  display: flex;
   z-index: 300;
+  opacity: 1;
+  visibility: visible;
   pointer-events: auto;
-  animation: vDdIn .12s ease;
+  transform: translateY(0) scale(1);
+  transition: opacity .18s var(--ease-out), transform .2s var(--ease-out), visibility 0s;
 }
 .cls-dots-menu button {
   display: flex;

@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.15'
-const APP_BUILD = 'vocabulum-pwa-v263'
+const APP_VERSION = '1.4.16'
+const APP_BUILD = 'vocabulum-pwa-v264'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -10576,7 +10576,12 @@ function initCustomDropdowns() {
   let openMenu = null
   let openAnchor = null
   const closeMenu = () => {
-    if (openMenu) { openMenu.remove(); openMenu = null }
+    if (openMenu) {
+      const m = openMenu
+      openMenu = null
+      m.classList.add('closing')
+      setTimeout(() => m.remove(), 145)
+    }
     if (openAnchor) { openAnchor.classList.remove('dd-open'); openAnchor = null }
   }
   document.addEventListener('mousedown', e => {

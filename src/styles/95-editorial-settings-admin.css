@@ -472,13 +472,14 @@
 /* Base transition & universal spring-pop fallback for EVERY icon in interactive controls */
 .ms[data-ic],
 .material-symbols-rounded[data-ic] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
   width: 1em;
   height: 1em;
   line-height: 1;
+  letter-spacing: normal;
+  white-space: nowrap;
   text-align: center;
+  overflow: hidden;
   transform-origin: 50% 50%;
   transition: transform .22s var(--ease-spring);
 }
@@ -1044,6 +1045,14 @@
   gap: 2px;
   transform-origin: bottom left;
   animation: fadeUp .2s var(--ease-spring);
+}
+.acct-pop-menu.closing {
+  pointer-events: none;
+  animation: vPopOut .14s var(--ease-in) forwards;
+}
+@keyframes vPopOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(6px) scale(.95); }
 }
 .acct-pop-head {
   display: flex;

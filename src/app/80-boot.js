@@ -490,7 +490,12 @@ function initCustomDropdowns() {
   let openMenu = null
   let openAnchor = null
   const closeMenu = () => {
-    if (openMenu) { openMenu.remove(); openMenu = null }
+    if (openMenu) {
+      const m = openMenu
+      openMenu = null
+      m.classList.add('closing')
+      setTimeout(() => m.remove(), 145)
+    }
     if (openAnchor) { openAnchor.classList.remove('dd-open'); openAnchor = null }
   }
   document.addEventListener('mousedown', e => {

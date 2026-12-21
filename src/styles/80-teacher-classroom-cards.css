@@ -726,13 +726,22 @@
   gap: 2px;
   max-height: 280px;
   overflow-y: auto;
-  animation: vDdIn .16s var(--ease-out);
+  transform-origin: top center;
+  animation: vDdIn .18s var(--ease-out);
 }
-.cls-dots-wrap > button .ms:last-child {
+.v-dd-menu.closing {
+  pointer-events: none;
+  animation: vMenuOut .14s var(--ease-in) forwards;
+}
+@keyframes vMenuOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-5px) scale(.95); }
+}
+.cls-dots-wrap > button [data-ic="expand_more"] {
   transition: transform .26s var(--ease-in-out);
-  transform-origin: center;
+  transform-origin: 50% 50%;
 }
-.cls-dots-wrap:has(.cls-dots-menu.open) > button .ms:last-child {
+.cls-dots-wrap:has(.cls-dots-menu.open) > button [data-ic="expand_more"] {
   transform: rotate(180deg);
 }
 

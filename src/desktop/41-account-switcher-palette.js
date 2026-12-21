@@ -1,6 +1,12 @@
 function openAccountSwitcherPopover(anchorBtn) {
   const existing = document.getElementById('acctPopMenu')
-  if (existing) { existing.remove(); return }
+  if (existing) {
+    if (!existing.classList.contains('closing')) {
+      existing.classList.add('closing')
+      setTimeout(() => existing.remove(), 145)
+    }
+    return
+  }
   if (!deps) return
   const { getState, getDisplayName, DB, ms, escapeHtml, showToast } = deps
   const state = getState()
@@ -37,10 +43,12 @@ function openAccountSwitcherPopover(anchorBtn) {
   }
 
   const closePop = () => {
-    menu.remove()
     document.removeEventListener('mousedown', onOutside)
     document.removeEventListener('keydown', onEsc)
     window.removeEventListener('resize', positionPop)
+    if (menu.classList.contains('closing')) return
+    menu.classList.add('closing')
+    setTimeout(() => menu.remove(), 145)
   }
   const onOutside = e => {
     if (!menu.contains(e.target) && (!anchorBtn || !anchorBtn.contains(e.target))) closePop()

@@ -1029,12 +1029,12 @@ function render() {
                   <button class="app-btn" id="dkCurrQz" style="flex:none;padding:9px 16px;background:#fff;border-color:#fff;color:#1e1814">${ms('quiz', 'ms-sm')} Quiz (${clsWordIds.length})</button>
                 ` : ''}
                 <div class="cls-dots-wrap">
-                  <button class="cls-dots-btn on-dark" data-dk-clsmenu-btn="${escapeHtml(openStuCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                  <button class="cls-dots-btn on-dark" style="width:40px;height:40px;border-radius:12px" data-dk-clsmenu-btn="${escapeHtml(openStuCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-md')}</button>
                   <div class="cls-dots-menu" data-dk-clsmenu="${escapeHtml(openStuCls.id)}">
                     <button type="button" class="danger" data-dk-leavescls="${escapeHtml(openStuCls.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
                   </div>
                 </div>
-                <button class="cls-dots-btn on-dark" id="dkStuClsInfoBtn" title="Class Info" aria-label="Class Info">${ms('info', 'ms-sm')}</button>
+                <button class="cls-dots-btn on-dark" style="width:40px;height:40px;border-radius:12px" id="dkStuClsInfoBtn" title="Class Info" aria-label="Class Info">${ms('info', 'ms-md')}</button>
               </div>
             </div>
             <div style="margin-top:14px">
@@ -6051,7 +6051,13 @@ let dBirthYear = ''
 
 function openAccountSwitcherPopover(anchorBtn) {
   const existing = document.getElementById('acctPopMenu')
-  if (existing) { existing.remove(); return }
+  if (existing) {
+    if (!existing.classList.contains('closing')) {
+      existing.classList.add('closing')
+      setTimeout(() => existing.remove(), 145)
+    }
+    return
+  }
   if (!deps) return
   const { getState, getDisplayName, DB, ms, escapeHtml, showToast } = deps
   const state = getState()
@@ -6088,10 +6094,12 @@ function openAccountSwitcherPopover(anchorBtn) {
   }
 
   const closePop = () => {
-    menu.remove()
     document.removeEventListener('mousedown', onOutside)
     document.removeEventListener('keydown', onEsc)
     window.removeEventListener('resize', positionPop)
+    if (menu.classList.contains('closing')) return
+    menu.classList.add('closing')
+    setTimeout(() => menu.remove(), 145)
   }
   const onOutside = e => {
     if (!menu.contains(e.target) && (!anchorBtn || !anchorBtn.contains(e.target))) closePop()

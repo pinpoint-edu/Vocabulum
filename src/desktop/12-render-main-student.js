@@ -352,12 +352,12 @@
                   <button class="app-btn" id="dkCurrQz" style="flex:none;padding:9px 16px;background:#fff;border-color:#fff;color:#1e1814">${ms('quiz', 'ms-sm')} Quiz (${clsWordIds.length})</button>
                 ` : ''}
                 <div class="cls-dots-wrap">
-                  <button class="cls-dots-btn on-dark" data-dk-clsmenu-btn="${escapeHtml(openStuCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-sm')}</button>
+                  <button class="cls-dots-btn on-dark" style="width:40px;height:40px;border-radius:12px" data-dk-clsmenu-btn="${escapeHtml(openStuCls.id)}" aria-label="Class options">${ms('more_vert', 'ms-md')}</button>
                   <div class="cls-dots-menu" data-dk-clsmenu="${escapeHtml(openStuCls.id)}">
                     <button type="button" class="danger" data-dk-leavescls="${escapeHtml(openStuCls.id)}">${ms('logout', 'ms-xs')} Leave Class</button>
                   </div>
                 </div>
-                <button class="cls-dots-btn on-dark" id="dkStuClsInfoBtn" title="Class Info" aria-label="Class Info">${ms('info', 'ms-sm')}</button>
+                <button class="cls-dots-btn on-dark" style="width:40px;height:40px;border-radius:12px" id="dkStuClsInfoBtn" title="Class Info" aria-label="Class Info">${ms('info', 'ms-md')}</button>
               </div>
             </div>
             <div style="margin-top:14px">
