@@ -282,12 +282,105 @@ test('one-tap practice sheet: exposes flashcards, recall quiz modes, and listen 
     assert.ok(document.querySelector('[data-pm-qmode="context"]'), 'Fill-in-Blank pill toggle should render')
     assert.ok(document.querySelector('#pickSpell'), 'Listen & Spell option should render')
 
-    // Launch Listen & Spell and verify spelling input renders
+    // Launch Listen & Spell and verify spelling input + progressive letter hint render
     document.querySelector('#pickSpell').click()
     await tick(30)
     assert.ok(document.querySelector('#spInp'), 'Listen & Spell input should render')
     assert.ok(document.querySelector('#spSlowBtn'), '0.75x Slow button should render in Listen & Spell')
+    const letterBtn = document.querySelector('#spLetterBtn')
+    assert.ok(letterBtn, 'Reveal letter hint button should render')
+    letterBtn.click()
+    const letterBox = document.querySelector('#spLetterBox')
+    assert.ok(letterBox && letterBox.textContent.startsWith(sampleWord.word[0]), 'Reveal letter should show first letter')
     await tick(220)
+  } finally {
+    dom.window.close()
+  }
+})
+
+test('settings page: renders continuous sections, animates toggles in-place, and exposes legal links', async () => {
+  const html = fs.readFileSync(path.join(root, 'settings.html'), 'utf8')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<link\b[^>]*rel="stylesheet"[^>]*>/gi, '')
+  const dom = new JSDOM(html, { url: 'https://v.demopendium.org/settings', runScripts: 'dangerously', pretendToBeVisual: true })
+  const { window } = dom
+  const { document } = window
+  try {
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true })
+    window.structuredClone = globalThis.structuredClone
+    window.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
+    window.requestAnimationFrame = cb => setTimeout(cb, 0)
+    window.cancelAnimationFrame = id => clearTimeout(id)
+    window.fetch = async () => ({ ok: false, json: async () => ({}), text: async () => '' })
+    const mockDb = createMockDb()
+    mockDb.getStatusLabel = () => 'Local Only'
+    mockDb.getAuthMethods = async () => ({ email: 'test@example.edu', identities: [] })
+    mockDb.listSecurityEvents = async () => []
+    window.VOCABULUM_DB = mockDb
+
+    for (const f of ['data.js', 'wordmark.js', 'legal.js', 'settings.js']) {
+      window.eval(fs.readFileSync(path.join(root, f), 'utf8'))
+    }
+    await tick(40)
+
+    const secs = document.querySelectorAll('[data-set-sec]')
+    assert.equal(secs.length, 7, 'Settings should render all 7 continuous sections on one page')
+    const dysTog = document.querySelector('#setDyslexiaTog')
+    assert.ok(dysTog, 'Dyslexia squircle toggle should render')
+    dysTog.click()
+    assert.ok(dysTog.classList.contains('on'), 'Toggle should update .on class in-place without destroying DOM node')
+    assert.ok(document.querySelector('a[href="/privacy"]'), 'Privacy Policy link should render in About section')
+    assert.ok(document.querySelector('a[href="/terms"]'), 'Terms of Service link should render in About section')
+    assert.ok(document.querySelector('a[href="/about"]'), 'About Us link should render in About section')
+  } finally {
+    dom.window.close()
+  }
+})
+
+test('admin console: boots as owner and renders all tabs including fullscreen Mail Center without errors', async () => {
+  const html = fs.readFileSync(path.join(root, 'admin.html'), 'utf8')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<link\b[^>]*rel="stylesheet"[^>]*>/gi, '')
+  const dom = new JSDOM(html, { url: 'https://v.demopendium.org/admin', runScripts: 'dangerously', pretendToBeVisual: true })
+  const { window } = dom
+  const { document } = window
+  try {
+    Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true })
+    window.structuredClone = globalThis.structuredClone
+    window.matchMedia = () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} })
+    window.requestAnimationFrame = cb => setTimeout(cb, 0)
+    window.cancelAnimationFrame = id => clearTimeout(id)
+    window.fetch = async () => ({ ok: false, json: async () => ({}), text: async () => '' })
+    const mockDb = createMockDb()
+    await mockDb.signIn('owner@v.demopendium.org', 'supersecret123')
+    mockDb.callAdminConsole = async ({ action }) => {
+      if (action === 'list-mail') return { fromOptions: ['Vocabulum <noreply@v.demopendium.org>'], logs: [], resendRecent: [], received: [] }
+      if (action === 'list-reports') return { reports: [] }
+      if (action === 'list-districts') return { admins: [] }
+      if (action === 'list-admins') return { admins: [{ email: 'owner@v.demopendium.org', is_owner: true }] }
+      if (action === 'school-overview') return { school: 'Test High', classes: [], teachers: [], students: [], managedSchools: ['Test High'] }
+      return { ok: true }
+    }
+    window.VOCABULUM_DB = mockDb
+
+    for (const f of ['data.js', 'wordmark.js', 'schools.js', 'admin.js']) {
+      window.eval(fs.readFileSync(path.join(root, f), 'utf8'))
+    }
+    await tick(60)
+
+    assert.ok(document.querySelector('.dk-main.adm-mail-full'), 'Mail Center should render fullscreen edge-to-edge on desktop')
+    const composeBtn = document.querySelector('#gmNewMsgBtn')
+    assert.ok(composeBtn, 'Compose button should render in Mail Center toolbar')
+    composeBtn.click()
+    await tick(20)
+    assert.ok(document.querySelector('#gmComposeDock'), 'Clicking Compose should open compose dock')
+
+    for (const tabId of ['reports', 'districts', 'school', 'admins', 'dev']) {
+      const btn = document.querySelector(`[data-atab="${tabId}"]`)
+      assert.ok(btn, `Admin tab ${tabId} should exist`)
+      btn.click()
+      await tick(25)
+    }
   } finally {
     dom.window.close()
   }

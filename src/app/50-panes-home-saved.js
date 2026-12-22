@@ -174,13 +174,22 @@ function renderHomePane() {
     </div>
 
     ${(() => {
+      const nextAssign = getUpcomingClassAssignments()[0]
       const due = getDueReviewIds()
-      return due.length ? `
-        <button class="due-review-bar" id="phoneDueReviewBtn">
-          <span>${ms('schedule', 'ms-sm')} <b>${due.length} word${due.length === 1 ? '' : 's'} due for review</b></span>
-          <span class="app-pos" style="color:var(--red);font-weight:600">Review →</span>
-        </button>
-      ` : ''
+      return `
+        ${nextAssign ? `
+          <button class="due-review-bar" id="phoneDueAssignBtn">
+            <span>${ms('assignment', 'ms-sm')} <b>${escapeHtml(nextAssign.dueLabel)}:</b> ${escapeHtml(nextAssign.title)}</span>
+            <span class="app-pos" style="color:var(--red);font-weight:600">Practice →</span>
+          </button>
+        ` : ''}
+        ${due.length ? `
+          <button class="due-review-bar" id="phoneDueReviewBtn">
+            <span>${ms('schedule', 'ms-sm')} <b>${due.length} word${due.length === 1 ? '' : 's'} due for review</b></span>
+            <span class="app-pos" style="color:var(--red);font-weight:600">Review →</span>
+          </button>
+        ` : ''}
+      `
     })()}
 
     <div class="swipe-deck" id="swipeDeck">
@@ -219,6 +228,11 @@ function renderHomePane() {
     </div>
   `
 
+  const pDueAssign = pane.querySelector('#phoneDueAssignBtn')
+  if (pDueAssign) pDueAssign.onclick = () => {
+    const next = getUpcomingClassAssignments()[0]
+    if (next?.wordIds?.length) openPracticeMenu(next.wordIds, next.title)
+  }
   const pNotifBtn = pane.querySelector('#phoneNotifBtn')
   if (pNotifBtn) pNotifBtn.onclick = () => openRemindersModal()
   const pCreateBtn = pane.querySelector('#phoneCreateBtn')

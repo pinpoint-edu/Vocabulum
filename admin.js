@@ -283,6 +283,9 @@ function renderMailTab() {
         : `<div class="gm-body-text" style="color:var(--mute)">(No plain-text preview available for this outbound system email.)</div>`)
 
     return `
+      <div class="gm-mob-back-bar">
+        <button type="button" class="detail-back" id="gmMobBackList" style="margin:0">${ms('arrow_back', 'ms-sm')} ${mailFolder === 'inbox' ? 'Inbox' : 'Sent'}</button>
+      </div>
       <div class="gm-read-head">
         <div class="gm-read-subj-row">
           <h2 class="serif" style="margin:0;font-size:22px;line-height:1.2;flex:1">${escapeHtml(openMsg.subject || '(No subject)')}</h2>
@@ -329,7 +332,7 @@ function renderMailTab() {
   }
 
   return `
-    <div class="gm-shell gm-v2">
+    <div class="gm-shell gm-v2 ${openMsg || loadingMsgId ? 'mob-reading' : ''}">
       <div class="gm-toolbar">
         <div class="gm-tb-left">
           <div class="gm-seg">
@@ -1233,6 +1236,8 @@ function bindEvents(root) {
   }
   const closeComp = root.querySelector('#gmCloseCompose')
   if (closeComp) closeComp.onclick = () => { composeOpen = false; render() }
+  const mobMailBack = root.querySelector('#gmMobBackList')
+  if (mobMailBack) mobMailBack.onclick = () => { openMsg = null; loadingMsgId = ''; inlineReplyOpen = false; render() }
 
   root.querySelectorAll('[data-gm-open]').forEach(btn => {
     btn.onclick = async () => {

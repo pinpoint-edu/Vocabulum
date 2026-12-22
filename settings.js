@@ -6,8 +6,8 @@ const LEGAL = window.VOCABULUM_LEGAL
 const STORAGE_KEY = 'vocabulum_pwa_v2'
 const OFFLINE_PACKS_KEY = 'vocabulum_offline_packs_v1'
 const OFFLINE_CACHE_NAME = 'vocabulum-offline-packs-v1'
-const APP_VERSION = '1.4.26'
-const APP_BUILD = 'vocabulum-pwa-v274'
+const APP_VERSION = '1.4.27'
+const APP_BUILD = 'vocabulum-pwa-v275'
 const STAGES = ['Foundational', 'Developing', 'Intermediate', 'Proficient', 'Advanced', 'Mastery']
 const TEACHER_STAGES = ['Elementary', 'Middle School', 'High School', 'College']
 const APP_ICONS = [
@@ -803,19 +803,21 @@ function render() {
     } else {
       root.innerHTML = `
         <div class="mob-set-shell" id="setScrollMain">
-          <div class="mob-set-head">
-            <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} App</a>
-            <div class="app-brand" style="font-size:20px">Settings</div>
-            ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin)
-              ? `<a class="gear-btn" href="/admin" style="width:34px;height:34px;text-decoration:none;color:var(--red)" aria-label="Admin Console">${ms('admin_panel_settings', 'ms-sm')}</a>`
-              : `<span style="width:54px"></span>`}
-          </div>
-          <div class="mob-set-tabs" id="mobSetTabsBar">
-            ${setTabs.map(t => `
-              <button type="button" class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">
-                ${ms(t.icon, 'ms-xs')} ${t.label}
-              </button>
-            `).join('')}
+          <div class="mob-set-sticky">
+            <div class="mob-set-head">
+              <a class="detail-back" href="${backUrl}" style="margin:0;text-decoration:none">${ms('arrow_back', 'ms-sm')} App</a>
+              <div class="app-brand" style="font-size:20px">Settings</div>
+              ${(adminStatus.isPlatformAdmin || adminStatus.isDistrictAdmin)
+                ? `<a class="gear-btn" href="/admin" style="width:34px;height:34px;text-decoration:none;color:var(--red)" aria-label="Admin Console">${ms('admin_panel_settings', 'ms-sm')}</a>`
+                : `<span style="width:54px"></span>`}
+            </div>
+            <div class="mob-set-tabs" id="mobSetTabsBar">
+              ${setTabs.map(t => `
+                <button type="button" class="unit-tab ${activeTab === t.id ? 'on' : ''}" data-tab="${t.id}">
+                  ${ms(t.icon, 'ms-xs')} ${t.label}
+                </button>
+              `).join('')}
+            </div>
           </div>
           <div class="mob-set-body">${bodyHtml}${legalFooterHtml}</div>
         </div>

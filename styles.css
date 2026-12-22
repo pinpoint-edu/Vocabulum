@@ -6481,6 +6481,48 @@ body.desktop-mode .sheet.pq-fullscreen {
   flex-direction: column;
   gap: 14px;
 }
+.mob-set-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin: 0 -16px;
+  background: rgba(239, 229, 207, .86);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom: 1px solid rgba(200, 184, 150, .45);
+}
+:root[data-theme="dark"] .mob-set-sticky {
+  background: rgba(22, 19, 16, .88);
+  border-bottom-color: rgba(255, 255, 255, .09);
+}
+:root[data-theme="mesa"] .mob-set-sticky {
+  background: rgba(138, 49, 34, .9);
+  border-bottom-color: rgba(251, 244, 228, .16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="mesa"]) .mob-set-sticky {
+    background: rgba(22, 19, 16, .88);
+    border-bottom-color: rgba(255, 255, 255, .09);
+  }
+}
+.mob-set-sticky .mob-set-head {
+  position: static;
+  margin: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+  padding-bottom: 6px;
+}
+.mob-set-sticky .mob-set-tabs {
+  position: static;
+  margin: 0;
+  padding: 4px 16px 10px;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+}
 .mob-set-head {
   position: sticky;
   top: 0;
@@ -7238,6 +7280,7 @@ body.desktop-mode .sheet.pq-fullscreen {
   .gm-addr-pill { display: none; }
   .gm-split { grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); }
 }
+.gm-mob-back-bar { display: none; }
 @media (max-width: 859px) {
   .gm-shell.gm-v2 {
     height: auto;
@@ -7249,10 +7292,13 @@ body.desktop-mode .sheet.pq-fullscreen {
   .gm-split { grid-template-columns: 1fr; }
   .gm-v2 .gm-list-pane {
     border-right: 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 0;
   }
-  .gm-v2 .gm-list-scroll { max-height: 260px; }
-  .gm-v2 .gm-read-pane { padding: 14px; }
+  .gm-v2 .gm-list-scroll { max-height: 62dvh; }
+  .gm-v2 .gm-read-pane { display: none; padding: 14px; }
+  .gm-v2.mob-reading .gm-list-pane { display: none; }
+  .gm-v2.mob-reading .gm-read-pane { display: flex; }
+  .gm-v2.mob-reading .gm-mob-back-bar { display: flex; margin-bottom: 4px; }
 }
 .gm-list-pane {
   display: flex;

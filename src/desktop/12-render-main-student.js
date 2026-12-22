@@ -50,6 +50,15 @@
           </div>
         </div>
 
+        ${(() => {
+          const nextAssign = (deps.getUpcomingClassAssignments ? deps.getUpcomingClassAssignments() : [])[0]
+          return nextAssign ? `
+            <button class="due-review-bar" id="dkDueAssignBtn">
+              <span>${ms('assignment', 'ms-sm')} <b>${escapeHtml(nextAssign.dueLabel)}:</b> ${escapeHtml(nextAssign.title)} <span class="app-pos">(${escapeHtml(nextAssign.className)} · ${nextAssign.remaining} left)</span></span>
+              <span class="app-pos" style="color:var(--red);font-weight:600">Practice →</span>
+            </button>
+          ` : ''
+        })()}
         ${dueIds.length ? `
           <button class="due-review-bar" id="dkDueReviewBtn">
             <span>${ms('schedule', 'ms-sm')} <b>${dueIds.length} word${dueIds.length === 1 ? '' : 's'} due for spaced-repetition review</b></span>

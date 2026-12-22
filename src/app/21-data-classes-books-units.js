@@ -563,6 +563,43 @@ function assignItemUnit(type, itemId, unitId, classId) {
   renderAll()
 }
 
+function getUpcomingClassAssignments() {
+  const classes = getStudentClasses()
+  if (!classes.length) return []
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const out = []
+  for (const cls of classes) {
+    const items = [
+      ...(cls.sets || []).map(s => ({ title: s.name || 'Study Set', dueDate: s.dueDate, words: s.words || [] })),
+      ...(cls.books || []).map(b => ({ title: b.title || 'Assigned Book', dueDate: b.dueDate, words: b.words || [] }))
+    ]
+    for (const it of items) {
+      if (!it.dueDate) continue
+      const parsed = new Date(`${String(it.dueDate).slice(0, 10)}T00:00:00`)
+      if (Number.isNaN(parsed.getTime())) continue
+      const diffDays = Math.round((parsed.getTime() - todayStart) / 86400000)
+      if (diffDays < -2 || diffDays > 7) continue
+      const wordIds = (it.words || []).map(w => w.id).filter(Boolean)
+      if (!wordIds.length) continue
+      const remaining = wordIds.filter(id => !(state.recalledIds || []).includes(id)).length
+      if (remaining === 0) continue
+      const dueLabel = diffDays < 0 ? 'Overdue' : (diffDays === 0 ? 'Due Today' : (diffDays === 1 ? 'Due Tomorrow' : `Due in ${diffDays}d`))
+      out.push({
+        title: it.title,
+        className: cls.name || 'Class',
+        dueDate: it.dueDate,
+        diffDays,
+        dueLabel,
+        overdue: diffDays < 0,
+        remaining,
+        wordIds
+      })
+    }
+  }
+  return out.sort((a, b) => a.diffDays - b.diffDays)
+}
+
 let seenInviteToastIds = new Set()
 
 function openClassInviteModal(invite) {

@@ -287,9 +287,9 @@ function openQuizSetup(wordIds, title = 'Saved') {
   bd.classList.add('open')
 }
 
-function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
+function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0, missedIds = []) {
   clearKeyHandler()
-  const { getAllWords, getWordMeta, getState, saveState, renderSavedPane, speakWord, ICONS, escapeHtml } = deps
+  const { getAllWords, getWordMeta, getState, saveState, renderSavedPane, speakWord, ICONS, ms, escapeHtml } = deps
   const state = getState()
   const words = wordIds.map(id => getAllWords().find(w => w.id === id)).filter(Boolean)
   if (!words.length) return
@@ -302,18 +302,22 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
   sheet.style.transform = ''
 
   if (idx >= words.length) {
+    const uniqMissed = [...new Set(Array.isArray(missedIds) ? missedIds : [])]
     content.innerHTML = `
       <div class="prac-stage" style="display:flex;flex-direction:column;gap:12px">
         <div class="prac-bar"><i style="width:100%"></i></div>
         <div class="app-eyebrow">${escapeHtml(title)} · Flashcards Done</div>
         <div class="sheet-title" style="font-size:32px;margin:2px 0">${known} / ${words.length} mastered</div>
-        <div class="app-btns" style="margin-top:4px">
+        <div class="app-btns" style="margin-top:4px;flex-wrap:wrap">
+          ${uniqMissed.length ? `<button class="app-btn" id="fcMissedBtn">${ms('replay', 'ms-xs')} Review Missed (${uniqMissed.length})</button>` : ''}
           <button class="app-btn" id="fcAgainBtn">Again</button>
           <button class="app-btn p" id="fcDoneBtn">Done</button>
         </div>
       </div>
     `
-    content.querySelector('#fcAgainBtn').onclick = () => openFlashcards(wordIds, title, 0, 0)
+    const fcMiss = content.querySelector('#fcMissedBtn')
+    if (fcMiss) fcMiss.onclick = () => openFlashcards(uniqMissed, `${title} · Missed`, 0, 0, [])
+    content.querySelector('#fcAgainBtn').onclick = () => openFlashcards(wordIds, title, 0, 0, [])
     content.querySelector('#fcDoneBtn').onclick = closeWithCleanup
     setKeyHandler(e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); closeWithCleanup() }
@@ -410,7 +414,8 @@ function openFlashcards(wordIds, title = 'Saved', idx = 0, known = 0) {
     if (fast) dragShell.classList.add('motion-blur-x')
     dragShell.style.transform = `translateX(${gotIt ? 150 : -150}px) skewX(${gotIt ? -4 : 4}deg) scale(.9)`
     dragShell.style.opacity = '0'
-    setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0)), fast ? 115 : 210)
+    const nextMissed = gotIt ? missedIds : [...missedIds, w.id]
+    setTimeout(() => openFlashcards(wordIds, title, idx + 1, known + (gotIt ? 1 : 0), nextMissed), fast ? 115 : 210)
   }
 
   let sx = 0, sy = 0, dx = 0, active = false, moved = false, lastTouchTs = 0
@@ -882,10 +887,14 @@ function openAudioSpelling(wordIds, title = 'Saved', idx = 0, score = 0, missedI
       </div>
       <div style="text-align:center">
         <div class="app-pos">${escapeHtml(w.pos || 'vocabulary')} · ${w.word.length} letters</div>
-        <button type="button" class="dk-inline-link" id="spHintTog" style="margin-top:4px;font-size:12.5px">Show definition hint</button>
+        <div style="display:flex;justify-content:center;gap:12px;margin-top:5px;flex-wrap:wrap">
+          <button type="button" class="dk-inline-link" id="spHintTog" style="font-size:12.5px">Show definition hint</button>
+          <button type="button" class="dk-inline-link" id="spLetterBtn" style="font-size:12.5px">Reveal letter</button>
+        </div>
+        <div id="spLetterBox" class="mono" style="display:none;margin-top:6px;font-size:15px;letter-spacing:.14em;color:var(--red);font-weight:600"></div>
         <div id="spHintBox" class="app-pos" style="display:none;margin-top:6px;font-size:13px;line-height:1.45;color:var(--ink)">${escapeHtml(hintDef)}</div>
       </div>
-      <input class="app-input" id="spInp" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type the word you heard..." style="font-size:18px;text-align:center;padding:13px 14px">
+      <input class="app-input" id="spInp" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Type the word you heard... (Tab to replay)" style="font-size:18px;text-align:center;padding:13px 14px">
       <div id="spFeedback" style="min-height:24px;text-align:center;font-size:14px;line-height:1.4"></div>
       <div class="app-btns" style="margin-top:2px">
         <button type="button" class="app-btn" id="spSkipBtn">Skip</button>
@@ -903,6 +912,9 @@ function openAudioSpelling(wordIds, title = 'Saved', idx = 0, score = 0, missedI
   const skipBtn = content.querySelector('#spSkipBtn')
   const hintTog = content.querySelector('#spHintTog')
   const hintBox = content.querySelector('#spHintBox')
+  const letterBtn = content.querySelector('#spLetterBtn')
+  const letterBox = content.querySelector('#spLetterBox')
+  let revealedCount = 0
 
   const speakAt = (slow) => {
     const prevSlow = Boolean(state.slowAudio)
@@ -921,6 +933,16 @@ function openAudioSpelling(wordIds, title = 'Saved', idx = 0, score = 0, missedI
       hintTog.textContent = open ? 'Show definition hint' : 'Hide definition hint'
     }
   }
+  if (letterBtn && letterBox) {
+    letterBtn.onclick = () => {
+      const target = String(w.word || '')
+      revealedCount = Math.min(Math.max(1, target.length - 1), revealedCount + 1)
+      const masked = target.split('').map((ch, i) => (i < revealedCount || ch === ' ' || ch === '-') ? ch : '_').join(' ')
+      letterBox.textContent = masked
+      letterBox.style.display = 'block'
+      if (revealedCount >= target.length - 1) letterBtn.disabled = true
+    }
+  }
 
   let done = false
   const finish = ok => {
@@ -936,9 +958,9 @@ function openAudioSpelling(wordIds, title = 'Saved', idx = 0, score = 0, missedI
       }
       fb.innerHTML = `<b style="color:var(--green)">Correct!</b> ${escapeHtml(w.word)}`
     } else {
-      fb.innerHTML = `<b style="color:var(--danger,var(--red))">Correct spelling:</b> <b>${escapeHtml(w.word)}</b>`
+      fb.innerHTML = `<b style="color:var(--danger,var(--red))">Correct spelling:</b> <b>${escapeHtml(w.word)}</b>${hintDef ? `<div class="app-pos" style="margin-top:3px;font-size:12px">${escapeHtml(hintDef)}</div>` : ''}`
     }
-    setTimeout(() => openAudioSpelling(wordIds, title, idx + 1, score + (ok ? 1 : 0), nextMissed), ok ? 650 : 1200)
+    setTimeout(() => openAudioSpelling(wordIds, title, idx + 1, score + (ok ? 1 : 0), nextMissed), ok ? 650 : 1500)
   }
 
   const submit = () => {
@@ -950,6 +972,7 @@ function openAudioSpelling(wordIds, title = 'Saved', idx = 0, score = 0, missedI
   skipBtn.onclick = () => finish(false)
   inp.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); submit() }
+    else if (e.key === 'Tab') { e.preventDefault(); speakAt(e.shiftKey) }
   })
   setTimeout(() => inp.focus(), 60)
 }

@@ -18,6 +18,11 @@
   if (dkCreateSetOpt) dkCreateSetOpt.onclick = e => { e.stopPropagation(); dkCreateMenu?.classList.remove('open'); deps.openCreateSetModal?.() }
   const dkRem = shell.querySelector('#dkRemindersBtn')
   if (dkRem) dkRem.onclick = openRemindersModal
+  const dkDueAssign = shell.querySelector('#dkDueAssignBtn')
+  if (dkDueAssign) dkDueAssign.onclick = () => {
+    const next = (deps.getUpcomingClassAssignments ? deps.getUpcomingClassAssignments() : [])[0]
+    if (next?.wordIds?.length) openPracticeMenu(next.wordIds, next.title)
+  }
   const dkHeroPrac = shell.querySelector('#dkHeroPracticeBtn')
   if (dkHeroPrac) dkHeroPrac.onclick = () => {
     const feed = getFeedWords()

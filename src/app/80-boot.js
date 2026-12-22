@@ -149,6 +149,7 @@ async function init() {
     getNotifState,
     requestNotifPermission,
     getVoiceStatus,
+    getUpcomingClassAssignments,
     APP_VERSION,
     APP_BUILD,
     APP_ICONS,

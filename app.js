@@ -9,8 +9,8 @@ const DB = window.VOCABULUM_DB
 const GC = window.VOCABULUM_CLASSROOM
 
 const STORAGE_KEY = 'vocabulum_pwa_v2'
-const APP_VERSION = '1.4.26'
-const APP_BUILD = 'vocabulum-pwa-v274'
+const APP_VERSION = '1.4.27'
+const APP_BUILD = 'vocabulum-pwa-v275'
 
 // Capture ?join=CODE, ?invite=CLASS_ID, or ?school=...&role=teacher immediately before desktop router replaces URL
 try {
@@ -1648,6 +1648,43 @@ function assignItemUnit(type, itemId, unitId, classId) {
   const cls = getTeacherClasses().find(c => c.id === classId)
   if (cls) syncPublishedTeacherClasses([cls])
   renderAll()
+}
+
+function getUpcomingClassAssignments() {
+  const classes = getStudentClasses()
+  if (!classes.length) return []
+  const now = new Date()
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const out = []
+  for (const cls of classes) {
+    const items = [
+      ...(cls.sets || []).map(s => ({ title: s.name || 'Study Set', dueDate: s.dueDate, words: s.words || [] })),
+      ...(cls.books || []).map(b => ({ title: b.title || 'Assigned Book', dueDate: b.dueDate, words: b.words || [] }))
+    ]
+    for (const it of items) {
+      if (!it.dueDate) continue
+      const parsed = new Date(`${String(it.dueDate).slice(0, 10)}T00:00:00`)
+      if (Number.isNaN(parsed.getTime())) continue
+      const diffDays = Math.round((parsed.getTime() - todayStart) / 86400000)
+      if (diffDays < -2 || diffDays > 7) continue
+      const wordIds = (it.words || []).map(w => w.id).filter(Boolean)
+      if (!wordIds.length) continue
+      const remaining = wordIds.filter(id => !(state.recalledIds || []).includes(id)).length
+      if (remaining === 0) continue
+      const dueLabel = diffDays < 0 ? 'Overdue' : (diffDays === 0 ? 'Due Today' : (diffDays === 1 ? 'Due Tomorrow' : `Due in ${diffDays}d`))
+      out.push({
+        title: it.title,
+        className: cls.name || 'Class',
+        dueDate: it.dueDate,
+        diffDays,
+        dueLabel,
+        overdue: diffDays < 0,
+        remaining,
+        wordIds
+      })
+    }
+  }
+  return out.sort((a, b) => a.diffDays - b.diffDays)
 }
 
 let seenInviteToastIds = new Set()
@@ -4326,13 +4363,22 @@ function renderHomePane() {
     </div>
 
     ${(() => {
+      const nextAssign = getUpcomingClassAssignments()[0]
       const due = getDueReviewIds()
-      return due.length ? `
-        <button class="due-review-bar" id="phoneDueReviewBtn">
-          <span>${ms('schedule', 'ms-sm')} <b>${due.length} word${due.length === 1 ? '' : 's'} due for review</b></span>
-          <span class="app-pos" style="color:var(--red);font-weight:600">Review →</span>
-        </button>
-      ` : ''
+      return `
+        ${nextAssign ? `
+          <button class="due-review-bar" id="phoneDueAssignBtn">
+            <span>${ms('assignment', 'ms-sm')} <b>${escapeHtml(nextAssign.dueLabel)}:</b> ${escapeHtml(nextAssign.title)}</span>
+            <span class="app-pos" style="color:var(--red);font-weight:600">Practice →</span>
+          </button>
+        ` : ''}
+        ${due.length ? `
+          <button class="due-review-bar" id="phoneDueReviewBtn">
+            <span>${ms('schedule', 'ms-sm')} <b>${due.length} word${due.length === 1 ? '' : 's'} due for review</b></span>
+            <span class="app-pos" style="color:var(--red);font-weight:600">Review →</span>
+          </button>
+        ` : ''}
+      `
     })()}
 
     <div class="swipe-deck" id="swipeDeck">
@@ -4371,6 +4417,11 @@ function renderHomePane() {
     </div>
   `
 
+  const pDueAssign = pane.querySelector('#phoneDueAssignBtn')
+  if (pDueAssign) pDueAssign.onclick = () => {
+    const next = getUpcomingClassAssignments()[0]
+    if (next?.wordIds?.length) openPracticeMenu(next.wordIds, next.title)
+  }
   const pNotifBtn = pane.querySelector('#phoneNotifBtn')
   if (pNotifBtn) pNotifBtn.onclick = () => openRemindersModal()
   const pCreateBtn = pane.querySelector('#phoneCreateBtn')
@@ -10218,6 +10269,7 @@ async function init() {
     getNotifState,
     requestNotifPermission,
     getVoiceStatus,
+    getUpcomingClassAssignments,
     APP_VERSION,
     APP_BUILD,
     APP_ICONS,
