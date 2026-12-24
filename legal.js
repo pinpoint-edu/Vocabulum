@@ -1,5 +1,5 @@
 ;(() => {
-const EFFECTIVE_DATE = 'December 20, 2026'
+const EFFECTIVE_DATE = 'December 24, 2026'
 
 const DEMO_BANNER_HTML = `
   <div class="legal-demo-bar">
@@ -94,13 +94,23 @@ function getPrivacyPolicyHtml() {
         </section>
 
         <section class="legal-sec legal-sec-wide">
-          <h2>5. Rights (CA CCPA/CPRA &amp; Federal)</h2>
+          <h2>5. Google User Data (OAuth &amp; Google Classroom)</h2>
+          <ul>
+            <li><b>How We Use Google User Data:</b> When you sign in with Google or connect Google Classroom, Vocabulum accesses only the scopes you explicitly authorize: basic profile (name, email, avatar) for authentication, and Google Classroom courses, rosters, invitations, and coursework/grades strictly for teacher-initiated classroom sync (importing, creating, or updating classes; inviting or removing students; posting vocabulary assignments; and syncing grades).</li>
+            <li><b>Limited Use &amp; No AI/ML Training:</b> Vocabulum's use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. Vocabulum does not use Google Workspace API data to develop, improve, or train generalized AI or machine learning models, nor for advertising, data brokering, or any non-educational purpose.</li>
+            <li><b>Data Protection Mechanisms:</b> All sensitive data and Google user data are encrypted in transit via HTTPS/TLS and encrypted at rest using AES-256 in Supabase PostgreSQL. Database access is strictly isolated per user and classroom via Row-Level Security (RLS). Google OAuth access tokens are short-lived, session-scoped, never shared with third parties, and never sent to external example-generation services (Groq receives only the vocabulary word and part of speech, with zero user PII).</li>
+            <li><b>Retention &amp; Deletion of Google User Data:</b> Google OAuth tokens remain active only for your signed-in session and are cleared immediately upon sign-out or when you revoke access at <b>myaccount.google.com/permissions</b>. Synced Google Classroom class names, rosters, and links are retained only while the class or account is active. Deleting a class removes its linked data immediately; deleting your account via <b>Settings -> Security -> Delete Account</b> permanently deletes all associated Google user data immediately. You may also request deletion at any time by emailing <b>privacy@v.demopendium.org</b> (fulfilled within 30 days).</li>
+          </ul>
+        </section>
+
+        <section class="legal-sec legal-sec-wide">
+          <h2>6. Rights (CA CCPA/CPRA &amp; Federal)</h2>
           <ul>
             <li><b>Export:</b> Settings -> About -> Download My Data.</li>
             <li><b>Delete:</b> Settings -> Security -> Delete Account.</li>
             <li><b>Opt-Out:</b> No data selling or ad sharing. Global Privacy Control (GPC) honored.</li>
             <li><b>Requests:</b> Email <b>privacy@v.demopendium.org</b> (fulfilled within 30 days).</li>
-            <li><b>Security:</b> Encrypted in transit and at rest. Breaches reported per CA Civil Code § 1798.82.</li>
+            <li><b>Security:</b> Encrypted in transit (TLS) and at rest (AES-256). Breaches reported per CA Civil Code § 1798.82.</li>
           </ul>
         </section>
       </div>
@@ -253,12 +263,17 @@ function buildFormalPdfDoc(which) {
           <li><strong>Data:</strong> Name, @username, account type, email (if provided), photo, school (school only), mastery stats, saved words/sets, notes, classes, reminders, optional Web Push token.</li>
           <li><strong>Sub-Processors:</strong> Supabase (DB/auth), Vercel (hosting), Google (optional Sign-In/Classroom), Groq (example sentences; zero PII, word/PoS only), Resend (transactional email). Audio runs locally.</li>
         </ol>
-        <h3>V. RIGHTS (CA CCPA/CPRA &amp; FEDERAL)</h3>
+        <h3>V. GOOGLE USER DATA (OAUTH &amp; CLASSROOM)</h3>
+        <ol>
+          <li><strong>Use &amp; Limited Use:</strong> Google profile and Classroom data (courses, rosters, invitations, coursework/grades) are used solely for optional sign-in and teacher-initiated Classroom sync. Complies with the Google API Services User Data Policy (Limited Use). Google Workspace API data is never used to train generalized AI/ML models or for ads.</li>
+          <li><strong>Protection:</strong> TLS/HTTPS in transit, AES-256 at rest in Supabase with Row-Level Security (RLS), short-lived session-scoped OAuth tokens, and zero PII sent to Groq.</li>
+          <li><strong>Retention &amp; Deletion:</strong> OAuth tokens clear on sign-out or revocation at myaccount.google.com/permissions. Synced class/roster data is retained only while active and permanently deleted immediately upon class deletion, Settings &rarr; Security &rarr; Delete Account, or email request to privacy@v.demopendium.org (within 30 days).</li>
+        </ol>
+        <h3>VI. RIGHTS (CA CCPA/CPRA &amp; FEDERAL)</h3>
         <ol>
           <li>Export: Settings &rarr; About &rarr; Download My Data. Delete: Settings &rarr; Security &rarr; Delete Account.</li>
-          <li>No data selling. Global Privacy Control (GPC) honored.</li>
-          <li>Parent/school requests: privacy@v.demopendium.org (30 days).</li>
-          <li>Encrypted in transit/at rest. Breach notice per CA Civil Code &sect; 1798.82.</li>
+          <li>No data selling. Global Privacy Control (GPC) honored. Requests: privacy@v.demopendium.org (30 days).</li>
+          <li>Encrypted in transit (TLS) and at rest (AES-256). Breach notice per CA Civil Code &sect; 1798.82.</li>
         </ol>
       `
     })
