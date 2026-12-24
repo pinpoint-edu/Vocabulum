@@ -7,7 +7,7 @@ function init(d) {
 
 function openLevelCalibrationModal(onComplete) {
   if (!deps) return
-  const { getState, saveState, renderAll, closeSheet, showToast, speakWord, ICONS, ms, escapeHtml } = deps
+  const { getState, saveState, renderAll, closeSheet, showToast, speakWord, highlightQuoteWord, ICONS, ms, escapeHtml } = deps
   const state = getState()
   const sheet = document.getElementById('sheet')
   const bd = document.getElementById('sheetBackdrop')
@@ -15,55 +15,55 @@ function openLevelCalibrationModal(onComplete) {
   sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
   bd.classList.remove('fullscreen-mode')
 
-  // General-vocabulary bank (non-niche, broadly trackable across all 6 tiers)
+  // General-vocabulary bank (36 non-niche words across 6 tiers, balanced option lengths)
   const BANK = {
     Foundational: [
-      { word: 'Curious', pos: 'adj.', q: 'Eager to know or learn something new', example: 'The curious student stayed after class to ask how the experiment worked.', opts: ['Eager to know or learn something new', 'Very tired after a long trip', 'Moving slowly without sound', 'Refusing to share with others'] },
-      { word: 'Generous', pos: 'adj.', q: 'Willing to give and share freely with others', example: 'Our neighbor was generous enough to lend us tools for the entire weekend.', opts: ['Willing to give and share freely with others', 'Afraid of speaking in public', 'Always arriving late to events', 'Quick to get angry over small things'] },
-      { word: 'Cautious', pos: 'adj.', q: 'Careful to avoid danger or mistakes', example: 'She was cautious when crossing the icy bridge after the storm.', opts: ['Careful to avoid danger or mistakes', 'Excited to take big risks', 'Loud and hard to ignore', 'Unable to sit still for long'] },
-      { word: 'Reliable', pos: 'adj.', q: 'Consistently dependable and trustworthy', example: 'He is a reliable friend who always shows up when he promises.', opts: ['Consistently dependable and trustworthy', 'Frequently changing plans at the last minute', 'Difficult to understand or follow', 'Expensive and hard to replace'] },
-      { word: 'Grateful', pos: 'adj.', q: 'Feeling or showing thanks and appreciation', example: 'They were grateful for the extra time to finish their group project.', opts: ['Feeling or showing thanks and appreciation', 'Upset about a minor delay', 'Curious about an unfamiliar place', 'Tired from working all afternoon'] },
-      { word: 'Patient', pos: 'adj.', q: 'Able to wait calmly without getting frustrated', example: 'Learning a new skill takes patient practice every day.', opts: ['Able to wait calmly without getting frustrated', 'Rushing through tasks as fast as possible', 'Forgetting important details easily', 'Speaking louder than everyone else'] }
+      { word: 'Curious', pos: 'adj.', q: 'Eager to know or learn something new', example: 'The curious student stayed after class to ask how the experiment worked.', opts: ['Eager to know or learn something new', 'Exhausted after a long afternoon walk', 'Moving quietly through a crowded room', 'Refusing to share supplies with others'] },
+      { word: 'Generous', pos: 'adj.', q: 'Willing to give and share freely with others', example: 'Our neighbor was generous enough to lend us tools for the entire weekend.', opts: ['Willing to give and share freely with others', 'Nervous about speaking in front of a crowd', 'Always arriving several minutes behind schedule', 'Quick to lose patience over small mistakes'] },
+      { word: 'Cautious', pos: 'adj.', q: 'Careful to avoid danger or mistakes', example: 'She was cautious when crossing the icy bridge after the storm.', opts: ['Careful to avoid danger or mistakes', 'Eager to take bold, unplanned chances', 'Speaking loudly enough to fill a hall', 'Restless and unable to sit in one spot'] },
+      { word: 'Reliable', pos: 'adj.', q: 'Consistently dependable and trustworthy', example: 'He is a reliable friend who always shows up when he promises.', opts: ['Consistently dependable and trustworthy', 'Frequently changing plans at the last minute', 'Difficult to follow without written directions', 'Expensive to repair or replace after damage'] },
+      { word: 'Grateful', pos: 'adj.', q: 'Feeling or showing thanks and appreciation', example: 'They were grateful for the extra time to finish their group project.', opts: ['Feeling or showing thanks and appreciation', 'Frustrated about an unexpected short delay', 'Interested in exploring an unfamiliar town', 'Worn out from working all afternoon outside'] },
+      { word: 'Patient', pos: 'adj.', q: 'Able to wait calmly without getting frustrated', example: 'Learning a new skill takes patient practice every day.', opts: ['Able to wait calmly without getting frustrated', 'Rushing through every task as fast as possible', 'Forgetting important details from a short note', 'Speaking much louder than everyone else nearby'] }
     ],
     Developing: [
-      { word: 'Resilient', pos: 'adj.', q: 'Able to recover quickly from difficulties', example: 'Even after a tough loss, the resilient team came back stronger the next week.', opts: ['Able to recover quickly from difficulties', 'Speaking in a very quiet voice', 'Easy to break under pressure', 'Happening only once a year'] },
-      { word: 'Abundant', pos: 'adj.', q: 'Existing in large amounts; more than enough', example: 'After the spring rains, wildflowers were abundant along the trail.', opts: ['Existing in large amounts; more than enough', 'Extremely rare and hard to find', 'Made of heavy stone or metal', 'Forgotten after a short time'] },
-      { word: 'Diligent', pos: 'adj.', q: 'Showing steady, careful effort in one\'s work', example: 'Her diligent note-taking made reviewing for the final exam much easier.', opts: ['Showing steady, careful effort in one\'s work', 'Working only when someone is watching', 'Easily distracted by background noise', 'Quick to abandon difficult tasks'] },
-      { word: 'Scarce', pos: 'adj.', q: 'In short supply; hard to find', example: 'Fresh drinking water became scarce during the long summer drought.', opts: ['In short supply; hard to find', 'Spread evenly across every region', 'Worn out from heavy daily use', 'Stored safely for the winter'] },
-      { word: 'Vivid', pos: 'adj.', q: 'Producing clear, bright, or detailed images in the mind', example: 'He gave a vivid description of the sunset over the mountains.', opts: ['Producing clear, bright, or detailed images in the mind', 'Faded and hard to remember clearly', 'Quiet and barely noticeable', 'Written in overly complicated terms'] },
-      { word: 'Adaptable', pos: 'adj.', q: 'Able to adjust easily to new conditions', example: 'An adaptable schedule helped the club keep meeting despite the weather.', opts: ['Able to adjust easily to new conditions', 'Unwilling to try any new approach', 'Likely to break when moved', 'Dependent on strict step-by-step rules'] }
+      { word: 'Resilient', pos: 'adj.', q: 'Able to recover quickly from difficulties', example: 'Even after a tough loss, the resilient team came back stronger the next week.', opts: ['Able to recover quickly from difficulties', 'Speaking in a soft, barely audible voice', 'Fragile and likely to crack under pressure', 'Occurring on a fixed date once every year'] },
+      { word: 'Abundant', pos: 'adj.', q: 'Existing in large amounts; more than enough', example: 'After the spring rains, wildflowers were abundant along the trail.', opts: ['Existing in large amounts; more than enough', 'Extremely uncommon and difficult to locate', 'Built from heavy layers of stone and metal', 'Quickly forgotten after only a brief visit'] },
+      { word: 'Diligent', pos: 'adj.', q: 'Showing steady, careful effort in work', example: 'Her diligent note-taking made reviewing for the final exam much easier.', opts: ['Showing steady, careful effort in work', 'Working only while someone is watching closely', 'Easily distracted by minor background noise', 'Quick to give up whenever a task gets tricky'] },
+      { word: 'Scarce', pos: 'adj.', q: 'In short supply and hard to find', example: 'Fresh drinking water became scarce during the long summer drought.', opts: ['In short supply and hard to find', 'Spread evenly across every single region', 'Worn down from years of heavy daily use', 'Packed away safely for the winter months'] },
+      { word: 'Vivid', pos: 'adj.', q: 'Producing clear, bright mental images', example: 'He gave a vivid description of the sunset over the mountains.', opts: ['Producing clear, bright mental images', 'Faded and hard to picture accurately later', 'Subtle and barely noticeable from afar', 'Written in overly long, complex paragraphs'] },
+      { word: 'Adaptable', pos: 'adj.', q: 'Able to adjust easily to new conditions', example: 'An adaptable schedule helped the club keep meeting despite the weather.', opts: ['Able to adjust easily to new conditions', 'Unwilling to consider any unfamiliar method', 'Delicate and likely to snap when bent slightly', 'Bound tightly to a strict step-by-step routine'] }
     ],
     Intermediate: [
-      { word: 'Pragmatic', pos: 'adj.', q: 'Focused on practical results rather than theory', example: 'We took a pragmatic approach and fixed the biggest bottleneck first.', opts: ['Focused on practical results rather than theory', 'Overly emotional in an argument', 'Impossible to see clearly', 'Strictly following old traditions'] },
-      { word: 'Candid', pos: 'adj.', q: 'Truthful, direct, and open in speech', example: 'I appreciated her candid feedback on how to tighten the presentation.', opts: ['Truthful, direct, and open in speech', 'Carefully hiding the real facts', 'Polite but overly formal', 'Confused by simple instructions'] },
-      { word: 'Ambiguous', pos: 'adj.', q: 'Open to more than one interpretation; unclear', example: 'The instructions were ambiguous, so half the class formatted the paper differently.', opts: ['Open to more than one interpretation; unclear', 'Stated with complete precision', 'Repeated several times for emphasis', 'Agreed upon by everyone in the room'] },
-      { word: 'Concise', pos: 'adj.', q: 'Giving a lot of information clearly in few words', example: 'A concise summary on the first page saved everyone ten minutes of reading.', opts: ['Giving a lot of information clearly in few words', 'Filled with unnecessary background stories', 'Written in a casual, joking tone', 'Missing the most important conclusion'] },
-      { word: 'Plausible', pos: 'adj.', q: 'Seeming reasonable, believable, or probable', example: 'His explanation for the missing keys sounded plausible enough to check.', opts: ['Seeming reasonable, believable, or probable', 'Obviously impossible from the start', 'Proven beyond any possible doubt', 'Unrelated to the main question'] },
-      { word: 'Tangible', pos: 'adj.', q: 'Real and concrete enough to be touched or measured', example: 'Higher attendance was the first tangible sign that the new schedule worked.', opts: ['Real and concrete enough to be touched or measured', 'Existing only as a vague rumor', 'Too fragile to handle directly', 'Hidden from public view'] }
+      { word: 'Pragmatic', pos: 'adj.', q: 'Focused on practical results over theory', example: 'We took a pragmatic approach and fixed the biggest bottleneck first.', opts: ['Focused on practical results over theory', 'Overly emotional during a heated debate', 'Blurred and impossible to see clearly', 'Strictly committed to outdated traditions'] },
+      { word: 'Candid', pos: 'adj.', q: 'Truthful, direct, and open in speech', example: 'I appreciated her candid feedback on how to tighten the presentation.', opts: ['Truthful, direct, and open in speech', 'Deliberately hiding the most awkward facts', 'Courteous yet stiffly formal in every reply', 'Puzzled by even the simplest instructions'] },
+      { word: 'Ambiguous', pos: 'adj.', q: 'Open to more than one interpretation', example: 'The instructions were ambiguous, so half the class formatted the paper differently.', opts: ['Open to more than one interpretation', 'Stated with unmistakable, exact precision', 'Repeated several times for extra emphasis', 'Approved unanimously by everyone present'] },
+      { word: 'Concise', pos: 'adj.', q: 'Expressing much clearly in few words', example: 'A concise summary on the first page saved everyone ten minutes of reading.', opts: ['Expressing much clearly in few words', 'Packed with unnecessary background stories', 'Delivered in a playful, lighthearted tone', 'Leaving out the most important conclusion'] },
+      { word: 'Plausible', pos: 'adj.', q: 'Seeming reasonable, believable, or likely', example: 'His explanation for the missing keys sounded plausible enough to check.', opts: ['Seeming reasonable, believable, or likely', 'Clearly impossible right from the outset', 'Confirmed beyond any shadow of a doubt', 'Completely unrelated to the main question'] },
+      { word: 'Tangible', pos: 'adj.', q: 'Real and concrete enough to measure', example: 'Higher attendance was the first tangible sign that the new schedule worked.', opts: ['Real and concrete enough to measure', 'Existing only as an unverified rumor', 'Far too fragile to pick up or inspect', 'Kept completely hidden from public view'] }
     ],
     Proficient: [
-      { word: 'Ubiquitous', pos: 'adj.', q: 'Present or found everywhere at once', example: 'Smartphones have become ubiquitous in classrooms, cafes, and offices alike.', opts: ['Present or found everywhere at once', 'Hidden deep underground', 'Lasting only a few seconds', 'Impossible to understand'] },
-      { word: 'Mitigate', pos: 'v.', q: 'To make something less severe, harmful, or painful', example: 'Planting trees along the street helped mitigate the summer heat.', opts: ['To make something less severe, harmful, or painful', 'To argue loudly in a courtroom', 'To copy someone else\'s work', 'To speed up a slow process'] },
-      { word: 'Nuance', pos: 'n.', q: 'A subtle difference in meaning, tone, or detail', example: 'Reading the essay aloud revealed a nuance in tone that I had missed silently.', opts: ['A subtle difference in meaning, tone, or detail', 'A loud disagreement between two groups', 'A strict rule with no exceptions', 'A summary written at the end of a chapter'] },
-      { word: 'Corroborate', pos: 'v.', q: 'To confirm or support a statement with evidence', example: 'Two independent witnesses were able to corroborate her account of the event.', opts: ['To confirm or support a statement with evidence', 'To challenge an idea without proof', 'To delay a decision until next week', 'To rewrite a document from scratch'] },
-      { word: 'Disparate', pos: 'adj.', q: 'Fundamentally different and distinct in kind', example: 'The committee brought together disparate viewpoints from across the community.', opts: ['Fundamentally different and distinct in kind', 'Identical in size and appearance', 'Desperate to finish on time', 'Working together without any disagreement'] },
-      { word: 'Bolster', pos: 'v.', q: 'To strengthen, reinforce, or support', example: 'Adding concrete examples will bolster the main claim of your essay.', opts: ['To strengthen, reinforce, or support', 'To weaken an opponent\'s confidence', 'To replace an old system completely', 'To question the source of a rumor'] }
+      { word: 'Ubiquitous', pos: 'adj.', q: 'Present or found everywhere at once', example: 'Smartphones have become ubiquitous in classrooms, cafes, and offices alike.', opts: ['Present or found everywhere at once', 'Buried deep beneath layers of earth', 'Surviving for only a few brief seconds', 'Too technical for a newcomer to grasp'] },
+      { word: 'Mitigate', pos: 'v.', q: 'To make less severe, harmful, or painful', example: 'Planting trees along the street helped mitigate the summer heat.', opts: ['To make less severe, harmful, or painful', 'To argue forcefully in front of a panel', 'To duplicate another person\'s finished work', 'To accelerate a slow, gradual reaction'] },
+      { word: 'Nuance', pos: 'n.', q: 'A subtle difference in meaning or tone', example: 'Reading the essay aloud revealed a nuance in tone that I had missed silently.', opts: ['A subtle difference in meaning or tone', 'A sharp disagreement between two sides', 'A rigid policy allowing zero exceptions', 'A brief recap placed at a chapter\'s end'] },
+      { word: 'Corroborate', pos: 'v.', q: 'To confirm a statement with evidence', example: 'Two independent witnesses were able to corroborate her account of the event.', opts: ['To confirm a statement with evidence', 'To dispute a claim without offering proof', 'To postpone a final vote until next week', 'To draft a brand-new report from scratch'] },
+      { word: 'Disparate', pos: 'adj.', q: 'Fundamentally different and distinct in kind', example: 'The committee brought together disparate viewpoints from across the community.', opts: ['Fundamentally different and distinct in kind', 'Nearly identical in shape, weight, and style', 'Anxious to finish before the final deadline', 'Operating smoothly without any disagreement'] },
+      { word: 'Bolster', pos: 'v.', q: 'To strengthen, reinforce, or support', example: 'Adding concrete examples will bolster the main claim of your essay.', opts: ['To strengthen, reinforce, or support', 'To undermine a rival\'s growing confidence', 'To replace an aging framework entirely', 'To trace the origin of a strange rumor'] }
     ],
     Advanced: [
-      { word: 'Ephemeral', pos: 'adj.', q: 'Lasting for a very short time', example: 'Morning fog over the valley is ephemeral, vanishing as soon as the sun rises.', opts: ['Lasting for a very short time', 'Completely permanent and unchanging', 'Causing loud disagreement', 'Relating to ancient history'] },
-      { word: 'Equivocal', pos: 'adj.', q: 'Deliberately vague or open to multiple meanings', example: 'The spokesperson gave an equivocal answer that avoided committing to a date.', opts: ['Deliberately vague or open to multiple meanings', 'Equal in weight and value', 'Spoken with complete honesty', 'Easy to verify with a quick check'] },
-      { word: 'Fastidious', pos: 'adj.', q: 'Very attentive to accuracy and small details', example: 'The editor was fastidious about checking every citation before publication.', opts: ['Very attentive to accuracy and small details', 'Working hastily without checking errors', 'Uninterested in rules or structure', 'Easily persuaded by flattery'] },
-      { word: 'Laconic', pos: 'adj.', q: 'Using very few words; brief to the point of seeming blunt', example: 'His laconic reply of "Done." told us everything we needed to know.', opts: ['Using very few words; brief to the point of seeming blunt', 'Rambling on without reaching a point', 'Filled with dramatic emotion', 'Polite and overly apologetic'] },
-      { word: 'Ostentatious', pos: 'adj.', q: 'Designed to attract attention and impress in a showy way', example: 'They preferred a quiet dinner over an ostentatious celebration.', opts: ['Designed to attract attention and impress in a showy way', 'Simple, modest, and understated', 'Carefully planned on a tight budget', 'Old-fashioned and out of style'] },
-      { word: 'Recalcitrant', pos: 'adj.', q: 'Stubbornly resistant to authority or guidance', example: 'Even after several reminders, the recalcitrant hinge refused to close smoothly.', opts: ['Stubbornly resistant to authority or guidance', 'Eager to cooperate with every request', 'Quick to change one\'s mind', 'Quietly observing from the sidelines'] }
+      { word: 'Ephemeral', pos: 'adj.', q: 'Lasting for only a very short time', example: 'Morning fog over the valley is ephemeral, vanishing as soon as the sun rises.', opts: ['Lasting for only a very short time', 'Built to endure permanently without change', 'Sparking loud disagreement across a crowd', 'Connected to ancient historical records'] },
+      { word: 'Equivocal', pos: 'adj.', q: 'Deliberately vague or open to two meanings', example: 'The spokesperson gave an equivocal answer that avoided committing to a date.', opts: ['Deliberately vague or open to two meanings', 'Balanced evenly in both weight and value', 'Spoken with blunt, unmistakable honesty', 'Simple to verify with a single quick check'] },
+      { word: 'Fastidious', pos: 'adj.', q: 'Very attentive to accuracy and small details', example: 'The editor was fastidious about checking every citation before publication.', opts: ['Very attentive to accuracy and small details', 'Rushing through drafts without fixing errors', 'Indifferent toward structure or formal rules', 'Easily won over by casual compliments'] },
+      { word: 'Laconic', pos: 'adj.', q: 'Using very few words; brief and terse', example: 'His laconic reply of "Done." told us everything we needed to know.', opts: ['Using very few words; brief and terse', 'Wandering off topic without making a point', 'Charged with intense, dramatic emotion', 'Overly polite and eager to apologize'] },
+      { word: 'Ostentatious', pos: 'adj.', q: 'Showy and designed to impress others', example: 'They preferred a quiet dinner over an ostentatious celebration.', opts: ['Showy and designed to impress others', 'Modest, restrained, and quietly tasteful', 'Carefully organized on a narrow budget', 'Outdated and rarely seen in modern use'] },
+      { word: 'Recalcitrant', pos: 'adj.', q: 'Stubbornly resistant to authority or rules', example: 'Even after several reminders, the recalcitrant hinge refused to close smoothly.', opts: ['Stubbornly resistant to authority or rules', 'Quick to cooperate with every suggestion', 'Prone to changing opinions every few days', 'Quietly watching events from the sidelines'] }
     ],
     Mastery: [
-      { word: 'Perspicacious', pos: 'adj.', q: 'Having sharp insight and quick understanding', example: 'Her perspicacious question cut straight to the flaw in the proposal.', opts: ['Having sharp insight and quick understanding', 'Stubbornly refusing to compromise', 'Extremely generous with money', 'Uncertain about what to do next'] },
-      { word: 'Magnanimous', pos: 'adj.', q: 'Generous and forgiving, especially toward a rival', example: 'In a magnanimous gesture, the winner praised her opponent\'s strategy.', opts: ['Generous and forgiving, especially toward a rival', 'Holding a grudge for many years', 'Overly concerned with small rules', 'Speaking in a booming voice'] },
-      { word: 'Ineffable', pos: 'adj.', q: 'Too great or intense to be expressed in words', example: 'Standing at the rim of the canyon brought a sense of ineffable calm.', opts: ['Too great or intense to be expressed in words', 'Easy to summarize in one sentence', 'Likely to fail under close scrutiny', 'Repeated so often it loses meaning'] },
-      { word: 'Sycophant', pos: 'n.', q: 'A person who flatters someone important to gain favor', example: 'A good leader prefers honest critics over a room full of sycophants.', opts: ['A person who flatters someone important to gain favor', 'Someone who prefers working completely alone', 'A scholar who studies ancient languages', 'A rival who competes fairly in public'] },
-      { word: 'Verisimilitude', pos: 'n.', q: 'The appearance of being true, realistic, or authentic', example: 'Everyday dialogue gave the historical novel remarkable verisimilitude.', opts: ['The appearance of being true, realistic, or authentic', 'An obvious exaggeration for comic effect', 'A sharp contrast between two colors', 'A long list of unrelated facts'] },
-      { word: 'Intransigent', pos: 'adj.', q: 'Unwilling to change one\'s views or agree to a compromise', example: 'Talks stalled because both sides remained intransigent on the final clause.', opts: ['Unwilling to change one\'s views or agree to a compromise', 'Willing to meet halfway immediately', 'Easily confused by technical jargon', 'Moving rapidly from one place to another'] }
+      { word: 'Perspicacious', pos: 'adj.', q: 'Having sharp insight and quick judgment', example: 'Her perspicacious question cut straight to the flaw in the proposal.', opts: ['Having sharp insight and quick judgment', 'Refusing stubbornly to meet halfway', 'Remarkably open-handed with personal wealth', 'Hesitant and unsure which step comes next'] },
+      { word: 'Magnanimous', pos: 'adj.', q: 'Generous and forgiving toward a rival', example: 'In a magnanimous gesture, the winner praised her opponent\'s strategy.', opts: ['Generous and forgiving toward a rival', 'Holding onto a bitter grudge for years', 'Obsessed with enforcing minor regulations', 'Speaking in a booming, theatrical voice'] },
+      { word: 'Ineffable', pos: 'adj.', q: 'Too great or intense to put into words', example: 'Standing at the rim of the canyon brought a sense of ineffable calm.', opts: ['Too great or intense to put into words', 'Simple to capture in a single brief phrase', 'Likely to collapse under close inspection', 'Repeated so often that it loses all force'] },
+      { word: 'Sycophant', pos: 'n.', q: 'Someone who flatters leaders to gain favor', example: 'A good leader prefers honest critics over a room full of sycophants.', opts: ['Someone who flatters leaders to gain favor', 'A person who prefers working completely alone', 'A scholar devoted to studying dead languages', 'A competitor who plays strictly by the rules'] },
+      { word: 'Verisimilitude', pos: 'n.', q: 'The appearance of being true or realistic', example: 'Everyday dialogue gave the historical novel remarkable verisimilitude.', opts: ['The appearance of being true or realistic', 'A wild exaggeration meant for comic effect', 'A stark visual contrast between two shades', 'A dense catalog of unrelated minor facts'] },
+      { word: 'Intransigent', pos: 'adj.', q: 'Unwilling to shift views or compromise', example: 'Talks stalled because both sides remained intransigent on the final clause.', opts: ['Unwilling to shift views or compromise', 'Ready to split the difference right away', 'Easily tripped up by specialized jargon', 'Shifting rapidly from one place to another'] }
     ]
   }
 
@@ -81,7 +81,32 @@ function openLevelCalibrationModal(onComplete) {
   let correct = 0
   let skipped = 0
   let showExample = false
-  const savedSet = new Set((state.personalWords || []).map(w => String(w.word || '').toLowerCase()))
+  let lastCorrectSlot = -1
+  let curShuffled = []
+  let curShuffledIdx = -1
+
+  const getShuffledOpts = (item, qIdx) => {
+    if (curShuffledIdx === qIdx && curShuffled.length) return curShuffled
+    let arr = [...item.opts].sort(() => Math.random() - 0.5)
+    for (let tries = 0; tries < 10 && arr.indexOf(item.q) === lastCorrectSlot; tries++) {
+      arr = [...item.opts].sort(() => Math.random() - 0.5)
+    }
+    if (arr.indexOf(item.q) === lastCorrectSlot) {
+      const ci = arr.indexOf(item.q)
+      const swapI = (ci + 1) % arr.length
+      ;[arr[ci], arr[swapI]] = [arr[swapI], arr[ci]]
+    }
+    curShuffled = arr
+    curShuffledIdx = qIdx
+    return arr
+  }
+
+  const findSavedWordId = wordText => {
+    const key = String(wordText || '').toLowerCase()
+    const pw = (state.personalWords || []).find(w => String(w?.word || '').toLowerCase() === key)
+    if (pw && (state.savedIds || []).includes(pw.id)) return pw.id
+    return ''
+  }
 
   const renderStep = () => {
     if (idx >= checks.length) {
@@ -104,9 +129,12 @@ function openLevelCalibrationModal(onComplete) {
       return
     }
     const item = checks[idx]
-    const shuffled = [...item.opts].sort(() => Math.random() - 0.5)
+    const shuffled = getShuffledOpts(item, idx)
     const pct = Math.round((idx / checks.length) * 100)
-    const isSavedWord = savedSet.has(item.word.toLowerCase())
+    const isSavedWord = Boolean(findSavedWordId(item.word))
+    const renderedEx = item.example
+      ? (highlightQuoteWord ? highlightQuoteWord(item.example, item) : escapeHtml(item.example))
+      : ''
     content.innerHTML = `
       <div class="prac-bar"><i style="width:${pct}%"></i></div>
       <div style="display:flex;justify-content:space-between;align-items:center">
@@ -119,7 +147,7 @@ function openLevelCalibrationModal(onComplete) {
           <span class="app-pos" style="font-size:13px">${escapeHtml(item.pos || '')}</span>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex:none">
-          <button type="button" class="chip-btn ${isSavedWord ? 'on' : ''}" id="calSaveBtn" title="Save to My Vocab" style="padding:6px 10px;font-size:12px">
+          <button type="button" class="chip-btn ${isSavedWord ? 'on' : ''}" id="calSaveBtn" title="${isSavedWord ? 'Remove from Saved Vocab' : 'Save to My Vocab'}" style="padding:6px 10px;font-size:12px">
             ${ms ? ms(isSavedWord ? 'bookmark_added' : 'bookmark', 'ms-xs') : ''} ${isSavedWord ? 'Saved' : 'Vocab'}
           </button>
           <button type="button" class="speak-btn" id="calSpeakBtn" aria-label="Pronounce word" title="Listen">
@@ -131,7 +159,7 @@ function openLevelCalibrationModal(onComplete) {
         <div class="app-pos">Pick the closest meaning (tap "I don't know" if unsure):</div>
         <button type="button" class="dk-inline-link" id="calExBtn" style="font-size:12px">${showExample ? 'Hide example' : 'Show example'}</button>
       </div>
-      ${showExample && item.example ? `<div class="quote-box" style="margin:0;font-size:13.5px"><i>"${escapeHtml(item.example)}"</i></div>` : ''}
+      ${showExample && renderedEx ? `<div class="quote-box dk-nav-enter" style="margin:0;font-size:13.5px"><i>"${renderedEx}"</i></div>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px">
         ${shuffled.map((o, i) => `<button class="quiz-opt" data-cal-opt="${i}" style="text-align:left">${escapeHtml(o)}</button>`).join('')}
         <button class="app-btn" id="calIdkBtn" type="button" style="width:100%;margin-top:2px;color:var(--mute)">I don't know</button>
@@ -142,8 +170,19 @@ function openLevelCalibrationModal(onComplete) {
     if (spkBtn) spkBtn.onclick = () => speakWord?.(item.word, spkBtn)
     const saveBtn = content.querySelector('#calSaveBtn')
     if (saveBtn) saveBtn.onclick = () => {
+      const existingId = findSavedWordId(item.word)
+      if (existingId) {
+        state.savedIds = (state.savedIds || []).filter(id => id !== existingId)
+        state.personalWords = (state.personalWords || []).filter(w => w?.id !== existingId)
+        saveState()
+        renderAll()
+        saveBtn.classList.remove('on')
+        saveBtn.title = 'Save to My Vocab'
+        saveBtn.innerHTML = `${ms ? ms('bookmark', 'ms-xs') : ''} Vocab`
+        showToast?.(`Removed "${item.word}" from Vocab`)
+        return
+      }
       const key = item.word.toLowerCase()
-      if (savedSet.has(key)) return showToast?.(`"${item.word}" is already in Saved`)
       const wId = `cal-${key}-${Date.now()}`
       const newW = {
         id: wId,
@@ -159,10 +198,10 @@ function openLevelCalibrationModal(onComplete) {
       if (!Array.isArray(state.savedIds)) state.savedIds = []
       state.personalWords.unshift(newW)
       if (!state.savedIds.includes(wId)) state.savedIds.unshift(wId)
-      savedSet.add(key)
       saveState()
       renderAll()
       saveBtn.classList.add('on')
+      saveBtn.title = 'Remove from Saved Vocab'
       saveBtn.innerHTML = `${ms ? ms('bookmark_added', 'ms-xs') : ''} Saved`
       showToast?.(`Saved "${item.word}" to Vocab`)
     }
@@ -171,19 +210,21 @@ function openLevelCalibrationModal(onComplete) {
       showExample = !showExample
       renderStep()
     }
-    content.querySelector('#calIdkBtn').onclick = () => {
-      skipped++
+    const advance = wasCorrect => {
+      if (wasCorrect) correct++
+      lastCorrectSlot = shuffled.indexOf(item.q)
       idx++
       showExample = false
       renderStep()
     }
+    content.querySelector('#calIdkBtn').onclick = () => {
+      skipped++
+      advance(false)
+    }
     content.querySelectorAll('[data-cal-opt]').forEach(btn => {
       btn.onclick = () => {
         const picked = shuffled[Number(btn.dataset.calOpt)]
-        if (picked === item.q) correct++
-        idx++
-        showExample = false
-        renderStep()
+        advance(picked === item.q)
       }
     })
   }

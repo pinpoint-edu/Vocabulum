@@ -26,6 +26,7 @@ async function init() {
     closeSheet,
     showToast,
     speakWord,
+    highlightQuoteWord,
     ICONS,
     ms,
     escapeHtml
