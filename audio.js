@@ -571,7 +571,8 @@ async function readCardAloud(wordObj, btn) {
   stopAllAudio()
   const ctx = getAudioCtx()
   const wid = String(wordObj.id || wordObj.word || '')
-  const liveBtn = () => (btn && btn.isConnected) ? btn : document.getElementById('dkReadCardBtn')
+  const btnId = btn?.id || 'dkReadCardBtn'
+  const liveBtn = () => (btn && btn.isConnected) ? btn : (document.getElementById(btnId) || document.getElementById('dkReadCardBtn'))
   const syncBtn = () => {
     const b = liveBtn()
     if (!b) return

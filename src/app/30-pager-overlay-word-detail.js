@@ -309,9 +309,11 @@ function renderOverlay() {
     const enabledCount = state.reminders.filter(r => r.enabled).length
     const schedLabel = activeOverlay.schedLabel || getScheduledSlotLabel(Math.max(0, idx))
 
-    const buildDetailCard = item => {
+    const buildDetailCard = (item, isMain = false) => {
       const c = getCoverForWord(item)
       const m = getWordMeta(item.id)
+      const rcs = isMain ? window.VOCABULUM_AUDIO?.getReadCardState?.() : null
+      const activeR = Boolean(rcs && rcs.phase !== 'idle' && (rcs.wordId === String(item.id) || rcs.wordId === String(item.word)))
       return `
         <div class="src-row">
           ${c ? `<img class="src-cover" src="${c}" alt="">` : ''}
@@ -320,13 +322,18 @@ function renderOverlay() {
             ${item.loc && item.loc.toLowerCase() !== (item.source || '').toLowerCase() ? `<div class="app-pos">${escapeHtml(item.loc)}</div>` : ''}
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <div style="display:flex;align-items:baseline;gap:8px;min-width:0">
             <div class="app-word">${escapeHtml(item.word)}</div>
             <div class="app-pos">${escapeHtml(item.pos || '')}</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex:none">
             ${state.role === 'teacher' ? `<button class="speak-btn" data-action="edit-word-def" data-id="${escapeHtml(item.id)}" title="Edit definition" aria-label="Edit word">${ms('edit', 'ms-sm')}</button>` : ''}
+            <button type="button" class="chip-btn ${state.slowAudio ? 'on' : ''}" ${isMain ? 'id="detailSlowAudioBtn"' : ''} title="Slow pronunciation (0.75x)" style="padding:6px 9px;font-size:11.5px;font-weight:700">0.75x</button>
+            <button type="button" class="read-card-btn ${activeR ? rcs.phase : ''}" ${isMain ? 'id="detailReadCardBtn"' : ''} style="--read-prog:${activeR ? rcs.prog : 0}%" title="Read whole card aloud">
+              <span class="rcb-base">${ms('record_voice_over', 'ms-xs')} Read</span>
+              <span class="rcb-fill" aria-hidden="true">${ms('record_voice_over', 'ms-xs')} Read</span>
+            </button>
             <button class="speak-btn" data-action="speak" data-word="${escapeHtml(item.word)}" aria-label="Listen"><span class="ic">${ICONS.speaker}</span></button>
           </div>
         </div>
@@ -349,9 +356,9 @@ function renderOverlay() {
         ${schedLabel ? `<div class="app-pill">${escapeHtml(schedLabel)}</div>` : ''}
       </div>
       <div class="swipe-deck" id="detailSwipeDeck">
-        <div class="app-card swipe-ghost" id="detailGhostPrev">${buildDetailCard(prevW)}</div>
-        <div class="app-card swipe-ghost" id="detailGhostNext">${buildDetailCard(nextW)}</div>
-        <div class="app-card swipe-card" id="detailWordCard">${buildDetailCard(w)}</div>
+        <div class="app-card swipe-ghost" id="detailGhostPrev">${buildDetailCard(prevW, false)}</div>
+        <div class="app-card swipe-ghost" id="detailGhostNext">${buildDetailCard(nextW, false)}</div>
+        <div class="app-card swipe-card" id="detailWordCard">${buildDetailCard(w, true)}</div>
       </div>
 
       <div class="app-card" style="display:flex;flex-direction:column;gap:10px;padding:13px 15px">
@@ -383,6 +390,17 @@ function renderOverlay() {
     `
     const noteInp = el.querySelector('#detailWordNoteInp')
     if (noteInp) noteInp.oninput = e => setWordNote(w.id, e.target.value)
+    const dSlowBtn = el.querySelector('#detailSlowAudioBtn')
+    if (dSlowBtn) dSlowBtn.onclick = e => {
+      e.stopPropagation()
+      toggleSlowAudio()
+      dSlowBtn.classList.toggle('on', Boolean(state.slowAudio))
+    }
+    const dReadBtn = el.querySelector('#detailReadCardBtn')
+    if (dReadBtn) dReadBtn.onclick = e => {
+      e.stopPropagation()
+      readCardAloud(w, dReadBtn)
+    }
     const dPrevBtn = el.querySelector('#detailPrevBtn')
     if (dPrevBtn) dPrevBtn.onclick = () => {
       activeOverlay = { type: 'detail', wordId: prevW.id, listIds }
