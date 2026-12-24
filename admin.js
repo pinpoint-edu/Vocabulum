@@ -17,6 +17,8 @@ let openMsg = null // { kind: 'received'|'sent', id, from, to, subject, text, ht
 let loadingMsgId = ''
 let composeOpen = Boolean(_savedAdminDraft.composeOpen)
 let composeMode = _savedAdminDraft.composeMode || 'new' // 'new' | 'reply' | 'forward'
+let composeFormat = 'text' // 'text' | 'html' | 'preview'
+let mailViewMode = 'html' // 'html' | 'text'
 let composeDraft = {
   fromIdx: 1, lockedFrom: '', to: '', subject: '', body: '', replyToName: '', branded: true,
   ...(_savedAdminDraft.composeDraft && typeof _savedAdminDraft.composeDraft === 'object' ? _savedAdminDraft.composeDraft : {})
@@ -269,18 +271,26 @@ function renderMailTab() {
       `
     }
     const sender = getSenderDisplay(openMsg.from)
-    const isHtml = Boolean(openMsg.html && !openMsg.text)
-    const split = openMsg.text ? splitQuotedReply(openMsg.text) : { main: '', quoted: '' }
-    const bodyHtml = openMsg.text
-      ? `<div class="gm-body-text">${escapeHtml(split.main)}</div>${split.quoted ? `
-          <details style="margin-top:10px">
-            <summary style="cursor:pointer;display:inline-flex;align-items:center;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:var(--inset);color:var(--mute);font-size:12px;font-weight:700;list-style:none" title="Show trimmed content">•••</summary>
-            <div class="gm-body-text" style="margin-top:10px;padding-left:12px;border-left:2px solid var(--line);color:var(--mute);font-size:13px">${escapeHtml(split.quoted)}</div>
-          </details>
-        ` : ''}`
-      : (isHtml
-        ? `<iframe class="gm-body-frame" sandbox="" srcdoc="${escapeHtml(openMsg.html)}"></iframe>`
-        : `<div class="gm-body-text" style="color:var(--mute)">(No plain-text preview available for this outbound system email.)</div>`)
+    const hasHtml = Boolean(String(openMsg.html || '').trim())
+    const hasText = Boolean(String(openMsg.text || '').trim())
+    const showHtml = hasHtml && (mailViewMode !== 'text' || !hasText)
+    const wrapHtmlDoc = raw => {
+      const s = String(raw || '')
+      const baseTag = '<base target="_blank">'
+      if (/<head[\s>]/i.test(s)) return s.replace(/<head([^>]*)>/i, `<head$1>${baseTag}`)
+      return `<!doctype html><html><head><meta charset="utf-8">${baseTag}<style>body{margin:16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:#1e1814;word-break:break-word}img{max-width:100%;height:auto}a{color:#8c2f20}</style></head><body>${s}</body></html>`
+    }
+    const split = hasText ? splitQuotedReply(openMsg.text) : { main: '', quoted: '' }
+    const bodyHtml = showHtml
+      ? `<iframe class="gm-body-frame" id="gmHtmlFrame" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcdoc="${escapeHtml(wrapHtmlDoc(openMsg.html))}"></iframe>`
+      : (hasText
+        ? `<div class="gm-body-text">${escapeHtml(split.main)}</div>${split.quoted ? `
+            <details style="margin-top:10px">
+              <summary style="cursor:pointer;display:inline-flex;align-items:center;padding:2px 9px;border-radius:99px;border:1px solid var(--line);background:var(--inset);color:var(--mute);font-size:12px;font-weight:700;list-style:none" title="Show trimmed content">•••</summary>
+              <div class="gm-body-text" style="margin-top:10px;padding-left:12px;border-left:2px solid var(--line);color:var(--mute);font-size:13px">${escapeHtml(split.quoted)}</div>
+            </details>
+          ` : ''}`
+        : `<div class="gm-body-text" style="color:var(--mute)">(No preview available for this email.)</div>`)
 
     return `
       <div class="gm-mob-back-bar">
@@ -289,6 +299,12 @@ function renderMailTab() {
       <div class="gm-read-head">
         <div class="gm-read-subj-row">
           <h2 class="serif" style="margin:0;font-size:22px;line-height:1.2;flex:1">${escapeHtml(openMsg.subject || '(No subject)')}</h2>
+          ${hasHtml && hasText ? `
+            <div class="gm-seg" style="flex:none">
+              <button type="button" class="gm-seg-btn ${showHtml ? 'on' : ''}" data-gm-vmode="html" style="padding:4px 9px;font-size:11.5px">HTML</button>
+              <button type="button" class="gm-seg-btn ${!showHtml ? 'on' : ''}" data-gm-vmode="text" style="padding:4px 9px;font-size:11.5px">Plain</button>
+            </div>
+          ` : ''}
           ${openMsg.status ? `<span class="app-pill" style="font-size:11px;flex:none">${escapeHtml(openMsg.status)}</span>` : ''}
         </div>
         <div class="gm-read-meta">
@@ -424,11 +440,23 @@ function renderMailTab() {
             <span class="gm-c-lbl">Subject</span>
             <input id="admMailSubj" class="gm-c-inp" placeholder="Subject" value="${escapeHtml(composeDraft.subject || '')}">
           </div>
-          <textarea id="admMailBody" class="gm-c-text" rows="8" placeholder="Write your message...">${escapeHtml(composeDraft.body || '')}</textarea>
+          <div class="gm-compose-mode-bar">
+            <div class="gm-seg">
+              <button type="button" class="gm-seg-btn ${composeFormat === 'text' ? 'on' : ''}" data-gm-cfmt="text" style="padding:4px 10px;font-size:11.5px">Plain Text</button>
+              <button type="button" class="gm-seg-btn ${composeFormat === 'html' ? 'on' : ''}" data-gm-cfmt="html" style="padding:4px 10px;font-size:11.5px">HTML / CSS</button>
+              <button type="button" class="gm-seg-btn ${composeFormat === 'preview' ? 'on' : ''}" data-gm-cfmt="preview" style="padding:4px 10px;font-size:11.5px">Preview</button>
+            </div>
+            ${composeFormat === 'html' ? `<button type="button" class="chip-btn" id="gmInsertHtmlTpl" style="padding:4px 9px;font-size:11.5px">Insert Template</button>` : ''}
+          </div>
+          ${composeFormat === 'preview'
+            ? `<iframe class="gm-c-preview" sandbox="allow-same-origin" srcdoc="${escapeHtml(composeDraft.body || '<p style=\'font-family:sans-serif;color:#777;padding:14px\'>Nothing to preview yet.</p>')}"></iframe>`
+            : `<textarea id="admMailBody" class="gm-c-text ${composeFormat === 'html' ? 'gm-c-code' : ''}" rows="9" placeholder="${composeFormat === 'html' ? '<style>body{font-family:Georgia,serif}</style>\n<h2>Hello!</h2>\n<p>Write raw HTML &amp; CSS...</p>' : 'Write your message...'}">${escapeHtml(composeDraft.body || '')}</textarea>`}
           <div class="gm-compose-foot">
-            <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);cursor:pointer">
-              <input type="checkbox" id="admMailBranded" ${composeDraft.branded !== false ? 'checked' : ''}> Branded template
-            </label>
+            ${composeFormat === 'text' ? `
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);cursor:pointer">
+                <input type="checkbox" id="admMailBranded" ${composeDraft.branded !== false ? 'checked' : ''}> Branded template
+              </label>
+            ` : `<span class="app-pos" style="font-size:11.5px">Sending raw HTML &amp; CSS</span>`}
             <button type="button" class="app-btn p" id="admSendMailBtn" style="flex:none;padding:8px 16px">${ms('send', 'ms-xs')} Send</button>
           </div>
         </div>
@@ -1259,6 +1287,15 @@ function bindEvents(root) {
           status: rItem?.last_event || 'sent'
         }
         render()
+        if (id && !id.startsWith('local-')) {
+          DB.callAdminConsole({ action: 'get-sent-email', id }).then(res => {
+            if (res?.email && openMsg?.id === id) {
+              if (res.email.html) openMsg.html = res.email.html
+              if (!openMsg.text && res.email.text) openMsg.text = res.email.text
+              render()
+            }
+          }).catch(() => {})
+        }
         return
       }
       loadingMsgId = id
@@ -1359,14 +1396,37 @@ function bindEvents(root) {
     const el = root.querySelector(sel)
     if (el) { el.addEventListener('input', syncComposeInputs); el.addEventListener('change', syncComposeInputs) }
   })
+  const htmlFrame = root.querySelector('#gmHtmlFrame')
+  if (htmlFrame) {
+    htmlFrame.addEventListener('load', () => {
+      try {
+        const h = htmlFrame.contentDocument?.documentElement?.scrollHeight || htmlFrame.contentDocument?.body?.scrollHeight || 0
+        if (h > 120) htmlFrame.style.height = `${Math.min(2600, h + 28)}px`
+      } catch {}
+    })
+  }
+  root.querySelectorAll('[data-gm-vmode]').forEach(btn => {
+    btn.onclick = () => { mailViewMode = btn.dataset.gmVmode; render() }
+  })
+  root.querySelectorAll('[data-gm-cfmt]').forEach(btn => {
+    btn.onclick = () => { syncComposeInputs(); composeFormat = btn.dataset.gmCfmt; render() }
+  })
+  const insTpl = root.querySelector('#gmInsertHtmlTpl')
+  if (insTpl) insTpl.onclick = () => {
+    composeDraft.body = `<style>\n  body { margin: 0; padding: 24px; background: #efe5cf; font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: #2a2018; }\n  .card { max-width: 560px; margin: 0 auto; background: #f7f0de; border: 1px solid #c8b896; border-radius: 16px; padding: 24px; }\n  h1 { font-family: Georgia, serif; font-size: 24px; margin: 0 0 10px; color: #8c2f20; }\n  p { font-size: 15px; line-height: 1.55; margin: 0 0 14px; }\n  .btn { display: inline-block; padding: 10px 18px; border-radius: 10px; background: #8c2f20; color: #fdfaf2; text-decoration: none; font-weight: 600; }\n</style>\n<div class="card">\n  <h1>Hello from Vocabulum</h1>\n  <p>Write your message here.</p>\n  <a class="btn" href="https://v.demopendium.org">Open Vocabulum</a>\n</div>`
+    saveAdminDrafts()
+    render()
+  }
   const sendBtn = root.querySelector('#admSendMailBtn')
   if (sendBtn) sendBtn.onclick = async () => {
-    const fromIdx = Number(root.querySelector('#admMailFrom')?.value || 0)
-    const to = (root.querySelector('#admMailTo')?.value || '').trim()
-    const subject = (root.querySelector('#admMailSubj')?.value || '').trim()
-    const text = (root.querySelector('#admMailBody')?.value || '').trim()
-    const branded = Boolean(root.querySelector('#admMailBranded')?.checked)
-    if (!to || !subject || !text) return showToast('Fill in To, Subject, and Message')
+    syncComposeInputs()
+    const fromIdx = Number(composeDraft.fromIdx || 0)
+    const to = (composeDraft.to || '').trim()
+    const subject = (composeDraft.subject || '').trim()
+    const bodyVal = (composeDraft.body || '').trim()
+    const isRawHtml = composeFormat === 'html' || composeFormat === 'preview'
+    const branded = !isRawHtml && composeDraft.branded !== false
+    if (!to || !subject || !bodyVal) return showToast('Fill in To, Subject, and Message')
     sendBtn.disabled = true; sendBtn.textContent = 'Sending...'
     const res = await DB.callAdminConsole({
       action: 'send-mail',
@@ -1374,13 +1434,15 @@ function bindEvents(root) {
       fromAddr: composeDraft.lockedFrom || '',
       to,
       subject,
-      text,
+      text: isRawHtml ? '' : bodyVal,
+      html: isRawHtml ? bodyVal : '',
       branded
     })
-    sendBtn.disabled = false; sendBtn.innerHTML = `${ms('send', 'ms-sm')} Send Email`
+    sendBtn.disabled = false; sendBtn.innerHTML = `${ms('send', 'ms-xs')} Send`
     if (res?.error) return showToast(res.error)
     showToast(`Email sent to ${to}`)
     composeOpen = false
+    composeFormat = 'text'
     composeDraft = { fromIdx: 1, lockedFrom: '', to: '', subject: '', body: '', replyToName: '', branded: true }
     loadTabData()
   }

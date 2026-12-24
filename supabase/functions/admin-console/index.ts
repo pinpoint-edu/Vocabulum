@@ -736,8 +736,10 @@ Deno.serve(async req => {
     }
     const to = String(body.to || '').trim()
     const subject = String(body.subject || '').trim()
-    const text = String(body.text || '').trim()
-    const branded = body.branded !== false
+    const rawText = String(body.text || '').trim()
+    const customHtml = String(body.html || '').trim()
+    const text = rawText || customHtml.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    const branded = customHtml ? false : (body.branded !== false)
     const inReplyTo = String(body.inReplyTo || '').trim()
     const references = String(body.references || '').trim()
     const quoteHeader = String(body.quoteHeader || '').trim()
@@ -747,9 +749,9 @@ Deno.serve(async req => {
     if (references) extraHeaders['References'] = references
     else if (inReplyTo) extraHeaders['References'] = inReplyTo
     if (!to || !to.includes('@')) return json({ error: 'Enter a valid recipient email.' }, 400)
-    if (!subject || !text) return json({ error: 'Subject and message are required.' }, 400)
+    if (!subject || (!text && !customHtml)) return json({ error: 'Subject and message are required.' }, 400)
     const fullText = quoteText ? `${text}\n\n${quoteHeader}\n${quoteText.split('\n').map(l => `> ${l}`).join('\n')}` : text
-    const nativeHtml = !branded ? buildNativeReplyHtml(text, quoteHeader, quoteText) : undefined
+    const nativeHtml = customHtml || (!branded ? buildNativeReplyHtml(text, quoteHeader, quoteText) : undefined)
     const res = await sendViaResend(fromAddr, to, subject, fullText, branded, extraHeaders, nativeHtml)
     if (res.error) return json({ error: res.error }, 500)
     await admin.from('admin_mail_log').insert({
@@ -804,6 +806,19 @@ Deno.serve(async req => {
     })
     const d = await r.json().catch(() => ({}))
     if (!r.ok) return json({ error: d?.message || 'Could not load received email.' }, r.status)
+    return json({ email: d })
+  }
+
+  if (action === 'get-sent-email') {
+    const id = String(body.id || '').trim()
+    if (!id) return json({ error: 'Missing email id.' }, 400)
+    const apiKey = Deno.env.get('RESEND_API_KEY')
+    if (!apiKey) return json({ error: 'RESEND_API_KEY not configured.' }, 500)
+    const r = await fetch(`https://api.resend.com/emails/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${apiKey}` }
+    })
+    const d = await r.json().catch(() => ({}))
+    if (!r.ok) return json({ error: d?.message || 'Could not load sent email.' }, r.status)
     return json({ email: d })
   }
 
