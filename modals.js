@@ -15,7 +15,7 @@ function openLevelCalibrationModal(onComplete) {
   sheet.classList.remove('tall', 'full', 'fullscreen', 'lock-scroll', 'fixed-scroll')
   bd.classList.remove('fullscreen-mode')
 
-  // General-vocabulary bank (36 non-niche words across 6 tiers, balanced option lengths)
+  // General-vocabulary bank (60 non-niche words across 6 tiers, balanced option lengths)
   const BANK = {
     Foundational: [
       { word: 'Curious', pos: 'adj.', q: 'Eager to know or learn something new', example: 'The curious student stayed after class to ask how the experiment worked.', opts: ['Eager to know or learn something new', 'Exhausted after a long afternoon walk', 'Moving quietly through a crowded room', 'Refusing to share supplies with others'] },
@@ -23,7 +23,11 @@ function openLevelCalibrationModal(onComplete) {
       { word: 'Cautious', pos: 'adj.', q: 'Careful to avoid danger or mistakes', example: 'She was cautious when crossing the icy bridge after the storm.', opts: ['Careful to avoid danger or mistakes', 'Eager to take bold, unplanned chances', 'Speaking loudly enough to fill a hall', 'Restless and unable to sit in one spot'] },
       { word: 'Reliable', pos: 'adj.', q: 'Consistently dependable and trustworthy', example: 'He is a reliable friend who always shows up when he promises.', opts: ['Consistently dependable and trustworthy', 'Frequently changing plans at the last minute', 'Difficult to follow without written directions', 'Expensive to repair or replace after damage'] },
       { word: 'Grateful', pos: 'adj.', q: 'Feeling or showing thanks and appreciation', example: 'They were grateful for the extra time to finish their group project.', opts: ['Feeling or showing thanks and appreciation', 'Frustrated about an unexpected short delay', 'Interested in exploring an unfamiliar town', 'Worn out from working all afternoon outside'] },
-      { word: 'Patient', pos: 'adj.', q: 'Able to wait calmly without getting frustrated', example: 'Learning a new skill takes patient practice every day.', opts: ['Able to wait calmly without getting frustrated', 'Rushing through every task as fast as possible', 'Forgetting important details from a short note', 'Speaking much louder than everyone else nearby'] }
+      { word: 'Patient', pos: 'adj.', q: 'Able to wait calmly without getting frustrated', example: 'Learning a new skill takes patient practice every day.', opts: ['Able to wait calmly without getting frustrated', 'Rushing through every task as fast as possible', 'Forgetting important details from a short note', 'Speaking much louder than everyone else nearby'] },
+      { word: 'Humble', pos: 'adj.', q: 'Modest and not boastful about achievements', example: 'Despite winning first place, he remained humble and thanked his teammates.', opts: ['Modest and not boastful about achievements', 'Loudly bragging about every small victory', 'Confused by simple everyday conversations', 'Quick to blame others when plans go wrong'] },
+      { word: 'Eager', pos: 'adj.', q: 'Strongly wanting to do or have something', example: 'The whole group was eager to see how the prototype would perform.', opts: ['Strongly wanting to do or have something', 'Reluctant to join in a new conversation', 'Tired after staying up far past midnight', 'Uncertain which direction to walk next'] },
+      { word: 'Polite', pos: 'adj.', q: 'Showing good manners and respect for others', example: 'A polite reminder at the start kept the discussion calm and friendly.', opts: ['Showing good manners and respect for others', 'Ignoring rules whenever nobody is looking', 'Speaking so fast that words blur together', 'Forgetting to bring materials to a meeting'] },
+      { word: 'Steady', pos: 'adj.', q: 'Firmly fixed, balanced, and consistent', example: 'Keeping a steady pace helped her finish the five-mile run comfortably.', opts: ['Firmly fixed, balanced, and consistent', 'Shaking nervously before a big performance', 'Changing speed wildly every few minutes', 'Too slippery to stand on without support'] }
     ],
     Developing: [
       { word: 'Resilient', pos: 'adj.', q: 'Able to recover quickly from difficulties', example: 'Even after a tough loss, the resilient team came back stronger the next week.', opts: ['Able to recover quickly from difficulties', 'Speaking in a soft, barely audible voice', 'Fragile and likely to crack under pressure', 'Occurring on a fixed date once every year'] },
@@ -31,7 +35,11 @@ function openLevelCalibrationModal(onComplete) {
       { word: 'Diligent', pos: 'adj.', q: 'Showing steady, careful effort in work', example: 'Her diligent note-taking made reviewing for the final exam much easier.', opts: ['Showing steady, careful effort in work', 'Working only while someone is watching closely', 'Easily distracted by minor background noise', 'Quick to give up whenever a task gets tricky'] },
       { word: 'Scarce', pos: 'adj.', q: 'In short supply and hard to find', example: 'Fresh drinking water became scarce during the long summer drought.', opts: ['In short supply and hard to find', 'Spread evenly across every single region', 'Worn down from years of heavy daily use', 'Packed away safely for the winter months'] },
       { word: 'Vivid', pos: 'adj.', q: 'Producing clear, bright mental images', example: 'He gave a vivid description of the sunset over the mountains.', opts: ['Producing clear, bright mental images', 'Faded and hard to picture accurately later', 'Subtle and barely noticeable from afar', 'Written in overly long, complex paragraphs'] },
-      { word: 'Adaptable', pos: 'adj.', q: 'Able to adjust easily to new conditions', example: 'An adaptable schedule helped the club keep meeting despite the weather.', opts: ['Able to adjust easily to new conditions', 'Unwilling to consider any unfamiliar method', 'Delicate and likely to snap when bent slightly', 'Bound tightly to a strict step-by-step routine'] }
+      { word: 'Adaptable', pos: 'adj.', q: 'Able to adjust easily to new conditions', example: 'An adaptable schedule helped the club keep meeting despite the weather.', opts: ['Able to adjust easily to new conditions', 'Unwilling to consider any unfamiliar method', 'Delicate and likely to snap when bent slightly', 'Bound tightly to a strict step-by-step routine'] },
+      { word: 'Thrifty', pos: 'adj.', q: 'Using money and resources carefully', example: 'Being thrifty with supplies let the art class fund an extra mural.', opts: ['Using money and resources carefully', 'Spending recklessly without checking prices', 'Borrowing items and forgetting to return them', 'Collecting rare objects for their high value'] },
+      { word: 'Sincere', pos: 'adj.', q: 'Genuine, honest, and free from pretense', example: 'Her sincere apology immediately eased the tension between the partners.', opts: ['Genuine, honest, and free from pretense', 'Polished and rehearsed purely to impress', 'Unclear and open to wild misunderstandings', 'Delivered hastily without much forethought'] },
+      { word: 'Frugal', pos: 'adj.', q: 'Economical and avoiding unnecessary waste', example: 'A frugal meal plan kept the camping trip well under budget.', opts: ['Economical and avoiding unnecessary waste', 'Lavish and overflowing with extra luxuries', 'Fragile enough to shatter if dropped once', 'Prepared hastily from leftover scraps only'] },
+      { word: 'Versatile', pos: 'adj.', q: 'Able to serve many different purposes well', example: 'A good cast-iron skillet is versatile enough for baking or searing.', opts: ['Able to serve many different purposes well', 'Designed strictly for one narrow task only', 'Too heavy to carry across a short room', 'Difficult to clean after a single afternoon'] }
     ],
     Intermediate: [
       { word: 'Pragmatic', pos: 'adj.', q: 'Focused on practical results over theory', example: 'We took a pragmatic approach and fixed the biggest bottleneck first.', opts: ['Focused on practical results over theory', 'Overly emotional during a heated debate', 'Blurred and impossible to see clearly', 'Strictly committed to outdated traditions'] },
@@ -39,7 +47,11 @@ function openLevelCalibrationModal(onComplete) {
       { word: 'Ambiguous', pos: 'adj.', q: 'Open to more than one interpretation', example: 'The instructions were ambiguous, so half the class formatted the paper differently.', opts: ['Open to more than one interpretation', 'Stated with unmistakable, exact precision', 'Repeated several times for extra emphasis', 'Approved unanimously by everyone present'] },
       { word: 'Concise', pos: 'adj.', q: 'Expressing much clearly in few words', example: 'A concise summary on the first page saved everyone ten minutes of reading.', opts: ['Expressing much clearly in few words', 'Packed with unnecessary background stories', 'Delivered in a playful, lighthearted tone', 'Leaving out the most important conclusion'] },
       { word: 'Plausible', pos: 'adj.', q: 'Seeming reasonable, believable, or likely', example: 'His explanation for the missing keys sounded plausible enough to check.', opts: ['Seeming reasonable, believable, or likely', 'Clearly impossible right from the outset', 'Confirmed beyond any shadow of a doubt', 'Completely unrelated to the main question'] },
-      { word: 'Tangible', pos: 'adj.', q: 'Real and concrete enough to measure', example: 'Higher attendance was the first tangible sign that the new schedule worked.', opts: ['Real and concrete enough to measure', 'Existing only as an unverified rumor', 'Far too fragile to pick up or inspect', 'Kept completely hidden from public view'] }
+      { word: 'Tangible', pos: 'adj.', q: 'Real and concrete enough to measure', example: 'Higher attendance was the first tangible sign that the new schedule worked.', opts: ['Real and concrete enough to measure', 'Existing only as an unverified rumor', 'Far too fragile to pick up or inspect', 'Kept completely hidden from public view'] },
+      { word: 'Coherent', pos: 'adj.', q: 'Logical, consistent, and clearly connected', example: 'Reordering the paragraphs turned rough notes into a coherent argument.', opts: ['Logical, consistent, and clearly connected', 'Scattered and jumping randomly across topics', 'Spoken too softly to hear from the back row', 'Dependent on outside help to stay upright'] },
+      { word: 'Alleviate', pos: 'v.', q: 'To make pain or a problem less severe', example: 'Opening a second checkout line helped alleviate the midday crowd.', opts: ['To make pain or a problem less severe', 'To lift a heavy crate onto a high shelf', 'To ignore a warning until it grows worse', 'To split a single group into smaller teams'] },
+      { word: 'Impartial', pos: 'adj.', q: 'Treating all sides fairly without bias', example: 'An impartial judge listens carefully to both arguments before deciding.', opts: ['Treating all sides fairly without bias', 'Favoring close friends over unfamiliar faces', 'Leaving a project only halfway completed', 'Refusing to answer any direct questions'] },
+      { word: 'Scrutinize', pos: 'v.', q: 'To examine something closely and critically', example: 'Before signing the lease, they paused to scrutinize every single clause.', opts: ['To examine something closely and critically', 'To glance through a booklet in five seconds', 'To summarize a long chapter in two lines', 'To store old records inside a locked cabinet'] }
     ],
     Proficient: [
       { word: 'Ubiquitous', pos: 'adj.', q: 'Present or found everywhere at once', example: 'Smartphones have become ubiquitous in classrooms, cafes, and offices alike.', opts: ['Present or found everywhere at once', 'Buried deep beneath layers of earth', 'Surviving for only a few brief seconds', 'Too technical for a newcomer to grasp'] },
@@ -47,7 +59,11 @@ function openLevelCalibrationModal(onComplete) {
       { word: 'Nuance', pos: 'n.', q: 'A subtle difference in meaning or tone', example: 'Reading the essay aloud revealed a nuance in tone that I had missed silently.', opts: ['A subtle difference in meaning or tone', 'A sharp disagreement between two sides', 'A rigid policy allowing zero exceptions', 'A brief recap placed at a chapter\'s end'] },
       { word: 'Corroborate', pos: 'v.', q: 'To confirm a statement with evidence', example: 'Two independent witnesses were able to corroborate her account of the event.', opts: ['To confirm a statement with evidence', 'To dispute a claim without offering proof', 'To postpone a final vote until next week', 'To draft a brand-new report from scratch'] },
       { word: 'Disparate', pos: 'adj.', q: 'Fundamentally different and distinct in kind', example: 'The committee brought together disparate viewpoints from across the community.', opts: ['Fundamentally different and distinct in kind', 'Nearly identical in shape, weight, and style', 'Anxious to finish before the final deadline', 'Operating smoothly without any disagreement'] },
-      { word: 'Bolster', pos: 'v.', q: 'To strengthen, reinforce, or support', example: 'Adding concrete examples will bolster the main claim of your essay.', opts: ['To strengthen, reinforce, or support', 'To undermine a rival\'s growing confidence', 'To replace an aging framework entirely', 'To trace the origin of a strange rumor'] }
+      { word: 'Bolster', pos: 'v.', q: 'To strengthen, reinforce, or support', example: 'Adding concrete examples will bolster the main claim of your essay.', opts: ['To strengthen, reinforce, or support', 'To undermine a rival\'s growing confidence', 'To replace an aging framework entirely', 'To trace the origin of a strange rumor'] },
+      { word: 'Exacerbate', pos: 'v.', q: 'To make a bad situation even worse', example: 'Interrupting during the debate only served to exacerbate the tension.', opts: ['To make a bad situation even worse', 'To calm a heated argument in seconds', 'To measure the exact depth of a river', 'To repeat a familiar story word for word'] },
+      { word: 'Benevolent', pos: 'adj.', q: 'Well-meaning, kind, and charitable', example: 'A benevolent donor funded new instruments for the entire school band.', opts: ['Well-meaning, kind, and charitable', 'Bitter and resentful toward former peers', 'Indifferent to whether a project succeeds', 'Driven solely by short-term personal gain'] },
+      { word: 'Tenacious', pos: 'adj.', q: 'Persistent and unwilling to let go easily', example: 'Her tenacious research uncovered an archived letter nobody had noticed.', opts: ['Persistent and unwilling to let go easily', 'Quick to lose interest after one setback', 'Cautious about expressing any firm view', 'Fragile and worn thin from constant handling'] },
+      { word: 'Arduous', pos: 'adj.', q: 'Requiring great effort and tiring work', example: 'The final stretch up the rocky ridge was arduous but worth the view.', opts: ['Requiring great effort and tiring work', 'Effortless enough to finish in five minutes', 'Filled with unexpected twists and surprises', 'Repeated automatically on a daily timer'] }
     ],
     Advanced: [
       { word: 'Ephemeral', pos: 'adj.', q: 'Lasting for only a very short time', example: 'Morning fog over the valley is ephemeral, vanishing as soon as the sun rises.', opts: ['Lasting for only a very short time', 'Built to endure permanently without change', 'Sparking loud disagreement across a crowd', 'Connected to ancient historical records'] },
@@ -55,7 +71,11 @@ function openLevelCalibrationModal(onComplete) {
       { word: 'Fastidious', pos: 'adj.', q: 'Very attentive to accuracy and small details', example: 'The editor was fastidious about checking every citation before publication.', opts: ['Very attentive to accuracy and small details', 'Rushing through drafts without fixing errors', 'Indifferent toward structure or formal rules', 'Easily won over by casual compliments'] },
       { word: 'Laconic', pos: 'adj.', q: 'Using very few words; brief and terse', example: 'His laconic reply of "Done." told us everything we needed to know.', opts: ['Using very few words; brief and terse', 'Wandering off topic without making a point', 'Charged with intense, dramatic emotion', 'Overly polite and eager to apologize'] },
       { word: 'Ostentatious', pos: 'adj.', q: 'Showy and designed to impress others', example: 'They preferred a quiet dinner over an ostentatious celebration.', opts: ['Showy and designed to impress others', 'Modest, restrained, and quietly tasteful', 'Carefully organized on a narrow budget', 'Outdated and rarely seen in modern use'] },
-      { word: 'Recalcitrant', pos: 'adj.', q: 'Stubbornly resistant to authority or rules', example: 'Even after several reminders, the recalcitrant hinge refused to close smoothly.', opts: ['Stubbornly resistant to authority or rules', 'Quick to cooperate with every suggestion', 'Prone to changing opinions every few days', 'Quietly watching events from the sidelines'] }
+      { word: 'Recalcitrant', pos: 'adj.', q: 'Stubbornly resistant to authority or rules', example: 'Even after several reminders, the recalcitrant hinge refused to close smoothly.', opts: ['Stubbornly resistant to authority or rules', 'Quick to cooperate with every suggestion', 'Prone to changing opinions every few days', 'Quietly watching events from the sidelines'] },
+      { word: 'Capricious', pos: 'adj.', q: 'Given to sudden, unpredictable mood shifts', example: 'Spring weather in the mountains is capricious, swinging from sun to sleet.', opts: ['Given to sudden, unpredictable mood shifts', 'Steady and predictable from dawn to dusk', 'Generous with time and patient guidance', 'Carefully calculated weeks ahead of time'] },
+      { word: 'Enervate', pos: 'v.', q: 'To drain someone of energy or vitality', example: 'Hours of humid heat began to enervate even the most seasoned hikers.', opts: ['To drain someone of energy or vitality', 'To spark a burst of sudden excitement', 'To rebuild a damaged structure from stone', 'To clarify a confusing technical diagram'] },
+      { word: 'Obfuscate', pos: 'v.', q: 'To deliberately make unclear or confusing', example: 'Dense legal phrasing only seemed to obfuscate a very simple rule.', opts: ['To deliberately make unclear or confusing', 'To illuminate a topic with vivid examples', 'To verify every number against the ledger', 'To condense a long speech into one line'] },
+      { word: 'Loquacious', pos: 'adj.', q: 'Tending to talk a great deal; chatty', example: 'Our loquacious tour guide filled the bus ride with local stories.', opts: ['Tending to talk a great deal; chatty', 'Silent and reluctant to speak a word', 'Strictly logical with zero digressions', 'Nervous about meeting unfamiliar guests'] }
     ],
     Mastery: [
       { word: 'Perspicacious', pos: 'adj.', q: 'Having sharp insight and quick judgment', example: 'Her perspicacious question cut straight to the flaw in the proposal.', opts: ['Having sharp insight and quick judgment', 'Refusing stubbornly to meet halfway', 'Remarkably open-handed with personal wealth', 'Hesitant and unsure which step comes next'] },
@@ -63,24 +83,45 @@ function openLevelCalibrationModal(onComplete) {
       { word: 'Ineffable', pos: 'adj.', q: 'Too great or intense to put into words', example: 'Standing at the rim of the canyon brought a sense of ineffable calm.', opts: ['Too great or intense to put into words', 'Simple to capture in a single brief phrase', 'Likely to collapse under close inspection', 'Repeated so often that it loses all force'] },
       { word: 'Sycophant', pos: 'n.', q: 'Someone who flatters leaders to gain favor', example: 'A good leader prefers honest critics over a room full of sycophants.', opts: ['Someone who flatters leaders to gain favor', 'A person who prefers working completely alone', 'A scholar devoted to studying dead languages', 'A competitor who plays strictly by the rules'] },
       { word: 'Verisimilitude', pos: 'n.', q: 'The appearance of being true or realistic', example: 'Everyday dialogue gave the historical novel remarkable verisimilitude.', opts: ['The appearance of being true or realistic', 'A wild exaggeration meant for comic effect', 'A stark visual contrast between two shades', 'A dense catalog of unrelated minor facts'] },
-      { word: 'Intransigent', pos: 'adj.', q: 'Unwilling to shift views or compromise', example: 'Talks stalled because both sides remained intransigent on the final clause.', opts: ['Unwilling to shift views or compromise', 'Ready to split the difference right away', 'Easily tripped up by specialized jargon', 'Shifting rapidly from one place to another'] }
+      { word: 'Intransigent', pos: 'adj.', q: 'Unwilling to shift views or compromise', example: 'Talks stalled because both sides remained intransigent on the final clause.', opts: ['Unwilling to shift views or compromise', 'Ready to split the difference right away', 'Easily tripped up by specialized jargon', 'Shifting rapidly from one place to another'] },
+      { word: 'Sanguine', pos: 'adj.', q: 'Optimistic and confident despite difficulty', example: 'Despite the rainy forecast, she remained sanguine about the outdoor concert.', opts: ['Optimistic and confident despite difficulty', 'Deeply skeptical of every hopeful claim', 'Exhausted from traveling across time zones', 'Careless with fragile glass instruments'] },
+      { word: 'Abstruse', pos: 'adj.', q: 'Difficult to understand; deeply obscure', example: 'The professor translated an abstruse theory into an everyday analogy.', opts: ['Difficult to understand; deeply obscure', 'Plain enough for a child to follow easily', 'Widely quoted across popular magazines', 'Arranged neatly in alphabetical sequence'] },
+      { word: 'Garrulous', pos: 'adj.', q: 'Excessively talkative about trivial matters', example: 'The garrulous barber turned a ten-minute trim into an hour of stories.', opts: ['Excessively talkative about trivial matters', 'Reserved and careful with every sentence', 'Eager to finish work ahead of schedule', 'Bitter about an old neighborhood dispute'] },
+      { word: 'Pellucid', pos: 'adj.', q: 'Translucently clear in meaning or style', example: 'Her pellucid prose made even the densest policy memo a joy to read.', opts: ['Translucently clear in meaning or style', 'Clouded by tangents and vague metaphors', 'Written in a stiff, archaic legal dialect', 'Overloaded with dramatic exclamation marks'] }
     ]
   }
 
-  const pickRandom = (arr, n) => [...arr].sort(() => Math.random() - 0.5).slice(0, n)
+  const RECENT_KEY = 'vocabulum_cal_recent_v1'
+  let recentWords = []
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]')
+    if (Array.isArray(parsed)) recentWords = parsed
+  } catch {}
+  const recentSet = new Set(recentWords.map(w => String(w || '').toLowerCase()))
+
+  const pickFreshRandom = (arr, n) => {
+    const fresh = arr.filter(x => !recentSet.has(x.word.toLowerCase())).sort(() => Math.random() - 0.5)
+    const stale = arr.filter(x => recentSet.has(x.word.toLowerCase())).sort(() => Math.random() - 0.5)
+    return [...fresh, ...stale].slice(0, n)
+  }
   const checks = [
-    ...pickRandom(BANK.Foundational, 2).map(x => ({ ...x, level: 'Foundational' })),
-    ...pickRandom(BANK.Developing, 2).map(x => ({ ...x, level: 'Developing' })),
-    ...pickRandom(BANK.Intermediate, 2).map(x => ({ ...x, level: 'Intermediate' })),
-    ...pickRandom(BANK.Proficient, 2).map(x => ({ ...x, level: 'Proficient' })),
-    ...pickRandom(BANK.Advanced, 1).map(x => ({ ...x, level: 'Advanced' })),
-    ...pickRandom(BANK.Mastery, 1).map(x => ({ ...x, level: 'Mastery' }))
+    ...pickFreshRandom(BANK.Foundational, 2).map(x => ({ ...x, level: 'Foundational' })),
+    ...pickFreshRandom(BANK.Developing, 2).map(x => ({ ...x, level: 'Developing' })),
+    ...pickFreshRandom(BANK.Intermediate, 2).map(x => ({ ...x, level: 'Intermediate' })),
+    ...pickFreshRandom(BANK.Proficient, 2).map(x => ({ ...x, level: 'Proficient' })),
+    ...pickFreshRandom(BANK.Advanced, 1).map(x => ({ ...x, level: 'Advanced' })),
+    ...pickFreshRandom(BANK.Mastery, 1).map(x => ({ ...x, level: 'Mastery' }))
   ].sort(() => Math.random() - 0.5)
+
+  try {
+    const nextRecent = [...checks.map(c => c.word), ...recentWords].slice(0, 30)
+    localStorage.setItem(RECENT_KEY, JSON.stringify(nextRecent))
+  } catch {}
 
   let idx = 0
   let correct = 0
   let skipped = 0
-  let showExample = false
+  let showExample = true
   let lastCorrectSlot = -1
   let curShuffled = []
   let curShuffledIdx = -1
@@ -147,6 +188,7 @@ function openLevelCalibrationModal(onComplete) {
           <span class="app-pos" style="font-size:13px">${escapeHtml(item.pos || '')}</span>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex:none">
+          <button type="button" class="chip-btn ${state.slowAudio ? 'on' : ''}" id="calSlowBtn" title="Slow pronunciation (0.75x)" style="padding:6px 9px;font-size:11.5px;font-weight:700">0.75x</button>
           <button type="button" class="chip-btn ${isSavedWord ? 'on' : ''}" id="calSaveBtn" title="${isSavedWord ? 'Remove from Saved Vocab' : 'Save to My Vocab'}" style="padding:6px 10px;font-size:12px">
             ${ms ? ms(isSavedWord ? 'bookmark_added' : 'bookmark', 'ms-xs') : ''} ${isSavedWord ? 'Saved' : 'Vocab'}
           </button>
@@ -166,6 +208,14 @@ function openLevelCalibrationModal(onComplete) {
       </div>
     `
     content.querySelector('#calCloseBtn').onclick = closeSheet
+    const slowBtn = content.querySelector('#calSlowBtn')
+    if (slowBtn) slowBtn.onclick = () => {
+      state.slowAudio = !state.slowAudio
+      window.VOCABULUM_AUDIO?.setSlowMode?.(state.slowAudio)
+      saveState()
+      slowBtn.classList.toggle('on', Boolean(state.slowAudio))
+      showToast?.(state.slowAudio ? 'Slow audio (0.75x) on' : 'Normal audio speed')
+    }
     const spkBtn = content.querySelector('#calSpeakBtn')
     if (spkBtn) spkBtn.onclick = () => speakWord?.(item.word, spkBtn)
     const saveBtn = content.querySelector('#calSaveBtn')
@@ -214,7 +264,7 @@ function openLevelCalibrationModal(onComplete) {
       if (wasCorrect) correct++
       lastCorrectSlot = shuffled.indexOf(item.q)
       idx++
-      showExample = false
+      showExample = true
       renderStep()
     }
     content.querySelector('#calIdkBtn').onclick = () => {
