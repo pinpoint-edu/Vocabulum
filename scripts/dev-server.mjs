@@ -7,7 +7,10 @@ import { execFile } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const port = Number(process.env.PORT || process.argv[2] || 8080)
+const cliArgs = process.argv.slice(2)
+const portArg = cliArgs.find(a => /^\d+$/.test(a))
+const openArg = cliArgs.find(a => a === '--open' || a.startsWith('--open='))
+const port = Number(process.env.PORT || portArg || 8080)
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -100,5 +103,13 @@ const server = http.createServer((req, res) => {
 })
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`Vocabulum dev server ready at http://localhost:${port}`)
+  const baseUrl = `http://localhost:${port}`
+  console.log(`Vocabulum dev server ready at ${baseUrl}`)
+  if (openArg) {
+    const suffix = openArg.includes('=') ? openArg.split('=')[1] : ''
+    const targetUrl = `${baseUrl}${suffix.startsWith('/') ? suffix : (suffix ? '/' + suffix : '')}`
+    const opener = process.platform === 'darwin' ? 'open' : (process.platform === 'win32' ? 'cmd' : 'xdg-open')
+    const openerArgs = process.platform === 'win32' ? ['/c', 'start', '', targetUrl] : [targetUrl]
+    execFile(opener, openerArgs, () => {})
+  }
 })
