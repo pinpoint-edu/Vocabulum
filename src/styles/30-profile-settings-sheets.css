@@ -13,7 +13,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 20px;
+  height: 30px;
 }
 .dock-avatar .ic { height: 20px; }
 .dock-avatar.has-photo {

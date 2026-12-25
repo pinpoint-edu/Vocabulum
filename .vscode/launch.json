@@ -1,0 +1,42 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Debug Vocabulum (Chrome)",
+      "url": "http://localhost:8080",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Vocabulum: Dev Server",
+      "sourceMaps": false
+    },
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Debug Settings Page (Chrome)",
+      "url": "http://localhost:8080/settings",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Vocabulum: Dev Server",
+      "sourceMaps": false
+    },
+    {
+      "type": "chrome",
+      "request": "launch",
+      "name": "Debug Admin Console (Chrome)",
+      "url": "http://localhost:8080/admin",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Vocabulum: Dev Server",
+      "sourceMaps": false
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Debug Smoke Tests (Node)",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--test", "tests/smoke.test.mjs"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "preLaunchTask": "Vocabulum: Build"
+    }
+  ]
+}
